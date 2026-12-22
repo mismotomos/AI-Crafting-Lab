@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.gpt.delegate;
 
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
@@ -66,14 +67,14 @@ public class ItemGenerator {
                 throw new IllegalArgumentException("The generated item image is not a readable PNG.");
             }
             BufferedImage sprite = SpritePixelizer.pixelizeGuaranteed(source);
-            try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                if (!ImageIO.write(sprite, "png", output)) {
-                    throw new IllegalStateException("PNG encoder is unavailable for the generated item sprite.");
-                }
-                System.out.println("[AICraft] Item sprite pixelized to "
-                        + sprite.getWidth() + "x" + sprite.getHeight());
-                return output.toByteArray();
-            }
+            LegacyModEncoder.Encoded encoded = LegacyModEncoder.encode(sprite)
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Could not safely encode the pixel-art sprite for the existing texture pipeline."));
+            System.out.println("[AICraft] Item sprite pixelized to "
+                    + encoded.playerTexture().getWidth() + "x" + encoded.playerTexture().getHeight()
+                    + " and verified through the legacy image processor"
+                    + " (cell=" + encoded.cellSize() + ", seams=" + encoded.seams() + ")");
+            return encoded.png();
         } catch (IOException error) {
             throw new IllegalStateException("Could not pixelize the generated item texture.", error);
         }
