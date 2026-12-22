@@ -26,10 +26,10 @@ public class GPTItemGenerator {
             + "If the concept requires a mechanic and no existing registered item/block has that mechanic, select legacy standard and configure its supported tool/food behavior. "
             + "Do not select a merely decorative or similarly named object as a substitute for a functional result. "
             + "Set requires_mechanic=true whenever the concept promises a functional capability (for example mining, planting, eating, storage, flight, charging, opening, or placing). "
-            + "If no supported implementation exists, do not pretend that it works; the result will be marked as missing a mechanic.\n";
+            + "If no supported implementation exists, do not pretend that it works; the result will be marked as missing a mechanic.\n"
             + "When an enchanted book (STORED_ENCHANTMENTS) is placed with an existing enchantable item, treat that non-book item as the result base. "
             + "Select the exact same registered item implementation, preserve its full existing stack data and enchantments, and apply only compatible stored book enchantments. "
-            + "Never replace the target with a book or discard its existing enchantments.\\n";
+            + "Never replace the target with a book or discard its existing enchantments.\n";
 
     private final OpenAIChatClient client = new OpenAIChatClient("gpt-4.1", 0.2, 1400, "", "json_object");
     private final Gson gson = new GsonBuilder()
@@ -78,10 +78,10 @@ public class GPTItemGenerator {
             com.watermelon0117.aicraft.common.ItemStackArray recipe, String user) {
         String prompt = buildPrompt(id, names, details);
         if (recipe != null && recipe.hasBookModifierWithTarget()) {
-            prompt += "\\nBOOK MODIFIER MODE: the non-book ingredient is the output base. "
+            prompt += "\nBOOK MODIFIER MODE: the non-book ingredient is the output base. "
                     + "Prefer its exact same registered implementation; keep its silhouette and all existing data components. "
                     + "Merge compatible STORED_ENCHANTMENTS from the book without removing existing enchantments. "
-                    + "The book is a modifier, not the output's visual subject.\\n";
+                    + "The book is a modifier, not the output's visual subject.\n";
         }
         System.out.println("[AICraft] Building live implementation prompt for: " + id);
         return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
