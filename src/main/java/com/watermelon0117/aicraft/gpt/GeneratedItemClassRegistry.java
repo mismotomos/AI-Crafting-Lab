@@ -171,6 +171,13 @@ public final class GeneratedItemClassRegistry {
                 stack.getItem().getClass().getName());
     }
 
+    /** True only for this mod's trusted AI-generated block adapter. */
+    public static boolean isGeneratedBlockAdapter(ItemResult result) {
+        if (result == null || !"block".equalsIgnoreCase(result.implementation_type)) return false;
+        String id = result.implementation_id == null ? "" : result.implementation_id.trim();
+        return "aicraft:ai_block".equals(id);
+    }
+
     public static boolean usesGeneratedTexture(ItemResult result) {
         return resolve(result).stack().getItem() instanceof MainItem;
     }
