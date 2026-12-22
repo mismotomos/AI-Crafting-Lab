@@ -4,16 +4,21 @@ Updated: 2026-12-22
 Target: Minecraft 1.21.1 · NeoForge >= 21.1.244 · Java 21 · mod version 2.0.0  
 Integration branch: `chief/generated-blocks-neoforge`  
 Integration PR: https://github.com/mismotomos/AI-Crafting-Lab/pull/11  
-Status snapshot HEAD before this documentation update: `b62265e0487c0cbf21fe081d5941ae2f71b1c121`
+Status snapshot HEAD before this documentation update: `14c3f224e2f7bd5ce995f5178ed640f9d9a6e4ff`
 
 ## Completion estimate
 
-**About 63% of the full release acceptance checklist is implemented.** This is an engineering estimate, not a test pass percentage. A green build alone does not close the release gate.
+**About 68% of the full release acceptance checklist is implemented.** This is an engineering estimate, not a test pass percentage. A green build alone does not close the release gate.
 
 ## Implemented on the integration branch
 
 - ItemStack snapshots include registry ID/class context, components/custom data, damage/durability, enchantments, active/default attributes and EnergyStorage state (stored/capacity/canReceive/canExtract, including UNKNOWN).
 - Mechanics are checked from runtime evidence, not from images or display names. Combined requirements are evaluated against one candidate implementation. UNKNOWN is not accepted as VERIFIED.
+- CORE-02 now has immutable `ImplementationDescriptor` and `MechanicEvidenceDescriptor` records for registered ITEM and BLOCK entries: exact namespaced registry ID, mod owner, class/interface hierarchy, static properties, and per-mechanic evidence source/scope/state.
+- `RuntimeImplementationCatalog.refresh()` builds an immutable snapshot after mod registration; lookups reuse the cached index and expose a generation counter. Candidate retrieval is bounded. Full registry scans are not performed in render/tooltip hot paths.
+- `assessItem(fullRegistryId, concept, actualRecipeStack)` validates the exact stack identity and reads stack-bound mechanics on that supplied ingredient. Default-stack probes cannot confirm stored/fully charged energy; charge evidence remains UNKNOWN until the real recipe ItemStack is inspected.
+- Each mechanic evidence record is tied to one exact candidate registry ID. The AND aggregator rejects mixed candidate IDs and any non-VERIFIED evidence. Block assessment similarly rejects a BlockState belonging to another Block implementation.
+- Trusted compiled mod adapters are now available via `TrustedItemMechanicAdapter` and `TrustedBlockMechanicAdapter`. They inspect the actual supplied ItemStack/BlockState, report typed VERIFIED/MISSING/UNKNOWN evidence and provenance, and never load GPT-generated Java. Adapter failures/null evidence remain UNKNOWN. No actual third-party adapter has yet been supplied or runtime-tested.
 - Required mechanics make unsupported ideas/results red; result Lore explains verified/missing/unknown status. Decorative wings do not satisfy flight.
 - Recipe matching uses real ItemStack identities. The mixed pickaxe pattern supports three distinct top-row item identities and handle-like items in slots 4 and 7; untagged material-like items are not restricted to a fixed material-name whitelist.
 - Idea DTOs carry candidate implementation registry IDs. The candidate ID is displayed in the tooltip, survives the idea packet, is checked against server-side pending ideas, and is required by the item-generation response when a mechanic candidate is present.
@@ -41,24 +46,27 @@ The `verification` Gradle source set is wired into `check`. It covers:
 - detection of legacy ItemStack NBT and non-rewriting of modern handler data;
 - reference JAR checksum, size and archive inventory.
 
-The in-game `/aicraft debug selftest` suite covers recipe shapes, arbitrary Item identity matching, mechanic statuses, item attributes, stack snapshots, book/enchantment handling, red names/Lore, pixelization and exact candidate-ID packet serialization. `/aicraft debug audit` combines item, block and packaged-resource diagnostics.
+The in-game `/aicraft debug selftest` suite covers recipe shapes, arbitrary Item identity matching, mechanic statuses, item attributes, stack snapshots, book/enchantment handling, red names/Lore, pixelization and exact candidate-ID packet serialization.
+Additional diagnostics include `/aicraft debug descriptors`, `catalogrefresh`, `stackmechanic <concept>`, exact implementation evidence output, cache-generation checks, namespace collision fixtures, same-candidate AND vs split-candidate rejection, stack-bound charge tests, trusted-adapter dispatch/scope checks, BlockState identity rejection, shaped-block layout tests and oversized PNG header rejection. `/aicraft debug audit` combines item, block and packaged-resource diagnostics.
 
 ## Incomplete / not yet release-verified
 
 1. **Full original-JAR parity is not complete.** The authentic reference archive is present and checked, but every original class and data/resource behavior still needs a mapped comparison with an explicit replacement/equivalent or a documented intentional retirement. The original archive inventory is 299 entries, including 183 classes, 63 asset entries and 28 data entries.
-2. **CORE-02 descriptor handoff is still incomplete.** The current cached registry catalogue gathers registered Item/Block metadata, but the dedicated immutable descriptor schema/API, fake-mod fixtures and independent performance report have not been accepted from the CORE-02 agent. Generic capabilities and arbitrary custom hooks cannot be assumed discoverable without a trusted adapter.
-3. The actual special turquoise book registry ID/component from the user's modpack is unknown. The exact-ID registration command is available, but this cannot be marked verified until the real item is inspected in the target modpack.
-4. The restored front texture/model mapping and the remaining asset files still need byte-for-byte comparison against the original archive; presence is not proof of exact visual parity.
-5. No actual NeoForge client launch, dedicated-server launch, placement/rendering, loot/drop, save/reload/restart, reconnect, texture-sync or full modpack session has been recorded. The shaped-block client/server integration and restored options texture have only source-level and CI validation so far.
-6. EnergyStorage copy behavior, enchanted-book transfer, network candidate enforcement and old-world data migration have source-level checks/debug paths, but their end-to-end behavior in a real modpack has not yet been run.
-7. CI success on SHA `422e457096a4acf5f30775aab6eb81da0c68f97a` confirmed the restored options GUI, shaped-block integration and PNG header guard compiled and produced an artifact (push run `51128978280`; PR run `51128985597`). Later SpritePipeline and class-matrix changes are newer; their exact latest SHA requires its own CI result.
+2. CORE-02 descriptor schema/API and trusted adapter extension points are now implemented on PR #11 and documented in `docs/MECHANIC_DESCRIPTOR_API.md`. The original Qwen branch remains untouched because no code handoff was provided; independent Qwen review and real fixture/performance review are still outstanding. Generic capabilities and arbitrary custom hooks cannot be assumed discoverable without a trusted adapter, and no third-party mod adapter has been provided yet.
+3. No measured performance numbers from a large modpack have been recorded. The index is cached and bounded, but actual scan/build cost and memory footprint remain NOT TESTED at scale.
+4. The actual special turquoise book registry ID/component from the user's modpack is unknown. The exact-ID registration command is available, but this cannot be marked verified until the real item is inspected in the target modpack.
+5. The restored upstream `ai_pool.png` and `options_3_buttons.png` still need byte-for-byte comparison against the original archive; presence is not proof of exact visual parity. The front texture/model mapping also needs visual verification.
+6. No actual NeoForge client launch, dedicated-server launch, placement/rendering, loot/drop, save/reload/restart, reconnect, texture-sync or full modpack session has been recorded. The shaped-block client/server integration and restored options texture have only source-level and CI validation so far.
+7. EnergyStorage copy behavior, enchanted-book transfer, network candidate enforcement and old-world data migration have source-level checks/debug paths, but their end-to-end behavior in a real modpack has not yet been run.
+8. CI success on exact SHA `14c3f224e2f7bd5ce995f5178ed640f9d9a6e4ff` confirms the descriptor/adapters integration, debug fixtures, block-state candidate guard and all prior code compiled and produced an artifact. Push run `51136356173` and PR run `51136364202` both completed SUCCESS. Push artifact ID `17580021658` (611,493 bytes; SHA-256 `a9209fd816b7f789f59d30dc0b164b38d8988d325c58f7597eb2d50e720a88d5`). These are build/check results only, not a Minecraft runtime test.
+9. PR #11 still targets base SHA `251564db764814618de84bc49e7598df5b7c8c60`, which is behind current main SHA `2db91bafe7239754dcd9d28775f92d4346663398`. Base reconciliation and final integrated build are required before merge.
 
 ## Release gate
 
 Do not merge this PR into `main` or publish a release JAR until:
 - CI build and verification suite pass on the final exact SHA;
-- class/resource/data parity matrix is complete;
-- CORE-02 and PROMPT-01 handoffs have been reviewed and integrated;
+- source-level class/resource mapping is reviewed, all mapped equivalences are verified in code, and remaining byte/runtime parity differences are closed;
+- CORE-02 API is independently reviewed; PROMPT-01 prompt branch is rebased/reconciled and integrated on the final base;
 - actual turquoise-book ID is verified in the target modpack;
 - client + dedicated server tests cover block placement/rendering, ItemStack mechanics, save/reload/reconnect and packet synchronization;
 - all debug checks pass and remaining NOT TESTED items are explicitly closed or accepted by the project owner.
