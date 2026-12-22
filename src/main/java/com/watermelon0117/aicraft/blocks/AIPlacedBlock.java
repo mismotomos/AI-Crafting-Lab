@@ -153,7 +153,6 @@ public interface AIPlacedBlock extends EntityBlock, IBlockExtension {
         return stack;
     }
 
-    @Override
     default boolean canHarvestBlock(BlockState state, BlockGetter level, BlockPos pos, Player player) {
         return player.hasCorrectToolForDrops(toolAt(level, pos).standIn(), player.level(), pos);
     }
