@@ -141,6 +141,26 @@ public record ShapedBlockRecipe(AIBlockShape shape, ItemStack material) {
                 .map(shape -> new ShapedBlockRecipe(shape, found));
     }
 
+    /**
+     * Fast deterministic regression checks for the original shaped block
+     * layouts and sanitized/localized result IDs. Does not read client models.
+     */
+    public static boolean selfTestLayouts() {
+        return layoutOf("III      ").orElse(null) == AIBlockShape.SLAB
+                && layoutOf("I  II III").orElse(null) == AIBlockShape.STAIRS
+                && layoutOf("  I II III").orElse(null) == AIBlockShape.STAIRS
+                && layoutOf("IIIIII   ").orElse(null) == AIBlockShape.WALL
+                && layoutOf("ISIISI   ").orElse(null) == AIBlockShape.FENCE
+                && layoutOf("I  I  I  ").isEmpty()
+                && names(AIBlockShape.SLAB, "oak_slab")
+                && names(AIBlockShape.STAIRS, "dark_oak_stairs")
+                && names(AIBlockShape.FENCE, "iron_fence")
+                && names(AIBlockShape.WALL, "stone_wall")
+                && names(AIBlockShape.SLAB, "гранитная_плита")
+                && names(AIBlockShape.STAIRS, "каменные_ступеньки")
+                && !names(AIBlockShape.WALL, "wallpaper");
+    }
+
     private static boolean isCube(ItemStack stack) {
         if (!stack.is(BlockInit.AI_BLOCK_ITEM.get())) {
             return false;
