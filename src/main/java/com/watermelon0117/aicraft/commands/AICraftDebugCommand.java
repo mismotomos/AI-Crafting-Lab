@@ -9,6 +9,7 @@ import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
+import com.watermelon0117.aicraft.common.TextureManager;
 import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.common.BlockTextureStore;
 import com.watermelon0117.aicraft.common.FileUtil;
@@ -357,6 +358,7 @@ public final class AICraftDebugCommand {
         boolean unknownMechanicNotGreen = unknownMechanicData.getBoolean("mechanicRequired")
                 && !unknownMechanicData.getBoolean("mechanicVerified")
                 && "unknown".equals(unknownMechanicData.getString("mechanicStatus"));
+        boolean bookStateVisualPassed = TextureManager.selfTestBookStateMarks();
 
         BufferedImage spriteFixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
         for (int y = 24; y < 104; y++) {
@@ -377,7 +379,7 @@ public final class AICraftDebugCommand {
                 decorativePassed, functionalPassed, combinedMechanicsPassed,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
-                unknownMechanicNotGreen, pixelizerPassed
+                unknownMechanicNotGreen, bookStateVisualPassed, pixelizerPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -393,6 +395,7 @@ public final class AICraftDebugCommand {
                 "Empty enchanted book is not accepted as an enchantment modifier",
                 "Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe",
                 "Unrecognized requested mechanics remain UNKNOWN instead of being marked verified by a generic hook",
+                "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly"
         };
         int passedCount = 0;
