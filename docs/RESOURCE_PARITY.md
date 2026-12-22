@@ -30,5 +30,17 @@ Baseline reference: `reference/AICraftingTable-1.21.1-2.0.0 (1).jar` (SHA-256
   instead of using a particle-atlas sprite sheet. Do not invent a static
   sprite list for this dynamic particle. Runtime rendering is still NOT TESTED.
 
+## Manifest path verification (integration tree snapshot)
+The exact reference JAR manifest was parsed directly and every non-directory resource
+entry was compared against `src/main/resources/` in this integration branch:
+- Original assets: 47/47 paths present.
+- Original data files: 17/17 paths present.
+- Missing original resource file paths: 0.
+- Additional target resource files: 7: `assets/aicraft/models/item/meta_brush_item.json`, `data/aicraft/tags/item/special_book_modifiers.json`, `data/aicraft/tags/item/special_book_targets.json`, `data/minecraft/tags/block/mineable/axe.json`, `data/minecraft/tags/block/mineable/hoe.json`, `data/minecraft/tags/block/mineable/pickaxe.json`, `data/minecraft/tags/block/mineable/shovel.json`.
+
+This is exact path/inventory verification. It does NOT prove byte-for-byte equality
+for restored upstream assets, correctness of every JSON/model/loot table, or runtime
+resource loading. Those remain separate checks.
+
 This note records asset/source provenance only. It does not claim that all
 classes, assets, data entries or runtime behaviors have passed the full release audit.
