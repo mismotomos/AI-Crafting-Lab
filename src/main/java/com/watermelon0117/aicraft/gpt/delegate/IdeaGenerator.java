@@ -13,7 +13,7 @@ public class IdeaGenerator {
     ProxyIdeaGenerator proxyIdeaGenerator = new ProxyIdeaGenerator();
 
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
-        if (AICraftingTableCommonConfigs.useOpenAI)
+        if (AICraftingTableCommonConfigs.isOpenAIConfigured())
             return gptIdeaGenerator.generate(recipe, lang, user);
         else
             return proxyIdeaGenerator.generate(recipe, lang, user);
