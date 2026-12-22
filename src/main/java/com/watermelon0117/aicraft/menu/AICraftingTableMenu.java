@@ -260,15 +260,37 @@ public class AICraftingTableMenu extends AbstractContainerMenu {
     }
 
     public IdeaSelection consumePendingIdea(String requestedID, String requestedName) {
+        return consumePendingIdeaInternal(requestedID, requestedName, null, false);
+    }
+
+    /**
+     * Server-side selection validates the evidence-backed implementation ID
+     * against the exact idea response previously stored for this menu.
+     */
+    public IdeaSelection consumePendingIdea(
+            String requestedID, String requestedName, String requestedCandidateImplementationId) {
+        return consumePendingIdeaInternal(
+                requestedID, requestedName, requestedCandidateImplementationId, true);
+    }
+
+    private IdeaSelection consumePendingIdeaInternal(
+            String requestedID, String requestedName,
+            String requestedCandidateImplementationId, boolean validateCandidate) {
         ItemStackArray actualRecipe = copyInputGrid();
         if (pendingIdeas == null || pendingIdeaRecipe == null || !pendingIdeaRecipe.equals(actualRecipe)
                 || blockEntity.getProgress() != 0 || !blockEntity.getInventory().getStackInSlot(0).isEmpty()) {
             return null;
         }
         for (int i = 0; i < 3; i++) {
-            if (Objects.equals(pendingIdeas.id[i], requestedID) && Objects.equals(pendingIdeas.names[i], requestedName)) {
+            String candidateId = pendingIdeas.candidateImplementationIds[i] == null
+                    ? "" : pendingIdeas.candidateImplementationIds[i];
+            if (Objects.equals(pendingIdeas.id[i], requestedID)
+                    && Objects.equals(pendingIdeas.names[i], requestedName)
+                    && (!validateCandidate || Objects.equals(candidateId,
+                    requestedCandidateImplementationId == null ? "" : requestedCandidateImplementationId))) {
                 IdeaSelection selection = new IdeaSelection(
-                        pendingIdeas.id[i], pendingIdeas.names[i], ItemStackArray.deepCopy(pendingIdeaRecipe));
+                        pendingIdeas.id[i], pendingIdeas.names[i], candidateId,
+                        ItemStackArray.deepCopy(pendingIdeaRecipe));
                 invalidateIdeaRequest();
                 return selection;
             }
@@ -293,7 +315,12 @@ public class AICraftingTableMenu extends AbstractContainerMenu {
                 containerId, incrementStateId(), RESULT_SLOT, result));
     }
 
-    public record IdeaSelection(String id, String name, ItemStackArray recipe) {}
+    public record IdeaSelection(
+            String id, String name, String candidateImplementationId, ItemStackArray recipe) {
+        public IdeaSelection(String id, String name, ItemStackArray recipe) {
+            this(id, name, "", recipe);
+        }
+    }
     public boolean canCraft(ItemStack itemStack) {
         List<ItemStack[]> recipes = RecipeManager.get().getRecipesForItem(itemStack);
         for (var recipe : recipes)
