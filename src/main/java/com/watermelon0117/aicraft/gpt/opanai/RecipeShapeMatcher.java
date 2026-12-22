@@ -1,9 +1,11 @@
 package com.watermelon0117.aicraft.gpt.opanai;
 
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public final class RecipeShapeMatcher {
     private static final List<Map.Entry<String, String>> PATTERNS = List.of(
@@ -14,91 +16,136 @@ public final class RecipeShapeMatcher {
             Map.entry("Hoe", "II  S  S "),
             Map.entry("Hoe", " II S  S "),
             Map.entry("Sword", " I  I  S "),
-
-            Map.entry("Helmet",    "IIII I   "),
-            Map.entry("Chestplate","I IIIIIII"),
-            Map.entry("Leggings",  "IIII II I"),
-            Map.entry("Boots",     "I II I   ")
+            Map.entry("Helmet", "IIII I   "),
+            Map.entry("Chestplate", "I IIIIIII"),
+            Map.entry("Leggings", "IIII II I"),
+            Map.entry("Boots", "I II I   ")
     );
 
     public record Match(String shapeName, String material) {
     }
 
-    /*───────────────────────────── Public API ─────────────────────────────*/
+    private RecipeShapeMatcher() {
+    }
 
-    /**
-     * Returns the first matching (shape, material) pair, or {@code null} if none.
-     */
     public static Match match(String[] grid) {
-        System.out.println(Arrays.toString(grid));
+        if (grid == null || grid.length != 9) {
+            return null;
+        }
         for (Map.Entry<String, String> entry : PATTERNS) {
             for (String shifted : shiftPattern(entry.getValue())) {
-                String mat = tryMatch(grid, shifted);
-                if (!mat.isEmpty()) {
-                    return new Match(entry.getKey(), mat);
+                String materials = tryMatch(grid, shifted);
+                if (materials != null) {
+                    return new Match(entry.getKey(), materials);
                 }
             }
         }
         return null;
     }
 
-    /*───────────────────────────── Internals ──────────────────────────────*/
-
     private static String tryMatch(String[] grid, String pattern) {
-        String ingot = "";
-        String stick = "Stick";
+        Set<String> materials = new LinkedHashSet<>();
         for (int i = 0; i < 9; i++) {
+            String actual = grid[i] == null ? "empty" : grid[i].trim();
             char expected = pattern.charAt(i);
-            String actual = grid[i];
-            System.out.println(actual);
             switch (expected) {
                 case ' ' -> {
-                    if (!actual.contentEquals("empty")) return "";
+                    if (!actual.equalsIgnoreCase("empty")) {
+                        return null;
+                    }
                 }
                 case 'S' -> {
-                    if (!actual.contentEquals(stick))
-                        return "";
+                    if (!isStickLike(actual)) {
+                        return null;
+                    }
                 }
                 case 'I' -> {
-                    if (actual.contentEquals("empty")) return "";
-                    if (ingot.isEmpty()) ingot = actual;
-                    else if (!actual.contentEquals(ingot))
-                        return "";
+                    if (actual.isEmpty() || actual.equalsIgnoreCase("empty")) {
+                        return null;
+                    }
+                    materials.add(actual);
+                }
+                default -> {
+                    return null;
                 }
             }
         }
-        return ingot;      // non-empty only on a full match
+        return materials.isEmpty() ? null : String.join(", ", materials);
+    }
+
+    private static boolean isStickLike(String name) {
+        String normalized = name.toLowerCase(java.util.Locale.ROOT)
+                .replace('_', ' ')
+                .replace(':', ' ')
+                .trim();
+        return normalized.contains("stick")
+                || normalized.endsWith("rod")
+                || normalized.contains(" rod ")
+                || normalized.contains("shaft");
     }
 
     private static List<String> shiftPattern(String pattern) {
         List<String> out = new ArrayList<>(9);
         char[][] src = new char[3][3];
 
-        for (int i = 0; i < 9; i++) src[i / 3][i % 3] = pattern.charAt(i);
+        for (int i = 0; i < 9; i++) {
+            src[i / 3][i % 3] = pattern.charAt(i);
+        }
 
         int minX = 3, minY = 3, maxX = -1, maxY = -1;
-        for (int y = 0; y < 3; y++)
-            for (int x = 0; x < 3; x++)
+        for (int y = 0; y < 3; y++) {
+            for (int x = 0; x < 3; x++) {
                 if (src[y][x] != ' ') {
                     minX = Math.min(minX, x);
                     maxX = Math.max(maxX, x);
                     minY = Math.min(minY, y);
                     maxY = Math.max(maxY, y);
                 }
-
-        int w = maxX - minX + 1, h = maxY - minY + 1;
-        char[][] shape = new char[h][w];
-        for (int y = 0; y < h; y++)
-            System.arraycopy(src[minY + y], minX, shape[y], 0, w);
-
-        for (int dy = 0; dy <= 3 - h; dy++)
-            for (int dx = 0; dx <= 3 - w; dx++) {
-                StringBuilder sb = new StringBuilder(9).append("         "); // 9 spaces
-                for (int y = 0; y < h; y++)
-                    for (int x = 0; x < w; x++)
-                        sb.setCharAt((y + dy) * 3 + (x + dx), shape[y][x]);
-                out.add(sb.toString());
             }
+        }
+
+        int w = maxX - minX + 1;
+        int h = maxY - minY + 1;
+        char[][] shape = new char[h][w];
+        for (int y = 0; y < h; y++) {
+            System.arraycopy(src[minY + y], minX, shape[y], 0, w);
+        }
+
+        for (int dy = 0; dy <= 3 - h; dy++) {
+            for (int dx = 0; dx <= 3 - w; dx++) {
+                StringBuilder shifted = new StringBuilder("         ");
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) {
+                        shifted.setCharAt((y + dy) * 3 + x + dx, shape[y][x]);
+                    }
+                }
+                out.add(shifted.toString());
+            }
+        }
         return out;
+    }
+
+    /** Lightweight deterministic checks exposed by /aicraft debug selftest. */
+    public static List<String> runSelfTests() {
+        List<String> results = new ArrayList<>();
+        String[] mixedPickaxe = {
+                "Copper Ingot", "Iron Ingot", "Diamond",
+                "empty", "Oak Stick", "empty",
+                "empty", "Bamboo Stick", "empty"
+        };
+        Match pickaxe = match(mixedPickaxe);
+        results.add("mixed-material pickaxe: " + (pickaxe != null && pickaxe.shapeName().equals("Pickaxe") ? "PASS" : "FAIL"));
+
+        String[] mixedShovel = {
+                "empty", "Copper Ingot", "empty",
+                "empty", "Oak Stick", "empty",
+                "empty", "Bamboo Stick", "empty"
+        };
+        Match shovel = match(mixedShovel);
+        results.add("mixed-material shovel: " + (shovel != null && shovel.shapeName().equals("Shovel") ? "PASS" : "FAIL"));
+
+        String[] empty = {"empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty"};
+        results.add("empty grid rejected: " + (match(empty) == null ? "PASS" : "FAIL"));
+        return results;
     }
 }
