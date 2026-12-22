@@ -175,29 +175,27 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
     }
 
     private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {
-        if (!EnchantmentHelper.canStoreEnchantments(target)) return;
+        if (!EnchantmentHelper.canStoreEnchantments(target)
+                || !ingredients.hasBookModifierWithTarget()) {
+            return;
+        }
+
+        ItemStack book = ingredients.getEnchantedBookModifier();
+        if (book.isEmpty()) return;
+        ItemEnchantments incoming = book.getOrDefault(
+                DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+        if (incoming.isEmpty()) return;
 
         ItemEnchantments.Mutable merged = new ItemEnchantments.Mutable(
                 target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
         boolean changed = false;
-
-        for (ItemStack ingredient : ingredients.items) {
-            if (ingredient.isEmpty()) continue;
-            ItemEnchantments incoming = ingredient.getOrDefault(
-                    DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-            if (incoming.isEmpty()) {
-                incoming = ingredient.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
-            }
-            if (incoming.isEmpty()) continue;
-
-            for (Holder<Enchantment> enchantment : incoming.keySet()) {
-                int level = incoming.getLevel(enchantment);
-                if (level > 0
-                        && target.supportsEnchantment(enchantment)
-                        && EnchantmentHelper.isEnchantmentCompatible(merged.keySet(), enchantment)) {
-                    merged.upgrade(enchantment, level);
-                    changed = true;
-                }
+        for (Holder<Enchantment> enchantment : incoming.keySet()) {
+            int level = incoming.getLevel(enchantment);
+            if (level > 0
+                    && target.supportsEnchantment(enchantment)
+                    && EnchantmentHelper.isEnchantmentCompatible(merged.keySet(), enchantment)) {
+                merged.upgrade(enchantment, level);
+                changed = true;
             }
         }
 
