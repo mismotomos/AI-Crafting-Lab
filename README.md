@@ -14,9 +14,7 @@ Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 ## Live implementation catalogue
 
-The local OpenAI generation provider builds a live catalogue from the Minecraft item and block registries when generating a result. It automatically discovers registered entries from vanilla and currently loaded mods, without manually listing mod IDs. The generation candidate list is filtered to safe non-combat utility, mining/tool, brush, construction and decorative implementations.
-
-The catalogue is built once after mod registration and cached for subsequent requests. It includes every registered Item and Block from vanilla and all loaded mods, including blocks without a BlockItem. Each item entry carries its exact registry ID, Java class, default components, default attributes, and detectable behavior evidence. Block entries include state properties, mining/tool tags, block-entity status, and whether a registered placeable BlockItem exists. IDs and class names locate candidates; they are not treated as mechanic proof. Selected blocks must have a real registered BlockItem when the result is meant to be placed.
+The local OpenAI generation provider builds a live catalogue from the Minecraft item and block registries when generating a result. It automatically discovers registered entries from vanilla and currently loaded mods, without manually listing mod IDs. The catalogue scans the live registries from vanilla and all currently loaded mods automatically, without a curated mod-ID list. The AI candidate list is intentionally filtered to safe utility, mining/tool, brush, construction and decorative implementations; known combat/explosive implementations are not selectable. Each selectable item entry carries its exact registry ID, Java class, default components, default attributes, and detectable behavior evidence. Block entries include state properties, mining/tool tags, fluid, sound, hardness, render shape, light emission, block-entity status, and whether a registered placeable BlockItem exists. The AI may select an existing block only when `placeable=true`; a technical block without a BlockItem cannot be used as a placed crafting result. IDs and class names locate candidates; they are not treated as mechanic proof.
 
 ## State-aware crafting
 
@@ -53,8 +51,10 @@ Requires permission level 2 (operator/cheats):
 - `/aicraft debug registry` — print counts for loaded items, placeable blocks, and factory implementations.
 - `/aicraft debug implementation <namespace:id>` — inspect one exact registered item/block implementation, its class, attributes, mechanics, and whether it is an allowed generation candidate.
 - `/aicraft debug specialbook` — show the exact held item's registry ID and whether it is registered in the special-book modifier tag.
-- `/aicraft debug audit` — run the complete item/mechanic and generated-block fixture suites and verify the loaded safe implementation catalogue. This is a server-side smoke audit, not a substitute for in-game client/server integration tests.
-- `/aicraft debug selftest` — run deterministic ItemStack/mechanic checks: mixed-material pickaxe, handle positions, distinct materials, decorative and functional wings, same-implementation mechanic combinations, attribute modifiers, ItemStack state snapshots, placeable block evidence, safe catalogue filtering, and rejection of empty enchanted books as modifiers.
+- `/aicraft debug audit` — run the item/mechanic suite, generated-block fixture suite, packaged-resource audit, and loaded safe catalogue check. This is a server-side smoke audit, not a substitute for client/server integration testing.
+- `/aicraft debug selftest` — check mixed-material pickaxe recipes, handle positions and registered handle classes, decorative/functional wings, multi-mechanic validation, real attributes, ItemStack snapshots, safe catalogue filtering, empty enchanted-book rejection, real compatible enchantment transfer, and item sprite round-trip encoding.
+- `/aicraft debug resourceaudit` — verify that required blockstates, models, loot tables, book tags, and license notices are present inside the mod JAR.
+- `/aicraft debug placedblock` — while standing on a generated block, inspect its registered block ID, implementation class, state and saved block-entity data.
 - `/aicraft debug concept <name>` — test whether an idea name has a matching registered mechanic (for example a flight-capable wing or an energy-storage item).
 
 ## Pixel-art generation
@@ -65,7 +65,7 @@ The image endpoint supplies a larger source image, so the exact in-game pixel di
 
 ### Special turquoise book
 
-A special book is identified only by the exact item tag `aicraft:special_book_modifiers`, not by turquoise colour, texture, display name, or a guessed registry ID. The default tag is intentionally empty. A modpack/datapack must add the actual item ID to `data/aicraft/tags/item/special_book_modifiers.json`. Hold the turquoise book and run `/aicraft debug specialbook` to print its exact registry ID and registration status; the tag can then be configured and reloaded. Example entry (replace the placeholder with the real ID from `/aicraft debug held`):
+A special modifier book is identified only by the exact item tag `aicraft:special_book_modifiers`, not by turquoise colour, texture, display name, or a guessed registry ID. The default tag is intentionally empty. A modpack/datapack must add the actual item ID to `data/aicraft/tags/item/special_book_modifiers.json`. Hold the turquoise book and run `/aicraft debug specialbook` to print its exact registry ID and registration status; then add that ID to the tag and reload tags. Vanilla book targets are recognized by exact item identity. Modded target books require their exact item IDs in `data/aicraft/tags/item/special_book_targets.json`; target recognition does not use a display name or texture. Example entry (replace the placeholder with the real ID from `/aicraft debug held`):
 
 ```json
 {
