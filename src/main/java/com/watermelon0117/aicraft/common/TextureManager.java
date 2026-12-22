@@ -162,4 +162,38 @@ public class TextureManager {
         String suffix = "OPEN".equalsIgnoreCase(state) ? "_book_open" : "_book_sealed";
         return "aicraft_" + safe + suffix;
     }
+
+    /** Deterministic image-only fixture: both states must retain size and alter only a few opaque pixels. */
+    public static boolean selfTestBookStateMarks() {
+        BufferedImage source = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 2; y < 14; y++) {
+            for (int x = 3; x < 13; x++) {
+                int shade = ((x + y) & 1) == 0 ? 0xFF6D482C : 0xFFB88A52;
+                source.setRGB(x, y, shade);
+            }
+        }
+        BufferedImage open = applyBookStateMark(source, "OPEN");
+        BufferedImage sealed = applyBookStateMark(source, "SEALED");
+        return sameDimensions(source, open) && sameDimensions(source, sealed)
+                && changedPixels(source, open) > 0 && changedPixels(source, open) <= 8
+                && changedPixels(source, sealed) > 0 && changedPixels(source, sealed) <= 4
+                && SAFE_TEXTURE_ID.matcher(bookStateTextureId("generated_book", "OPEN")).matches()
+                && SAFE_TEXTURE_ID.matcher(bookStateTextureId("generated_book", "SEALED")).matches();
+    }
+
+    private static boolean sameDimensions(BufferedImage a, BufferedImage b) {
+        return a.getWidth() == b.getWidth() && a.getHeight() == b.getHeight();
+    }
+
+    private static int changedPixels(BufferedImage before, BufferedImage after) {
+        int changed = 0;
+        for (int y = 0; y < before.getHeight(); y++) {
+            for (int x = 0; x < before.getWidth(); x++) {
+                if (before.getRGB(x, y) != after.getRGB(x, y)) changed++;
+            }
+        }
+        return changed;
+    }
+
+    private static final Pattern SAFE_TEXTURE_ID = Pattern.compile("[a-z0-9_]{1,64}");
 }
