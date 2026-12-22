@@ -10,6 +10,8 @@ public class ItemIdeas {
     public boolean[] mechanicRequired = new boolean[3];
     public boolean[] mechanicVerified = new boolean[3];
     public String[] mechanicDescriptions = new String[3];
+    /** Exact registered Item ID whose implementation proves this idea's requested mechanics. */
+    public String[] candidateImplementationIds = new String[3];
 
     public ItemIdeas() {
         for (int i = 0; i < 3; i++) {
@@ -18,6 +20,7 @@ public class ItemIdeas {
             mechanicRequired[i] = false;
             mechanicVerified[i] = true;
             mechanicDescriptions[i] = "No explicit mechanic requested.";
+            candidateImplementationIds[i] = "";
         }
     }
 
@@ -36,6 +39,7 @@ public class ItemIdeas {
         for (int i = 0; i < 3; i++) mechanicRequired[i] = buf.readBoolean();
         for (int i = 0; i < 3; i++) mechanicVerified[i] = buf.readBoolean();
         for (int i = 0; i < 3; i++) mechanicDescriptions[i] = buf.readUtf(1024);
+        for (int i = 0; i < 3; i++) candidateImplementationIds[i] = buf.readUtf(256);
     }
 
     public void analyzeMechanics() {
@@ -54,6 +58,7 @@ public class ItemIdeas {
             mechanicRequired[i] = inspection.mechanicRequired();
             mechanicVerified[i] = inspection.mechanicVerified();
             mechanicDescriptions[i] = inspection.description();
+            candidateImplementationIds[i] = inspection.supportingImplementationId();
         }
     }
 
@@ -64,5 +69,7 @@ public class ItemIdeas {
         for (int i = 0; i < 3; i++) buf.writeBoolean(mechanicVerified[i]);
         for (int i = 0; i < 3; i++) buf.writeUtf(
                 mechanicDescriptions[i] == null ? "" : mechanicDescriptions[i], 1024);
+        for (int i = 0; i < 3; i++) buf.writeUtf(
+                candidateImplementationIds[i] == null ? "" : candidateImplementationIds[i], 256);
     }
 }
