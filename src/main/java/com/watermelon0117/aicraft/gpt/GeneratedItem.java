@@ -21,6 +21,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
@@ -74,6 +75,30 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean pickaxeShape = recipeShape != null && "Pickaxe".equals(recipeShape.shapeName());
         boolean requiredToolShape = requiredToolFeature != null;
 
+        boolean specialBookModifier = ingredients != null && ingredients.hasSpecialBookModifierWithTarget();
+        String specialBookOperation = json == null || json.special_book_operation == null
+                ? "none" : json.special_book_operation.trim().toLowerCase(java.util.Locale.ROOT);
+        if (specialBookModifier) {
+            ItemStack target = ingredients.getBookModifierTarget();
+            if (target.isEmpty() || target.getItem() != itemStack.getItem()) {
+                throw new IllegalArgumentException(
+                        "Special book modifier must preserve the exact target Item implementation.");
+            }
+            if (!specialBookOperation.equals("preserve")
+                    && !specialBookOperation.equals("open_book")
+                    && !specialBookOperation.equals("seal_book")) {
+                throw new IllegalArgumentException(
+                        "Special book operation must be preserve, open_book, or seal_book.");
+            }
+            if (!specialBookOperation.equals("preserve") && !ItemStackArray.isBookLike(target)) {
+                throw new IllegalArgumentException(
+                        "Open/seal operations require an actual book target; use preserve for other items.");
+            }
+        } else if (!specialBookOperation.equals("none") && !specialBookOperation.equals("preserve")) {
+            throw new IllegalArgumentException(
+                    "Special book operations require an exact item registered in aicraft:special_book_modifiers.");
+        }
+
         // Reusing the exact registered item instance keeps all of its actual
         // components and mod-specific state (charge, battery data, durability,
         // custom model data, and existing enchantments).
@@ -106,6 +131,17 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.remove("textureId");
         if (!preservedTextureId.isBlank()) {
             tag.putString("textureId", preservedTextureId);
+        }
+        if (specialBookModifier) {
+            tag.putBoolean("specialBookModifierApplied", true);
+            tag.putString("specialBookOperation", specialBookOperation);
+            if (specialBookOperation.equals("open_book")) {
+                tag.putString("bookState", "OPEN");
+            } else if (specialBookOperation.equals("seal_book")) {
+                tag.putString("bookState", "SEALED");
+            } else {
+                tag.remove("bookState");
+            }
         }
 
         boolean brush = itemStack.getItem() instanceof BrushItem;
@@ -188,7 +224,50 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         Component displayName = Component.literal(name);
         if (requiresMechanic && !verified) displayName = displayName.copy().withStyle(ChatFormatting.RED);
         itemStack.set(DataComponents.CUSTOM_NAME, displayName);
+
+        // Lore is the persistent, visible description shown directly under the
+        // generated item's name. Remove our previous lines before replacing
+        // them so regenerating an item cannot stack stale mechanic messages.
+        ItemLore lore = itemStack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
+        java.util.List<Component> loreLines = lore.lines().stream()
+                .filter(line -> !line.getString().startsWith("AICraft:"))
+                .toList();
+        java.util.List<Component> styledLoreLines = lore.styledLines().stream()
+                .filter(line -> !line.getString().startsWith("AICraft:"))
+                .toList();
+        lore = new ItemLore(loreLines, styledLoreLines);
+
+        if (requiresMechanic) {
+            String prefix = verified ? "AICraft: Verified - "
+                    : unknown ? "AICraft: UNKNOWN - " : "AICraft: MISSING - ";
+            String detail = verified
+                    ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
+                    : (conceptInspection.mechanicRequired() ? conceptInspection.description()
+                    : "The selected implementation has no verifiable gameplay behavior.");
+            ChatFormatting color = verified ? ChatFormatting.GREEN
+                    : unknown ? ChatFormatting.YELLOW : ChatFormatting.RED;
+            lore = lore.withLineAdded(Component.literal(prefix + trimLore(detail)).withStyle(color));
+        } else if (inspection.hasMechanics()) {
+            lore = lore.withLineAdded(Component.literal(
+                    "AICraft: Available behavior - " + trimLore(inspection.description()))
+                    .withStyle(ChatFormatting.GRAY));
+        }
+
+        if (specialBookModifier && specialBookOperation.equals("open_book")) {
+            lore = lore.withLineAdded(Component.literal("AICraft: Book state - OPEN")
+                    .withStyle(ChatFormatting.AQUA));
+        } else if (specialBookModifier && specialBookOperation.equals("seal_book")) {
+            lore = lore.withLineAdded(Component.literal("AICraft: Book state - SEALED")
+                    .withStyle(ChatFormatting.AQUA));
+        }
+        if (!lore.equals(ItemLore.EMPTY)) itemStack.set(DataComponents.LORE, lore);
         return itemStack;
+    }
+
+    private static String trimLore(String value) {
+        if (value == null || value.isBlank()) return "No detailed mechanic evidence available.";
+        String compact = value.replace('\n', ' ').trim();
+        return compact.length() > 220 ? compact.substring(0, 217) + "..." : compact;
     }
 
     /**
