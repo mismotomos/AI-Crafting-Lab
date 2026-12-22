@@ -1,0 +1,126 @@
+MISMOTOMOS ATTRIBUTION LICENSE 1.0
+
+Copyright (c) 2026 mismotomos
+Project: AI Crafting Lab
+Original repository: https://github.com/mismotomos/AI-Crafting-Lab
+
+SCOPE
+
+This supplemental license applies only to original contributions that are
+owned by mismotomos and are identified in this repository as
+"Mismotomos Contributions" ("Covered Contributions").
+
+It does not replace, override, or relicense:
+- the original AICraftingTable code and its MIT License;
+- contributions made by Peacefull02 (AKA softboundless), which remain
+  subject to the separate LICENSE file and any applicable notices;
+- third-party code, assets, libraries, or contributions owned by others.
+
+Where ownership or applicable terms are unclear, do not assume that this
+license grants rights to that material. Retain all applicable third-party
+notices.
+
+1. PERMISSION
+
+Subject to the attribution and notice conditions below, mismotomos grants
+every recipient a worldwide, non-exclusive, royalty-free permission to:
+
+- use and run the Covered Contributions;
+- copy and study them;
+- modify, adapt, translate, and port them;
+- create and publish forks and derivative versions;
+- distribute source code and compiled versions;
+- include them in modpacks and other projects; and
+- distribute such versions for free or commercially.
+
+You may license your own original modifications under terms you choose,
+but the Covered Contributions remain subject to this license and its
+attribution conditions.
+
+2. REQUIRED VISIBLE ATTRIBUTION
+
+Every public project, repository, release page, or distribution that
+contains any Covered Contributions must display
+this attribution clearly and prominently. It must not be hidden only in
+a commit history, source header, or distant legal page.
+
+Required wording:
+
+"Based on AI Crafting Lab by mismotomos"
+"Original project: https://github.com/mismotomos/AI-Crafting-Lab"
+
+For a fork or modified version, also state:
+
+"Unofficial modified fork maintained by: <your name or project name>"
+
+The attribution must appear:
+- near the beginning of the fork's README or project description;
+- on the public download/release page, where one exists; and
+- in the mod's credits/about information or a bundled NOTICE file when
+  distributed as a compiled mod.
+
+The fork's maintainer must replace the placeholder with their own name
+or project name and briefly identify material changes. Any copied file,
+non-trivial code fragment, compiled class, adaptation, or derivative
+containing Covered Contributions triggers this attribution requirement.
+
+3. NO FALSE CLAIMS OF ORIGINAL AUTHORSHIP OR OFFICIAL STATUS
+
+You may publish and distribute your own modified versions. You must not:
+
+- claim that you created the original AI Crafting Lab project;
+- claim that your fork is the official original project;
+- remove, obscure, or replace the required mismotomos attribution;
+- present copied Covered Contributions as wholly your own work; or
+- imply that mismotomos endorses your fork without written permission.
+
+You may rename your fork and make material changes, provided the
+required attribution remains prominent and the fork is clearly labelled
+as unofficial.
+
+4. UPSTREAM AND THIRD-PARTY NOTICES
+
+All copies must retain this license and all applicable upstream and
+third-party notices. In particular, portions originating from
+AICraftingTable remain subject to the upstream MIT License reproduced
+in LICENSE-UPSTREAM. The separate repository LICENSE remains applicable
+to the contributions within its stated scope.
+
+5. NON-COMPLIANT DISTRIBUTIONS; RIGHT TO OBJECT
+
+The permission in this license is conditional on compliance with Sections
+2, 3, and 4. A distribution that removes or hides attribution, falsely
+claims original authorship, or removes required upstream notices is not
+authorized by this license.
+
+For a material breach, mismotomos may request that the responsible
+distributor correct the attribution or stop the non-compliant distribution.
+Permission for the breaching party may terminate while the breach remains
+uncured, to the extent allowed by applicable law. Permission is restored
+when the breach is fully corrected.
+
+This section gives mismotomos a right to object to non-compliant copying
+and misattribution. It does not give a discretionary veto over a fork
+that follows this license and displays the required attribution.
+
+6. TRADEMARKS AND IDENTITY
+
+This license does not grant permission to use the mismotomos username,
+project branding, logos, or identity in a way that falsely implies
+endorsement, sponsorship, or official status.
+
+7. DISCLAIMER
+
+THE COVERED CONTRIBUTIONS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND
+NONINFRINGEMENT. TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE COPYRIGHT
+HOLDER SHALL NOT BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY
+ARISING FROM THE SOFTWARE OR ITS USE.
+
+8. LICENSE CHARACTER
+
+This is a custom attribution license. It is not an OSI-approved
+Open Source Initiative license and should not be described as
+OSI-certified open-source software. It permits reuse, modification,
+forking, and redistribution only subject to the conditions above.
