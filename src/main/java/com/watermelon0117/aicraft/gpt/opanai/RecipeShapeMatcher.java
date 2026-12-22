@@ -177,9 +177,12 @@ public final class RecipeShapeMatcher {
             return false;
         }
 
-        String identity = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
-                + " " + stack.getHoverName().getString();
-        return isMaterialLike(identity);
+        // Three distinct registered Item identities in the exact pickaxe
+        // head shape are stronger evidence than item-name heuristics. Modded
+        // materials often use arbitrary IDs and publish no common tags.
+        // Obvious tools, food, wearables, containers and handle items were
+        // excluded above; other real registered stacks may be head materials.
+        return true;
     }
 
     private static boolean isStickLike(ItemStack stack) {
