@@ -1,6 +1,7 @@
 package com.watermelon0117.aicraft.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
@@ -15,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import static net.minecraft.commands.Commands.literal;
+import static net.minecraft.commands.Commands.argument;
 
 public final class AICraftDebugCommand {
     private AICraftDebugCommand() {}
@@ -25,7 +27,21 @@ public final class AICraftDebugCommand {
                         .then(literal("held").executes(context -> inspectHeld(context.getSource().getPlayerOrException())))
                         .then(literal("grid").executes(context -> inspectGrid(context.getSource().getPlayerOrException())))
                         .then(literal("registry").executes(context -> showRegistry(context.getSource())))
-                        .then(literal("selftest").executes(context -> runSelfTests(context.getSource())))));
+                        .then(literal("selftest").executes(context -> runSelfTests(context.getSource())))
+                        .then(literal("concept").then(argument("name", StringArgumentType.greedyString())
+                                .executes(context -> inspectConcept(context.getSource(),
+                                        StringArgumentType.getString(context, "name"))))));
+    }
+
+
+    private static int inspectConcept(CommandSourceStack source, String concept) {
+        ItemMechanicValidator.IdeaInspection result = ItemMechanicValidator.inspectIdea(concept);
+        source.sendSuccess(() -> Component.literal("Concept: " + concept), false);
+        source.sendSuccess(() -> Component.literal("Mechanic required: " + result.mechanicRequired()), false);
+        source.sendSuccess(() -> Component.literal("Mechanic verified: " + result.mechanicVerified())
+                .withStyle(result.mechanicVerified() ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        source.sendSuccess(() -> Component.literal("Details: " + result.description()), false);
+        return result.mechanicVerified() ? 1 : 0;
     }
 
     private static int inspectHeld(ServerPlayer player) {
@@ -86,7 +102,7 @@ public final class AICraftDebugCommand {
 
     private static int runSelfTests(CommandSourceStack source) {
         String[] mixedPickaxe = {
-                "Iron Ingot", "Copper Ingot", "Diamond",
+                "ModdedAetherite", "UnknownStarAlloy", "CrystalShardX",
                 "empty", "Copper Rod", "empty",
                 "empty", "Oak Stick", "empty"
         };
