@@ -56,7 +56,10 @@ Requires permission level 2 (operator/cheats):
 - `/aicraft debug grid` — inspect all nine input stacks and the detected recipe shape while the AI Crafting Table is open.
 - `/aicraft debug registry` — print counts for loaded items, placeable blocks, and factory implementations.
 - `/aicraft debug implementation <namespace:id>` — inspect one exact registered item/block implementation, its class, attributes, mechanics, and whether it is an allowed generation candidate.
-- `/aicraft debug specialbook` — show the exact held item's registry ID and whether it is registered in the special-book modifier tag.
+- `/aicraft debug specialbook` — show the held item's exact registry ID and special-book registration status.
+- `/aicraft debug specialbook register` — register the exact held item ID as a special modifier book in `config/aicraft-special-books.json` (operator only; no colour/name guessing).
+- `/aicraft debug specialbook unregister` — remove the held item's exact ID from the local special-book config.
+- `/aicraft debug specialbook list` — list locally registered special-book IDs.
 - `/aicraft debug audit` — run the item/mechanic suite, generated-block fixture suite, packaged-resource audit, and loaded safe catalogue check. This is a server-side smoke audit, not a substitute for client/server integration testing.
 - `/aicraft debug selftest` — check mixed-material pickaxe recipes, handle positions and registered handle classes, decorative/functional wings, multi-mechanic validation, real attributes, ItemStack snapshots, safe catalogue filtering, empty enchanted-book rejection, real compatible enchantment transfer, and item sprite round-trip encoding.
 - `/aicraft debug resourceaudit` — verify that required blockstates, models, loot tables, book tags, and license notices are present inside the mod JAR.
@@ -71,7 +74,7 @@ The image endpoint supplies a larger source image, so the visual result still ne
 
 ### Special turquoise book
 
-A special modifier book is identified only by the exact item tag `aicraft:special_book_modifiers`, not by turquoise colour, texture, display name, or a guessed registry ID. The default tag is intentionally empty. A modpack/datapack must add the actual item ID to `data/aicraft/tags/item/special_book_modifiers.json`. Hold the turquoise book and run `/aicraft debug specialbook` to print its exact registry ID and registration status; then add that ID to the tag and reload tags. Vanilla book targets are recognized by exact item identity. Modded target books require their exact item IDs in `data/aicraft/tags/item/special_book_targets.json`; target recognition does not use a display name or texture. Example entry (replace the placeholder with the real ID from `/aicraft debug held`):
+A special modifier book is identified only by its exact registered item ID, never by turquoise colour, texture, display name, or a guessed ID. You can either add its actual ID to the datapack tag `aicraft:special_book_modifiers` or hold it and run `/aicraft debug specialbook register`. The latter writes the exact registry ID to `config/aicraft-special-books.json` on the server installation; `/aicraft debug specialbook list` shows registrations and `unregister` removes the held item. Vanilla book targets are recognized by exact item identity. Modded target books require their exact item IDs in `data/aicraft/tags/item/special_book_targets.json`; target recognition does not use a display name or texture. To inspect the exact ID before registering, use `/aicraft debug specialbook` or `/aicraft debug held`. Example datapack entry (replace the placeholder with the real registry ID):
 
 ```json
 {
