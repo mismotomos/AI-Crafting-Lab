@@ -3,7 +3,7 @@
 ## Target
 
 - Minecraft: **1.21.1**
-- Loader: **NeoForge 21.1.241**
+- Loader: **NeoForge 21.1.244** (minimum target; newer compatible 21.1 builds may be used)
 - Java: **21**
 - Mod ID: **`aicraft`** (must not change)
 - Source package: `com.watermelon0117.aicraft`
@@ -18,7 +18,7 @@ The port must preserve the original behavior. Broken systems are to be migrated,
 
 The checked-in root build is an intermediate Forge 1.20.1 setup (ForgeGradle 6, Forge 47.4.10, Java 17), although the supplied project originated on Forge 1.19.2. The root Gradle wrapper is incomplete: `gradle/wrapper/gradle-wrapper.jar` and `gradle-wrapper.properties` are missing. The initial build therefore stops before Gradle starts with `ClassNotFoundException: org.gradle.wrapper.GradleWrapperMain`.
 
-An unpacked NeoForge 1.21.1 MDK reference is present in `MDK-1.21.1-NeoGradle/`. It uses NeoGradle and Java 21, but its NeoForge version is 21.1.235. The root project was initially ported to 21.1.243 and is now pinned to the requested 21.1.241 target.
+An unpacked NeoForge 1.21.1 MDK reference is present in `MDK-1.21.1-NeoGradle/`. It uses NeoGradle and Java 21, but its NeoForge version is 21.1.235. The root project was initially ported to 21.1.243 and is now pinned to the release minimum NeoForge 21.1.244 target.
 
 ## Systems to port
 
@@ -26,7 +26,7 @@ An unpacked NeoForge 1.21.1 MDK reference is present in `MDK-1.21.1-NeoGradle/`.
 
 - [x] Restore the root Gradle wrapper from the NeoForge MDK layout.
 - [x] Replace ForgeGradle with NeoGradle userdev and update settings/repositories.
-- [x] Pin Minecraft 1.21.1, NeoForge 21.1.241, and the Java 21 toolchain.
+- [x] Pin Minecraft 1.21.1, NeoForge 21.1.244, and the Java 21 toolchain.
 - [x] Replace `META-INF/mods.toml` with `META-INF/neoforge.mods.toml` while keeping mod ID `aicraft`.
 - [x] Update resource/data pack formats for Minecraft 1.21.1.
 - [x] Update renamed 1.21 data directories and JSON formats (`recipe`, `loot_table`, singular tag directories).
