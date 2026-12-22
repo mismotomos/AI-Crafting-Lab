@@ -9,17 +9,22 @@ public class ProxyItemGenerator {
     JsonHttpClient<ItemRequest, ItemRespond> client = new JsonHttpClient<>("https://mod.aicraftingtable.com/textures", ItemRespond.class);
 
     public CompletableFuture<GeneratedItem> generate(String id, String name, ItemStackArray recipe, String user) {
-        ItemRequest request = new ItemRequest(recipe.getDisplayNames(), id, name);
+        ItemRequest request = new ItemRequest(
+                recipe.getDisplayNames(), recipe.getDetailedDescriptions(), id, name);
         return client.send(request, user).thenApply(itemRespond -> {
-            byte[] bytes = Base64.getDecoder().decode(itemRespond.b64Image);
+            byte[] bytes = itemRespond.b64Image == null || itemRespond.b64Image.isBlank()
+                    ? null : Base64.getDecoder().decode(itemRespond.b64Image);
             return GeneratedItem.fromJson(itemRespond.json, id, name, bytes);
         });
     }
-    public record ItemRequest(String[] craftingGrid, String id, String name) {
+
+    public record ItemRequest(String[] craftingGrid, String[] ingredientData, String id, String name) {
     }
+
     public static class ItemRespond {
         String b64Image;
         String json;
+
         public ItemRespond(String b64Image, String json) {
             this.b64Image = b64Image;
             this.json = json;
