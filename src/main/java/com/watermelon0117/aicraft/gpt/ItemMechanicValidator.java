@@ -8,7 +8,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.common.ItemAbilities;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+
+import java.util.Locale;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -31,6 +36,16 @@ public final class ItemMechanicValidator {
         Item item = stack.getItem();
 
         if (item instanceof BlockItem) features.add("Can be placed as a block");
+
+        try {
+            IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+            if (energy != null) {
+                features.add("Has real energy storage (" + energy.getEnergyStored()
+                        + "/" + energy.getMaxEnergyStored() + ")");
+            }
+        } catch (RuntimeException ignored) {
+            // Some mod capabilities are unavailable outside their owning level.
+        }
 
         if (hasComponent(stack, "FOOD") || hasComponent(stack, "CONSUMABLE")) {
             features.add("Has real food/consumption behavior");
@@ -105,6 +120,113 @@ public final class ItemMechanicValidator {
         String description = functional ? String.join(" · ", features) : "No verifiable gameplay behavior was found";
         return new Inspection(functional, List.copyOf(features), description);
     }
+
+
+    /**
+     * Checks an idea name against real loaded implementations. Names and
+     * pictures are never accepted as proof of a mechanic.
+     */
+    public static IdeaInspection inspectIdea(String concept) {
+        String value = concept == null ? "" : concept.toLowerCase(Locale.ROOT);
+        String compact = value.replaceAll("[^a-zа-я0-9]", "");
+        if (compact.isBlank()) {
+            return new IdeaInspection(false, true, "No mechanic requested.");
+        }
+
+        boolean decorative = containsAny(compact,
+                "decorative", "decoration", "ornamental", "statue", "display",
+                "декоратив", "декор", "украш", "статуэт", "макет");
+        boolean flight = containsAny(compact,
+                "wing", "wings", "elytra", "glider", "flight", "flying", "fly",
+                "крыл", "полет", "полёт", "планер", "летатель");
+        boolean battery = containsAny(compact,
+                "battery", "batteries", "charger", "energy", "powercell", "capacitor",
+                "аккумулятор", "батар", "заряд", "энерг");
+        String requiredFeature = null;
+        String idToken = null;
+        if (containsAny(compact, "pickaxe", "кирк")) {
+            requiredFeature = "Can mine with pickaxe rules";
+            idToken = "pickaxe";
+        } else if (containsAny(compact, "shovel", "лопат")) {
+            requiredFeature = "Can mine with shovel rules";
+            idToken = "shovel";
+        } else if (containsAny(compact, "hoe", "мотыг")) {
+            requiredFeature = "Can till hoe-compatible blocks";
+            idToken = "hoe";
+        } else if (containsAny(compact, "axe", "топор")) {
+            requiredFeature = "Can mine with axe rules";
+            idToken = "axe";
+        }
+
+        if (decorative && (flight || battery || requiredFeature != null)) {
+            return new IdeaInspection(true, false,
+                    "This is described as decorative, so its appearance does not provide the requested active mechanic.");
+        }
+
+        if (flight) {
+            for (Item candidate : BuiltInRegistries.ITEM) {
+                String identity = (BuiltInRegistries.ITEM.getKey(candidate) + " "
+                        + candidate.getClass().getName()).toLowerCase(Locale.ROOT);
+                if (!containsAny(identity, "elytra", "glider", "wing", "flight")) continue;
+                Inspection actual = inspect(new ItemStack(candidate));
+                boolean supported = actual.features().stream()
+                        .anyMatch(feature -> feature.toLowerCase(Locale.ROOT).contains("flight"));
+                if (supported) {
+                    return new IdeaInspection(true, true,
+                            "Real flight implementation found: " + BuiltInRegistries.ITEM.getKey(candidate)
+                                    + " — " + actual.description());
+                }
+            }
+            return new IdeaInspection(true, false,
+                    "No matching registered item with a working flight hook was found. Decorative wings do not count as flight.");
+        }
+
+        if (battery) {
+            for (Item candidate : BuiltInRegistries.ITEM) {
+                String identity = (BuiltInRegistries.ITEM.getKey(candidate) + " "
+                        + candidate.getClass().getName()).toLowerCase(Locale.ROOT);
+                if (!containsAny(identity, "battery", "energy", "powercell", "capacitor")) continue;
+                Inspection actual = inspect(new ItemStack(candidate));
+                boolean supported = actual.features().stream()
+                        .anyMatch(feature -> feature.startsWith("Has real energy storage"));
+                if (supported) {
+                    return new IdeaInspection(true, true,
+                            "Real energy-storage implementation found: " + BuiltInRegistries.ITEM.getKey(candidate)
+                                    + " — " + actual.description());
+                }
+            }
+            return new IdeaInspection(true, false,
+                    "No matching registered battery/energy item exposes a real energy-storage capability.");
+        }
+
+        if (requiredFeature != null) {
+            for (Item candidate : BuiltInRegistries.ITEM) {
+                String identity = (BuiltInRegistries.ITEM.getKey(candidate) + " "
+                        + candidate.getClass().getName()).toLowerCase(Locale.ROOT);
+                if (!identity.contains(idToken)) continue;
+                Inspection actual = inspect(new ItemStack(candidate));
+                if (actual.features().contains(requiredFeature)) {
+                    return new IdeaInspection(true, true,
+                            "Registered tool implementation found: " + BuiltInRegistries.ITEM.getKey(candidate)
+                                    + " — " + actual.description());
+                }
+            }
+            return new IdeaInspection(true, false,
+                    "No registered item with the required tool action was found.");
+        }
+
+        return new IdeaInspection(false, true,
+                "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
+    }
+
+    private static boolean containsAny(String text, String... tokens) {
+        for (String token : tokens) {
+            if (text.contains(token)) return true;
+        }
+        return false;
+    }
+
+    public record IdeaInspection(boolean mechanicRequired, boolean mechanicVerified, String description) {}
 
     private static boolean hasComponent(ItemStack stack, String name) {
         try {
