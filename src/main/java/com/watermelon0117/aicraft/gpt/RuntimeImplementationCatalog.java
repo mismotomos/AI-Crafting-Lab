@@ -527,8 +527,11 @@ public final class RuntimeImplementationCatalog {
         for (String feature : item.inspection().features()) {
             if (feature == null || feature.isBlank()) continue;
             String mechanic = itemMechanicKey(feature);
+            // A default probe stack is never evidence that the actual recipe
+            // ingredient is charged, even when the probe itself starts charged.
             ItemMechanicValidator.EvidenceState state = feature.contains("UNKNOWN")
                     || mechanic.equals("unclassified_hook")
+                    || mechanic.equals("energy_charged")
                     ? ItemMechanicValidator.EvidenceState.UNKNOWN
                     : ItemMechanicValidator.EvidenceState.VERIFIED;
             String scopeNote = sourceForItemFeature(feature);
