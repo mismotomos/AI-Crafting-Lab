@@ -31,23 +31,26 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
     }
 
     public static ItemStack makeItem(ItemResult json, String id, String name) {
-        String itemClass = GeneratedItemClassRegistry.normalize(json.item_class, json.is_edible);
-        ItemStack itemStack = GeneratedItemClassRegistry.createStack(itemClass, json);
+        GeneratedItemClassRegistry.ResolvedImplementation resolved =
+                GeneratedItemClassRegistry.resolve(json);
+        ItemStack itemStack = resolved.stack();
 
         CompoundTag tag = new CompoundTag();
         tag.putString("id", id);
         tag.putString("name", name);
-        tag.putString("itemClass", itemClass);
+        tag.putString("itemClass", resolved.type().equals("legacy")
+                ? resolved.id()
+                : resolved.type() + ":" + resolved.id());
+        tag.putString("implementationType", resolved.type());
+        tag.putString("implementationId", resolved.id());
+        tag.putString("implementationJavaClass", resolved.javaClass());
 
-        // Detect the real implementation by its Minecraft base class, not by
-        // a hardcoded identifier. Additional registered BrushItem subclasses
-        // therefore keep their vanilla archaeology behavior too.
+        // Reused modded implementations keep their own behavior. The legacy
+        // dynamic tool flags only apply to this mod's MainItem implementation.
         boolean brush = itemStack.getItem() instanceof BrushItem;
         boolean dynamicItem = itemStack.getItem() instanceof MainItem;
         boolean food = itemStack.getItem() instanceof MainFoodItem;
 
-        // Generic classes keep their own components and behavior. The legacy
-        // dynamic tool flags only apply to this mod's MainItem implementation.
         if (dynamicItem && !brush) {
             putBooleanIfTrue(tag, "isPickaxe", json.is_suitable_for_breaking_stone);
             putBooleanIfTrue(tag, "isAxe", json.is_suitable_for_breaking_woods);
@@ -78,8 +81,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
 
-        // Works with any registered Item implementation, including classes
-        // that do not extend this mod's MainItem hierarchy.
+        // The selected registry object stays the real registered Item/BlockItem.
         itemStack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
 
         if (toolOrWeapon) {
