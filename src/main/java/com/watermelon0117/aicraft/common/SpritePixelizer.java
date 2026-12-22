@@ -92,6 +92,65 @@ public final class SpritePixelizer {
         return result;
     }
 
+    /**
+     * Produces a square 16-32px sprite for the actual in-game item renderer.
+     * The fitted Minecraft-style grid is preferred; a deterministic 16x16
+     * nearest-cell fallback prevents an otherwise valid generated image from
+     * being stored as a 1024px texture when the source has weak grid edges.
+     */
+    public static BufferedImage pixelizeGuaranteed(BufferedImage image) {
+        if (image == null || image.getWidth() < 1 || image.getHeight() < 1) {
+            throw new IllegalArgumentException("Generated item image is empty.");
+        }
+        try {
+            Optional<Result> recovered = pixelize(image);
+            if (recovered.isPresent()) {
+                return recovered.get().sprite();
+            }
+        } catch (RuntimeException ignored) {
+            // Fall through to the bounded, image-independent downsampler.
+        }
+
+        Source src = Source.of(image);
+        if (src.maskCount == 0) {
+            throw new IllegalArgumentException("Generated item image contains no foreground pixels.");
+        }
+
+        final int side = 16;
+        final int maxContent = side - 2;
+        double scale = Math.min(1.0, maxContent / (double) Math.max(src.maskWidth(), src.maskHeight()));
+        int contentWidth = Math.max(1, Math.min(maxContent, (int) Math.round(src.maskWidth() * scale)));
+        int contentHeight = Math.max(1, Math.min(maxContent, (int) Math.round(src.maskHeight() * scale)));
+        int offsetX = (side - contentWidth) / 2;
+        int offsetY = (side - contentHeight) / 2;
+        BufferedImage fallback = new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
+
+        for (int dy = 0; dy < contentHeight; dy++) {
+            int y0 = src.minY + (int) Math.floor(dy * src.maskHeight() / (double) contentHeight);
+            int y1 = src.minY + (int) Math.ceil((dy + 1) * src.maskHeight() / (double) contentHeight);
+            y1 = Math.min(src.maxY + 1, Math.max(y0 + 1, y1));
+            for (int dx = 0; dx < contentWidth; dx++) {
+                int x0 = src.minX + (int) Math.floor(dx * src.maskWidth() / (double) contentWidth);
+                int x1 = src.minX + (int) Math.ceil((dx + 1) * src.maskWidth() / (double) contentWidth);
+                x1 = Math.min(src.maxX + 1, Math.max(x0 + 1, x1));
+
+                List<int[]> colors = new ArrayList<>();
+                for (int y = y0; y < y1; y++) {
+                    for (int x = x0; x < x1; x++) {
+                        int index = y * src.w + x;
+                        if (src.mask[index]) colors.add(new int[]{src.r[index], src.g[index], src.b[index]});
+                    }
+                }
+                if (!colors.isEmpty()) {
+                    int[] rgb = representativeColor(colors);
+                    fallback.setRGB(offsetX + dx, offsetY + dy,
+                            0xFF000000 | (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]);
+                }
+            }
+        }
+        return fallback;
+    }
+
     private static Optional<Result> pixelize(Source src, Grid grid, boolean capped) {
         if (grid == null) {
             return Optional.empty();
