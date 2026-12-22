@@ -3,8 +3,11 @@ package com.watermelon0117.aicraft.common;
 import com.watermelon0117.aicraft.blocks.AIBlockHardness;
 import com.watermelon0117.aicraft.blocks.AIBlockLight;
 import com.watermelon0117.aicraft.blocks.AIBlockTransparency;
+import com.watermelon0117.aicraft.blocks.AIBlockSound;
+import com.watermelon0117.aicraft.blocks.AIBlockTool;
 import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.blocks.PlantBounds;
+import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import java.util.regex.Pattern;
 import com.watermelon0117.aicraft.init.BlockInit;
@@ -19,9 +22,12 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 
 /** Saves and installs one generated block item on the server thread. */
 public final class AIBlockInstaller {
@@ -63,7 +69,7 @@ public final class AIBlockInstaller {
             if (block.light() != AIBlockLight.NONE) verified.add("Emits " + block.light().getSerializedName() + " light");
             else missing.add("Light emission was requested but the selected block has no light output");
         }
-        if (containsAny(concept, "transparent", "glass", "seethrough", "прозрач", "стекл")) {
+        if (containsAny(concept, "transparent", "glass", "see through", "seethrough", "прозрач", "стекл")) {
             required = true;
             if (block.transparency() != AIBlockTransparency.OPAQUE) verified.add("Has " + block.transparency().getSerializedName() + " transparency");
             else missing.add("Transparency was requested but the selected block is opaque");
@@ -98,11 +104,12 @@ public final class AIBlockInstaller {
             missing.add("This generated block has no inventory or storage implementation");
         }
         if (containsAny(concept, "machine", "generator", "processor", "pump", "conveyor", "redstone",
-                "машин", "генератор", "процессор", "насос", "конвейер", "редстоун")) {
+                "automation", "automated", "машин", "генератор", "процессор", "насос", "конвейер", "редстоун", "автомат")) {
             required = true;
             missing.add("This generated block has no automation or redstone logic");
         }
-        if (containsAny(concept, "energy", "battery", "powercell", "энерг", "батар", "аккумулятор")) {
+        if (containsAny(concept, "energy", "battery", "power", "powercell", "electric",
+                "энерг", "батар", "аккумулятор", "электр")) {
             required = true;
             missing.add("This generated block has no energy capability");
         }
@@ -144,6 +151,67 @@ public final class AIBlockInstaller {
                         ? mechanicVerified ? "AICraft: Verified - " : "AICraft: MISSING - "
                         : "AICraft: Block properties - ") + trimLore(description)).withStyle(color));
         stack.set(DataComponents.LORE, lore);
+    }
+
+    /**
+     * Exercises the generated-block mechanic rules without saving textures or
+     * placing anything in the world. Called by the in-game block self-test.
+     */
+    public static boolean selfTestMechanicStatus() {
+        try {
+            BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    image.setRGB(x, y, 0xFF5A8C63);
+                }
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            if (!ImageIO.write(image, "png", out)) return false;
+            byte[] face = out.toByteArray();
+            BlockFaces faces = BlockFaces.of("material", face, face, face).validated();
+
+            GeneratedBlock brightLamp = new GeneratedBlock(
+                    AIBlockShape.CUBE, AIBlockTool.NONE, AIBlockHardness.NORMAL,
+                    AIBlockLight.BRIGHT, AIBlockSound.STONE, null, false,
+                    AIBlockTransparency.OPAQUE, 1, false, null, faces);
+            ItemStack verifiedStack = BlockInit.itemFor(AIBlockShape.CUBE).makeStack(
+                    "debug_lamp", "Bright Lamp", brightLamp.tool(), brightLamp.hardness(),
+                    brightLamp.light(), brightLamp.sound(), null, false,
+                    brightLamp.transparency(), null, null);
+            applyMechanicStatus(verifiedStack, "Bright Lamp", brightLamp);
+            CompoundTag verifiedData = verifiedStack.getOrDefault(
+                    DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompound(AIBlockEntity.DATA_KEY);
+            boolean lightVerified = "verified".equals(verifiedData.getString("mechanicStatus"))
+                    && verifiedData.getString("mechanicDescription").contains("light");
+
+            GeneratedBlock plainBlock = new GeneratedBlock(
+                    AIBlockShape.CUBE, AIBlockTool.NONE, AIBlockHardness.NORMAL,
+                    AIBlockLight.NONE, AIBlockSound.STONE, null, false,
+                    AIBlockTransparency.OPAQUE, 1, false, null, faces);
+            ItemStack machineStack = BlockInit.itemFor(AIBlockShape.CUBE).makeStack(
+                    "debug_machine", "Battery Storage Machine", plainBlock.tool(), plainBlock.hardness(),
+                    plainBlock.light(), plainBlock.sound(), null, false,
+                    plainBlock.transparency(), null, null);
+            applyMechanicStatus(machineStack, "Battery Storage Machine", plainBlock);
+            CompoundTag machineData = machineStack.getOrDefault(
+                    DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompound(AIBlockEntity.DATA_KEY);
+            boolean unsupportedMissing = "missing".equals(machineData.getString("mechanicStatus"))
+                    && machineData.getString("mechanicFailureReason").contains("storage")
+                    && machineData.getString("mechanicFailureReason").contains("energy");
+
+            ItemStack flightStack = BlockInit.itemFor(AIBlockShape.CUBE).makeStack(
+                    "debug_flight", "Flight Platform", plainBlock.tool(), plainBlock.hardness(),
+                    plainBlock.light(), plainBlock.sound(), null, false,
+                    plainBlock.transparency(), null, null);
+            applyMechanicStatus(flightStack, "Flight Platform", plainBlock);
+            CompoundTag flightData = flightStack.getOrDefault(
+                    DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompound(AIBlockEntity.DATA_KEY);
+            boolean noLightFalsePositive = !flightData.getString("mechanicFailureReason").contains("Light emission");
+
+            return lightVerified && unsupportedMissing && noLightFalsePositive;
+        } catch (RuntimeException | IOException error) {
+            return false;
+        }
     }
 
     private static String normalize(String value) {
