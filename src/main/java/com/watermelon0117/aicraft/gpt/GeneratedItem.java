@@ -130,14 +130,17 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         }
 
         boolean flightRequired = isFlightConcept(name, json);
-        boolean requiresMechanic = flightRequired || requiredToolShape || (json != null && (json.requires_mechanic || json.is_tool
+        boolean energyRequired = isEnergyConcept(name, json);
+        boolean requiresMechanic = flightRequired || energyRequired || requiredToolShape || (json != null && (json.requires_mechanic || json.is_tool
                 || json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods
                 || json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow || json.is_edible));
         ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(itemStack);
         boolean verified = !requiresMechanic || inspection.hasMechanics()
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
                 && (!flightRequired || inspection.features().stream()
-                .anyMatch(feature -> feature.toLowerCase(java.util.Locale.ROOT).contains("flight")));
+                .anyMatch(feature -> feature.toLowerCase(java.util.Locale.ROOT).contains("flight")))
+                && (!energyRequired || inspection.features().stream()
+                .anyMatch(feature -> feature.startsWith("Has real energy storage")));
 
         tag.putBoolean("mechanicRequired", requiresMechanic);
         tag.putBoolean("mechanicVerified", verified);
@@ -161,6 +164,18 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 || text.contains("flight") || text.contains("flying") || text.contains("fly")
                 || text.contains("крыл") || text.contains("полет") || text.contains("полёт")
                 || text.contains("планер") || text.contains("летатель");
+    }
+
+
+    private static boolean isEnergyConcept(String name, ItemResult result) {
+        String description = result == null ? "" : result.mechanic_description + " " + result.visual_description;
+        String text = (name + " " + description).toLowerCase(java.util.Locale.ROOT)
+                .replace(" ", "");
+        return text.contains("battery") || text.contains("batteries")
+                || text.contains("charger") || text.contains("energy")
+                || text.contains("powercell") || text.contains("capacitor")
+                || text.contains("аккумулятор") || text.contains("батар")
+                || text.contains("заряд") || text.contains("энерг");
     }
 
     private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {
