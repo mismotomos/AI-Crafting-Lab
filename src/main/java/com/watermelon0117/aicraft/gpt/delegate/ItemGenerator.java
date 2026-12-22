@@ -14,7 +14,7 @@ public class ItemGenerator {
     ProxyItemGenerator proxyItemGenerator = new ProxyItemGenerator();
 
     public CompletableFuture<GeneratedItem> generate(String id, String name, ItemStackArray recipe, String user) {
-        if (AICraftingTableCommonConfigs.useOpenAI) {
+        if (AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return gptItemGenerator.generate(id, recipe.getDisplayNames(), user).thenApply(res -> {
                 byte[] texture = res.b64Tex() == null || res.b64Tex().isBlank()
                         ? null
