@@ -629,6 +629,65 @@ public final class RuntimeImplementationCatalog {
                 || normalized.equals("charged");
     }
 
+
+    /** Exercises both trusted adapter dispatch paths with the exact supplied objects. */
+    public static boolean selfTestAdapterDispatch() {
+        Item fixtureItem = new Item(new Item.Properties());
+        ItemStack actualStack = new ItemStack(fixtureItem);
+        java.util.concurrent.atomic.AtomicReference<ItemStack> seenStack =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Set<String>> seenRequested =
+                new java.util.concurrent.atomic.AtomicReference<>(Set.of());
+        TrustedItemMechanicAdapter itemAdapter = new TrustedItemMechanicAdapter() {
+            @Override public String id() { return "fixture:item_adapter"; }
+            @Override public boolean supports(Item item) { return item == fixtureItem; }
+            @Override public List<MechanicAdapterEvidence> inspect(
+                    ItemStack stack, Set<String> requestedMechanics) {
+                seenStack.set(stack);
+                seenRequested.set(Set.copyOf(requestedMechanics));
+                return List.of(new MechanicAdapterEvidence(
+                        "Energy storage", ItemMechanicValidator.EvidenceState.VERIFIED,
+                        "fixture item capability", "stored=2/capacity=8"));
+            }
+        };
+        List<MechanicAdapterEvidence> itemResults = inspectItemAdapters(
+                fixtureItem, actualStack, Set.of("Energy storage"), List.of(itemAdapter));
+        MechanicEvidenceDescriptor itemEvidence = adapterDescriptor(
+                "fixture:item_adapter_target", itemResults.get(0),
+                MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK);
+
+        Block fixtureBlock = Blocks.STONE;
+        BlockState actualState = fixtureBlock.defaultBlockState();
+        java.util.concurrent.atomic.AtomicReference<BlockState> seenState =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        TrustedBlockMechanicAdapter blockAdapter = new TrustedBlockMechanicAdapter() {
+            @Override public String id() { return "fixture:block_adapter"; }
+            @Override public boolean supports(Block block) { return block == fixtureBlock; }
+            @Override public List<MechanicAdapterEvidence> inspect(
+                    BlockState state, Set<String> requestedFacts) {
+                seenState.set(state);
+                return List.of(new MechanicAdapterEvidence(
+                        "custom_block_power", ItemMechanicValidator.EvidenceState.VERIFIED,
+                        "fixture block state", "powered=true"));
+            }
+        };
+        List<MechanicAdapterEvidence> blockResults = inspectBlockAdapters(
+                fixtureBlock, actualState, Set.of("custom_block_power"), List.of(blockAdapter));
+        MechanicEvidenceDescriptor blockEvidence = adapterDescriptor(
+                "minecraft:stone", blockResults.get(0),
+                MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE);
+
+        return seenStack.get() == actualStack
+                && seenRequested.get().contains("Energy storage")
+                && itemEvidence.candidateRegistryId().equals("fixture:item_adapter_target")
+                && itemEvidence.scope() == MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK
+                && itemEvidence.state() == ItemMechanicValidator.EvidenceState.VERIFIED
+                && seenState.get() == actualState
+                && blockEvidence.candidateRegistryId().equals("minecraft:stone")
+                && blockEvidence.scope() == MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE
+                && blockEvidence.state() == ItemMechanicValidator.EvidenceState.VERIFIED;
+    }
+
     /** Confirms a default-stack adapter cannot mark charge VERIFIED in the static index. */
     public static boolean selfTestAdapterChargeScope() {
         MechanicAdapterEvidence probeEvidence = new MechanicAdapterEvidence(
