@@ -209,37 +209,44 @@ public class ItemStackArray {
     }
 
     private BookModifierPair findBookModifierPair() {
-        ItemStack modifier = ItemStack.EMPTY;
-        ItemStack target = ItemStack.EMPTY;
-        boolean special = false;
+        ItemStack first = ItemStack.EMPTY;
+        ItemStack second = ItemStack.EMPTY;
         int occupied = 0;
 
         for (ItemStack stack : items) {
             if (stack == null || stack.isEmpty()) continue;
+            if (occupied == 0) first = stack;
+            else if (occupied == 1) second = stack;
+            else return null;
             occupied++;
-
-            boolean specialBook = stack.is(SPECIAL_BOOK_MODIFIERS) || SpecialBookRegistry.isModifier(stack);
-            ItemEnchantments stored = stack.getOrDefault(
-                    DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-            boolean enchantedBook = stack.getItem() instanceof EnchantedBookItem && !stored.isEmpty();
-
-            if (specialBook || enchantedBook) {
-                if (!modifier.isEmpty()) return null;
-                modifier = stack;
-                special = specialBook;
-                continue;
-            }
-
-            if (!target.isEmpty()) return null;
-            target = stack;
         }
+        if (occupied != 2) return null;
 
-        // A special modifier is identified by its exact item ID, so it may
-        // intentionally target another book (for open/seal state). A normal
-        // enchanted book must target a non-book item to avoid book/book ambiguity.
-        boolean validTarget = special || !isBookLike(target);
-        return occupied == 2 && !modifier.isEmpty() && !target.isEmpty() && validTarget
-                ? new BookModifierPair(modifier, target, special)
+        boolean firstSpecial = first.is(SPECIAL_BOOK_MODIFIERS) || SpecialBookRegistry.isModifier(first);
+        boolean secondSpecial = second.is(SPECIAL_BOOK_MODIFIERS) || SpecialBookRegistry.isModifier(second);
+
+        // The exact special marker always wins over a book-like target,
+        // including a target EnchantedBookItem that has stored enchantments.
+        if (firstSpecial != secondSpecial) {
+            return firstSpecial
+                    ? new BookModifierPair(first, second, true)
+                    : new BookModifierPair(second, first, true);
+        }
+        if (firstSpecial) return null; // Two registered marker books are ambiguous.
+
+        boolean firstEnchanted = first.getItem() instanceof EnchantedBookItem
+                && !first.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
+        boolean secondEnchanted = second.getItem() instanceof EnchantedBookItem
+                && !second.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
+
+        if (firstEnchanted == secondEnchanted) return null;
+        ItemStack modifier = firstEnchanted ? first : second;
+        ItemStack target = firstEnchanted ? second : first;
+
+        // A normal enchanted book transfers stored enchantments to a
+        // non-book item; only the exact special marker may target another book.
+        return !isBookLike(target)
+                ? new BookModifierPair(modifier, target, false)
                 : null;
     }
 
