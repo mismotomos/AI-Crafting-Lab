@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.EnchantedBookItem;
@@ -339,7 +340,8 @@ public class GPTItemGenerator {
             if (stack == null || stack.isEmpty()) continue;
             occupiedSlots++;
 
-            boolean taggedSpecialBook = stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS);
+            boolean taggedSpecialBook = stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS)
+                    || SpecialBookRegistry.isModifier(stack);
             boolean confirmedEnchantedBook = stack.getItem() instanceof EnchantedBookItem
                     && !stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
 
@@ -348,21 +350,16 @@ public class GPTItemGenerator {
                 bookSlot = i;
                 special = taggedSpecialBook;
             } else {
-                net.minecraft.resources.ResourceLocation itemId =
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-                String path = itemId == null ? "" : itemId.getPath().toLowerCase(java.util.Locale.ROOT);
-                String displayName = stack.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
-                boolean bookLike = stack.getItem() instanceof EnchantedBookItem
-                        || path.contains("book") || displayName.contains("book")
-                        || displayName.contains("книг");
-                if (bookLike || targetSlot >= 0) return null;
+                // Use the same exact-identity rule as ItemStackArray. Never
+                // classify an arbitrary mod item by its display name or path.
+                if (ItemStackArray.isBookLike(stack) || targetSlot >= 0) return null;
                 targetSlot = i;
             }
         }
 
-        // A special book is accepted only through its exact datapack tag.
-        // Ordinary/writable/empty enchanted books and multi-item recipes remain
-        // ordinary ingredients and cannot activate this modifier path.
+        // A special book is accepted only through its exact registry-ID tag
+        // or explicit server config registration. Ordinary/writable/empty
+        // enchanted books and multi-item recipes cannot activate this path.
         return occupiedSlots == 2 && bookSlot >= 0 && targetSlot >= 0
                 ? new BookModifier(bookSlot, targetSlot, special) : null;
     }
