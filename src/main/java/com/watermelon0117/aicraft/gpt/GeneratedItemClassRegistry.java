@@ -110,46 +110,59 @@ public final class GeneratedItemClassRegistry {
     }
 
     /**
-     * Resolve the AI selection against the live Minecraft registries.
-     * Invalid IDs safely fall back to the legacy generated implementation.
+     * Resolve the exact AI selection against live Minecraft registries.
+     * Unknown IDs are errors: silently substituting another implementation
+     * would create a result whose behavior does not match the request.
      */
     public static ResolvedImplementation resolve(ItemResult result) {
-        String requestedType = result == null ? "" : normalizeKey(result.implementation_type);
-        String requestedId = result == null || result.implementation_id == null
-                ? "" : result.implementation_id.trim();
+        if (result == null) {
+            throw new IllegalArgumentException("AI returned no implementation selection.");
+        }
+
+        String requestedType = normalizeKey(result.implementation_type);
+        String requestedId = result.implementation_id == null ? "" : result.implementation_id.trim();
 
         if ("item".equals(requestedType)) {
             ResourceLocation id = ResourceLocation.tryParse(requestedId);
-            if (id != null) {
-                Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-                if (item != null && item != Items.AIR) {
-                    return new ResolvedImplementation("item", id.toString(),
-                            new ItemStack(item), item.getClass().getName());
-                }
+            Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+            if (item == null || item == Items.AIR) {
+                throw new IllegalArgumentException("AI selected an unknown item implementation: " + requestedId);
             }
-        } else if ("block".equals(requestedType)) {
-            ResourceLocation id = ResourceLocation.tryParse(requestedId);
-            if (id != null) {
-                Block block = BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
-                if (block != null && block != Blocks.AIR) {
-                    Item blockItem = block.asItem();
-                    if (blockItem instanceof BlockItem && blockItem != Items.AIR) {
-                        return new ResolvedImplementation("block", id.toString(),
-                                new ItemStack(blockItem), block.getClass().getName());
-                    }
-                }
-            }
+            return new ResolvedImplementation("item", id.toString(),
+                    new ItemStack(item), item.getClass().getName());
         }
 
-        String legacyRequest = result == null ? null : result.item_class;
-        if ("legacy".equals(requestedType) && !requestedId.isBlank()) {
-            legacyRequest = requestedId;
+        if ("block".equals(requestedType)) {
+            ResourceLocation id = ResourceLocation.tryParse(requestedId);
+            Block block = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
+            if (block == null || block == Blocks.AIR) {
+                throw new IllegalArgumentException("AI selected an unknown block implementation: " + requestedId);
+            }
+            Item blockItem = block.asItem();
+            if (!(blockItem instanceof BlockItem) || blockItem == Items.AIR) {
+                throw new IllegalArgumentException("Selected block has no registered placeable BlockItem: " + requestedId);
+            }
+            return new ResolvedImplementation("block", id.toString(),
+                    new ItemStack(blockItem), block.getClass().getName());
         }
-        String legacyId = normalize(legacyRequest, result != null && result.is_edible);
+
+        if (!"legacy".equals(requestedType)) {
+            throw new IllegalArgumentException("AI must select implementation_type=item, block, or legacy; received: " + requestedType);
+        }
+
+        String legacyId = normalizeKey(requestedId.isBlank() ? result.item_class : requestedId);
+        if ("brush_item".equals(legacyId) || "minecraft:brush".equals(legacyId)) legacyId = BRUSH;
+        if ("food_item".equals(legacyId)) legacyId = FOOD;
+        if ("item".equals(legacyId) || "main_item".equals(legacyId) || "tool".equals(legacyId)) legacyId = STANDARD;
+
         Implementation implementation;
         synchronized (GeneratedItemClassRegistry.class) {
             implementation = IMPLEMENTATIONS.get(legacyId);
         }
+        if (implementation == null) {
+            throw new IllegalArgumentException("AI selected an unregistered legacy implementation: " + legacyId);
+        }
+
         ItemStack stack = implementation.factory().apply(result);
         if (stack == null || stack.isEmpty()) {
             throw new IllegalStateException("Generated item implementation returned an empty stack: " + legacyId);
