@@ -4,11 +4,11 @@ Updated: 2026-12-22
 Target: Minecraft 1.21.1 · NeoForge >= 21.1.244 · Java 21 · mod version 2.0.0  
 Integration branch: `chief/generated-blocks-neoforge`  
 Integration PR: https://github.com/mismotomos/AI-Crafting-Lab/pull/11  
-Status snapshot HEAD: `73be050cbc837292483e7ec99c5f42ae1054ccff`
+Status snapshot HEAD before this documentation update: `9d98cc22e3550af331ca47a4a0b6f5162541deb2`
 
 ## Completion estimate
 
-**About 60% of the full release acceptance checklist is implemented.** This is an engineering estimate, not a test pass percentage. A green build alone does not close the release gate.
+**About 62% of the full release acceptance checklist is implemented.** This is an engineering estimate, not a test pass percentage. A green build alone does not close the release gate.
 
 ## Implemented on the integration branch
 
@@ -21,6 +21,12 @@ Status snapshot HEAD: `73be050cbc837292483e7ec99c5f42ae1054ccff`
 - The special-book marker is exact-ID/tag/config based; no marker is inferred from turquoise colour or display name. Debug commands can register and inspect the actual item ID.
 - Item sprite processing uses a pixel-art/pixelizer pipeline targeted at 16–32 px, and the original sprite is reused for book-state variants rather than regenerated.
 - Generated block classes/variants, block entity persistence, model/atlas pipeline, bounded block texture packets and block debug/self-test commands are present in this port.
+- The original full-block-to-slab/stairs/wall/fence path is reconnected: the client reads the selected model's top/underside/side faces, sends bounded PNG payloads, and the server independently validates the actual crafting grid before installing the copied-shape block and learned recipe. Unreadable model faces fall back to normal AI generation.
+- `/aicraft debug blockselftest` now includes regression fixtures for all original shaped layouts, sanitized IDs and Russian shape names.
+- The original three-choice options GUI sheet, shared background, hover/focus states and sizing are restored; mechanic red/green labels and evidence tooltips remain layered on top.
+- The upstream `ai_pool.png` and `options_3_buttons.png` assets have been restored with source provenance recorded in `docs/RESOURCE_PARITY.md`. These are source-lineage restorations, not yet byte-for-byte comparisons against the 2.0.0 reference JAR.
+- The dynamic food particle remains registered as a special ItemStack-rendered particle; its upstream `dyn_food.json` is intentionally an empty object, not a missing sprite-sheet definition. The real runtime render path remains NOT TESTED.
+- Restored `/aicraft generateItem` and `/aicraft generateBlock`, a shared generated-result installer, stable generated-item ordering, the original OpenAI-config spelling migration and `RecipeManager.updateItem` for regenerated outputs.
 - The original repair recipe serializer, recipe class and data JSON have been restored. Durability math is covered by a dependency-free regression check.
 - Old 1.20.1 ItemStack NBT is passed through Minecraft's data fixer before 1.21.1 ItemStackHandler deserialization.
 - The exact original reference JAR is included at `reference/AICraftingTable-1.21.1-2.0.0 (1).jar` from the existing repository Git blob. The verification task checks its declared SHA-256, byte length and ZIP entry/class/asset/data counts.
@@ -40,9 +46,9 @@ The in-game `/aicraft debug selftest` suite covers recipe shapes, arbitrary Item
 2. **CORE-02 descriptor handoff is still incomplete.** The current cached registry catalogue gathers registered Item/Block metadata, but the dedicated immutable descriptor schema/API, fake-mod fixtures and independent performance report have not been accepted from the CORE-02 agent. Generic capabilities and arbitrary custom hooks cannot be assumed discoverable without a trusted adapter.
 3. The actual special turquoise book registry ID/component from the user's modpack is unknown. The exact-ID registration command is available, but this cannot be marked verified until the real item is inspected in the target modpack.
 4. The restored front texture/model mapping and the remaining asset files still need byte-for-byte comparison against the original archive; presence is not proof of exact visual parity.
-5. No actual NeoForge client launch, dedicated-server launch, placement/rendering, loot/drop, save/reload/restart, reconnect, texture-sync or full modpack session has been recorded.
+5. No actual NeoForge client launch, dedicated-server launch, placement/rendering, loot/drop, save/reload/restart, reconnect, texture-sync or full modpack session has been recorded. The shaped-block client/server integration and restored options texture have only source-level and CI validation so far.
 6. EnergyStorage copy behavior, enchanted-book transfer, network candidate enforcement and old-world data migration have source-level checks/debug paths, but their end-to-end behavior in a real modpack has not yet been run.
-7. All latest integration changes still require a successful CI build on this exact HEAD and a produced JAR artifact. Older successful runs do not validate this SHA.
+7. CI success on SHA `b24334b080d852e1afb8f708c7f54e03ec8e2c26` confirms the first shaped-block client/server integration compiled and produced an artifact (push run `51127384285`; PR run `51127394398`). Later self-test, asset and OptionsComponent changes are newer and require CI on their exact final SHA.
 
 ## Release gate
 
