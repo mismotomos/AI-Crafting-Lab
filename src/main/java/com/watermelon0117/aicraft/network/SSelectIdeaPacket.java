@@ -123,7 +123,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             ServerLevel level = player.serverLevel();
             if (SpecialItemManager.get(level).hasItem(selectedID)
                     && !override && !serverRecipe.hasBookModifierWithTarget()) {
-                ItemStack stack = SpecialItemManager.get(level).getItem(selectedID).copyWithCount(1);
+                ItemStack stack = SpecialItemManager.get(level).getItem(selectedID);
                 RecipeManager.get().addRecipe(stack, serverRecipe.items, RecipeManager.get().itemIsShapeless(stack));
                 if (be.armGeneratedResult(taskID, stack, serverRecipe)) {
                     menu.syncResultSlot(player);
