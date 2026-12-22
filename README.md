@@ -42,6 +42,12 @@ This check is conservative. For arbitrary mod classes, detecting an overridden h
 
 The state-aware features require an OpenAI API key in the mod's common config. The legacy remote proxy only receives ingredient display names and cannot inspect the local registry or live ItemStack data. To avoid silently guessing, AI suggestion and item generation requests return a clear error when no local key is configured.
 
+
+
+## Generated block mechanic status
+
+Generated block items persist their selected block properties in their block-entity data. The held block item displays an under-name lore line describing its confirmed shape, tool requirement, hardness, light, sound, flammability and transparency. When the requested name explicitly asks for a supported property that the selected block does not have, its name is red and the missing property is listed. Requests for storage/inventory, automation/redstone, energy, flight or teleportation remain missing because the current generated-block adapter does not implement those systems. The lore is reconstructed from saved block-entity data after the block is placed and broken.
+
 ## Debug commands
 
 Requires permission level 2 (operator/cheats):
@@ -59,9 +65,9 @@ Requires permission level 2 (operator/cheats):
 
 ## Pixel-art generation
 
-Generated dynamic item art is requested as a Minecraft-style pixel sprite with a 16x16 target grid, transparent background, crisp pixel clusters, and preservation of the source silhouette/palette when a book or state modifier changes an existing concept.
+Generated dynamic item art is requested as a Minecraft-style pixel sprite. The local pipeline recovers a 16x16 grid when possible and bounds other sprites to 16–32 pixels. It then encodes the sprite through the legacy image processor and verifies that the old processor reconstructs the exact pixels before the texture is accepted.
 
-The image endpoint supplies a larger source image, so the exact in-game pixel dimensions and visual result still require client testing. Visual appearance is never used as evidence that an item has working mechanics.
+The image endpoint supplies a larger source image, so the visual result still needs client testing. Visual appearance is never used as evidence that an item has working mechanics.
 
 ### Special turquoise book
 
@@ -74,7 +80,20 @@ A special modifier book is identified only by the exact item tag `aicraft:specia
 }
 ```
 
-With a tagged modifier book and exactly one target, the target's exact registered Item implementation and original generated texture ID are preserved. The AI must explicitly choose `preserve`, `open_book`, or `seal_book`; opening/sealing is accepted only when the target is itself a book. The selected operation is serialized as `aicraft.specialBookOperation` and `aicraft.bookState`, and shown in the item's lore. It does not generate a replacement texture. Ordinary books, writable books, written books, and empty enchanted books do not activate either modifier mode. The code does not pretend the special book is configured until a real registry ID is supplied by the modpack.
+With a tagged modifier book and exactly one target, the target's exact registered Item implementation and original generated texture ID are preserved. The AI must explicitly choose `preserve`, `open_book`, or `seal_book`; opening/sealing is accepted only when the target is itself a book. The selected operation is serialized as `aicraft.specialBookOperation` and `aicraft.bookState`, and shown in the item's lore. For `open_book` and `seal_book`, the mod derives a tiny visual variant from the original sprite: a narrow page crease or a 2×2 seal mark. The canvas size and original silhouette remain unchanged, the original texture is stored as `baseTextureId`, and repeated state changes always derive from that original rather than stacking marks. Ordinary books, writable books, written books, and empty enchanted books do not activate modifier mode. The special book remains inactive until a real registry ID is added to the marker tag.
+
+
+
+### Special book target tag
+
+The default target tag is also empty. To allow a modded book to be opened or sealed, add its exact item registry ID to `data/aicraft/tags/item/special_book_targets.json` in a datapack/modpack:
+
+```json
+{
+  "replace": false,
+  "values": ["yourmod:your_book_item"]
+}
+```
 
 ## Build
 
