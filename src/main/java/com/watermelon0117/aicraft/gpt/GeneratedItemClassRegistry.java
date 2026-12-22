@@ -2,9 +2,6 @@ package com.watermelon0117.aicraft.gpt;
 
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.ItemInit;
-import com.watermelon0117.aicraft.items.MainBrushItem;
-import com.watermelon0117.aicraft.items.MainFoodItem;
-import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -64,7 +61,7 @@ public final class GeneratedItemClassRegistry {
         Objects.requireNonNull(factory, "factory");
 
         String key = id.trim().toLowerCase(Locale.ROOT);
-        if (!key.matches("[a-z0-9_.-]+")) {
+        if (!key.matches("[a-z0-9_.-]+(:[a-z0-9_.-]+)?")) {
             throw new IllegalArgumentException("Invalid generated item class id: " + id);
         }
         if (description.isBlank()) {
