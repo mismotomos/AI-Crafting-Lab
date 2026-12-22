@@ -18,8 +18,13 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.Items;
 
 import javax.imageio.ImageIO;
@@ -241,10 +246,22 @@ public final class AICraftDebugCommand {
                 ItemMechanicValidator.inspectIdeaOnStack("Powered Wings", new ItemStack(Items.ELYTRA));
         boolean combinedMechanicsPassed = poweredWings.mechanicRequired() && !poweredWings.mechanicVerified();
 
-        boolean[] checks = {mixedPassed, wrongPassed, decorativePassed, functionalPassed, combinedMechanicsPassed};
+        ItemStack attributedUtilityItem = new ItemStack(Items.STICK);
+        attributedUtilityItem.set(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS,
+                ItemAttributeModifiers.builder().add(Attributes.MOVEMENT_SPEED,
+                        new AttributeModifier(ResourceLocation.fromNamespaceAndPath("aicraft", "debug_speed"),
+                                0.05, AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND).build());
+        ItemMechanicValidator.IdeaInspection attributeIdea =
+                ItemMechanicValidator.inspectIdeaOnStack("Movement speed attributes", attributedUtilityItem);
+        boolean attributePassed = attributeIdea.mechanicRequired() && attributeIdea.mechanicVerified();
+
+        boolean[] checks = {mixedPassed, wrongPassed, decorativePassed, functionalPassed,
+                combinedMechanicsPassed, attributePassed};
         String[] labels = {"Mixed-material ItemStack pickaxe", "Reject handle in wrong slot",
                 "Decorative wings are RED", "Elytra-backed functional wings are VERIFIED",
-                "Powered wings require flight AND energy on the same stack"};
+                "Powered wings require flight AND energy on the same stack",
+                "Active movement attribute is detected from the real ItemStack component"};
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
             final boolean passed = checks[i];
