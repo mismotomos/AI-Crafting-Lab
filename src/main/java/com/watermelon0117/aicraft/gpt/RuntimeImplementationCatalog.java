@@ -423,6 +423,34 @@ public final class RuntimeImplementationCatalog {
         return new CandidateAssessment(fullRegistryId, !evidence.isEmpty(), allVerified, evidence);
     }
 
+
+    /** Verifies descriptor coverage, full IDs, hierarchy provenance and cache reuse. */
+    public static boolean selfTestDescriptorIndex() {
+        Snapshot first = snapshot();
+        Snapshot second = snapshot();
+        if (first != second || first.generation != second.generation) {
+            return false;
+        }
+        if (first.allDescriptors.size() != first.items.size() + first.blocks.size()) {
+            return false;
+        }
+        Set<String> identities = new LinkedHashSet<>();
+        for (ImplementationDescriptor descriptor : first.allDescriptors) {
+            ResourceLocation id = ResourceLocation.tryParse(descriptor.registryId());
+            if (id == null || !id.getNamespace().equals(descriptor.modId())) {
+                return false;
+            }
+            if (!descriptor.classHierarchy().contains(descriptor.javaClass())) {
+                return false;
+            }
+            if (!identities.add(descriptor.kind() + ":" + descriptor.registryId())) {
+                return false;
+            }
+        }
+        return findItemDescriptor("minecraft:brush").isPresent()
+                && findBlockDescriptor("minecraft:stone").isPresent();
+    }
+
     /** Pure fixture: all required mechanics must be VERIFIED on the same candidate. */
     public static boolean selfTestSameCandidateAnd() {
         List<MechanicEvidenceDescriptor> pass = List.of(
