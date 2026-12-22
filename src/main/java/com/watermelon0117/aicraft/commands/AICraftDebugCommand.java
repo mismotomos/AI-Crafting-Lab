@@ -431,6 +431,24 @@ public final class AICraftDebugCommand {
         boolean unknownMechanicNotGreen = unknownMechanicData.getBoolean("mechanicRequired")
                 && !unknownMechanicData.getBoolean("mechanicVerified")
                 && "unknown".equals(unknownMechanicData.getString("mechanicStatus"));
+        Component unknownName = unknownMechanicOutput.get(DataComponents.CUSTOM_NAME);
+        Integer redText = ChatFormatting.RED.getColor();
+        boolean missingMechanicNameRed = unknownName != null && redText != null
+                && unknownName.getStyle().getColor() != null
+                && unknownName.getStyle().getColor().getValue() == redText;
+        ItemLore unknownLore = unknownMechanicOutput.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
+        boolean missingMechanicDescriptionVisible = unknownLore.lines().stream()
+                .anyMatch(line -> line.getString().startsWith("AICraft: UNKNOWN -"));
+        ItemResult verifiedMechanicResult = new ItemResult();
+        verifiedMechanicResult.implementation_type = "item";
+        verifiedMechanicResult.implementation_id = "minecraft:elytra";
+        verifiedMechanicResult.requires_mechanic = true;
+        verifiedMechanicResult.mechanic_description = "flight";
+        ItemStack verifiedMechanicOutput = GeneratedItem.makeItem(
+                verifiedMechanicResult, "debug_verified_mechanic", "Debug Verified Glider", null);
+        ItemLore verifiedLore = verifiedMechanicOutput.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
+        boolean verifiedMechanicDescriptionVisible = verifiedLore.lines().stream()
+                .anyMatch(line -> line.getString().startsWith("AICraft: Verified -"));
         boolean bookStateVisualPassed = TextureManager.selfTestBookStateMarks();
 
         BufferedImage spriteFixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
@@ -452,7 +470,9 @@ public final class AICraftDebugCommand {
                 decorativePassed, functionalPassed, combinedMechanicsPassed,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
-                unknownMechanicNotGreen, bookStateVisualPassed, pixelizerPassed
+                unknownMechanicNotGreen, missingMechanicNameRed,
+                missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
+                bookStateVisualPassed, pixelizerPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -468,6 +488,9 @@ public final class AICraftDebugCommand {
                 "Empty enchanted book is not accepted as an enchantment modifier",
                 "Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe",
                 "Unrecognized requested mechanics remain UNKNOWN instead of being marked verified by a generic hook",
+                "Missing required mechanic forces the generated item name to RED",
+                "Missing required mechanic explanation is visible in item Lore",
+                "Verified Elytra flight capability is described in item Lore",
                 "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly"
         };
