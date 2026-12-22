@@ -118,7 +118,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         if (state != State.GENERATING)
             throw new IllegalStateException();
         setRegenerateButtonAvailable(false);
-        options.setMessage(idea.names);
+        options.setMessage(idea.names, idea.mechanicFound, idea.mechanicDescriptions);
         this.itemIdeas = idea;
         state = State.GENERATED;
     }
