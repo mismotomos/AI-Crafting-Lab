@@ -3,86 +3,93 @@ package com.watermelon0117.aicraft.gpt.opanai;
 import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 
 import java.util.concurrent.CompletableFuture;
 
 public class GPTItemGenerator {
-    private static final String inst = "Design the Minecraft crafting result using a REAL registered implementation.\n" +
-            "Return JSON with these fields:\n" +
-            "implementation_type (exactly item, block, or legacy)\n" +
-            "implementation_id (exact registry ID from the catalogue; for legacy use standard, food, or brush)\n" +
-            "item_class (legacy fallback: standard, food, or brush)\n" +
-            "visual_description (one sentence describing the concept; for a reused implementation describe its existing visual style)\n" +
-            "is_shapeless_crafting (boolean)\n" +
-            "is_tool (boolean)\n" +
-            "tier (wooden, stone, iron, diamond, netherite, bedrock, or golden)\n" +
-            "is_suitable_for_breaking_stone (boolean)\n" +
-            "is_suitable_for_breaking_woods (boolean)\n" +
-            "is_suitable_for_breaking_dirt (boolean)\n" +
-            "is_suitable_to_plow (boolean)\n" +
-            "is_melee_weapon (boolean)\n" +
-            "damage (low, normal, or high)\n" +
-            "attack_speed (slow, normal, or fast)\n" +
-            "is_edible (boolean)\n" +
-            "nutrition_value (0 to 20)\n" +
-            "food_is_solid_or_liquid (solid or liquid)\n\n" +
-            "Choose implementation based on its real Minecraft behavior. Use an existing item's or block's exact registry ID when its mechanics fit. " +
-            "Choose a block for a placeable block result. Choose legacy standard/food/brush only when no existing registered implementation is a better fit. " +
-            "Never invent IDs or Java classes. Do not claim that a reused sword, food, tool, or block has different mechanics from its real implementation.\n";
+    private static final String INSTRUCTIONS =
+            "Create a Minecraft crafting result using a REAL registered implementation.\n"
+            + "Return one JSON object with fields: implementation_type (item, block, or legacy), "
+            + "implementation_id (exact ID from the catalogue; legacy: standard, food, brush), "
+            + "item_class (legacy fallback), visual_description (short visual description), "
+            + "requires_mechanic (boolean), mechanic_description (short description of the intended function), "
+            + "is_shapeless_crafting (boolean), is_tool (boolean), tier (wooden, stone, iron, diamond, netherite, bedrock, golden), "
+            + "is_suitable_for_breaking_stone (boolean), is_suitable_for_breaking_woods (boolean), "
+            + "is_suitable_for_breaking_dirt (boolean), is_suitable_to_plow (boolean), "
+            + "is_melee_weapon (boolean), damage (low, normal, high), attack_speed (slow, normal, fast), "
+            + "is_edible (boolean), nutrition_value (0 to 20), food_is_solid_or_liquid (solid or liquid).\n"
+            + "Make decisions from the real registry ID, Java class, and actual stack components listed below. "
+            + "Never analyze or infer mechanics from an image. Stack components and custom data are authoritative for stored state.\n"
+            + "Preserve the exact behavior of the selected implementation. Never describe a capability that the selected class/components do not provide. "
+            + "If the concept requires a mechanic and no existing registered item/block has that mechanic, select legacy standard and configure its supported tool/food behavior. "
+            + "Do not select a merely decorative or similarly named object as a substitute for a functional result. "
+            + "Set requires_mechanic=true whenever the concept promises a functional capability (for example mining, planting, eating, storage, flight, charging, opening, or placing). "
+            + "If no supported implementation exists, do not pretend that it works; the result will be marked as missing a mechanic.\n";
 
-    private final OpenAIChatClient client = new OpenAIChatClient("gpt-4.1", 1.0, 1024, "", "json_object");
+    private final OpenAIChatClient client = new OpenAIChatClient("gpt-4.1", 0.2, 1400, "", "json_object");
     private final Gson gson = new GsonBuilder()
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
             .create();
     private final GPTImageGenerator imgClient = new GPTImageGenerator();
 
-    private static String buildPrompt(String name, String[] in) {
-        String recipe = String.format("Recipe:\n" +
-                        "\tTop Left: %s\n" +
-                        "\tTop: %s\n" +
-                        "\tTop Right: %s\n" +
-                        "\tLeft: %s\n" +
-                        "\tCenter: %s\n" +
-                        "\tRight: %s\n" +
-                        "\tBottom Left: %s\n" +
-                        "\tBottom: %s\n" +
-                        "\tBottom Right: %s\n",
-                in[0], in[1], in[2], in[3], in[4], in[5], in[6], in[7], in[8]
-        );
-
-        // Build this after mods have registered their content. This includes
-        // every entry from every loaded mod without a manually declared dependency.
-        String availableImplementations = GeneratedItemClassRegistry.promptDescription();
-        return inst + "\n" + availableImplementations
-                + "\nCrafting result concept: " + name + "\n" + recipe
-                + "\nReturn only a valid JSON object matching the requested fields.";
+    private static String buildPrompt(String name, String[] names, String[] details) {
+        StringBuilder prompt = new StringBuilder(INSTRUCTIONS).append("\n")
+                .append(GeneratedItemClassRegistry.promptDescription())
+                .append("\nCrafting result concept: ").append(name).append("\n")
+                .append("Actual crafting grid data (row-major):\n");
+        String[] positions = {"Top Left", "Top Middle", "Top Right", "Middle Left", "Center",
+                "Middle Right", "Bottom Left", "Bottom Middle", "Bottom Right"};
+        for (int i = 0; i < 9; i++) {
+            prompt.append(positions[i]).append(": ").append(names[i]).append("\n")
+                    .append("  Stack data: ").append(details[i]).append("\n");
+        }
+        RecipeShapeMatcher.Match shape = RecipeShapeMatcher.match(names);
+        if (shape != null) {
+            prompt.append("Detected recipe shape: ").append(shape.shapeName())
+                    .append("; materials: ").append(shape.material()).append(".\n");
+            if ("Pickaxe".equals(shape.shapeName())) {
+                prompt.append("This recipe is a pickaxe pattern. Return a genuinely functional pickaxe implementation: "
+                        + "a registered pickaxe if its implementation really mines blocks, or legacy standard with is_tool=true "
+                        + "and is_suitable_for_breaking_stone=true. Do not return decorative wings or a non-functional prop.\n");
+            }
+        }
+        prompt.append("Return JSON only. No markdown.");
+        return prompt.toString();
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(String id, String[] recipe, String user) {
-        String prompt = buildPrompt(id, recipe);
-        System.out.println("AI implementation catalogue and prompt built for: " + id);
+        String[] details = new String[9];
+        for (int i = 0; i < 9; i++) details[i] = "Slot " + i + ": " + recipe[i] + " (no ItemStack data available)";
+        return generateInternal(id, recipe, details, "", user);
+    }
+
+    public CompletableFuture<GPTItemGeneratorResult> generate(String id, ItemStackArray recipe, String user) {
+        return generateInternal(id, recipe.getDisplayNames(), recipe.getDetailedDescriptions(),
+                String.join("\n", recipe.getDetailedDescriptions()), user);
+    }
+
+    private CompletableFuture<GPTItemGeneratorResult> generateInternal(
+            String id, String[] names, String[] details, String visualContext, String user) {
+        String prompt = buildPrompt(id, names, details);
+        System.out.println("[AICraft] Building live implementation prompt for: " + id);
         return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
-            System.out.println(rawJson);
+            System.out.println("[AICraft] Item generation response received for: " + id);
             ItemResult json = gson.fromJson(rawJson, ItemResult.class);
             if (json == null) {
                 return CompletableFuture.failedFuture(new IllegalStateException("AI returned an empty item result"));
             }
-            if (json.visual_description == null) {
-                json.visual_description = "";
-            }
+            if (json.visual_description == null) json.visual_description = "";
+            if (json.mechanic_description == null) json.mechanic_description = "";
 
-            // Only our dynamic MainItem renderer can use a newly generated
-            // texture. Reused modded items and blocks keep their own assets.
             CompletableFuture<String> texture = GeneratedItemClassRegistry.usesGeneratedTexture(json)
-                    ? imgClient.generateItem(id, json.visual_description)
+                    ? imgClient.generateItem(id, json.visual_description, visualContext)
                     : CompletableFuture.completedFuture(null);
 
-            return texture.thenApply(textureB64 ->
-                    new GPTItemGeneratorResult(rawJson, textureB64, json));
+            return texture.thenApply(textureB64 -> new GPTItemGeneratorResult(rawJson, textureB64, json));
         });
     }
 
-    public record GPTItemGeneratorResult(String rawJson, String b64Tex, ItemResult json) {
-    }
+    public record GPTItemGeneratorResult(String rawJson, String b64Tex, ItemResult json) {}
 }

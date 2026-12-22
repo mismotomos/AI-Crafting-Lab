@@ -13,6 +13,9 @@ public class ItemResult {
     /** Kept for compatibility with older generators and proxy responses. */
     public String item_class;
 
+    public boolean requires_mechanic;
+    public String mechanic_description;
+
     public boolean is_tool;
     public String tier;
     public boolean is_suitable_for_breaking_stone;

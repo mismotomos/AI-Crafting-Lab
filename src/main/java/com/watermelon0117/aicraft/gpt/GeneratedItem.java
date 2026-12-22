@@ -3,17 +3,24 @@ package com.watermelon0117.aicraft.gpt;
 import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
+import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
+import com.watermelon0117.aicraft.items.MainFoodItem;
+import com.watermelon0117.aicraft.items.MainItem;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.Tiers;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.component.CustomData;
-import com.watermelon0117.aicraft.items.MainFoodItem;
-import com.watermelon0117.aicraft.items.MainItem;
-import net.minecraft.network.chat.Component;
 
 public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless) {
     private static final Gson gson = new GsonBuilder()
@@ -21,8 +28,13 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             .create();
 
     public static GeneratedItem fromJson(ItemResult json, String id, String name, byte[] rawTexture) {
-        ItemStack itemStack = makeItem(json, id, name);
-        return new GeneratedItem(itemStack, rawTexture, json.is_shapeless_crafting);
+        return fromJson(json, id, name, rawTexture, null);
+    }
+
+    public static GeneratedItem fromJson(ItemResult json, String id, String name, byte[] rawTexture,
+                                          ItemStackArray ingredients) {
+        ItemStack stack = makeItem(json, id, name, ingredients);
+        return new GeneratedItem(stack, rawTexture, json != null && json.is_shapeless_crafting);
     }
 
     public static GeneratedItem fromJson(String rawJson, String id, String name, byte[] rawTexture) {
@@ -31,45 +43,61 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
     }
 
     public static ItemStack makeItem(ItemResult json, String id, String name) {
-        GeneratedItemClassRegistry.ResolvedImplementation resolved =
-                GeneratedItemClassRegistry.resolve(json);
+        return makeItem(json, id, name, null);
+    }
+
+    public static ItemStack makeItem(ItemResult json, String id, String name, ItemStackArray ingredients) {
+        GeneratedItemClassRegistry.ResolvedImplementation resolved = GeneratedItemClassRegistry.resolve(json);
         ItemStack itemStack = resolved.stack();
 
-        CompoundTag tag = new CompoundTag();
+        boolean pickaxeShape = ingredients != null
+                && RecipeShapeMatcher.match(ingredients.getDisplayNames()) != null
+                && "Pickaxe".equals(RecipeShapeMatcher.match(ingredients.getDisplayNames()).shapeName());
+
+        // Reusing the exact registered item instance keeps all of its actual
+        // components and mod-specific state (charge, battery data, durability,
+        // custom model data, and existing enchantments).
+        if (ingredients != null) {
+            for (ItemStack ingredient : ingredients.items) {
+                if (!ingredient.isEmpty() && ingredient.getItem() == itemStack.getItem()) {
+                    itemStack = ingredient.copyWithCount(1);
+                    break;
+                }
+            }
+            transferEnchantments(itemStack, ingredients);
+        }
+
+        CompoundTag customData = itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag tag = customData.getCompound("aicraft").copy();
         tag.putString("id", id);
         tag.putString("name", name);
         tag.putString("itemClass", resolved.type().equals("legacy")
-                ? resolved.id()
-                : resolved.type() + ":" + resolved.id());
+                ? resolved.id() : resolved.type() + ":" + resolved.id());
         tag.putString("implementationType", resolved.type());
         tag.putString("implementationId", resolved.id());
-        tag.putString("implementationJavaClass", resolved.javaClass());
+        tag.putString("implementationJavaClass", itemStack.getItem().getClass().getName());
 
-        // Reused modded implementations keep their own behavior. The legacy
-        // dynamic tool flags only apply to this mod's MainItem implementation.
         boolean brush = itemStack.getItem() instanceof BrushItem;
         boolean dynamicItem = itemStack.getItem() instanceof MainItem;
         boolean food = itemStack.getItem() instanceof MainFoodItem;
 
-        if (dynamicItem && !brush) {
-            putBooleanIfTrue(tag, "isPickaxe", json.is_suitable_for_breaking_stone);
+        if (dynamicItem && !brush && json != null) {
+            putBooleanIfTrue(tag, "isPickaxe", json.is_suitable_for_breaking_stone || pickaxeShape);
             putBooleanIfTrue(tag, "isAxe", json.is_suitable_for_breaking_woods);
             putBooleanIfTrue(tag, "isShovel", json.is_suitable_for_breaking_dirt);
             putBooleanIfTrue(tag, "isHoe", json.is_suitable_to_plow);
             putBooleanIfTrue(tag, "isMelee", json.is_melee_weapon);
         }
 
-        boolean toolOrWeapon = dynamicItem && !brush && isToolOrWeapon(json);
+        boolean toolOrWeapon = dynamicItem && !brush && json != null && isToolOrWeapon(json, pickaxeShape);
         if (toolOrWeapon) {
             tag.putByte("tier", getTier(json));
-            if (json.tier != null && json.tier.contentEquals("bedrock")) {
-                tag.putBoolean("invincible", true);
-            }
+            if (json.tier != null && json.tier.equals("bedrock")) tag.putBoolean("invincible", true);
             tag.putDouble("attackDamage", getDamage(json.damage));
             tag.putDouble("attackSpeed", getAttackSpeed(json.attack_speed));
         }
 
-        if (food) {
+        if (food && json != null) {
             int nutrition = Math.max(0, Math.min(20, json.nutrition_value));
             tag.putByte("nutrition", (byte) nutrition);
             boolean drink = json.food_is_solid_or_liquid != null
@@ -77,35 +105,76 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             tag.putBoolean(drink ? "isDrink" : "isFood", true);
         }
 
-        CompoundTag customData = itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
 
-        // The selected registry object stays the real registered Item/BlockItem.
-        itemStack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
-
         if (toolOrWeapon) {
             itemStack.set(DataComponents.MAX_STACK_SIZE, 1);
-            if (json.tier == null || !json.tier.contentEquals("bedrock")) {
+            if (json.tier == null || !json.tier.equals("bedrock")) {
                 int tierIndex = Byte.toUnsignedInt(getTier(json));
                 Tier tier = Tiers.values()[Math.min(tierIndex, Tiers.values().length - 1)];
                 itemStack.set(DataComponents.MAX_DAMAGE, tier.getUses());
-                itemStack.set(DataComponents.DAMAGE, 0);
+                itemStack.set(DataComponents.DAMAGE, itemStack.getDamageValue());
             }
         }
+
+        boolean requiresMechanic = pickaxeShape || (json != null && (json.requires_mechanic || json.is_tool
+                || json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods
+                || json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow || json.is_edible));
+        ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(itemStack);
+        boolean verified = !requiresMechanic || inspection.hasMechanics();
+
+        tag.putBoolean("mechanicRequired", requiresMechanic);
+        tag.putBoolean("mechanicVerified", verified);
+        tag.putString("mechanicStatus", !requiresMechanic ? "not_required" : verified ? "verified" : "missing");
+        tag.putString("mechanicDescription", requiresMechanic && verified ? inspection.description() : "");
+        tag.putString("mechanicFailureReason", requiresMechanic && !verified
+                ? "The selected implementation has no verifiable gameplay behavior or required item components." : "");
+        customData.put("aicraft", tag);
+        itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
+
+        Component displayName = Component.literal(name);
+        if (requiresMechanic && !verified) displayName = displayName.copy().withStyle(ChatFormatting.RED);
+        itemStack.set(DataComponents.CUSTOM_NAME, displayName);
         return itemStack;
+    }
+
+    private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {
+        if (!EnchantmentHelper.canStoreEnchantments(target)) return;
+
+        ItemEnchantments.Mutable merged = new ItemEnchantments.Mutable(
+                target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+        boolean changed = false;
+
+        for (ItemStack ingredient : ingredients.items) {
+            if (ingredient.isEmpty()) continue;
+            ItemEnchantments incoming = ingredient.getOrDefault(
+                    DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+            if (incoming.isEmpty()) {
+                incoming = ingredient.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+            }
+            if (incoming.isEmpty()) continue;
+
+            for (Holder<Enchantment> enchantment : incoming.keySet()) {
+                int level = incoming.getLevel(enchantment);
+                if (level > 0) {
+                    merged.upgrade(enchantment, level);
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed) target.set(DataComponents.ENCHANTMENTS, merged.toImmutable());
     }
 
     private static void putBooleanIfTrue(CompoundTag tag, String key, boolean condition) {
         if (condition) tag.putBoolean(key, true);
     }
 
-    private static boolean isToolOrWeapon(ItemResult json) {
-        return json.is_tool || json.is_melee_weapon
-                || json.is_suitable_for_breaking_stone
-                || json.is_suitable_for_breaking_woods
-                || json.is_suitable_for_breaking_dirt
-                || json.is_suitable_to_plow;
+    private static boolean isToolOrWeapon(ItemResult json, boolean pickaxeShape) {
+        return pickaxeShape || json.is_tool || json.is_melee_weapon
+                || json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods
+                || json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow;
     }
 
     private static byte getTier(ItemResult json) {
