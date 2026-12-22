@@ -69,7 +69,7 @@ public final class BlockFaceReader {
         List<FaceImages.Layer> layers = new ArrayList<>();
         for (BakedQuad quad : quads) {
             ResourceLocation sprite = quad.getSprite().contents().name();
-            IoSupplier<InputStream> resource = picture(minecraft, new ResourceLocation(sprite.getNamespace(), "textures/" + sprite.getPath() + ".png"));
+            IoSupplier<InputStream> resource = picture(minecraft, ResourceLocation.fromNamespaceAndPath(sprite.getNamespace(), "textures/" + sprite.getPath() + ".png"));
             if (resource == null) {
                 return NONE;
             }
