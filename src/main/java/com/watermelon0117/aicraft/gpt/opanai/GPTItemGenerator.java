@@ -24,7 +24,7 @@ public class GPTItemGenerator {
             "Select only an exact registered ITEM/BLOCK ID present in the supplied catalogue, or one " +
             "of the explicitly listed legacy factories: standard, food, brush. Never invent IDs, Java " +
             "classes, adapters, code, or runtime behavior. The server will resolve and validate the " +
-            "selection again. An ID/name/class match is not proof of a mechanic.\n" +
+            "selection again. An ID/name/class match is not proof of a mechanic. All required mechanics must be supported by the SAME selected implementation; never combine capabilities from different catalogue entries.\n" +
             "Return one JSON object with all of these fields: implementation_type (item, block, legacy), " +
             "implementation_id (exact catalogue ID or legacy factory ID), item_class (legacy compatibility " +
             "field; use the selected legacy ID when applicable), visual_description, requires_mechanic, " +
@@ -66,11 +66,13 @@ public class GPTItemGenerator {
     private final GPTImageGenerator imgClient = new GPTImageGenerator();
 
     private String buildPrompt(String name, String[] names, String[] details,
-                               BookModifier bookModifier) {
+                               BookModifier bookModifier, RecipeShapeMatcher.Match shape) {
         JsonObject payload = new JsonObject();
         payload.addProperty("request_type", "crafting_result");
         payload.addProperty("requested_result_concept", safe(name));
         payload.addProperty("implementation_catalogue", GeneratedItemClassRegistry.promptDescription());
+        payload.addProperty("catalogue_evidence_status",
+                "This catalogue lists real registered IDs/classes; it is not itself proof of gameplay mechanics.");
 
         JsonArray slots = new JsonArray();
         for (int i = 0; i < 9; i++) {
@@ -83,7 +85,6 @@ public class GPTItemGenerator {
         }
         payload.add("crafting_grid", slots);
 
-        RecipeShapeMatcher.Match shape = RecipeShapeMatcher.match(names);
         if (shape != null) {
             JsonObject detectedShape = new JsonObject();
             detectedShape.addProperty("shape_name", shape.shapeName());
@@ -135,12 +136,16 @@ public class GPTItemGenerator {
             String id, String[] names, String[] details, String visualContext,
             ItemStackArray recipe, String user) {
         BookModifier bookModifier = findConfirmedEnchantedBookModifier(recipe);
-        String prompt = buildPrompt(id, names, details, bookModifier);
+        RecipeShapeMatcher.Match shape = recipe == null
+                ? RecipeShapeMatcher.match(names)
+                : RecipeShapeMatcher.match(recipe);
+        String prompt = buildPrompt(id, names, details, bookModifier, shape);
         System.out.println("[AICraft] Building structured live implementation request for: " + id);
 
         return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
             ItemResult json;
             try {
+                validateResponseShape(rawJson);
                 json = gson.fromJson(rawJson, ItemResult.class);
                 normalizeAndValidateSelection(json);
             } catch (RuntimeException error) {
@@ -164,6 +169,69 @@ public class GPTItemGenerator {
             return texture.thenApply(textureB64 ->
                     new GPTItemGeneratorResult(rawJson, textureB64, json));
         });
+    }
+
+    private static void validateResponseShape(String rawJson) {
+        JsonElement parsed = com.google.gson.JsonParser.parseString(rawJson);
+        if (!parsed.isJsonObject()) {
+            throw new IllegalArgumentException("AI response must be a JSON object.");
+        }
+        JsonObject object = parsed.getAsJsonObject();
+
+        requireString(object, "item_class");
+        requireString(object, "visual_description");
+        requireString(object, "mechanic_description");
+        requireString(object, "tier");
+        requireString(object, "food_is_solid_or_liquid");
+        requireBoolean(object, "requires_mechanic");
+        requireBoolean(object, "is_shapeless_crafting");
+        requireBoolean(object, "is_tool");
+        requireBoolean(object, "is_suitable_for_breaking_stone");
+        requireBoolean(object, "is_suitable_for_breaking_woods");
+        requireBoolean(object, "is_suitable_for_breaking_dirt");
+        requireBoolean(object, "is_suitable_to_plow");
+        requireBoolean(object, "is_edible");
+        requireNumber(object, "nutrition_value");
+
+        if (object.has("implementation_type")) requireString(object, "implementation_type");
+        if (object.has("implementation_id")) requireString(object, "implementation_id");
+        if (!object.has("implementation_type")
+                && object.get("item_class").getAsString().isBlank()) {
+            throw new IllegalArgumentException("Missing implementation selection.");
+        }
+
+        int nutrition = object.get("nutrition_value").getAsInt();
+        if (nutrition < 0 || nutrition > 20) {
+            throw new IllegalArgumentException("nutrition_value must be between 0 and 20.");
+        }
+        if (object.get("requires_mechanic").getAsBoolean()
+                && object.get("mechanic_description").getAsString().isBlank()) {
+            throw new IllegalArgumentException("A required mechanic must include its intended description.");
+        }
+    }
+
+    private static void requireString(JsonObject object, String field) {
+        if (!object.has(field) || object.get(field).isJsonNull()
+                || !object.get(field).isJsonPrimitive()
+                || !object.getAsJsonPrimitive(field).isString()) {
+            throw new IllegalArgumentException("Missing or invalid string field: " + field);
+        }
+    }
+
+    private static void requireBoolean(JsonObject object, String field) {
+        if (!object.has(field) || object.get(field).isJsonNull()
+                || !object.get(field).isJsonPrimitive()
+                || !object.getAsJsonPrimitive(field).isBoolean()) {
+            throw new IllegalArgumentException("Missing or invalid boolean field: " + field);
+        }
+    }
+
+    private static void requireNumber(JsonObject object, String field) {
+        if (!object.has(field) || object.get(field).isJsonNull()
+                || !object.get(field).isJsonPrimitive()
+                || !object.getAsJsonPrimitive(field).isNumber()) {
+            throw new IllegalArgumentException("Missing or invalid numeric field: " + field);
+        }
     }
 
     private static void normalizeAndValidateSelection(ItemResult result) {
