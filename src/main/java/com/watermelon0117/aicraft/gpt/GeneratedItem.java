@@ -115,11 +115,14 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             }
         }
 
-        boolean requiresMechanic = pickaxeShape || (json != null && (json.requires_mechanic || json.is_tool
+        boolean flightRequired = isFlightConcept(name, json);
+        boolean requiresMechanic = flightRequired || pickaxeShape || (json != null && (json.requires_mechanic || json.is_tool
                 || json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods
                 || json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow || json.is_edible));
         ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(itemStack);
-        boolean verified = !requiresMechanic || inspection.hasMechanics();
+        boolean verified = !requiresMechanic || inspection.hasMechanics()
+                && (!flightRequired || inspection.features().stream()
+                .anyMatch(feature -> feature.toLowerCase(java.util.Locale.ROOT).contains("flight")));
 
         tag.putBoolean("mechanicRequired", requiresMechanic);
         tag.putBoolean("mechanicVerified", verified);
@@ -134,6 +137,15 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (requiresMechanic && !verified) displayName = displayName.copy().withStyle(ChatFormatting.RED);
         itemStack.set(DataComponents.CUSTOM_NAME, displayName);
         return itemStack;
+    }
+
+    private static boolean isFlightConcept(String name, ItemResult result) {
+        String description = result == null ? "" : result.mechanic_description + " " + result.visual_description;
+        String text = (name + " " + description).toLowerCase(java.util.Locale.ROOT);
+        return text.contains("wing") || text.contains("elytra") || text.contains("glider")
+                || text.contains("flight") || text.contains("flying") || text.contains("fly")
+                || text.contains("крыл") || text.contains("полет") || text.contains("полёт")
+                || text.contains("планер") || text.contains("летатель");
     }
 
     private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {
