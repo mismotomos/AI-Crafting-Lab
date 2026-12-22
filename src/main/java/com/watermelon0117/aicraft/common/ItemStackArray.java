@@ -4,7 +4,11 @@ import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.component.CustomData;
 
 import java.util.Arrays;
@@ -77,13 +81,37 @@ public class ItemStackArray {
             }
 
             details.append("; components=").append(stack.getComponents());
+            try {
+                details.append("; default_attributes=")
+                        .append(stack.getItem().getDefaultAttributeModifiers(stack));
+            } catch (RuntimeException error) {
+                details.append("; default_attributes=<unavailable>");
+            }
+            if (stack.getItem() instanceof BlockItem blockItem) {
+                Block block = blockItem.getBlock();
+                details.append("; block_class=").append(block.getClass().getName())
+                        .append("; block_properties=").append(block.defaultBlockState().getProperties());
+            }
+            try {
+                IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+                if (energy != null) {
+                    details.append("; energy_stored=").append(energy.getEnergyStored())
+                            .append("; energy_capacity=").append(energy.getMaxEnergyStored())
+                            .append("; energy_can_receive=").append(energy.canReceive())
+                            .append("; energy_can_extract=").append(energy.canExtract());
+                } else {
+                    details.append("; energy_capability=none");
+                }
+            } catch (RuntimeException error) {
+                details.append("; energy_capability=<unavailable>");
+            }
             String customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().toString();
             if (!customData.isBlank() && !customData.equals("{}")) {
                 details.append("; custom_nbt=").append(customData);
             }
 
             String value = details.toString();
-            descriptions[i] = value.length() > 1800 ? value.substring(0, 1800) + "…[truncated]" : value;
+            descriptions[i] = value.length() > 2600 ? value.substring(0, 2600) + "…[truncated]" : value;
         }
         return descriptions;
     }
@@ -101,6 +129,27 @@ public class ItemStackArray {
             }
         }
         return result.toString();
+    }
+
+
+    /**
+     * True when a book is used as a modifier alongside another ingredient.
+     * Book-only recipes are intentionally not classified as item modification.
+     */
+    public boolean hasBookModifierWithTarget() {
+        boolean hasBook = false;
+        boolean hasTarget = false;
+        for (ItemStack stack : items) {
+            if (stack.isEmpty()) continue;
+            String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
+                    .toLowerCase(Locale.ROOT);
+            String displayName = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
+            boolean book = path.contains("book") || displayName.contains("book")
+                    || displayName.contains("книг");
+            hasBook |= book;
+            hasTarget |= !book;
+        }
+        return hasBook && hasTarget;
     }
 
     public boolean isEmpty() {
