@@ -195,5 +195,4 @@ public class TextureManager {
         return changed;
     }
 
-    private static final Pattern SAFE_TEXTURE_ID = Pattern.compile("[a-z0-9_]{1,64}");
 }
