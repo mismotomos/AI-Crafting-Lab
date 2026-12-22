@@ -69,13 +69,25 @@ public class AIToolRepairRecipe extends CustomRecipe {
         ItemStack first = pair.getFirst();
         ItemStack second = pair.getSecond();
         int maxDamage = first.getMaxDamage();
-        int remainingDurability = (maxDamage - first.getDamageValue())
-                + (maxDamage - second.getDamageValue())
-                + maxDamage * 5 / 100;
-
         ItemStack result = first.copy();
-        result.setDamageValue(Math.max(0, maxDamage - remainingDurability));
+        result.setDamageValue(calculateResultDamage(
+                maxDamage, first.getDamageValue(), second.getDamageValue()));
         return result;
+    }
+
+    /**
+     * Original repair rule: combine both remaining-durability values, then add
+     * the 5% bonus. The result is capped at full durability.
+     */
+    public static int calculateResultDamage(int maxDamage, int firstDamage, int secondDamage) {
+        if (maxDamage <= 0 || firstDamage < 0 || secondDamage < 0
+                || firstDamage > maxDamage || secondDamage > maxDamage) {
+            throw new IllegalArgumentException("Invalid tool durability values.");
+        }
+        int remainingDurability = (maxDamage - firstDamage)
+                + (maxDamage - secondDamage)
+                + maxDamage * 5 / 100;
+        return Math.max(0, maxDamage - remainingDurability);
     }
 
     @Override
