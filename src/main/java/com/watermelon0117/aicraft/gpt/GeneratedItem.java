@@ -79,7 +79,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             preservedTextureId = ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem());
             ItemStack baseIngredient = findMatchingIngredient(ingredients, itemStack.getItem());
             if (!baseIngredient.isEmpty()) {
-                itemStack = baseIngredient.copyWithCount(1);
+                itemStack = copyWithVerifiedEnergy(baseIngredient);
             }
             transferEnchantments(itemStack, ingredients);
         }
@@ -192,22 +192,59 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         for (ItemStack stack : ingredients.items) {
             if (stack == null || stack.isEmpty() || stack.getItem() != outputItem) continue;
 
-            int energyAmount = 0;
-            try {
-                IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
-                if (energy != null) {
-                    energyAmount = Math.max(0, energy.getEnergyStored());
-                }
-            } catch (RuntimeException ignored) {
-                // A context-dependent capability must not break crafting.
-            }
-
+            // A thrown capability read is UNKNOWN, not zero charge. Fail closed
+            // rather than ranking an unreadable stack as an empty battery.
+            EnergySnapshot state = readEnergyState(stack);
+            int energyAmount = state.present() ? state.stored() : 0;
             if (best.isEmpty() || energyAmount > bestEnergy) {
                 best = stack;
                 bestEnergy = energyAmount;
             }
         }
         return best;
+    }
+
+    /**
+     * ItemStack.copyWithCount must preserve the observable EnergyStorage state.
+     * We do not mutate a foreign capability to try to repair a bad copy: if a
+     * mod's capability is not copied/serialized, crafting fails instead of
+     * silently dropping charge.
+     */
+    private static ItemStack copyWithVerifiedEnergy(ItemStack source) {
+        EnergySnapshot original = readEnergyState(source);
+        ItemStack copy = source.copyWithCount(1);
+        EnergySnapshot copied = readEnergyState(copy);
+        if (!original.equals(copied)) {
+            throw new IllegalStateException(
+                    "The matching item stack could not preserve its energy capability state during copying.");
+        }
+        return copy;
+    }
+
+    private static EnergySnapshot readEnergyState(ItemStack stack) {
+        try {
+            IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+            if (energy == null) {
+                return new EnergySnapshot(false, 0, 0, false, false);
+            }
+            return new EnergySnapshot(true,
+                    energy.getEnergyStored(),
+                    energy.getMaxEnergyStored(),
+                    energy.canReceive(),
+                    energy.canExtract());
+        } catch (RuntimeException error) {
+            throw new IllegalStateException(
+                    "Energy capability state is UNKNOWN and cannot be verified for this ingredient.", error);
+        }
+    }
+
+    private record EnergySnapshot(
+            boolean present,
+            int stored,
+            int capacity,
+            boolean canReceive,
+            boolean canExtract
+    ) {
     }
 
     private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {
