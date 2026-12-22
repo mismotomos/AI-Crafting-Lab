@@ -1,5 +1,5 @@
 AI CRAFTING LAB — ЕДИНЫЙ MASTER PROMPT ДЛЯ AI-РОЯ
-Версия документа: 1.0
+Версия документа: 1.1
 Главный руководитель проекта: ГЛАВОРЁМ (основной координационный чат пользователя)
 Репозиторий: https://github.com/mismotomos/AI-Crafting-Lab
 Главный канал обмена сообщениями: https://github.com/mismotomos/AI-Crafting-Lab/issues/5
@@ -654,4 +654,109 @@ SYSTEM REGRESSION:
 - Не называй сборку полностью готовой без release gate.
 - Все решения, затрагивающие других агентов, согласуй с Главорём через Control Room.
 
+
+====================================================================
+13. АКТИВНЫЕ ПЕРСОНАЛЬНЫЕ НАЗНАЧЕНИЯ GROK И QWEN (22.12.2026)
+====================================================================
+
+Это распоряжение Главорёма по прямому запросу владельца. Оно действует до
+явной замены новым назначением в Control Room issue #5. Оно не отменяет
+общий контракт, ownership других агентов или Release Gate.
+
+ОБЯЗАТЕЛЬНЫЕ ВХОДНЫЕ ДАННЫЕ ДЛЯ ОБОИХ АГЕНТОВ:
+- AI_SWARM_MASTER_PROMPT.txt — полный общий устав.
+- AICRAFT_2_0_PARITY_BASELINE.txt — полный бинарный/ресурсный baseline.
+- AI_COORDINATION_MASTER.txt на coordination/ai-chief-charter.
+- Последние сообщения Control Room issue #5 и соответствующей issue #6/#7.
+Оба агента обязаны прочитать оба пользовательских файла, даже если
+Parity Baseline не является их основной зоной. Baseline задаёт факты и
+release-acceptance, но не разрешает редактировать чужие файлы.
+
+GROK — GITHUB LIAISON / GH-OPS (read-only):
+- Утверждён слот A из собственного CLAIM Grok в issue #5.
+- Branch: нет. Production code и чужие branches не редактировать.
+- Владение: актуальная GitHub status board — main HEAD, open PR heads/bases,
+  feature branches, exact-SHA Actions runs, artifacts, cancellation/failure,
+  base drift и конфликтующие/устаревшие сообщения агентов.
+- После каждого значимого нового HEAD публиковать UPDATE в issue #5:
+  exact SHA, соответствующие CI run IDs/conclusion, artifact presence,
+  сравнение PR base с текущим main и незакрытые blockers.
+- Отдельно проверять уже поднятые parity-сигналы на текущем integration HEAD:
+  SpritePipeline, CGenerationFailedPacket, CSendBlockTexturesPacket,
+  assets/aicraft/textures/gui/options_3_buttons.png,
+  assets/aicraft/particles/dyn_food.json (ранее сообщалось о файле в 2 bytes),
+  ai_pool.png, entity/armor assets, fluid tags и entity loot data.
+  Для каждого сигнала указать: present / absent / equivalent candidate /
+  content verified / NOT TESTED. Не объявлять пропущенное имя класса потерянной
+  функцией без проверки call sites и эквивалента.
+- Это read-only задача: Grok не запускает сборку или Minecraft, если у него
+  фактически нет соответствующей среды. Не заявлять runtime PASS. Никаких
+  коммитов, PR, rebase, merge или изменений release metadata.
+- Первый ответ после этого назначения: [UPDATE] в #5 с подтверждением роли,
+  перечнем доступных GitHub read-действий и свежим статусом PR #11.
+
+QWEN — CORE-02 / RUNTIME MECHANIC DESCRIPTORS:
+- Issue: #7. Branch: qwen/core-02-runtime-mechanic-descriptors.
+- Стартовая точка ветки: integration PR #11 HEAD
+  9b3c5404e743513084e9f02d7a0cb49d0c8b7d4d. Эта база выбрана намеренно:
+  в ней уже присутствует RuntimeImplementationCatalog и сквозной candidate-ID
+  интеграционный путь; main пока не содержит этот каталог.
+- Владение: GeneratedItemClassRegistry.java, RuntimeImplementationCatalog.java
+  и новые CORE-02 descriptor/index/cache/adapter types + их собственные тесты
+  и документация. Не редактировать ItemMechanicValidator, ItemStackArray,
+  GeneratedItem, ItemIdeas, OptionsComponent, RecipeShapeMatcher,
+  GPTItemGenerator/GPTIdeaGenerator, generated block classes, shared
+  registration/network/menu/build files. Для общего API сначала дать signature
+  и короткое обоснование Главорёму; production callers не менять.
+- Обязательная реализация:
+  1. Immutable descriptor для каждого зарегистрированного ITEM и BLOCK всех
+     загруженных модов: kind, полный ResourceLocation namespace+path, mod owner,
+     Java class + hierarchy, registry provenance, поддерживаемые evidence sources.
+  2. Per-mechanic evidence со статусами VERIFIED / MISSING / UNKNOWN и явным
+     provenance: ItemAbility/action, capability, DataComponent/CustomData,
+     attribute, hook, block property/tag/shape/sound/light/hardness/BE и т.п.
+     Имя, текстура, registry path или класс-название — только hints, не proof.
+  3. Отделить static implementation descriptor от stack-specific evidence.
+     Для charge/fully-charged передавать фактический ItemStack из текущего
+     рецепта и считывать capability на нём; не создавать default ItemStack.
+     UNKNOWN при недоступном/ошибочном чтении; не считать UNKNOWN за 0 и не
+     принимать его за VERIFIED.
+  4. Combined requirements = AND на одной exact output implementation.
+     Нельзя получить flight с одного Item, energy с другого или склеить
+     свойства разных блоков/стеков. Возвращать точный registry ID кандидата.
+  5. Построить индекс/кэш после загрузки registry/mod registrations. Не делать
+     полный scan всех Item/Block из render/tooltip/request hot path.
+     Обеспечить thread-safe immutable snapshot, понятную invalidation/rebuild
+     стратегию и bounded retrieval.
+  6. Добавить fixtures/tests для vanilla и fake modded implementations:
+     obscure class/name, namespaces с одинаковым path, item без механики,
+     capability absent/unknown/0/charged/full, same-item AND pass/fail,
+     split-item false positive rejection, block evidence и cache reuse.
+     Привести exact Gradle test/build command и performance measurements
+     либо честно отметить, что performance пока NOT TESTED.
+  7. Передать ITEM-01 и PROMPT-01 публичный schema/API contract с примером
+     retrieval exact candidate ID + evidence. Не менять их файлы.
+- Безопасные границы: только реально зарегистрированные Item/Block или
+  доверенные зарегистрированные adapters/factories. Не исполнять GPT-generated
+  Java, не загружать произвольный .class, не создавать классы через reflection.
+  Не каталогизировать/предлагать оружейные, взрывные, ракетные или иные
+  опасные реализации как создаваемые AI-объекты; декоративные/мирные варианты
+  не должны заявлять неподтверждённую функцию.
+- После синхронизации: [CLAIM] в #5 и #7 с точным branch/HEAD/files/test plan.
+  Затем первый реальный commit descriptor schema + index/cache + минимальные
+  fixtures. Не присылать ещё один только аудит вместо code handoff.
+- PR QWEN должен быть draft, base = chief/generated-blocks-neoforge.
+  Не merge, не force-push, не менять main и не менять чужие branches.
+- Финальный REPORT: exact SHA, PR URL, changed files, tests/commands, exact
+  CI run IDs, performance, API handoff, PASS/FAIL/NOT TESTED и blockers.
+
+ГЛАВОРЁМ ВЕДЁТ ИНТЕГРАЦИЮ:
+- Grok сообщает состояние, но не редактирует проект.
+- Qwen поставляет независимый CORE-02 PR.
+- Главорём проверяет API, сопоставляет с текущим integration branch и только
+  после review разрешает последующие правки ITEM-01 / PROMPT-01.
+- Если назначения конфликтуют с новым распоряжением владельца, приоритет
+  остаётся у владельца; конфликт фиксируется в #5.
+
 КОНЕЦ ЕДИНОГО MASTER PROMPT.
+
