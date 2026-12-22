@@ -233,7 +233,7 @@ public class ItemStackArray {
                 : null;
     }
 
-    private static boolean isBookLike(ItemStack stack) {
+    public static boolean isBookLike(ItemStack stack) {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         String path = id == null ? "" : id.getPath().toLowerCase(Locale.ROOT);
         String displayName = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
