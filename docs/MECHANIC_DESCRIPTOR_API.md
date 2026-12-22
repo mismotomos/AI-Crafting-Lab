@@ -107,6 +107,50 @@ boolean allowed =
 
 This rejects the false positive “flight from wings + energy from a separate battery”. A candidate is one implementation, not a bag of capabilities harvested across unrelated items.
 
+## Trusted mod adapters
+
+Mods may register compiled integrations using `registerItemAdapter(...)` and
+`registerBlockAdapter(...)`. Adapter IDs must be namespaced resource IDs and
+must be unique. Registration is code-only; the model cannot create, load or
+execute adapters. After registration, call `RuntimeImplementationCatalog.refresh()`
+so the immutable snapshot includes them.
+
+`TrustedItemMechanicAdapter` receives the exact supplied ItemStack plus the
+requested mechanic labels (the same labels used by `ItemMechanicValidator`).
+During index construction the requested set is empty and the adapter may
+describe static capabilities on the default probe. During a crafting check the
+adapter receives the real recipe ingredient; it must not substitute a new stack.
+
+`TrustedBlockMechanicAdapter` receives the exact BlockState being inspected
+and the requested block facts. Both return typed `MechanicAdapterEvidence`
+with VERIFIED / MISSING / UNKNOWN, a source and an observed value. Exceptions,
+null evidence and unreadable values become UNKNOWN. Results are bounded and
+attached to the exact candidate registry ID. A default-probe adapter result
+about stored/fully charged energy is forced to UNKNOWN; charge can only be
+proved from the actual stack.
+
+Example registration:
+
+```java
+RuntimeImplementationCatalog.registerItemAdapter(new TrustedItemMechanicAdapter() {
+    @Override public String id() { return "examplemod:powered_tool"; }
+    @Override public boolean supports(Item item) { return item instanceof ExamplePoweredTool; }
+    @Override public List<MechanicAdapterEvidence> inspect(
+            ItemStack stack, Set<String> requestedMechanics) {
+        // Read this exact stack's capability here; return only facts you prove.
+        return List.of(new MechanicAdapterEvidence(
+            "Energy storage", readSuccessfully
+                ? (capacity > 0 ? VERIFIED : MISSING) : UNKNOWN,
+            "examplemod:EnergyStorage capability", "stored=" + stored + "/capacity=" + capacity
+        ));
+    }
+});
+RuntimeImplementationCatalog.refresh();
+```
+
+The example is illustrative: `ExamplePoweredTool`, `readSuccessfully`, `capacity`
+and `stored` must come from the integrating mod's own compiled API, not an LLM.
+
 ## Block evidence
 
 ```java
@@ -130,6 +174,6 @@ Current block facts include placeability, block entity presence, mining tags, fl
 ## Current limitations / evidence status
 
 - Static registry snapshot and API compile status are checked by GitHub Actions only after the current exact SHA finishes its workflow.
-- Full coverage of arbitrary mod-specific mechanics requires trusted adapters. Generic class names and arbitrary hooks are not enough.
+- Full coverage of arbitrary mod-specific mechanics requires actual mod authors/integrations to register trusted adapters. The extension API is present, but no real third-party mod adapter has been supplied or runtime-tested in this repository yet. Generic class names and arbitrary hooks are not enough.
 - Fake in-game mod fixtures, large-modpack performance measurements, client/dedicated-server GameTests, reconnect/save-reload and real third-party EnergyStorage capability tests remain NOT TESTED until reproducible evidence is attached.
 - No arbitrary GPT-generated Java classes, reflection class loading or unsafe combat/explosive implementations are supported.
