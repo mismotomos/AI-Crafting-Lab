@@ -55,3 +55,17 @@ This repository retains both upstream notices:
 - `LICENSE` — terms for the NeoForge port's modifications.
 
 Read both licenses before redistributing this project. The original authorship and port attribution are preserved.
+
+
+## Added stack-aware mechanics and diagnostics
+
+The `feat/stack-aware-mechanics` branch adds:
+- Ingredient snapshots for registry IDs, implementation classes, data components, attributes, durability, and NeoForge energy capability values.
+- Recipe-shape recognition for mixed-material pickaxe/shovel/axe/hoe patterns and stick/rod-like handles.
+- Red idea labels with a tooltip when a matching registered mechanic cannot be verified.
+- Generated-item tooltips that explain verified placement/tool mechanics, stored charge and enchantment state.
+- Safe state transfer only when the generated result reuses the exact same registered tool item; this preserves the original item components and carries over compatible stored-book enchantments for pickaxes, shovels and hoes.
+- Pixel-art texture prompts targeting 16x16, with 32x32 only for extra detail.
+- Debug commands: `/aicraft debug selftest`, `/aicraft debug catalogue`, `/aicraft debug inspect` (hold an item), and `/aicraft debug mechanic <concept>`.
+
+**Important implementation boundary:** the AI can select only registered implementations from Minecraft and loaded mods. It cannot invent new Java behavior at runtime. A new mechanic that is not already provided by a loaded implementation must be added as actual mod code before it can be marked as supported. When the external proxy generator is selected, the client now sends ingredient-data snapshots too; the remote service must consume the additional `ingredientData` field for those details to affect its own decisions. The local OpenAI generator directly uses the snapshots in its prompt.
