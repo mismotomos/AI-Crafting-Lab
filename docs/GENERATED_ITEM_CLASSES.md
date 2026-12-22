@@ -23,6 +23,8 @@ There is no hand-maintained mod list and no need to specify a mod ID in the prom
 6. The chosen object keeps its real implementation, registered components, behavior, and original textures/models. The generated stack receives the AI result name plus the mod's identity metadata so it can still be saved, removed, and used in recipes.
 7. Dynamic generated textures are produced only for this mod's own MainItem implementation. Reused modded items and blocks keep their original assets.
 
+The item generator validates the required JSON fields, nutrition range and exact registered implementation selection before requesting an image. A malformed response or unresolvable implementation ID receives at most one correction attempt; API/transport failures are propagated without retry.
+
 The model may describe the intended mechanic, but it does not mark that mechanic as verified. The runtime validation layer independently classifies required behavior. Missing or unknown behavior must remain unverified and is surfaced by the item/idea UI.
 
 ## Idea generation
