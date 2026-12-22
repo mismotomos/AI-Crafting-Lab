@@ -216,6 +216,12 @@ public final class ItemMechanicValidator {
             }
             inspectedCandidates++;
 
+            if (chargeRequired && !ingredientStack.isEmpty()
+                    && (isUnknown(Mechanic.ENERGY_STORAGE, inspection)
+                    || isUnknown(Mechanic.ENERGY_CHARGED, inspection))) {
+                chargeStateUnknown = true;
+            }
+
             boolean candidateSupportsAllStatic = true;
             for (Mechanic mechanic : staticRequirements) {
                 if (!supports(mechanic, inspection)) {
