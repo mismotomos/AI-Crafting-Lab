@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -136,20 +137,31 @@ public class ItemStackArray {
      * True when a book is used as a modifier alongside another ingredient.
      * Book-only recipes are intentionally not classified as item modification.
      */
+    /**
+     * Enchanted-book modifier mode is enabled only by a real stored-enchantment
+     * component. Ordinary and writable books are ingredients, not modifiers.
+     */
     public boolean hasBookModifierWithTarget() {
-        boolean hasBook = false;
+        boolean hasEnchantedBook = false;
         boolean hasTarget = false;
         for (ItemStack stack : items) {
-            if (stack.isEmpty()) continue;
+            if (stack == null || stack.isEmpty()) continue;
+
             String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
                     .toLowerCase(Locale.ROOT);
             String displayName = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
-            boolean book = path.contains("book") || displayName.contains("book")
+            boolean bookLike = path.contains("book") || displayName.contains("book")
                     || displayName.contains("книг");
-            hasBook |= book;
-            hasTarget |= !book;
+            ItemEnchantments stored = stack.getOrDefault(
+                    DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+
+            if (bookLike && !stored.isEmpty()) {
+                hasEnchantedBook = true;
+            } else if (!bookLike) {
+                hasTarget = true;
+            }
         }
-        return hasBook && hasTarget;
+        return hasEnchantedBook && hasTarget;
     }
 
 
