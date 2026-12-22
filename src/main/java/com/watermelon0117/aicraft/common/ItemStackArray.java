@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.Arrays;
@@ -95,10 +96,18 @@ public class ItemStackArray {
                         .append("; damage=").append(stack.getDamageValue());
             }
 
-            details.append("; components=").append(stack.getComponents());
+            details.append("; components=").append(stack.getComponents())
+                    .append("; stack_attribute_modifiers=")
+                    .append(String.valueOf(stack.get(DataComponents.ATTRIBUTE_MODIFIERS)))
+                    .append("; default_attributes=")
+                    .append(stack.getItem().getDefaultAttributeModifiers(stack))
+                    .append("; active_enchantments=")
+                    .append(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY))
+                    .append("; stored_enchantments=")
+                    .append(stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
             try {
-                details.append("; default_attributes=")
-                        .append(stack.getItem().getDefaultAttributeModifiers(stack));
+                details.append("; item_attribute_modifiers_component=")
+                        .append(stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY));
             } catch (RuntimeException error) {
                 details.append("; default_attributes=<unavailable>");
             }
@@ -110,15 +119,19 @@ public class ItemStackArray {
             try {
                 IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
                 if (energy != null) {
-                    details.append("; energy_stored=").append(energy.getEnergyStored())
-                            .append("; energy_capacity=").append(energy.getMaxEnergyStored())
+                    int stored = Math.max(0, energy.getEnergyStored());
+                    int capacity = Math.max(0, energy.getMaxEnergyStored());
+                    details.append("; energy_state=").append(stored > 0 ? "CHARGED" : "EMPTY")
+                            .append("; energy_stored=").append(stored)
+                            .append("; energy_capacity=").append(capacity)
                             .append("; energy_can_receive=").append(energy.canReceive())
                             .append("; energy_can_extract=").append(energy.canExtract());
                 } else {
-                    details.append("; energy_capability=none");
+                    details.append("; energy_state=NO_ENERGY_CAPABILITY");
                 }
             } catch (RuntimeException error) {
-                details.append("; energy_capability=<unavailable>");
+                details.append("; energy_state=UNKNOWN")
+                        .append("; energy_error=").append(error.getClass().getSimpleName());
             }
             String customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().toString();
             if (!customData.isBlank() && !customData.equals("{}")) {
