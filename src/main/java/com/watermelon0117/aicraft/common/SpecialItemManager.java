@@ -76,7 +76,7 @@ public final class SpecialItemManager {
     private void dirtyAndSync() {
         if (isServer) {
             ServerSide.data().setDirty();
-            PacketHandler.sendToAllClients(new CSyncSpecialItemsPacket(ServerSide.data().data));
+            PacketHandler.sendSpecialItemsToAllClients(ServerSide.data().data);
         }
     }
 
@@ -91,7 +91,13 @@ public final class SpecialItemManager {
 
         /* Packet handler fills the cache */
         public static void refill(Map<String, ItemStack> fresh) {
-            CACHE.clear();
+            applySync(fresh, true);
+        }
+
+        public static void applySync(Map<String, ItemStack> fresh, boolean replace) {
+            if (replace) {
+                CACHE.clear();
+            }
             fresh.forEach((id, stack) -> CACHE.put(id, stack.copy()));
         }
 
