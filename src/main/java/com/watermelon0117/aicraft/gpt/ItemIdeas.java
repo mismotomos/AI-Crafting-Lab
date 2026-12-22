@@ -1,5 +1,6 @@
 package com.watermelon0117.aicraft.gpt;
 
+import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.opanai.BaseGPTIdeaGeneratorwParser;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -38,10 +39,18 @@ public class ItemIdeas {
     }
 
     public void analyzeMechanics() {
+        analyzeMechanics(null);
+    }
+
+    /**
+     * Includes actual crafting ingredients so charge-dependent ideas are
+     * checked against live recipe stack state, never a default ItemStack.
+     */
+    public void analyzeMechanics(ItemStackArray recipe) {
         for (int i = 0; i < 3; i++) {
             String concept = (id[i] == null ? "" : id[i]) + " " + (names[i] == null ? "" : names[i]);
             ItemMechanicValidator.IdeaInspection inspection =
-                    ItemMechanicValidator.inspectIdea(concept);
+                    ItemMechanicValidator.inspectIdea(concept, recipe);
             mechanicRequired[i] = inspection.mechanicRequired();
             mechanicVerified[i] = inspection.mechanicVerified();
             mechanicDescriptions[i] = inspection.description();
