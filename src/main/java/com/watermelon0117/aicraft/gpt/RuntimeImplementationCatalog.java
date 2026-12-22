@@ -55,15 +55,12 @@ public final class RuntimeImplementationCatalog {
         Map<String, ItemDescriptor> itemsById = new LinkedHashMap<>();
 
         for (Item item : BuiltInRegistries.ITEM) {
-            if (!GeneratedItemClassRegistry.isAllowedItemImplementation(item)) {
-                continue;
-            }
-
             ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
             if (key == null) {
                 continue;
             }
 
+            boolean generationAllowed = GeneratedItemClassRegistry.isAllowedItemImplementation(item);
             ItemStack probe = new ItemStack(item);
             ItemMechanicValidator.Inspection inspection;
             try {
@@ -94,6 +91,7 @@ public final class RuntimeImplementationCatalog {
                     components,
                     attributes,
                     blockItem,
+                    generationAllowed,
                     inspection
             );
             items.add(descriptor);
@@ -105,15 +103,12 @@ public final class RuntimeImplementationCatalog {
         List<BlockDescriptor> blocks = new ArrayList<>();
         Map<String, BlockDescriptor> blocksById = new LinkedHashMap<>();
         for (Block block : BuiltInRegistries.BLOCK) {
-            if (!GeneratedItemClassRegistry.isAllowedBlockImplementation(block)) {
-                continue;
-            }
-
             ResourceLocation key = BuiltInRegistries.BLOCK.getKey(block);
             if (key == null) {
                 continue;
             }
 
+            boolean generationAllowed = GeneratedItemClassRegistry.isAllowedBlockImplementation(block);
             BlockState state;
             String properties;
             String tags;
@@ -232,6 +227,9 @@ public final class RuntimeImplementationCatalog {
                 .append("ITEMS (exact namespaced IDs; implementation_type=item):\n");
 
         for (ItemDescriptor item : current.items) {
+            if (!item.generationAllowed()) {
+                continue;
+            }
             prompt.append(item.registryId)
                     .append("|class=").append(item.javaClass)
                     .append("|components=").append(item.components)
@@ -247,6 +245,9 @@ public final class RuntimeImplementationCatalog {
 
         prompt.append("BLOCKS (exact namespaced IDs; implementation_type=block; all registered blocks included):\n");
         for (BlockDescriptor block : current.blocks) {
+            if (!block.generationAllowed()) {
+                continue;
+            }
             prompt.append(block.registryId)
                     .append("|class=").append(block.javaClass)
                     .append("|state=").append(block.properties)
@@ -289,6 +290,7 @@ public final class RuntimeImplementationCatalog {
             String components,
             String attributes,
             boolean blockItem,
+            boolean generationAllowed,
             ItemMechanicValidator.Inspection inspection
     ) {
     }
@@ -308,7 +310,8 @@ public final class RuntimeImplementationCatalog {
             boolean canOcclude,
             boolean placeable,
             boolean hasBlockEntity,
-            String blockItemId
+            String blockItemId,
+            boolean generationAllowed
     ) {
     }
 
