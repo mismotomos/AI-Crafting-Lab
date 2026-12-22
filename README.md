@@ -1,5 +1,7 @@
 # AI Crafting Lab
 
+> **ATTRIBUTION REQUIRED FOR FORKS** - Forks and redistributions are allowed, but substantial copies of contributions owned by mismotomos must visibly credit **AI Crafting Lab by mismotomos** and link to [the original repository](https://github.com/mismotomos/AI-Crafting-Lab). Forks must identify themselves as unofficial and must not claim the original work as their own. See [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS), [ATTRIBUTION.md](ATTRIBUTION.md), [LICENSE](LICENSE), and [LICENSE-UPSTREAM](LICENSE-UPSTREAM).
+
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 ## Current implementation
@@ -12,13 +14,13 @@ Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 ## Live implementation catalogue
 
-The local OpenAI generation provider builds a live catalogue from the Minecraft item and block registries when generating a result. It includes all registered entries from vanilla and currently loaded mods, without manually listing mod IDs.
+The local OpenAI generation provider builds a live catalogue from the Minecraft item and block registries when generating a result. It automatically discovers registered entries from vanilla and currently loaded mods, without manually listing mod IDs. The generation candidate list is filtered to safe non-combat utility, mining/tool, brush, construction and decorative implementations.
 
 The catalogue is built once after mod registration and cached for subsequent requests. It includes every registered Item and Block from vanilla and all loaded mods, including blocks without a BlockItem. Each item entry carries its exact registry ID, Java class, default components, default attributes, and detectable behavior evidence. Block entries include state properties, mining/tool tags, block-entity status, and whether a registered placeable BlockItem exists. IDs and class names locate candidates; they are not treated as mechanic proof. Selected blocks must have a real registered BlockItem when the result is meant to be placed.
 
 ## State-aware crafting
 
-The crafting prompt includes data from the actual input `ItemStack`: registry ID, implementation class, count, durability, item components, default attributes, block properties, custom NBT, and live NeoForge energy capability values (stored charge/capacity). This is text data; the model is instructed not to infer state from pictures.
+The crafting prompt includes data from the actual input `ItemStack`: registry ID, implementation class, count, durability, the component snapshot, effective stack attribute modifiers, default attributes, active and stored enchantments, block properties, custom NBT, and live NeoForge energy capability values. Energy state is separately identified as CHARGED, EMPTY, NO_ENERGY_CAPABILITY, or UNKNOWN. This is text data; the model is instructed not to infer state from pictures.
 
 When the result reuses an ingredient's exact registered item, its complete stack is copied first. That preserves mod-specific components and stored state such as charge, battery data, durability, custom data, and existing enchantments. Enchanted books can transfer their stored enchantments onto compatible enchantable results.
 
@@ -28,8 +30,9 @@ Mixed-material pickaxe recipes use the actual 3x3 ItemStacks: the top row must c
 
 An AI-provided description is not accepted as proof of functionality. A required mechanic is considered present only when runtime inspection finds a real placeable block, relevant Minecraft data components, functional MainItem tool flags, or an overridden gameplay hook on the selected item class.
 
-- Required mechanic found: the item receives a tooltip line listing the verified capabilities.
-- Required mechanic not found: the item's custom name is red and its tooltip explains that the capability could not be verified.
+- Required mechanic found: the item receives a visible lore line directly under its name listing verified capabilities.
+- Required mechanic not found: the item's custom name and lore line are red and explain which capability is missing.
+- Unreadable runtime evidence is shown as UNKNOWN in yellow and is never counted as verified.
 - A class with no detected behavior is not promoted as a working tool just because its name or generated picture looks like one.
 - Suggested ideas are checked too: any wings idea requires real flight behavior; decorative wings are not exempt from that requirement. Unsupported flight wings, energy items without a matching energy capability, and tool names without the relevant registered action are shown in red. Hover the suggestion for the verification result.
 - A charged requirement uses the real input ItemStack. An item without a matching recipe stack or with an unreadable EnergyStorage capability remains UNKNOWN and is never reported as verified.
@@ -59,7 +62,7 @@ The image endpoint supplies a larger source image, so the exact in-game pixel di
 
 ### Special turquoise book
 
-A special book is identified only by the exact item tag `aicraft:special_book_modifiers`, not by turquoise colour, texture, display name, or a guessed registry ID. The default tag is intentionally empty. A modpack/datapack must add the actual item ID to `data/aicraft/tags/item/special_book_modifiers.json`. Example entry (replace the placeholder with the real ID from `/aicraft debug held`):
+A special book is identified only by the exact item tag `aicraft:special_book_modifiers`, not by turquoise colour, texture, display name, or a guessed registry ID. The default tag is intentionally empty. A modpack/datapack must add the actual item ID to `data/aicraft/tags/item/special_book_modifiers.json`. Hold the turquoise book and run `/aicraft debug specialbook` to print its exact registry ID and registration status; the tag can then be configured and reloaded. Example entry (replace the placeholder with the real ID from `/aicraft debug held`):
 
 ```json
 {
@@ -68,7 +71,7 @@ A special book is identified only by the exact item tag `aicraft:special_book_mo
 }
 ```
 
-With a tagged modifier book and exactly one non-book target, the target's registered Item implementation and original generated texture ID are preserved. Ordinary books, writable books, written books, and empty enchanted books do not activate either modifier mode. The code does not pretend the special book is configured until a real registry ID is supplied by the modpack.
+With a tagged modifier book and exactly one target, the target's exact registered Item implementation and original generated texture ID are preserved. The AI must explicitly choose `preserve`, `open_book`, or `seal_book`; opening/sealing is accepted only when the target is itself a book. The selected operation is serialized as `aicraft.specialBookOperation` and `aicraft.bookState`, and shown in the item's lore. It does not generate a replacement texture. Ordinary books, writable books, written books, and empty enchanted books do not activate either modifier mode. The code does not pretend the special book is configured until a real registry ID is supplied by the modpack.
 
 ## Build
 
@@ -91,3 +94,7 @@ See:
 - `docs/SOURCE_PROVENANCE.md`
 
 Retained license notices: `LICENSE` and `LICENSE-UPSTREAM`.
+
+## Attribution and redistribution
+
+You may create, modify, publish, and redistribute unofficial forks, including compiled JARs and modpacks, provided that you keep all license notices and visibly identify the original project and author. The mandatory wording and where it must appear are defined in [ATTRIBUTION.md](ATTRIBUTION.md). Do not claim that copied portions are entirely your own work or imply that your fork is official. The custom `LICENSE-MISMOTOMOS` applies only to original contributions owned by mismotomos; the upstream AICraftingTable code retains its MIT notice and other contributors' code retains its own terms. This custom attribution license is not OSI-approved.
