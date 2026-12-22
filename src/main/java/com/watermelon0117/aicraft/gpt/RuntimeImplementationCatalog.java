@@ -378,7 +378,7 @@ public final class RuntimeImplementationCatalog {
                     value = block.tags();
                     state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
                             : hasTag(block.tags(), key) ? ItemMechanicValidator.EvidenceState.VERIFIED
-                            : ItemMechanicValidator.EvidenceState.MISSING;
+                            : ItemMechanicValidator.EvidenceState.UNKNOWN;
                 }
                 case "fluid" -> {
                     value = block.fluid();
@@ -449,6 +449,38 @@ public final class RuntimeImplementationCatalog {
         }
         return findItemDescriptor("minecraft:brush").isPresent()
                 && findBlockDescriptor("minecraft:stone").isPresent();
+    }
+
+
+    /** Two mods may register the same path; only their full namespace IDs distinguish them. */
+    public static boolean selfTestFullNamespaceIdentity() {
+        ImplementationDescriptor copperA = new ImplementationDescriptor(
+                "moda:copper_ingot", "moda", ImplementationDescriptor.Kind.ITEM,
+                "fixture.modA.CopperItem", List.of("fixture.modA.CopperItem", Item.class.getName()),
+                "item.moda.copper_ingot", true, Map.of(),
+                List.of(new MechanicEvidenceDescriptor("material",
+                        ItemMechanicValidator.EvidenceState.VERIFIED,
+                        MechanicEvidenceDescriptor.Scope.IMPLEMENTATION, "fixture", "A")));
+        ImplementationDescriptor copperB = new ImplementationDescriptor(
+                "modb:copper_ingot", "modb", ImplementationDescriptor.Kind.ITEM,
+                "fixture.modB.CopperItem", List.of("fixture.modB.CopperItem", Item.class.getName()),
+                "item.modb.copper_ingot", true, Map.of(),
+                List.of(new MechanicEvidenceDescriptor("material",
+                        ItemMechanicValidator.EvidenceState.VERIFIED,
+                        MechanicEvidenceDescriptor.Scope.IMPLEMENTATION, "fixture", "B")));
+        return !copperA.registryId().equals(copperB.registryId())
+                && copperA.registryId().substring(copperA.registryId().indexOf(':') + 1)
+                        .equals(copperB.registryId().substring(copperB.registryId().indexOf(':') + 1))
+                && !copperA.modId().equals(copperB.modId())
+                && copperA.classHierarchy().contains(Item.class.getName())
+                && copperA.staticEvidence().get(0).scope()
+                        == MechanicEvidenceDescriptor.Scope.IMPLEMENTATION;
+    }
+
+    /** Default probe charge is never accepted as a live charged-stack candidate. */
+    public static boolean selfTestChargeIsStackBound() {
+        return candidatesWithStaticMechanic(
+                ImplementationDescriptor.Kind.ITEM, "energy_charged", 32).isEmpty();
     }
 
     /** Pure fixture: all required mechanics must be VERIFIED on the same candidate. */
@@ -551,7 +583,7 @@ public final class RuntimeImplementationCatalog {
         ItemMechanicValidator.EvidenceState state = "UNKNOWN".equals(tags)
                 ? ItemMechanicValidator.EvidenceState.UNKNOWN
                 : hasTag(tags, tag) ? ItemMechanicValidator.EvidenceState.VERIFIED
-                : ItemMechanicValidator.EvidenceState.MISSING;
+                : ItemMechanicValidator.EvidenceState.UNKNOWN;
         evidence.add(new MechanicEvidenceDescriptor(key, state,
                 MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE, source, tags));
     }
