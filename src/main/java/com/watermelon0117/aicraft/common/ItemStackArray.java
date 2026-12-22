@@ -264,7 +264,7 @@ public class ItemStackArray {
         if (!hasBookModifierWithTarget()) return "";
         for (ItemStack stack : items) {
             if (stack == null || stack.isEmpty() || stack.getItem() != outputItem
-                    || !MainItem.isMainItem(stack)) {
+                    || !(stack.getItem() instanceof MainItem)) {
                 continue;
             }
             CompoundTag itemData = MainItem.getAICraftData(stack);
