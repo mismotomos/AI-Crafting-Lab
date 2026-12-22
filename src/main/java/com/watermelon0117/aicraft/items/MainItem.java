@@ -65,8 +65,62 @@ public class MainItem extends Item {
     }
     @Override
     public boolean canPerformAction(ItemStack stack, ItemAbility itemAbility) {
-        String id = getID(stack);
-        return (id != null && id.contains("Sword")) || itemAbility != ItemAbilities.SWORD_SWEEP;
+        CompoundTag tag = getAICraftData(stack);
+
+        // Only expose the abilities actually configured on this generated item.
+        // In particular, never advertise every non-sword action by default.
+        if (tag.getBoolean("isPickaxe") && itemAbility == ItemAbilities.PICKAXE_DIG) {
+            return true;
+        }
+        if (tag.getBoolean("isAxe") && (itemAbility == ItemAbilities.AXE_DIG
+                || itemAbility == ItemAbilities.AXE_STRIP
+                || itemAbility == ItemAbilities.AXE_SCRAPE
+                || itemAbility == ItemAbilities.AXE_WAX_OFF)) {
+            return true;
+        }
+        if (tag.getBoolean("isShovel") && (itemAbility == ItemAbilities.SHOVEL_DIG
+                || itemAbility == ItemAbilities.SHOVEL_FLATTEN)) {
+            return true;
+        }
+        return tag.getBoolean("isHoe") && (itemAbility == ItemAbilities.HOE_DIG
+                || itemAbility == ItemAbilities.HOE_TILL);
+    }
+
+    /** Package-independent fixture used by /aicraft debug selftest. */
+    public static boolean selfTestActionMapping() {
+        ItemStack bare = new ItemStack(ItemInit.MAIN_ITEM.get());
+        if (bare.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                || bare.canPerformAction(ItemAbilities.AXE_DIG)
+                || bare.canPerformAction(ItemAbilities.SHOVEL_DIG)
+                || bare.canPerformAction(ItemAbilities.HOE_TILL)) {
+            return false;
+        }
+
+        ItemStack pickaxe = abilityProbe("isPickaxe");
+        ItemStack axe = abilityProbe("isAxe");
+        ItemStack shovel = abilityProbe("isShovel");
+        ItemStack hoe = abilityProbe("isHoe");
+        return pickaxe.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                && !pickaxe.canPerformAction(ItemAbilities.AXE_DIG)
+                && axe.canPerformAction(ItemAbilities.AXE_DIG)
+                && axe.canPerformAction(ItemAbilities.AXE_STRIP)
+                && !axe.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                && shovel.canPerformAction(ItemAbilities.SHOVEL_DIG)
+                && shovel.canPerformAction(ItemAbilities.SHOVEL_FLATTEN)
+                && !shovel.canPerformAction(ItemAbilities.HOE_TILL)
+                && hoe.canPerformAction(ItemAbilities.HOE_DIG)
+                && hoe.canPerformAction(ItemAbilities.HOE_TILL)
+                && !hoe.canPerformAction(ItemAbilities.SHOVEL_DIG);
+    }
+
+    private static ItemStack abilityProbe(String mechanic) {
+        ItemStack stack = new ItemStack(ItemInit.MAIN_ITEM.get());
+        CompoundTag root = new CompoundTag();
+        CompoundTag aicraft = new CompoundTag();
+        aicraft.putBoolean(mechanic, true);
+        root.put("aicraft", aicraft);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        return stack;
     }
     private static boolean isCorrectTool(ItemStack stack, BlockState state){
         CompoundTag tag = getAICraftData(stack);
