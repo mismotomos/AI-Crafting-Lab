@@ -1,27 +1,42 @@
-# Generated item implementation classes
+# AI implementation discovery
 
-The AI Crafting Table prompt now asks the model to select a registered item implementation with the JSON field `item_class`.
+The OpenAI item generator scans the live Minecraft registries when building each generation prompt.
 
-Supported implementation keys:
+## Automatic discovery
 
-| Key | Implementation | Behavior |
+The catalogue includes:
+
+- **All registered items** in `BuiltInRegistries.ITEM`, including vanilla and every mod loaded in the current game instance.
+- **All registered blocks** in `BuiltInRegistries.BLOCK` that expose a real registered `BlockItem`.
+- The exact namespaced registry ID and Java implementation class for each entry.
+- Legacy factory implementations (`standard`, `food`, and `brush`).
+
+There is no hand-maintained mod list and no need to specify a mod ID in the prompt. Any loaded mod is included because discovery reads the final game registries rather than checking declared dependencies.
+
+## How generation works
+
+1. The AI receives the full item/block catalogue along with the crafting recipe and selected result concept.
+2. It returns `implementation_type` (`item`, `block`, or `legacy`) and `implementation_id`.
+3. The server validates the ID against the live registry.
+4. For an item, the server creates an `ItemStack` of that exact registered item.
+5. For a block, the server creates an `ItemStack` of the block's registered `BlockItem`.
+6. The chosen object keeps its real implementation, registered components, behavior, and original textures/models. The generated stack receives the AI result name plus the mod's identity metadata so it can still be saved, removed, and used in recipes.
+7. Dynamic generated textures are produced only for this mod's own `MainItem` implementation. Reused modded items and blocks keep their original assets.
+
+Invalid or missing selections safely fall back to the legacy dynamic implementation.
+
+## Scope and limitations
+
+Registry discovery makes every implementation currently loaded in the player's game available to the AI. It does not load a mod that is not installed/enabled, and it does not compile or load arbitrary AI-generated Java code.
+
+Choosing an existing block reuses that block. It does not register a new block type or change the block's native properties and mechanics. A wholly new mechanic needs to be supplied by a loaded mod or by trusted Java code.
+
+## Legacy implementation IDs
+
+| ID | Implementation | Behavior |
 |---|---|---|
-| `standard` | `MainItem` | Existing generated item, including existing tool/food metadata |
+| `standard` | `MainItem` | Existing dynamic item with generated texture and tool metadata |
 | `food` | `MainFoodItem` | Existing dynamic food and drink behavior |
-| `brush` | `MainBrushItem extends BrushItem` | Keeps Minecraft's real brushing/archaeology interaction |
+| `brush` | `MainBrushItem extends BrushItem` | Vanilla archaeology brushing behavior |
 
-## How selection works
-
-1. `GPTItemGenerator` advertises the allow-listed keys in its prompt.
-2. The response is parsed into `ItemResult.item_class`.
-3. `GeneratedItemClassRegistry` normalizes the model's answer and resolves it only against registered implementations.
-4. `GeneratedItem` creates the selected item stack and stores the normalized class key in `aicraft.itemClass`.
-5. `MainItem.isMainItem` also recognizes the generated brush so the existing generated-item identity, texture, recipe and persistence systems can handle it.
-
-Unknown or unregistered values safely fall back to `food` (when the old edible flag is true) or `standard`.
-
-## Adding another implementation later
-
-Do not use AI output as a Java class name or load model-provided classes with reflection. To add a new implementation, write and review a normal Java class, register it in `ItemInit`, add a stable key to `GeneratedItemClassRegistry`, and route the key in `createStack`. Then update the prompt with the new key and its actual behavior.
-
-The class selector is an allow-list, not arbitrary runtime Java compilation. New classes must be added to the mod's reviewed source code.
+The old `item_class` field remains supported as a compatibility fallback for older responses.
