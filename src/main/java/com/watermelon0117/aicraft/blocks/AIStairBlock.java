@@ -17,7 +17,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class AIStairBlock extends StairBlock implements AIPlacedBlock {
     /** Vanilla passes clicks, ticks and such on to its base block, and stone does nothing with them. */
     public AIStairBlock() {
-        super(Blocks.STONE::defaultBlockState, AIPlacedBlock.properties());
+        super(Blocks.STONE.defaultBlockState(), AIPlacedBlock.properties());
         registerDefaultState(defaultBlockState().setValue(LIGHT, AIBlockLight.NONE).setValue(TRANSPARENCY, AIBlockTransparency.OPAQUE));
     }
 
