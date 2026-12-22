@@ -8,10 +8,11 @@ public class ProxyIdeaGenerator {
     JsonHttpClient<IdeaRequest, ItemIdeas> client = new JsonHttpClient<>("https://mod.aicraftingtable.com/ideas", ItemIdeas.class);
 
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
-        IdeaRequest request = new IdeaRequest(recipe.getDisplayNames(), lang, new String[]{});
+        IdeaRequest request = new IdeaRequest(
+                recipe.getDisplayNames(), recipe.getDetailedDescriptions(), lang, new String[]{});
         return client.send(request, user);
     }
 
-    public record IdeaRequest(String[] craftingGrid, String lang, String[] banList) {
+    public record IdeaRequest(String[] craftingGrid, String[] ingredientData, String lang, String[] banList) {
     }
 }
