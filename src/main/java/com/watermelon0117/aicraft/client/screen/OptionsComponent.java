@@ -69,6 +69,11 @@ public class OptionsComponent implements Renderable, GuiEventListener, Narratabl
             boolean required = ideas != null && ideas.mechanicRequired[i];
             boolean verified = ideas == null || ideas.mechanicVerified[i];
             String description = ideas == null ? "Mechanic status unavailable." : ideas.mechanicDescriptions[i];
+            String candidateId = ideas == null || ideas.candidateImplementationIds[i] == null
+                    ? "" : ideas.candidateImplementationIds[i];
+            if (required && verified && !candidateId.isBlank()) {
+                description += "\nVerified implementation: " + candidateId;
+            }
             setOptionMessage(button(i), this.idea[i], required, verified, description);
         }
     }
