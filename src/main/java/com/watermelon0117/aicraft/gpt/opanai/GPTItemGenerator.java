@@ -143,16 +143,8 @@ public class GPTItemGenerator {
         String prompt = buildPrompt(id, names, details, bookModifier, shape);
         System.out.println("[AICraft] Building structured live implementation request for: " + id);
 
-        return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
-            ItemResult json;
-            try {
-                validateResponseShape(rawJson);
-                json = gson.fromJson(rawJson, ItemResult.class);
-                normalizeAndValidateSelection(json);
-            } catch (RuntimeException error) {
-                return CompletableFuture.failedFuture(new IllegalStateException(
-                        "AI returned an invalid item result or an unregistered implementation selection.", error));
-            }
+        return requestValidatedItem(prompt, user, 1).thenCompose(response -> {
+            ItemResult json = response.itemResult();
 
             boolean keepOriginalTexture = false;
             if (bookModifier != null && recipe != null
@@ -168,7 +160,38 @@ public class GPTItemGenerator {
                     : CompletableFuture.completedFuture(null);
 
             return texture.thenApply(textureB64 ->
-                    new GPTItemGeneratorResult(rawJson, textureB64, json));
+                    new GPTItemGeneratorResult(response.rawJson(), textureB64, json));
+        });
+    }
+
+    /**
+     * Retry once only for a malformed structured result or an implementation
+     * ID that cannot be resolved in the live registry. Network/API failures
+     * are propagated without retry.
+     */
+    private CompletableFuture<ParsedItemResponse> requestValidatedItem(
+            String prompt, String user, int retriesRemaining) {
+        return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
+            try {
+                validateResponseShape(rawJson);
+                ItemResult result = gson.fromJson(rawJson, ItemResult.class);
+                normalizeAndValidateSelection(result);
+                return CompletableFuture.completedFuture(new ParsedItemResponse(rawJson, result));
+            } catch (RuntimeException validationError) {
+                if (retriesRemaining <= 0) {
+                    return CompletableFuture.failedFuture(new IllegalStateException(
+                            "AI returned an invalid item result or an unregistered implementation selection.",
+                            validationError));
+                }
+
+                String correctionPrompt = prompt
+                        + "\n\nYour previous response did not satisfy the required JSON contract or did not "
+                        + "select a resolvable registered implementation. Return one corrected JSON object "
+                        + "with every required field, a valid exact implementation ID from the supplied "
+                        + "catalogue (or standard/food/brush legacy factory), and no unsupported mechanics. "
+                        + "Do not repeat or explain the previous response.";
+                return requestValidatedItem(correctionPrompt, user, retriesRemaining - 1);
+            }
         });
     }
 
@@ -304,6 +327,9 @@ public class GPTItemGenerator {
     }
 
     private record BookModifier(int bookSlot, int targetSlot) {
+    }
+
+    private record ParsedItemResponse(String rawJson, ItemResult itemResult) {
     }
 
     public record GPTItemGeneratorResult(String rawJson, String b64Tex, ItemResult json) {
