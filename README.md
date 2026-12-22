@@ -1,5 +1,7 @@
 # AI Crafting Lab
 
+> **ATTRIBUTION REQUIRED FOR FORKS** — Forks and redistributions containing original contributions owned by mismotomos must visibly credit **AI Crafting Lab by mismotomos**, link to [the original repository](https://github.com/mismotomos/AI-Crafting-Lab), and identify the fork as unofficial. See [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS) and [ATTRIBUTION.md](ATTRIBUTION.md). Existing upstream and other-contributor licenses remain in force.
+
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 ## Current implementation
@@ -74,3 +76,8 @@ See:
 - `docs/SOURCE_PROVENANCE.md`
 
 Retained license notices: `LICENSE` and `LICENSE-UPSTREAM`.
+
+
+## Licensing and attribution
+
+The supplemental [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS) applies only to original contributions owned by mismotomos. It does not replace the existing [LICENSE](LICENSE) for contributions by Peacefull02 (AKA softboundless), the upstream [MIT license notice](LICENSE-UPSTREAM), or any third-party license. Every fork must retain applicable notices and visibly identify the original project and author as described in [ATTRIBUTION.md](ATTRIBUTION.md). The mismotomos license is a custom attribution license and is not OSI-approved.
