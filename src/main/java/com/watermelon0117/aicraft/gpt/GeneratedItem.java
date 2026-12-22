@@ -4,13 +4,15 @@ import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
-import com.watermelon0117.aicraft.init.ItemInit;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.network.chat.Component;
 
 public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless) {
     private static final Gson gson = new GsonBuilder()
@@ -29,18 +31,19 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
     public static ItemStack makeItem(ItemResult json, String id, String name) {
         String itemClass = GeneratedItemClassRegistry.normalize(json.item_class, json.is_edible);
-        ItemStack itemStack = GeneratedItemClassRegistry.createStack(itemClass, json.is_edible);
+        ItemStack itemStack = GeneratedItemClassRegistry.createStack(itemClass, json);
 
         CompoundTag tag = new CompoundTag();
         tag.putString("id", id);
         tag.putString("name", name);
         tag.putString("itemClass", itemClass);
 
-        boolean brush = GeneratedItemClassRegistry.BRUSH.equals(itemClass);
+        // Detect the real implementation by its Minecraft base class, not by
+        // a hardcoded identifier. Additional registered BrushItem subclasses
+        // therefore keep their vanilla archaeology behavior too.
+        boolean brush = itemStack.getItem() instanceof BrushItem;
         boolean food = GeneratedItemClassRegistry.FOOD.equals(itemClass);
 
-        // A brush keeps the real vanilla BrushItem interaction; do not turn it
-        // into a pickaxe/weapon just because the model returned unrelated flags.
         if (!brush) {
             putBooleanIfTrue(tag, "isPickaxe", json.is_suitable_for_breaking_stone);
             putBooleanIfTrue(tag, "isAxe", json.is_suitable_for_breaking_woods);
@@ -70,6 +73,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         CompoundTag customData = new CompoundTag();
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
+
+        // Works with any registered Item implementation, including classes
+        // that do not extend this mod's MainItem hierarchy.
+        itemStack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
 
         if (toolOrWeapon) {
             itemStack.set(DataComponents.MAX_STACK_SIZE, 1);
