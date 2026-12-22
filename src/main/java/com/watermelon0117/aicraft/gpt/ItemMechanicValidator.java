@@ -209,18 +209,18 @@ public final class ItemMechanicValidator {
 
         boolean chargeStateUnknown = false;
         int inspectedCandidates = 0;
-        for (Item candidate : BuiltInRegistries.ITEM) {
-            if (candidate == null || candidate == net.minecraft.world.item.Items.AIR) {
-                continue;
-            }
-
+        // The registry snapshot is built once after mod registration. Static
+        // evidence is reused instead of constructing and inspecting every
+        // default ItemStack for every generated idea. A real recipe stack is
+        // still inspected live whenever it matches the candidate identity.
+        for (RuntimeImplementationCatalog.ItemDescriptor descriptor : RuntimeImplementationCatalog.items()) {
+            Item candidate = descriptor.item();
             ItemStack ingredientStack = findIngredientStack(recipe, candidate);
-            ItemStack candidateStack = ingredientStack.isEmpty()
-                    ? new ItemStack(candidate)
-                    : ingredientStack;
             Inspection inspection;
             try {
-                inspection = inspect(candidateStack);
+                inspection = ingredientStack.isEmpty()
+                        ? descriptor.inspection()
+                        : inspect(ingredientStack);
             } catch (RuntimeException error) {
                 continue;
             }
