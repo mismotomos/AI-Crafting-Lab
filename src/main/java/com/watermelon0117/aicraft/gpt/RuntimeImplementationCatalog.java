@@ -332,7 +332,7 @@ public final class RuntimeImplementationCatalog {
                 ItemMechanicValidator.inspectMechanicsOnStack(concept, actualRecipeStack);
         List<MechanicEvidenceDescriptor> evidence = checked.stream()
                 .map(result -> new MechanicEvidenceDescriptor(
-                        result.mechanic(), result.state(),
+                        fullRegistryId, result.mechanic(), result.state(),
                         MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
                         "ItemMechanicValidator.inspectMechanicsOnStack(actual ItemStack)",
                         result.evidence()))
@@ -485,21 +485,36 @@ public final class RuntimeImplementationCatalog {
 
     /** Pure fixture: all required mechanics must be VERIFIED on the same candidate. */
     public static boolean selfTestSameCandidateAnd() {
+        String sameCandidate = "fixture:powered_wings";
         List<MechanicEvidenceDescriptor> pass = List.of(
                 new MechanicEvidenceDescriptor("flight", ItemMechanicValidator.EvidenceState.VERIFIED,
-                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK, "fake item hook", "canElytraFly"),
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK, "fake item hook", "canElytraFly")
+                        .withCandidateRegistryId(sameCandidate),
                 new MechanicEvidenceDescriptor("energy_storage", ItemMechanicValidator.EvidenceState.VERIFIED,
-                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK, "fake item capability", "stored=1/capacity=10"));
-        List<MechanicEvidenceDescriptor> fail = List.of(
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK, "fake item capability", "stored=1/capacity=10")
+                        .withCandidateRegistryId(sameCandidate));
+        List<MechanicEvidenceDescriptor> missingOnSameCandidate = List.of(
                 pass.get(0),
                 new MechanicEvidenceDescriptor("energy_storage", ItemMechanicValidator.EvidenceState.MISSING,
-                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK, "same fake item", "no energy capability"));
-        return allVerifiedOnOneCandidate(pass) && !allVerifiedOnOneCandidate(fail);
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK, "same fake item", "no energy capability")
+                        .withCandidateRegistryId(sameCandidate));
+        List<MechanicEvidenceDescriptor> splitAcrossCandidates = List.of(
+                pass.get(0),
+                new MechanicEvidenceDescriptor("energy_storage", ItemMechanicValidator.EvidenceState.VERIFIED,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK, "different fake battery", "stored=10/capacity=10")
+                        .withCandidateRegistryId("fixture:separate_battery"));
+        return allVerifiedOnOneCandidate(pass)
+                && !allVerifiedOnOneCandidate(missingOnSameCandidate)
+                && !allVerifiedOnOneCandidate(splitAcrossCandidates);
     }
 
     public static boolean allVerifiedOnOneCandidate(List<MechanicEvidenceDescriptor> evidence) {
-        return evidence != null && !evidence.isEmpty() && evidence.stream().allMatch(
-                result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
+        if (evidence == null || evidence.isEmpty()) return false;
+        String candidate = evidence.get(0).candidateRegistryId();
+        if (candidate == null || candidate.isBlank()) return false;
+        return evidence.stream().allMatch(result ->
+                candidate.equals(result.candidateRegistryId())
+                        && result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
     }
 
     private static ImplementationDescriptor describeItem(ItemDescriptor item) {
