@@ -224,6 +224,9 @@ public final class ItemMechanicValidator {
         // default ItemStack for every generated idea. A real recipe stack is
         // still inspected live whenever it matches the candidate identity.
         for (RuntimeImplementationCatalog.ItemDescriptor descriptor : RuntimeImplementationCatalog.items()) {
+            if (!descriptor.generationAllowed()) {
+                continue;
+            }
             Item candidate = descriptor.item();
             ItemStack ingredientStack = findIngredientStack(recipe, candidate);
             Inspection inspection;
