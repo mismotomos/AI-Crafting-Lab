@@ -174,11 +174,20 @@ public class MainItem extends Item {
         CompoundTag tag = getAICraftData(stack);
         return tag.contains("id", Tag.TAG_STRING) ? tag.getString("id") : null;
     }
-    public static boolean isMainItem(ItemStack a) {
-        if (a == null) return false;
-        return a.is(ItemInit.MAIN_ITEM.get())
-                || a.is(ItemInit.MAIN_FOOD_ITEM.get())
-                || a.is(ItemInit.MAIN_BRUSH_ITEM.get());
+    public static boolean isMainItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        if (stack.is(ItemInit.MAIN_ITEM.get())
+                || stack.is(ItemInit.MAIN_FOOD_ITEM.get())
+                || stack.is(ItemInit.MAIN_BRUSH_ITEM.get())) {
+            return true;
+        }
+
+        // Any class registered with GeneratedItemClassRegistry receives this
+        // marker, so recipe, texture, removal and persistence code can identify
+        // generated items even when their base class is not MainItem.
+        CompoundTag data = getAICraftData(stack);
+        return data.contains("id", Tag.TAG_STRING)
+                && data.contains("itemClass", Tag.TAG_STRING);
     }
     private static Tier getTier(CompoundTag tag){
         int index = Math.max(0, Math.min(Tiers.values().length - 1, tag.getByte("tier")));
