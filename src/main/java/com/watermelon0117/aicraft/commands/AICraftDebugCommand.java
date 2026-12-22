@@ -188,7 +188,9 @@ public final class AICraftDebugCommand {
             player.sendSystemMessage(Component.literal(energy == null
                     ? "Energy state: NO_ENERGY_CAPABILITY"
                     : "Energy state: " + (energy.getEnergyStored() > 0 ? "CHARGED" : "EMPTY")
-                    + " (" + energy.getEnergyStored() + "/" + energy.getMaxEnergyStored() + ")"));
+                    + " (" + energy.getEnergyStored() + "/" + energy.getMaxEnergyStored() + ")"
+                    + ", canReceive=" + energy.canReceive()
+                    + ", canExtract=" + energy.canExtract()));
         } catch (RuntimeException error) {
             player.sendSystemMessage(Component.literal("Energy state: UNKNOWN (" + error.getClass().getSimpleName() + ")")
                     .withStyle(ChatFormatting.YELLOW));
