@@ -1,12 +1,14 @@
 package com.watermelon0117.aicraft;
 
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
+import com.watermelon0117.aicraft.common.MisspelledConfigKey;
 import com.watermelon0117.aicraft.config.AICraftingTableServerConfigs;
 import com.watermelon0117.aicraft.init.*;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.loading.FMLPaths;
 
 
 @Mod(AICraftingTable.MODID)
@@ -26,6 +28,9 @@ public class AICraftingTable {
         ParticleInit.PARTICLE_TYPES.register(bus);
         ArgumentInit.ARGUMENTS.register(bus);
         CreativeModeTabInit.CREATIVE_MODE_TABS.register(bus);
+        // Preserve API keys written by old versions before NeoForge loads the spec
+        // and discards unknown config entries.
+        MisspelledConfigKey.fix(FMLPaths.CONFIGDIR.get());
         container.registerConfig(ModConfig.Type.COMMON, AICraftingTableCommonConfigs.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, AICraftingTableServerConfigs.SPEC, "aicraft-server.toml");
     }
