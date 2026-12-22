@@ -218,7 +218,7 @@ public class ItemStackArray {
             if (stack == null || stack.isEmpty()) continue;
             occupied++;
 
-            boolean specialBook = stack.is(SPECIAL_BOOK_MODIFIERS);
+            boolean specialBook = stack.is(SPECIAL_BOOK_MODIFIERS) || SpecialBookRegistry.isModifier(stack);
             ItemEnchantments stored = stack.getOrDefault(
                     DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
             boolean enchantedBook = stack.getItem() instanceof EnchantedBookItem && !stored.isEmpty();
