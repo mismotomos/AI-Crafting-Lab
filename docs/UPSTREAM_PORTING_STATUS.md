@@ -106,7 +106,8 @@ An unpacked NeoForge 1.21.1 MDK reference is present in `MDK-1.21.1-NeoGradle/`.
 - [x] Validate generation/selection/placement packets against the player's active menu, exact block entity, server-owned grid snapshot, offered choices, and registered recipes.
 - [x] Serialize one active idea request per player and reject stale asynchronous callbacks or grid changes.
 - [x] Charge accepted idea requests server-side before the external call (including later failures), reject exhausted quotas with localized retry times, and preserve already-generated choices after a craft-limit rejection.
-- [x] Bump the custom-payload protocol to `2` for the expanded typed error payload.
+- [x] Bump the custom-payload protocol to `3` for the typed error payload and bounded chunked synchronization format.
+- [x] Split recipe and special-generated-item synchronization into ordered chunks of at most 32 entries, with replace/append semantics on the client and a 900 KiB encoded-payload guard.
 - [x] Replace the login-wide generated-texture map with independently bounded per-texture packets (512 KiB maximum each); validate texture IDs and payload lengths on encode/decode.
 - [ ] Bound or chunk the legacy bulk-texture payload and full recipe/item synchronization packets.
 
@@ -165,7 +166,7 @@ An unpacked NeoForge 1.21.1 MDK reference is present in `MDK-1.21.1-NeoGradle/`.
 - In-world gameplay still needs an interactive regression test for the anti-duplication flow: vanilla recipe input must keep the output empty; AI result pickup/shift-pickup must consume inputs once; hopper access, two-player access, regeneration, and slow/error responses should be exercised.
 - The rate limiter still needs an interactive low-limit regression test for normal pickup, repeated shift-click, persisted cooldowns across restart, rejected requests, and the `30s`/`30m`/`24h`/`30d` config forms.
 - The vanilla crafting-table integration opens `MyCraftingMenu` from `PlayerInteractEvent.RightClickBlock` without duplicate `minecraft` registry entries; its interaction ordering still needs an in-game client/server test.
-- Login texture synchronization now sends one bounded texture per packet. The legacy bulk-texture packet remains registered for compatibility, and recipe/special-item synchronization is still unchunked; large-cache limits remain to be implemented and tested.
+- Login texture synchronization sends one bounded texture per packet; recipe and special-item caches are sent as ordered bounded chunks. The legacy bulk-texture packet remains registered for compatibility. These new paths still require dedicated client/server tests with large real-world caches.
 - Existing 1.19.x save data has not been tested against 1.21.1's component-based `ItemStack` codec; a fixture-based legacy-world migration test remains unresolved.
 - Direct OpenAI/proxy calls were not exercised because they require live external credentials/services; compilation and lifecycle wiring are verified only.
 - `FluidType#initializeClient` and `Item#initializeClient` are deprecated in 1.21.1 but are still invoked by NeoForge 21.1.241 and retained to preserve the original renderer/extension behavior for this exact target.
