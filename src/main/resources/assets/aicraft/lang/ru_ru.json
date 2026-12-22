@@ -14,5 +14,15 @@
   "time.aicraft.days_short": "%s д.",
   "time.aicraft.hours_short": "%s ч.",
   "time.aicraft.minutes_short": "%s мин.",
-  "time.aicraft.seconds_short": "%s с."
+  "time.aicraft.seconds_short": "%s с.",
+  "tooltip.aicraft.implementation": "Реализация: %s",
+  "tooltip.aicraft.mechanics": "Подтверждённые механики:",
+  "tooltip.aicraft.pickaxe": "Инструмент для добычи камня и руды.",
+  "tooltip.aicraft.shovel": "Инструмент для работы с землёй и подобными блоками.",
+  "tooltip.aicraft.hoe": "Инструмент для обработки почвы.",
+  "tooltip.aicraft.flight": "Поддерживается механика полёта.",
+  "tooltip.aicraft.placeable": "Предмет размещает настоящий блок.",
+  "tooltip.aicraft.energy": "Заряд: %s / %s",
+  "tooltip.aicraft.enchantments": "Зачарования предмета сохранены.",
+  "tooltip.aicraft.no_mechanics": "Дополнительная механика не подтверждена."
 }
