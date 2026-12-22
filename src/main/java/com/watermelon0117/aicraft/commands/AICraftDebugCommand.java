@@ -607,6 +607,7 @@ public final class AICraftDebugCommand {
                 && pixelizedFixture.getWidth() <= SpritePixelizer.MAX_SIDE
                 && hasOpaquePixel(pixelizedFixture)
                 && LegacyModEncoder.encode(pixelizedFixture).isPresent();
+        boolean spritePipelinePassed = SpritePipeline.selfTest();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
@@ -616,7 +617,7 @@ public final class AICraftDebugCommand {
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
-                bookStateVisualPassed, pixelizerPassed
+                bookStateVisualPassed, pixelizerPassed, spritePipelinePassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -640,7 +641,8 @@ public final class AICraftDebugCommand {
                 "Missing required mechanic explanation is visible in item Lore",
                 "Verified Elytra flight capability is described in item Lore",
                 "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
-                "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly"
+                "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly",
+                "SpritePipeline records normal, fallback and unreadable image routes"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
