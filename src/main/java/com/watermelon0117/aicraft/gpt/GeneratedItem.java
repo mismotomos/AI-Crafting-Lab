@@ -69,6 +69,13 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // custom model data, and existing enchantments).
         String preservedTextureId = "";
         if (ingredients != null) {
+            if (ingredients.hasBookModifierWithTarget()) {
+                ItemStack baseItem = ingredients.getBookModifierTarget();
+                if (baseItem.isEmpty() || baseItem.getItem() != itemStack.getItem()) {
+                    throw new IllegalArgumentException(
+                            "Enchanted-book modifier must preserve the exact non-book target implementation.");
+                }
+            }
             preservedTextureId = ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem());
             ItemStack baseIngredient = findMatchingIngredient(ingredients, itemStack.getItem());
             if (!baseIngredient.isEmpty()) {
