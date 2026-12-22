@@ -116,7 +116,49 @@ public record BlockFaces(byte[] top, byte[] front, byte[] side) {
         return image;
     }
 
+    private static void validatePngHeader(String name, byte[] png) {
+        if (png == null || png.length < 24
+                || (png[0] & 0xFF) != 0x89
+                || png[1] != 'P' || png[2] != 'N' || png[3] != 'G'
+                || (png[4] & 0xFF) != 13 || (png[5] & 0xFF) != 10
+                || (png[6] & 0xFF) != 26 || (png[7] & 0xFF) != 10
+                || png[8] != 0 || png[9] != 0 || png[10] != 0 || png[11] != 13
+                || png[12] != 'I' || png[13] != 'H' || png[14] != 'D' || png[15] != 'R') {
+            throw new IllegalArgumentException("The " + name + " face has an invalid PNG header");
+        }
+        long width = unsignedInt(png, 16);
+        long height = unsignedInt(png, 20);
+        // Reject decompression bombs before ImageIO allocates a raster.
+        if (width < 1 || height < 1 || width > 32 || height > 32) {
+            throw new IllegalArgumentException("The " + name + " face dimensions exceed the 32x32 limit");
+        }
+    }
+
+    private static long unsignedInt(byte[] bytes, int offset) {
+        return ((bytes[offset] & 0xFFL) << 24)
+                | ((bytes[offset + 1] & 0xFFL) << 16)
+                | ((bytes[offset + 2] & 0xFFL) << 8)
+                | (bytes[offset + 3] & 0xFFL);
+    }
+
+    public static boolean selfTestRejectsOversizedPngHeader() {
+        byte[] png = new byte[24];
+        byte[] signature = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+        System.arraycopy(signature, 0, png, 0, signature.length);
+        png[11] = 13;
+        png[12] = 'I'; png[13] = 'H'; png[14] = 'D'; png[15] = 'R';
+        png[16] = 0; png[17] = 0; png[18] = 1; png[19] = 0; // 256 px wide
+        png[23] = 16;
+        try {
+            validatePngHeader("debug", png);
+            return false;
+        } catch (IllegalArgumentException expected) {
+            return true;
+        }
+    }
+
     private static BufferedImage read(String name, byte[] png) {
+        validatePngHeader(name, png);
         BufferedImage image;
         try {
             image = ImageIO.read(new ByteArrayInputStream(png));
