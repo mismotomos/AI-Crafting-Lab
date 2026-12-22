@@ -407,7 +407,8 @@ public class GPTItemGenerator {
         return value == null ? "" : value;
     }
 
-    private record BookModifier(int bookSlot, int targetSlot, boolean special) {
+    private record BookModifier(int bookSlot, int targetSlot, boolean special,
+                                boolean targetIsBook, boolean bookStateVariantSupported) {
     }
 
     private record ParsedItemResponse(String rawJson, ItemResult itemResult) {
