@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.items;
 import com.mojang.datafixers.util.Pair;
 import com.watermelon0117.aicraft.client.renderer.MyBlockEntityWithoutLevelRenderer;
 import com.watermelon0117.aicraft.init.ItemInit;
+import com.watermelon0117.aicraft.items.AIBlockItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
@@ -182,7 +183,8 @@ public class MainItem extends Item {
         if (stack == null || stack.isEmpty()) return false;
         if (stack.is(ItemInit.MAIN_ITEM.get())
                 || stack.is(ItemInit.MAIN_FOOD_ITEM.get())
-                || stack.is(ItemInit.MAIN_BRUSH_ITEM.get())) {
+                || stack.is(ItemInit.MAIN_BRUSH_ITEM.get())
+                || stack.getItem() instanceof AIBlockItem) {
             return true;
         }
 
