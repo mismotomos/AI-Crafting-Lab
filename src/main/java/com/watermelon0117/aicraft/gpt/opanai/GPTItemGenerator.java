@@ -161,6 +161,17 @@ public class GPTItemGenerator {
         return requestValidatedItem(prompt, user, 1).thenCompose(response -> {
             ItemResult json = response.itemResult();
 
+            // A modifier book changes the selected target; it may never silently
+            // substitute another item class or registry entry.
+            if (bookModifier != null && recipe != null) {
+                ItemStack target = recipe.items[bookModifier.targetSlot()];
+                ItemStack selected = GeneratedItemClassRegistry.resolve(json).stack();
+                if (target == null || target.isEmpty() || selected.getItem() != target.getItem()) {
+                    return CompletableFuture.failedFuture(new IllegalStateException(
+                            "Book modifier selection must preserve the exact target Item implementation."));
+                }
+            }
+
             boolean keepOriginalTexture = false;
             if (bookModifier != null && recipe != null
                     && GeneratedItemClassRegistry.usesGeneratedTexture(json)) {
