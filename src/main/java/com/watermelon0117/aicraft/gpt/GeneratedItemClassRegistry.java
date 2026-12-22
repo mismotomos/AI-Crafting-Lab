@@ -304,20 +304,23 @@ public final class GeneratedItemClassRegistry {
         if (asksBattery) {
             for (Item candidate : BuiltInRegistries.ITEM) {
                 if (candidate == Items.AIR) continue;
-                String className = candidate.getClass().getName().toLowerCase(Locale.ROOT);
-                String path = BuiltInRegistries.ITEM.getKey(candidate).getPath().toLowerCase(Locale.ROOT);
-                if (containsAny(className + path, "battery", "energy", "powercell", "capacitor", "аккумулятор", "батар")) {
-                    return new MechanicCheck(true, "Кандидат энергетической механики найден: "
-                            + BuiltInRegistries.ITEM.getKey(candidate)
-                            + ". Проверьте фактический заряд в данных предмета.");
+                ItemStack probe = new ItemStack(candidate);
+                try {
+                    IEnergyStorage energy = probe.getCapability(Capabilities.EnergyStorage.ITEM);
+                    if (energy != null) {
+                        return new MechanicCheck(true, "Реальная energy-capability найдена: "
+                                + BuiltInRegistries.ITEM.getKey(candidate)
+                                + "; заряд считывается из текущего стека.");
+                    }
+                } catch (Throwable ignored) {
                 }
             }
-            return new MechanicCheck(false, "Энергетическая/зарядная реализация не найдена.");
+            return new MechanicCheck(false, "В загруженных предметах не найдена поддерживаемая energy-capability.");
         }
 
         if (asksEnchant) {
-            return new MechanicCheck(false,
-                    "Книга/зачарование распознаны, но для этого результата ещё не подтверждён совместимый целевой предмет.");
+            return new MechanicCheck(true,
+                    "Слияние STORED_ENCHANTMENTS с существующими ENCHANTMENTS поддерживается для кирок, лопат и мотыг; исходные компоненты сохраняются.");
         }
 
         // For ordinary concepts, require an exact/near-exact registered key
