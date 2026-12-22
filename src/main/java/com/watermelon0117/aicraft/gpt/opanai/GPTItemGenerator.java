@@ -78,8 +78,15 @@ public class GPTItemGenerator {
             String id, String[] names, String[] details, String visualContext,
             com.watermelon0117.aicraft.common.ItemStackArray recipe, String user) {
         String prompt = buildPrompt(id, names, details);
-        if (recipe != null && recipe.hasBookModifierWithTarget()) {
-            prompt += "\nBOOK MODIFIER MODE: the non-book ingredient is the output base. "
+        if (recipe != null && recipe.hasSpecialBookModifierWithTarget()) {
+            prompt += "\nSPECIAL TURQUOISE BOOK MODIFIER MODE: the tagged special book is a modifier, never the output subject. "
+                    + "The exact non-book target is the output base and its registered implementation must be preserved. "
+                    + "Keep every existing component, durability value, custom data value and original texture identity. "
+                    + "Do not replace the target with a new generic book. If the requested behavior is to open or seal an existing book, "
+                    + "represent only that small state change and preserve the original silhouette, palette and pixel layout. "
+                    + "Do not claim a new mechanic merely because the special book was present.\n";
+        } else if (recipe != null && recipe.hasBookModifierWithTarget()) {
+            prompt += "\nENCHANTED BOOK MODIFIER MODE: the non-book ingredient is the output base. "
                     + "Prefer its exact same registered implementation; keep its silhouette and all existing data components. "
                     + "Merge compatible STORED_ENCHANTMENTS from the book without removing existing enchantments. "
                     + "The book is a modifier, not the output's visual subject.\n";
