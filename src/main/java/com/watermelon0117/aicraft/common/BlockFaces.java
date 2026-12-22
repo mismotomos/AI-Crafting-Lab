@@ -134,6 +134,18 @@ public record BlockFaces(byte[] top, byte[] front, byte[] side) {
         }
     }
 
+    /**
+     * Validates transport PNG headers before the client allocates NativeImage
+     * or BufferedImage memory. The actual pixel decode still happens in the
+     * atlas pipeline, after this bounded dimension check.
+     */
+    public BlockFaces validatedForTransport() {
+        validatePngHeader("top", top);
+        validatePngHeader("front", front);
+        validatePngHeader("side", side);
+        return this;
+    }
+
     private static long unsignedInt(byte[] bytes, int offset) {
         return ((bytes[offset] & 0xFFL) << 24)
                 | ((bytes[offset + 1] & 0xFFL) << 16)
@@ -150,7 +162,7 @@ public record BlockFaces(byte[] top, byte[] front, byte[] side) {
         png[16] = 0; png[17] = 0; png[18] = 1; png[19] = 0; // 256 px wide
         png[23] = 16;
         try {
-            validatePngHeader("debug", png);
+            new BlockFaces(png, png, png).validatedForTransport();
             return false;
         } catch (IllegalArgumentException expected) {
             return true;
