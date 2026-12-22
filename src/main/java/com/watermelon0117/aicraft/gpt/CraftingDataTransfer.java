@@ -70,13 +70,18 @@ public final class CraftingDataTransfer {
         ItemEnchantments baseEnchantments = EnchantmentHelper.getEnchantmentsForCrafting(target);
         ItemEnchantments.Mutable merged = new ItemEnchantments.Mutable(baseEnchantments);
 
-        EnchantmentHelper.runIterationOnItem(book, (Holder<Enchantment> enchantment, int level) -> {
+        ItemEnchantments storedEnchantments = book.get(DataComponents.STORED_ENCHANTMENTS);
+        if (storedEnchantments == null || storedEnchantments.isEmpty()) {
+            return;
+        }
+        for (Holder<Enchantment> enchantment : storedEnchantments.keySet()) {
             if (!target.supportsEnchantment(enchantment)) {
-                return;
+                continue;
             }
+            int incomingLevel = storedEnchantments.getLevel(enchantment);
             int existingLevel = merged.getLevel(enchantment);
-            merged.set(enchantment, Math.max(existingLevel, level));
-        });
+            merged.set(enchantment, Math.max(existingLevel, incomingLevel));
+        }
 
         EnchantmentHelper.setEnchantments(target, merged.toImmutable());
     }
