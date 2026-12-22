@@ -53,8 +53,13 @@ public class ItemIdeas {
     public void analyzeMechanics(ItemStackArray recipe) {
         for (int i = 0; i < 3; i++) {
             String concept = (id[i] == null ? "" : id[i]) + " " + (names[i] == null ? "" : names[i]);
-            ItemMechanicValidator.IdeaInspection inspection =
-                    ItemMechanicValidator.inspectIdea(concept, recipe);
+            // A confirmed book modifier changes the exact target, not a random
+            // catalogue candidate. Validate the target's real implementation.
+            net.minecraft.world.item.ItemStack bookTarget = recipe == null
+                    ? net.minecraft.world.item.ItemStack.EMPTY : recipe.getBookModifierTarget();
+            ItemMechanicValidator.IdeaInspection inspection = !bookTarget.isEmpty()
+                    ? ItemMechanicValidator.inspectIdeaOnStack(concept, bookTarget)
+                    : ItemMechanicValidator.inspectIdea(concept, recipe);
             mechanicRequired[i] = inspection.mechanicRequired();
             mechanicVerified[i] = inspection.mechanicVerified();
             mechanicDescriptions[i] = inspection.description();
