@@ -3,6 +3,9 @@ package com.watermelon0117.aicraft.commands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
+import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.common.BlockFaces;
@@ -19,6 +22,7 @@ import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -32,6 +36,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -63,6 +70,10 @@ public final class AICraftDebugCommand {
                         runSelfTests(context.getSource())))
                 .then(literal("audit").executes(context ->
                         runFullAudit(context.getSource())))
+                .then(literal("resourceaudit").executes(context ->
+                        runResourceAudit(context.getSource())))
+                .then(literal("placedblock").executes(context ->
+                        inspectPlacedBlock(context.getSource().getPlayerOrException())))
                 .then(literal("blockselftest").executes(context ->
                         runBlockSelfTests(context.getSource())))
                 .then(literal("blocktextures").executes(context ->
@@ -304,6 +315,29 @@ public final class AICraftDebugCommand {
         });
         boolean emptyBookRejected = !emptyBookGrid.hasBookModifierWithTarget();
 
+        ItemStack enchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
+        var efficiencyHolder = BuiltInRegistries.ENCHANTMENT.getHolderOrThrow(Enchantments.EFFICIENCY);
+        ItemEnchantments.Mutable incomingEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        incomingEnchantments.upgrade(efficiencyHolder, 3);
+        enchantedBook.set(DataComponents.STORED_ENCHANTMENTS, incomingEnchantments.toImmutable());
+        ItemStackArray enchantedBookGrid = new ItemStackArray(new ItemStack[]{
+                enchantedBook, new ItemStack(Items.DIAMOND_PICKAXE), ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        });
+        ItemResult enchantResult = new ItemResult();
+        enchantResult.implementation_type = "item";
+        enchantResult.implementation_id = "minecraft:diamond_pickaxe";
+        enchantResult.item_class = "minecraft:diamond_pickaxe";
+        enchantResult.visual_description = "";
+        enchantResult.mechanic_description = "";
+        enchantResult.special_book_operation = "none";
+        ItemStack enchantedOutput = GeneratedItem.makeItem(
+                enchantResult, "debug_enchanted_pick", "Debug Enchanted Pickaxe", enchantedBookGrid);
+        int transferredEfficiency = enchantedOutput.getOrDefault(
+                DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(efficiencyHolder);
+        boolean enchantTransferPassed = transferredEfficiency == 3;
+
         BufferedImage spriteFixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
         for (int y = 24; y < 104; y++) {
             for (int x = 24; x < 104; x++) {
@@ -322,7 +356,7 @@ public final class AICraftDebugCommand {
                 mixedPassed, wrongPassed, distinctPassed,
                 decorativePassed, functionalPassed, combinedMechanicsPassed,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
-                catalogPassed, emptyBookRejected, pixelizerPassed
+                catalogPassed, emptyBookRejected, enchantTransferPassed, pixelizerPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -336,6 +370,7 @@ public final class AICraftDebugCommand {
                 "Placeable BlockItem implementation is detected",
                 "Live catalog discovers brush/stone and rejects TNT",
                 "Empty enchanted book is not accepted as an enchantment modifier",
+                "Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly"
         };
         int passedCount = 0;
@@ -367,11 +402,76 @@ public final class AICraftDebugCommand {
      * audit; placement, rendering, persistence and modpack-specific books
      * still require an actual client/server session.
      */
+    private static int runResourceAudit(CommandSourceStack source) {
+        String[] resources = {
+                "/assets/aicraft/blockstates/ai_block.json",
+                "/assets/aicraft/blockstates/ai_cross.json",
+                "/assets/aicraft/blockstates/ai_fence.json",
+                "/assets/aicraft/blockstates/ai_slab.json",
+                "/assets/aicraft/blockstates/ai_stairs.json",
+                "/assets/aicraft/blockstates/ai_wall.json",
+                "/assets/aicraft/models/block/ai_block.json",
+                "/assets/aicraft/models/item/ai_block.json",
+                "/assets/aicraft/models/item/ai_cross.json",
+                "/assets/aicraft/models/item/ai_fence.json",
+                "/assets/aicraft/models/item/ai_slab.json",
+                "/assets/aicraft/models/item/ai_stairs.json",
+                "/assets/aicraft/models/item/ai_wall.json",
+                "/data/aicraft/loot_table/blocks/ai_block.json",
+                "/data/aicraft/loot_table/blocks/ai_cross.json",
+                "/data/aicraft/loot_table/blocks/ai_fence.json",
+                "/data/aicraft/loot_table/blocks/ai_slab.json",
+                "/data/aicraft/loot_table/blocks/ai_stairs.json",
+                "/data/aicraft/loot_table/blocks/ai_wall.json",
+                "/data/aicraft/tags/item/special_book_modifiers.json",
+                "/META-INF/LICENSE-MISMOTOMOS.txt",
+                "/META-INF/LICENSE-UPSTREAM.txt",
+                "/META-INF/LICENSE.txt",
+                "/META-INF/NOTICE-MISMOTOMOS.txt"
+        };
+        int passed = 0;
+        for (String resource : resources) {
+            boolean exists = AICraftDebugCommand.class.getResource(resource) != null;
+            if (exists) passed++;
+            source.sendSuccess(() -> Component.literal(resource + ": " + (exists ? "FOUND" : "MISSING"))
+                    .withStyle(exists ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        }
+        final int total = resources.length;
+        final int result = passed;
+        source.sendSuccess(() -> Component.literal("Resource audit: " + result + "/" + total + " FOUND")
+                .withStyle(result == total ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        return result == total ? 1 : 0;
+    }
+
+    private static int inspectPlacedBlock(ServerPlayer player) {
+        BlockPos pos = player.blockPosition().below();
+        var state = player.level().getBlockState(pos);
+        if (!(player.level().getBlockEntity(pos) instanceof AIBlockEntity blockEntity)) {
+            player.sendSystemMessage(Component.literal("No generated AI block entity found directly beneath you at " + pos)
+                    .withStyle(ChatFormatting.YELLOW));
+            player.sendSystemMessage(Component.literal("Stand on a placed generated block and run /aicraft debug placedblock."));
+            return 0;
+        }
+        player.sendSystemMessage(Component.literal("Placed generated block at " + pos)
+                .withStyle(ChatFormatting.GREEN));
+        player.sendSystemMessage(Component.literal("Block registry ID: " + BuiltInRegistries.BLOCK.getKey(state.getBlock())));
+        player.sendSystemMessage(Component.literal("Generated ID: " + blockEntity.getTextureId()));
+        player.sendSystemMessage(Component.literal("Class: " + state.getBlock().getClass().getName()));
+        player.sendSystemMessage(Component.literal("State properties: " + state.getValues()));
+        player.sendSystemMessage(Component.literal("Tool=" + blockEntity.tool().getSerializedName()
+                + " | hardness=" + blockEntity.hardness().getSerializedName()
+                + " | sound=" + blockEntity.soundType()
+                + " | flammable=" + blockEntity.flammable()));
+        player.sendSystemMessage(Component.literal("Saved block entity data: " + blockEntity.getAicraftTag()));
+        return blockEntity.getTextureId() == null ? 0 : 1;
+    }
+
     private static int runFullAudit(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("=== AI Crafting Lab full debug audit ===")
                 .withStyle(ChatFormatting.AQUA), false);
         int itemResult = runSelfTests(source);
         int blockResult = runBlockSelfTests(source);
+        int resourceResult = runResourceAudit(source);
         int itemCount = RuntimeImplementationCatalog.itemCount();
         int blockCount = RuntimeImplementationCatalog.blockCount();
         boolean registryPassed = itemCount > 0 && blockCount > 0
@@ -384,7 +484,7 @@ public final class AICraftDebugCommand {
         source.sendSuccess(() -> Component.literal(
                 "Special turquoise book: hold it and run /aicraft debug specialbook; the exact modpack ID must be added to aicraft:special_book_modifiers.")
                 .withStyle(ChatFormatting.YELLOW), false);
-        boolean passed = itemResult == 1 && blockResult == 1 && registryPassed;
+        boolean passed = itemResult == 1 && blockResult == 1 && resourceResult == 1 && registryPassed;
         source.sendSuccess(() -> Component.literal(passed
                         ? "DEBUG AUDIT PASSED. Now run client/server integration tests."
                         : "DEBUG AUDIT FAILED. Review the red checks above.")
