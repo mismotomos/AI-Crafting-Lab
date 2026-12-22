@@ -4,6 +4,7 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
@@ -49,7 +50,7 @@ public final class CraftingDataTransfer {
     private static void copyAICraftingMarker(ItemStack generated, ItemStack result) {
         CompoundTag resultData = result.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag generatedData = generated.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (generatedData.contains("aicraft", CompoundTag.TAG_COMPOUND)) {
+        if (generatedData.contains("aicraft", Tag.TAG_COMPOUND)) {
             resultData.put("aicraft", generatedData.getCompound("aicraft").copy());
             result.set(DataComponents.CUSTOM_DATA, CustomData.of(resultData));
         }
