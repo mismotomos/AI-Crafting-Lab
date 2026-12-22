@@ -9,7 +9,6 @@ import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Items;
@@ -46,7 +45,7 @@ public final class ClientBlockModelEvents {
         Map<ModelResourceLocation, BakedModel> models = event.getModels();
         ItemTransforms furnaceTransforms = transformsOf(models.get(new ModelResourceLocation(BuiltInRegistries.ITEM.getKey(Items.FURNACE), "inventory")));
         for (BlockState state : BlockInit.AI_BLOCK.get().getStateDefinition().getPossibleStates()) {
-            ResourceLocation key = BlockModelShaper.stateToModelLocation(state);
+            ModelResourceLocation key = BlockModelShaper.stateToModelLocation(state);
             models.put(key, AIBlockModel.forState(state.getValue(AIBlock.FACING), layerOf(state), transformsOf(models.get(key))));
         }
         ModelResourceLocation itemKey = new ModelResourceLocation(BuiltInRegistries.ITEM.getKey(BlockInit.AI_BLOCK_ITEM.get()), "inventory");
