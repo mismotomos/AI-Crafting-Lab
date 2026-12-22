@@ -21,6 +21,8 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.component.CustomData;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 
 public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless) {
     private static final Gson gson = new GsonBuilder()
@@ -68,11 +70,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         String preservedTextureId = "";
         if (ingredients != null) {
             preservedTextureId = ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem());
-            for (ItemStack ingredient : ingredients.items) {
-                if (!ingredient.isEmpty() && ingredient.getItem() == itemStack.getItem()) {
-                    itemStack = ingredient.copyWithCount(1);
-                    break;
-                }
+            ItemStack baseIngredient = findMatchingIngredient(ingredients, itemStack.getItem());
+            if (!baseIngredient.isEmpty()) {
+                itemStack = baseIngredient.copyWithCount(1);
             }
             transferEnchantments(itemStack, ingredients);
         }
@@ -172,6 +172,35 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (requiresMechanic && !verified) displayName = displayName.copy().withStyle(ChatFormatting.RED);
         itemStack.set(DataComponents.CUSTOM_NAME, displayName);
         return itemStack;
+    }
+
+    /**
+     * Copies state only from the exact same registered Item implementation.
+     * If multiple matching stacks are present, prefer the one with the most
+     * energy so the crafted result does not lose available charge needlessly.
+     */
+    private static ItemStack findMatchingIngredient(ItemStackArray ingredients, net.minecraft.world.item.Item outputItem) {
+        ItemStack best = ItemStack.EMPTY;
+        int bestEnergy = -1;
+        for (ItemStack stack : ingredients.items) {
+            if (stack == null || stack.isEmpty() || stack.getItem() != outputItem) continue;
+
+            int energyAmount = 0;
+            try {
+                IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+                if (energy != null) {
+                    energyAmount = Math.max(0, energy.getEnergyStored());
+                }
+            } catch (RuntimeException ignored) {
+                // A context-dependent capability must not break crafting.
+            }
+
+            if (best.isEmpty() || energyAmount > bestEnergy) {
+                best = stack;
+                bestEnergy = energyAmount;
+            }
+        }
+        return best;
     }
 
     private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {
