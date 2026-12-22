@@ -30,6 +30,14 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public class AIBlockItem extends BlockItem {
+    @Nullable
+    public static String getGeneratedId(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return null;
+        CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                .copyTag().getCompound(AIBlockEntity.DATA_KEY);
+        String id = data.getString("id");
+        return id.isBlank() ? null : id;
+    }
     public AIBlockItem(Block block, Item.Properties properties) {
         super(block, properties);
     }
