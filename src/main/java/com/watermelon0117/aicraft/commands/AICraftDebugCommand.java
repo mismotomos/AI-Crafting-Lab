@@ -447,6 +447,11 @@ public final class AICraftDebugCommand {
         ItemMechanicValidator.IdeaInspection poweredWings =
                 ItemMechanicValidator.inspectIdeaOnStack("Powered Wings", new ItemStack(Items.ELYTRA));
         boolean combinedMechanicsPassed = poweredWings.mechanicRequired() && !poweredWings.mechanicVerified();
+        ItemMechanicValidator.IdeaInspection unsupportedMechanic =
+                ItemMechanicValidator.inspectIdea("Teleporting Wand");
+        boolean unsupportedMechanicIsUnknown = unsupportedMechanic.mechanicRequired()
+                && !unsupportedMechanic.mechanicVerified()
+                && unsupportedMechanic.description().contains("UNKNOWN");
 
         ItemStack attributedUtilityItem = new ItemStack(Items.STICK);
         attributedUtilityItem.set(DataComponents.ATTRIBUTE_MODIFIERS,
@@ -605,7 +610,8 @@ public final class AICraftDebugCommand {
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
                 decorativePassed, functionalPassed, candidateIdPassed, combinedMechanicsPassed,
-                ideaPacketCandidateRoundTrip, attributePassed, stackSnapshotPassed, blockEvidencePassed,
+                unsupportedMechanicIsUnknown, ideaPacketCandidateRoundTrip,
+                attributePassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
@@ -620,6 +626,7 @@ public final class AICraftDebugCommand {
                 "Elytra-backed functional wings are VERIFIED",
                 "Exact supporting registry ID is returned for the idea and selected output",
                 "Powered wings require flight AND energy on the same implementation",
+                "Unrecognized functional abilities remain UNKNOWN, not falsely no-mechanic/green",
                 "Exact candidate registry ID survives ItemIdeas packet serialization",
                 "Active movement attribute is detected from the real ItemStack component",
                 "ItemStack snapshot includes damage, custom data, attributes, enchantments and energy state",
