@@ -24,7 +24,9 @@ public interface TrustedItemMechanicAdapter {
      * Inspect this exact stack. During index construction it is a default
      * probe stack and requestedMechanics is empty. During crafting validation
      * it is the real ingredient stack and contains the requested mechanic
-     * labels. Never create or substitute another ItemStack.
+     * labels (the exact display labels returned by ItemMechanicValidator).
+     * Return only relevant, evidence-backed facts. Never create or substitute
+     * another ItemStack.
      */
     List<MechanicAdapterEvidence> inspect(ItemStack stack, Set<String> requestedMechanics);
 }
