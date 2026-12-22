@@ -1,6 +1,6 @@
 package com.watermelon0117.aicraft.common;
 
-import com.watermelon0117.aicraft.crafting.AIToolRepairRecipe;
+import com.watermelon0117.aicraft.crafting.RepairDurability;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -72,16 +72,16 @@ public final class VerificationSuite {
     }
 
     private static void verifyRepairDurabilityFormula() {
-        assert AIToolRepairRecipe.calculateResultDamage(250, 200, 100) == 38
+        assert RepairDurability.calculateResultDamage(250, 200, 100) == 38
                 : "Repair should combine remaining durability and the 5% bonus.";
-        assert AIToolRepairRecipe.calculateResultDamage(250, 0, 0) == 0
+        assert RepairDurability.calculateResultDamage(250, 0, 0) == 0
                 : "Two undamaged tools should not produce negative damage.";
-        assert AIToolRepairRecipe.calculateResultDamage(250, 249, 249) == 236
+        assert RepairDurability.calculateResultDamage(250, 249, 249) == 236
                 : "The repair bonus must be included for nearly broken tools.";
 
-        expectIllegalArgument(() -> AIToolRepairRecipe.calculateResultDamage(0, 0, 0));
-        expectIllegalArgument(() -> AIToolRepairRecipe.calculateResultDamage(250, -1, 0));
-        expectIllegalArgument(() -> AIToolRepairRecipe.calculateResultDamage(250, 0, 251));
+        expectIllegalArgument(() -> RepairDurability.calculateResultDamage(0, 0, 0));
+        expectIllegalArgument(() -> RepairDurability.calculateResultDamage(250, -1, 0));
+        expectIllegalArgument(() -> RepairDurability.calculateResultDamage(250, 0, 251));
     }
 
     private static void verifyLegacyStackDetection() {
