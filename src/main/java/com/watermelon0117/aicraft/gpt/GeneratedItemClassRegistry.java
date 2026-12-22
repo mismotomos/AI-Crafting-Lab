@@ -141,8 +141,11 @@ public final class GeneratedItemClassRegistry {
             }
         }
 
-        String legacyId = normalize(result == null ? null : result.item_class,
-                result != null && result.is_edible);
+        String legacyRequest = result == null ? null : result.item_class;
+        if ("legacy".equals(requestedType) && !requestedId.isBlank()) {
+            legacyRequest = requestedId;
+        }
+        String legacyId = normalize(legacyRequest, result != null && result.is_edible);
         Implementation implementation;
         synchronized (GeneratedItemClassRegistry.class) {
             implementation = IMPLEMENTATIONS.get(legacyId);
