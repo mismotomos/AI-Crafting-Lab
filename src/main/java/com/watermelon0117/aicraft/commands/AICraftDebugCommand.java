@@ -36,6 +36,8 @@ public final class AICraftDebugCommand {
         var debug = literal("debug")
                 .then(literal("held").executes(context ->
                         inspectHeld(context.getSource().getPlayerOrException())))
+                .then(literal("specialbook").executes(context ->
+                        inspectSpecialBook(context.getSource().getPlayerOrException())))
                 .then(literal("grid").executes(context ->
                         inspectGrid(context.getSource().getPlayerOrException())))
                 .then(literal("registry").executes(context ->
@@ -86,10 +88,52 @@ public final class AICraftDebugCommand {
         player.sendSystemMessage(Component.literal("Mechanics: " + inspection.description()));
         player.sendSystemMessage(Component.literal("Durability: " + stack.getDamageValue() + "/" + stack.getMaxDamage()));
         player.sendSystemMessage(Component.literal("Components: " + stack.getComponents()));
+        player.sendSystemMessage(Component.literal("Effective attributes: " + stack.getAttributeModifiers()));
+        player.sendSystemMessage(Component.literal("Special book modifier tag: "
+                + stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS))
+                .withStyle(stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS)
+                        ? ChatFormatting.AQUA : ChatFormatting.GRAY));
+        player.sendSystemMessage(Component.literal("Active enchantments: "
+                + stack.getOrDefault(net.minecraft.core.component.DataComponents.ENCHANTMENTS,
+                net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY)));
+        player.sendSystemMessage(Component.literal("Stored enchantments: "
+                + stack.getOrDefault(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS,
+                net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY)));
+        try {
+            var energy = stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM);
+            player.sendSystemMessage(Component.literal(energy == null
+                    ? "Energy state: NO_ENERGY_CAPABILITY"
+                    : "Energy state: " + (energy.getEnergyStored() > 0 ? "CHARGED" : "EMPTY")
+                    + " (" + energy.getEnergyStored() + "/" + energy.getMaxEnergyStored() + ")"));
+        } catch (RuntimeException error) {
+            player.sendSystemMessage(Component.literal("Energy state: UNKNOWN (" + error.getClass().getSimpleName() + ")")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
         player.sendSystemMessage(Component.literal("Custom data: " + stack.getOrDefault(
                 net.minecraft.core.component.DataComponents.CUSTOM_DATA,
                 net.minecraft.world.item.component.CustomData.EMPTY).copyTag()));
         return 1;
+    }
+
+
+    private static int inspectSpecialBook(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Hold the exact turquoise modifier book in your main hand.")
+                    .withStyle(ChatFormatting.YELLOW));
+            return 0;
+        }
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        boolean tagged = stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS);
+        player.sendSystemMessage(Component.literal("Held registry ID: " + id));
+        player.sendSystemMessage(Component.literal("Special-book marker: " + (tagged ? "REGISTERED" : "NOT REGISTERED"))
+                .withStyle(tagged ? ChatFormatting.GREEN : ChatFormatting.RED));
+        if (!tagged) {
+            player.sendSystemMessage(Component.literal(
+                    "Add \"" + id + "\" to data/aicraft/tags/item/special_book_modifiers.json in a datapack/modpack, then reload tags.")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
+        return tagged ? 1 : 0;
     }
 
     private static int inspectGrid(ServerPlayer player) {
