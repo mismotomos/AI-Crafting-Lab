@@ -1,5 +1,6 @@
 package com.watermelon0117.aicraft.blocks;
 
+import com.mojang.serialization.MapCodec;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -13,6 +14,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -26,6 +28,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * here through {@code noCollission}, and asks for the outline each time, so it can come from the block entity.
  */
 public class AICrossBlock extends BushBlock implements AIPlacedBlock {
+    public static final MapCodec<AICrossBlock> CODEC = simpleCodec(AICrossBlock::new);
+
+    @Override
+    protected MapCodec<? extends BushBlock> codec() {
+        return CODEC;
+    }
     /** A state, because whether it can stay where it is must be known before its block entity exists. */
     public static final EnumProperty<AIBlockAttach> ATTACH = EnumProperty.create("attach", AIBlockAttach.class);
     /**
@@ -37,7 +45,11 @@ public class AICrossBlock extends BushBlock implements AIPlacedBlock {
     private static final VoxelShape SHAPE = Block.box(2.0D, 0.0D, 2.0D, 14.0D, 12.0D, 14.0D);
 
     public AICrossBlock() {
-        super(AIPlacedBlock.properties().noCollission().pushReaction(PushReaction.DESTROY));
+        this(AIPlacedBlock.properties().noCollission().pushReaction(PushReaction.DESTROY));
+    }
+
+    private AICrossBlock(BlockBehaviour.Properties properties) {
+        super(properties);
         // A boolean's first value is true, and the state a block starts from is the first of them all.
         registerDefaultState(defaultBlockState().setValue(LIGHT, AIBlockLight.NONE).setValue(ATTACH, AIBlockAttach.BELOW).setValue(HANGING, false));
     }
