@@ -18,7 +18,7 @@ The AI receives the exact registry ID, Java implementation class, and default it
 
 ## State-aware crafting
 
-The crafting prompt includes data from the actual input `ItemStack`: registry ID, implementation class, count, durability, item components, and custom NBT. This is text data; the model is instructed not to infer state from pictures.
+The crafting prompt includes data from the actual input `ItemStack`: registry ID, implementation class, count, durability, item components, default attributes, block properties, custom NBT, and live NeoForge energy capability values (stored charge/capacity). This is text data; the model is instructed not to infer state from pictures.
 
 When the result reuses an ingredient's exact registered item, its complete stack is copied first. That preserves mod-specific components and stored state such as charge, battery data, durability, custom data, and existing enchantments. Enchanted books can transfer their stored enchantments onto compatible enchantable results.
 
@@ -31,6 +31,8 @@ An AI-provided description is not accepted as proof of functionality. A required
 - Required mechanic found: the item receives a tooltip line listing the verified capabilities.
 - Required mechanic not found: the item's custom name is red and its tooltip explains that the capability could not be verified.
 - A class with no detected behavior is not promoted as a working tool just because its name or generated picture looks like one.
+- Suggested ideas are checked too: unsupported flight wings, energy items without a matching energy capability, and tool names without the relevant registered action are shown in red. Hover the suggestion for the verification result.
+- Book-plus-item recipes keep the exact original generated texture ID when the chosen output reuses that item implementation; compatible stored book enchantments merge with the existing enchantments without replacing the item’s other components.
 
 This check is conservative. For arbitrary mod classes, detecting an overridden hook proves that the class implements a custom interaction, but cannot mathematically prove every semantic claim made by a third-party mod. The debug commands expose the class and components for inspection.
 
@@ -45,7 +47,8 @@ Requires permission level 2 (operator/cheats):
 - `/aicraft debug held` — inspect the main-hand item ID, Java class, components, durability, and detected behavior.
 - `/aicraft debug grid` — inspect all nine input stacks and the detected recipe shape while the AI Crafting Table is open.
 - `/aicraft debug registry` — print counts for loaded items, placeable blocks, and factory implementations.
-- `/aicraft debug selftest` — run deterministic mixed-material pickaxe shape checks.
+- `/aicraft debug selftest` — run deterministic mixed-material pickaxe shape checks, including arbitrary modded material names.
+- `/aicraft debug concept <name>` — test whether an idea name has a matching registered mechanic (for example a flight-capable wing or an energy-storage item).
 
 ## Pixel-art generation
 
