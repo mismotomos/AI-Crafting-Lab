@@ -149,11 +149,27 @@ public final class AIBlockInstaller {
     private static String normalize(String value) {
         if (value == null) return "";
         return value.toLowerCase(Locale.ROOT).replace('ё', 'е')
-                .replaceAll("[^\\p{L}\\p{N}]", "");
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }
 
+    /**
+     * Match whole words or inflected word prefixes, not arbitrary substrings.
+     * This prevents e.g. "flight" from accidentally requesting light emission.
+     */
     private static boolean containsAny(String text, String... tokens) {
-        for (String token : tokens) if (text.contains(token)) return true;
+        if (text == null || text.isBlank()) return false;
+        String[] words = text.split("\\s+");
+        for (String token : tokens) {
+            String normalizedToken = normalize(token);
+            if (normalizedToken.isEmpty()) continue;
+            if (normalizedToken.indexOf(' ') >= 0) {
+                if ((" " + text + " ").contains(" " + normalizedToken + " ")) return true;
+                continue;
+            }
+            for (String word : words) {
+                if (word.equals(normalizedToken) || word.startsWith(normalizedToken)) return true;
+            }
+        }
         return false;
     }
 
