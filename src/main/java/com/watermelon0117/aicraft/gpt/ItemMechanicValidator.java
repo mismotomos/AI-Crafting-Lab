@@ -167,7 +167,10 @@ public final class ItemMechanicValidator {
             for (Item candidate : BuiltInRegistries.ITEM) {
                 String identity = (BuiltInRegistries.ITEM.getKey(candidate) + " "
                         + candidate.getClass().getName()).toLowerCase(Locale.ROOT);
-                if (!containsAny(identity, "elytra", "glider", "wing", "flight")) continue;
+                String expectedIdentity = containsAny(compact, "elytra") ? "elytra"
+                        : containsAny(compact, "glider") ? "glider"
+                        : containsAny(compact, "flight", "летатель") ? "flight" : "wing";
+                if (!identity.contains(expectedIdentity)) continue;
                 Inspection actual = inspect(new ItemStack(candidate));
                 boolean supported = actual.features().stream()
                         .anyMatch(feature -> feature.toLowerCase(Locale.ROOT).contains("flight"));
