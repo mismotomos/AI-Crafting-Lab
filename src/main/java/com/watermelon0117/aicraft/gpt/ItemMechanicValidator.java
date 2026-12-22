@@ -328,6 +328,14 @@ public final class ItemMechanicValidator {
                     "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
         }
 
+        if (requirements.contains(Mechanic.FLIGHT)
+                && containsAny(normalized, "decorative", "decoration", "ornamental", "cosmetic",
+                "декоратив", "декор", "украш", "орнамент")) {
+            return new IdeaInspection(true, false,
+                    "MISSING — decorative wings are not accepted as a functional flight implementation. "
+                            + "The selected concept itself describes decoration rather than working flight.");
+        }
+
         Inspection inspection;
         try {
             inspection = inspect(stack);
