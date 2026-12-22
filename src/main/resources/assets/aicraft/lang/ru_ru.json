@@ -2,7 +2,7 @@
 	"itemGroup.aicraft": "ИИ Верстак",
 	"item.aicraft.meta_item": "Мета-предмет",
 	"block.aicraft.ai_crafting_table": "ИИ Верстак",
-	"item.aicraft.meta_food_item": "Мета-еда",
+	"item.aicraft.meta_food_item": "Мета-еда",\n\t"item.aicraft.meta_brush_item": "Сгенерированная кисточка",
 	"block.aicraft.my_crafting_table": "Верстак",
 	"container.aicraft.ai_crafting_table": "ИИ Верстак",
 	"gui.aicraft.ai_crafting_table.generating": "Генерация",
