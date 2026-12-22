@@ -260,7 +260,11 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             lore = lore.withLineAdded(Component.literal("AICraft: Book state - SEALED")
                     .withStyle(ChatFormatting.AQUA));
         }
-        if (!lore.equals(ItemLore.EMPTY)) itemStack.set(DataComponents.LORE, lore);
+        if (lore.equals(ItemLore.EMPTY)) {
+            itemStack.remove(DataComponents.LORE);
+        } else {
+            itemStack.set(DataComponents.LORE, lore);
+        }
         return itemStack;
     }
 
