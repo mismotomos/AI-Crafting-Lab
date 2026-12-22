@@ -24,7 +24,11 @@ import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
-public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless) {
+public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless) implements GeneratedResult {
+    @Override
+    public int count() {
+        return itemStack == null || itemStack.isEmpty() ? 0 : itemStack.getCount();
+    }
     private static final Gson gson = new GsonBuilder()
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
             .create();
