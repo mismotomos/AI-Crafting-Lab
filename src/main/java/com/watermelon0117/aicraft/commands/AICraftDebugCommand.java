@@ -88,7 +88,7 @@ public final class AICraftDebugCommand {
         for (int i = 0; i < 9; i++) {
             player.sendSystemMessage(Component.literal(i + ": " + names[i] + " | " + details[i]));
         }
-        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(names);
+        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);
         player.sendSystemMessage(Component.literal(match == null
                 ? "Shape: no known tool/armor pattern"
                 : "Shape: " + match.shapeName() + " | materials: " + match.material())
@@ -110,28 +110,46 @@ public final class AICraftDebugCommand {
     }
 
     private static int runSelfTests(CommandSourceStack source) {
-        String[] mixedPickaxe = {
-                "ModdedAetherite", "UnknownStarAlloy", "CrystalShardX",
-                "empty", "Copper Rod", "empty",
-                "empty", "Oak Stick", "empty"
+        ItemStack[] mixedPickaxe = {
+                new ItemStack(Items.IRON_INGOT), new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.DIAMOND),
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.BLAZE_ROD), ItemStack.EMPTY
         };
-        String[] wrongShape = {
-                "Iron Ingot", "Copper Ingot", "Diamond",
-                "empty", "empty", "Oak Stick",
-                "empty", "Oak Stick", "empty"
+        ItemStack[] wrongHandlePosition = {
+                new ItemStack(Items.IRON_INGOT), new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.DIAMOND),
+                ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.STICK),
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY
         };
 
         RecipeShapeMatcher.Match mixed = RecipeShapeMatcher.match(mixedPickaxe);
         boolean mixedPassed = mixed != null && "Pickaxe".equals(mixed.shapeName());
-        boolean wrongPassed = RecipeShapeMatcher.match(wrongShape) == null;
-        boolean passed = mixedPassed && wrongPassed;
+        boolean wrongPassed = RecipeShapeMatcher.match(wrongHandlePosition) == null;
 
-        source.sendSuccess(() -> Component.literal("Mixed-material pickaxe shape: "
-                + (mixedPassed ? "PASS" : "FAIL")).withStyle(mixedPassed ? ChatFormatting.GREEN : ChatFormatting.RED), false);
-        source.sendSuccess(() -> Component.literal("Invalid handle position rejection: "
-                + (wrongPassed ? "PASS" : "FAIL")).withStyle(wrongPassed ? ChatFormatting.GREEN : ChatFormatting.RED), false);
-        source.sendSuccess(() -> Component.literal("Self-test result: " + (passed ? "PASS" : "FAIL"))
-                .withStyle(passed ? ChatFormatting.GREEN : ChatFormatting.RED), false);
-        return passed ? 1 : 0;
+        ItemMechanicValidator.IdeaInspection decorativeWings =
+                ItemMechanicValidator.inspectIdeaOnStack("Decorative Wings", new ItemStack(Items.LEATHER_CHESTPLATE));
+        boolean decorativePassed = decorativeWings.mechanicRequired() && !decorativeWings.mechanicVerified();
+        ItemMechanicValidator.IdeaInspection functionalWings =
+                ItemMechanicValidator.inspectIdeaOnStack("Functional Wings", new ItemStack(Items.ELYTRA));
+        boolean functionalPassed = functionalWings.mechanicRequired() && functionalWings.mechanicVerified();
+        ItemMechanicValidator.IdeaInspection poweredWings =
+                ItemMechanicValidator.inspectIdeaOnStack("Powered Wings", new ItemStack(Items.ELYTRA));
+        boolean combinedMechanicsPassed = poweredWings.mechanicRequired() && !poweredWings.mechanicVerified();
+
+        boolean[] checks = {mixedPassed, wrongPassed, decorativePassed, functionalPassed, combinedMechanicsPassed};
+        String[] labels = {"Mixed-material ItemStack pickaxe", "Reject handle in wrong slot",
+                "Decorative wings are RED", "Elytra-backed functional wings are VERIFIED",
+                "Powered wings require flight AND energy on the same stack"};
+        int passedCount = 0;
+        for (int i = 0; i < checks.length; i++) {
+            final boolean passed = checks[i];
+            final String label = labels[i];
+            if (passed) passedCount++;
+            source.sendSuccess(() -> Component.literal(label + ": " + (passed ? "PASS" : "FAIL"))
+                    .withStyle(passed ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        }
+        final int totalPassed = passedCount;
+        source.sendSuccess(() -> Component.literal("Self-test result: " + totalPassed + "/" + checks.length + " PASS")
+                .withStyle(totalPassed == checks.length ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        return totalPassed == checks.length ? 1 : 0;
     }
 }
