@@ -9,6 +9,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
@@ -255,8 +257,20 @@ public final class GeneratedItemClassRegistry {
                     .append(" | block_properties=").append(block.defaultBlockState().getProperties());
         }
 
-        // Include item capability/provider class identity as extra diagnostic
-        // context; capability values themselves are deliberately not guessed.
+        try {
+            IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+            if (energy != null) {
+                out.append(" | energy_stored=").append(energy.getEnergyStored())
+                        .append(" | energy_capacity=").append(energy.getMaxEnergyStored())
+                        .append(" | energy_can_receive=").append(energy.canReceive())
+                        .append(" | energy_can_extract=").append(energy.canExtract());
+            } else {
+                out.append(" | energy_capability=none");
+            }
+        } catch (Throwable error) {
+            out.append(" | energy_capability=unavailable(")
+                    .append(error.getClass().getSimpleName()).append(')');
+        }
         out.append(" | capability_provider_class=").append(item.getClass().getName());
         return out.toString();
     }
@@ -302,16 +316,8 @@ public final class GeneratedItemClassRegistry {
         }
 
         if (asksEnchant) {
-            for (Item candidate : BuiltInRegistries.ITEM) {
-                if (candidate == Items.AIR) continue;
-                String path = BuiltInRegistries.ITEM.getKey(candidate).getPath().toLowerCase(Locale.ROOT);
-                if (path.contains("enchanted_book") || path.contains("enchanting")) {
-                    return new MechanicCheck(true, "Объект зачарования найден: "
-                            + BuiltInRegistries.ITEM.getKey(candidate)
-                            + ". Перенос зачарований проверяется отдельно при применении результата.");
-                }
-            }
-            return new MechanicCheck(false, "Реализация зачарования не найдена.");
+            return new MechanicCheck(false,
+                    "Книга/зачарование распознаны, но для этого результата ещё не подтверждён совместимый целевой предмет.");
         }
 
         // For ordinary concepts, require an exact/near-exact registered key
