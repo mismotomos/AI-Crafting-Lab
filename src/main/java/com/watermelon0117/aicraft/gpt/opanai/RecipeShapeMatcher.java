@@ -177,9 +177,11 @@ public final class RecipeShapeMatcher {
             return false;
         }
 
-        String identity = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
-                + " " + stack.getHoverName().getString();
-        return isMaterialLike(identity);
+        // The exact pickaxe silhouette plus three distinct registered Item
+        // identities is stronger evidence than registry-name heuristics. Modded
+        // materials frequently use arbitrary names and publish no common tags.
+        // Exclude obvious non-material roles above, then accept the real stack.
+        return true;
     }
 
     private static boolean isStickLike(ItemStack stack) {
