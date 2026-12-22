@@ -7,6 +7,7 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
@@ -31,6 +32,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.FriendlyByteBuf;
+import io.netty.buffer.Unpooled;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -158,6 +161,11 @@ public final class AICraftDebugCommand {
         source.sendSuccess(() -> Component.literal("Mechanic verified: " + result.mechanicVerified())
                 .withStyle(result.mechanicVerified() ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         source.sendSuccess(() -> Component.literal("Details: " + result.description()), false);
+        source.sendSuccess(() -> Component.literal("Supporting implementation: "
+                + (result.supportingImplementationId().isBlank()
+                ? "none" : result.supportingImplementationId()))
+                .withStyle(result.supportingImplementationId().isBlank()
+                        ? ChatFormatting.GRAY : ChatFormatting.GREEN), false);
         return result.mechanicVerified() ? 1 : 0;
     }
 
@@ -415,12 +423,27 @@ public final class AICraftDebugCommand {
         boolean wrongPassed = RecipeShapeMatcher.match(wrongHandlePosition) == null;
         boolean distinctPassed = RecipeShapeMatcher.match(repeatedMaterial) == null;
 
+        // Three untagged, arbitrary Item implementations must be accepted by
+        // Item identity when placed in the exact pickaxe-head slots.
+        ItemStack[] arbitraryMaterials = {
+                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(new Item(new Item.Properties())),
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.BLAZE_ROD), ItemStack.EMPTY
+        };
+        boolean arbitraryMaterialsPassed = RecipeShapeMatcher.match(arbitraryMaterials) != null;
+
         ItemMechanicValidator.IdeaInspection decorativeWings =
                 ItemMechanicValidator.inspectIdeaOnStack("Decorative Wings", new ItemStack(Items.LEATHER_CHESTPLATE));
         boolean decorativePassed = decorativeWings.mechanicRequired() && !decorativeWings.mechanicVerified();
         ItemMechanicValidator.IdeaInspection functionalWings =
                 ItemMechanicValidator.inspectIdeaOnStack("Functional Wings", new ItemStack(Items.ELYTRA));
         boolean functionalPassed = functionalWings.mechanicRequired() && functionalWings.mechanicVerified();
+        ItemMechanicValidator.IdeaInspection catalogueFlight =
+                ItemMechanicValidator.inspectIdea("Functional Wings");
+        boolean candidateIdPassed = "minecraft:elytra".equals(catalogueFlight.supportingImplementationId())
+                && "minecraft:elytra".equals(functionalWings.supportingImplementationId());
         ItemMechanicValidator.IdeaInspection poweredWings =
                 ItemMechanicValidator.inspectIdeaOnStack("Powered Wings", new ItemStack(Items.ELYTRA));
         boolean combinedMechanicsPassed = poweredWings.mechanicRequired() && !poweredWings.mechanicVerified();
@@ -434,6 +457,28 @@ public final class AICraftDebugCommand {
         ItemMechanicValidator.IdeaInspection attributeIdea =
                 ItemMechanicValidator.inspectIdeaOnStack("Movement speed attributes", attributedUtilityItem);
         boolean attributePassed = attributeIdea.mechanicRequired() && attributeIdea.mechanicVerified();
+
+        boolean ideaPacketCandidateRoundTrip = false;
+        FriendlyByteBuf ideaBuffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            ItemIdeas packetIdeas = new ItemIdeas();
+            packetIdeas.id[0] = "functional_wings";
+            packetIdeas.names[0] = "Functional Wings";
+            packetIdeas.mechanicRequired[0] = true;
+            packetIdeas.mechanicVerified[0] = true;
+            packetIdeas.mechanicDescriptions[0] = "Verified flight behavior.";
+            packetIdeas.candidateImplementationIds[0] = "minecraft:elytra";
+            packetIdeas.write(ideaBuffer);
+            ItemIdeas decodedIdeas = new ItemIdeas(ideaBuffer);
+            ideaPacketCandidateRoundTrip =
+                    "minecraft:elytra".equals(decodedIdeas.candidateImplementationIds[0])
+                            && decodedIdeas.mechanicRequired[0]
+                            && decodedIdeas.mechanicVerified[0];
+        } catch (RuntimeException error) {
+            ideaPacketCandidateRoundTrip = false;
+        } finally {
+            ideaBuffer.release();
+        }
 
         ItemStack dataProbe = new ItemStack(Items.DIAMOND_PICKAXE);
         dataProbe.set(DataComponents.DAMAGE, 12);
@@ -558,9 +603,9 @@ public final class AICraftDebugCommand {
                 && LegacyModEncoder.encode(pixelizedFixture).isPresent();
 
         boolean[] checks = {
-                mixedPassed, wrongPassed, distinctPassed,
-                decorativePassed, functionalPassed, combinedMechanicsPassed,
-                attributePassed, stackSnapshotPassed, blockEvidencePassed,
+                mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
+                decorativePassed, functionalPassed, candidateIdPassed, combinedMechanicsPassed,
+                ideaPacketCandidateRoundTrip, attributePassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
@@ -570,9 +615,12 @@ public final class AICraftDebugCommand {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
                 "Reject handle in the wrong slot",
                 "Reject duplicate head-material Item identity",
+                "Accept three arbitrary untagged distinct material Item identities",
                 "Decorative wings are RED",
                 "Elytra-backed functional wings are VERIFIED",
+                "Exact supporting registry ID is returned for the idea and selected output",
                 "Powered wings require flight AND energy on the same implementation",
+                "Exact candidate registry ID survives ItemIdeas packet serialization",
                 "Active movement attribute is detected from the real ItemStack component",
                 "ItemStack snapshot includes damage, custom data, attributes, enchantments and energy state",
                 "Placeable BlockItem implementation is detected",
