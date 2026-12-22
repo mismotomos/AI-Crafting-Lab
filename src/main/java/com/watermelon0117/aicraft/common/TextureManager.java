@@ -93,7 +93,7 @@ public class TextureManager {
             throw new IllegalArgumentException("Generated item image is empty.");
         }
         try {
-            Files.write(FileUtil.getArchiveFolder(id + "_" + getCurrentDateTime() + ".jpeg").toPath(), bytes);
+            Files.write(FileUtil.getArchiveFolder(id + "_" + getCurrentDateTime() + ".png").toPath(), bytes);
             BufferedImage source = ImageGridProcessor.readImageFromBytes(bytes);
             if (source == null) {
                 throw new IOException("Generated item image could not be decoded.");
