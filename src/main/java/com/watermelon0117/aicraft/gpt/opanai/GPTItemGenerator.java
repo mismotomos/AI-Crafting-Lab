@@ -21,6 +21,7 @@ public class GPTItemGenerator {
             + "is_edible (boolean), nutrition_value (0 to 20), food_is_solid_or_liquid (solid or liquid).\n"
             + "Make decisions from the real registry ID, Java class, and actual stack components listed below. "
             + "Never analyze or infer mechanics from an image. Stack components and custom data are authoritative for stored state.\n"
+            + "When an energy capability is present, use energy_stored and energy_capacity as the actual battery state; zero means empty. Do not invent charge or assume a battery is full from its name.\\n"
             + "Create utility items, tools, food, storage, equipment, and placeable blocks. Do not design combat weapons or combat-use functionality. "
             + "Preserve the exact behavior of the selected implementation. Never describe a capability that the selected class/components do not provide. "
             + "If the concept requires a mechanic and no existing registered item/block has that mechanic, select legacy standard and configure its supported tool/food behavior. "
