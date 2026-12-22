@@ -30,8 +30,9 @@ public record ImplementationDescriptor(
         classHierarchy = List.copyOf(classHierarchy == null ? List.of() : classHierarchy);
         descriptionKey = descriptionKey == null ? "" : descriptionKey;
         staticProperties = Map.copyOf(staticProperties == null ? Map.of() : staticProperties);
+        String exactRegistryId = registryId;
         staticEvidence = (staticEvidence == null ? List.<MechanicEvidenceDescriptor>of() : staticEvidence)
-                .stream().map(evidence -> evidence.withCandidateRegistryId(registryId)).toList();
+                .stream().map(evidence -> evidence.withCandidateRegistryId(exactRegistryId)).toList();
     }
 
     public enum Kind {
