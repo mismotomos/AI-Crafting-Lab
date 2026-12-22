@@ -189,6 +189,10 @@ public final class ItemMechanicValidator {
         }
 
         Set<Mechanic> requirements = detectRequirements(normalized);
+        String unsupportedIntent = detectUnsupportedMechanicIntent(normalized);
+        if (!unsupportedIntent.isBlank()) {
+            return unsupportedIntentInspection(unsupportedIntent, requirements);
+        }
         if (requirements.isEmpty()) {
             return new IdeaInspection(false, true,
                     "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
@@ -362,6 +366,12 @@ public final class ItemMechanicValidator {
         }
 
         Set<Mechanic> requirements = detectRequirements(normalized);
+        String unsupportedIntent = detectUnsupportedMechanicIntent(normalized);
+        if (!unsupportedIntent.isBlank()) {
+            return List.of(new MechanicEvidence(
+                    unsupportedIntent, EvidenceState.UNKNOWN,
+                    "No trusted runtime validator or registered adapter currently proves this requested capability."));
+        }
         if (requirements.isEmpty()) {
             return List.of();
         }
@@ -418,6 +428,53 @@ public final class ItemMechanicValidator {
             }
         }
         return List.copyOf(results);
+    }
+
+    /**
+     * Recognizes common functional intents for which this validator does not
+     * yet have a trusted mechanic adapter. They must be UNKNOWN, never silently
+     * treated as "no mechanic requested" or accepted from a model description.
+     *
+     * This list is intentionally capability-only: decorative words and visual
+     * descriptions do not create a gameplay requirement.
+     */
+    private static String detectUnsupportedMechanicIntent(String concept) {
+        String[][] intents = {
+                {"teleportation", "teleport", "teleportation", "телепорт"},
+                {"healing", "healing", "heal", "regeneration", "regenerate", "леч", "регенерац"},
+                {"invisibility", "invisibility", "invisible", "невидим"},
+                {"magnetism", "magnet", "magnetic", "магнит"},
+                {"jump enhancement", "doublejump", "triplejump", "highjump", "leap", "прыж", "двойнойпрыж"},
+                {"freezing", "freeze", "freezing", "frostbite", "замораж", "замороз"},
+                {"ignition", "ignite", "fireball", "flamethrower", "поджиг", "огненныйшар"},
+                {"lightning", "lightning", "electricshock", "электрическ", "молни"},
+                {"summoning", "summon", "summoning", "призыв"},
+                {"transformation", "transform", "transformation", "morph", "превращ"},
+                {"underwater breathing", "waterbreathing", "underwaterbreathing", "дыханиеподводой"},
+                {"vacuum or suction", "vacuum", "suction", "сосание", "всасыв"},
+                {"pumping", "pump", "pumping", "насос", "перекач"},
+                {"plant growth", "plantgrowth", "fertilizer", "fertiliser", "growthaccelerator", "ускорениероста"}
+        };
+        for (String[] intent : intents) {
+            for (int i = 1; i < intent.length; i++) {
+                if (concept.contains(intent[i])) {
+                    return intent[0];
+                }
+            }
+        }
+        return "";
+    }
+
+    private static IdeaInspection unsupportedIntentInspection(
+            String unsupportedIntent, Set<Mechanic> knownRequirements) {
+        String known = knownRequirements.isEmpty()
+                ? ""
+                : " Known requested properties still require their own checks: "
+                        + String.join(", ", knownRequirements.stream().map(m -> m.label).toList()) + ".";
+        return new IdeaInspection(true, false,
+                "UNKNOWN — " + unsupportedIntent + " was requested, but no trusted runtime validator "
+                        + "or registered adapter currently proves this capability. "
+                        + "Names, descriptions and images are not evidence." + known);
     }
 
     private static Set<Mechanic> detectRequirements(String concept) {
