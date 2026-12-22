@@ -10,12 +10,25 @@ Baseline reference: `reference/AICraftingTable-1.21.1-2.0.0 (1).jar` (SHA-256
   mapped to the north/west faces and particle texture in the current cube
   model. Its bytes still require comparison against the reference archive; this
   entry is not yet a byte-for-byte parity claim.
+- `assets/aicraft/textures/block/ai_pool.png` was restored from the upstream
+  author's `dev` source tree. Source Git blob: `c7579eeb75a76240c630a2f386659e876b26ba3c`;
+  5,703 bytes. The exact 2.0.0 reference-JAR entry has not yet been extracted
+  and compared byte-for-byte.
+- `assets/aicraft/textures/gui/options_3_buttons.png` was restored from the
+  upstream author's `dev` source tree. Source Git blob:
+  `40b50dfc61bb69ddc10bc888422bbfcad066df40`; 8,994 bytes. The current
+  `OptionsComponent` now uses the original shared three-button sheet,
+  hover/focus rows, and original hit-box dimensions while retaining mechanic
+  status colors and tooltips. Its exact bytes still need comparison with the
+  reference JAR.
 
-## Retained as an unused compatibility resource
-- `assets/aicraft/textures/gui/options_3_buttons.png` is not shipped. The
-  current options UI is built from native Minecraft `Button` widgets and
-  does not reference the legacy button-sheet texture. This is an intentional
-  rendering replacement; the old sheet was unused in the active screen code.
+## Dynamic food particle
+- `assets/aicraft/particles/dyn_food.json` is 2 bytes (`{}`) in the
+  upstream source. This is intentional for the custom particle path: the
+  particle type is registered with `registerSpecial`, and `DynFoodParticle`
+  renders the actual ItemStack texture supplied in `DynFoodParticleOption`
+  instead of using a particle-atlas sprite sheet. Do not invent a static
+  sprite list for this dynamic particle. Runtime rendering is still NOT TESTED.
 
-This note records asset-level parity only. It does not claim that all classes,
-assets, data entries or runtime behaviors have passed the full release audit.
+This note records asset/source provenance only. It does not claim that all
+classes, assets, data entries or runtime behaviors have passed the full release audit.
