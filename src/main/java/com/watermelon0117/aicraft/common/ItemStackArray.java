@@ -115,7 +115,9 @@ public class ItemStackArray {
                         .append("; energy_error=").append(error.getClass().getSimpleName());
             }
             try {
-                details.append("; effective_attributes=").append(stack.getAttributeModifiers())
+                details.append("; default_attributes=")
+                        .append(stack.getItem().getDefaultAttributeModifiers(stack))
+                        .append("; effective_attributes=").append(stack.getAttributeModifiers())
                         .append("; raw_attribute_component=")
                         .append(String.valueOf(stack.get(DataComponents.ATTRIBUTE_MODIFIERS)));
             } catch (RuntimeException error) {
