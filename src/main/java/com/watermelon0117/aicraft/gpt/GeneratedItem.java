@@ -86,15 +86,12 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             putBooleanIfTrue(tag, "isAxe", json.is_suitable_for_breaking_woods);
             putBooleanIfTrue(tag, "isShovel", json.is_suitable_for_breaking_dirt);
             putBooleanIfTrue(tag, "isHoe", json.is_suitable_to_plow);
-            putBooleanIfTrue(tag, "isMelee", json.is_melee_weapon);
         }
 
-        boolean toolOrWeapon = dynamicItem && !brush && json != null && isToolOrWeapon(json, pickaxeShape);
-        if (toolOrWeapon) {
+        boolean functionalTool = dynamicItem && !brush && json != null && isFunctionalTool(json, pickaxeShape);
+        if (functionalTool) {
             tag.putByte("tier", getTier(json));
             if (json.tier != null && json.tier.equals("bedrock")) tag.putBoolean("invincible", true);
-            tag.putDouble("attackDamage", getDamage(json.damage));
-            tag.putDouble("attackSpeed", getAttackSpeed(json.attack_speed));
         }
 
         if (food && json != null) {
@@ -108,7 +105,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
 
-        if (toolOrWeapon) {
+        if (functionalTool) {
             itemStack.set(DataComponents.MAX_STACK_SIZE, 1);
             if (json.tier == null || !json.tier.equals("bedrock")) {
                 int tierIndex = Byte.toUnsignedInt(getTier(json));
@@ -171,10 +168,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (condition) tag.putBoolean(key, true);
     }
 
-    private static boolean isToolOrWeapon(ItemResult json, boolean pickaxeShape) {
-        return pickaxeShape || json.is_tool || json.is_melee_weapon
-                || json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods
-                || json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow;
+    private static boolean isFunctionalTool(ItemResult json, boolean pickaxeShape) {
+        return pickaxeShape || json.is_tool || json.is_suitable_for_breaking_stone
+                || json.is_suitable_for_breaking_woods || json.is_suitable_for_breaking_dirt
+                || json.is_suitable_to_plow;
     }
 
     private static byte getTier(ItemResult json) {
@@ -190,19 +187,4 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         };
     }
 
-    private static double getDamage(String damage) {
-        return switch (damage == null ? "normal" : damage) {
-            case "low" -> 1;
-            case "high" -> 7;
-            default -> 3;
-        };
-    }
-
-    private static double getAttackSpeed(String attackSpeed) {
-        return switch (attackSpeed == null ? "normal" : attackSpeed) {
-            case "fast" -> -2.0;
-            case "slow" -> -3.2;
-            default -> -2.5;
-        };
-    }
 }
