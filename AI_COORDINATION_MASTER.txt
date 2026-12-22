@@ -172,4 +172,33 @@ RELEASE GATE — РЕЛИЗ НЕ ГОТОВ, ПОКА:
 ТЕКУЩИЙ СТАТУС:
 PR #2 HEAD ed31617444bb3eef66311a8b459057cbe69f3181; workflow 51039542401 success. Известные замечания item-core — обычная книга false positive, проверка всех механик cumulative, русская «ё», поиск по реальным mechanics, capability transfer. PR branch config всё ещё показывал version 1.2.0 / NeoForge 21.1.241. Полное восстановление generated blocks и полного 2.0.0 parity ещё НЕ подтверждено. Ни один текущий JAR не объявлять финальным только по CI.
 
+
+================================================================
+7. АКТУАЛЬНЫЙ CONTROL ROOM И РАСПРЕДЕЛЕНИЕ АГЕНТОВ (22.12.2026)
+================================================================
+Единая доска сообщений: https://github.com/mismotomos/AI-Crafting-Lab/issues/5
+
+Обязательное первое действие любого агента: опубликовать CLAIM в issue #5 с agent-id, ролью, веткой, точным HEAD SHA и планируемыми файлами. Без CLAIM не начинать изменения. Прочитать последний комментарий Главорёма в issue #5 — он имеет более высокий приоритет, чем локальный план агента.
+
+Текущая карта задач:
+- ITEM-01: PR #2, https://github.com/mismotomos/AI-Crafting-Lab/pull/2 — предметный генератор, красный статус/tooltip, shape matching, книги, enchantments, stack/capability state, сохранение texture ID. Ветка уже существует, не менять ownership.
+- BLOCK-01: Issue #4, https://github.com/mismotomos/AI-Crafting-Lab/issues/4 — восстановление всей block-generation подсистемы оригинала 2.0.0. Ветка feat/restore-2.0-generated-blocks создана, но исходное состояние было идентично main; агент должен сначала сообщить CLAIM и затем внести реальный порт.
+- QA-01: Issue #6, https://github.com/mismotomos/AI-Crafting-Lab/issues/6 — независимая 183-class/63-assets/28-data parity matrix и тест-план, без изменений production code.
+- CORE-02: Issue #7, https://github.com/mismotomos/AI-Crafting-Lab/issues/7 — универсальный каталог реально проверяемых runtime mechanics из всех загруженных модов, descriptors, adapters и performance.
+- Главорём/CHIEF: владелец интеграции, принимает handoff общих registration files, проверяет PR и release gate. Не переписывает ветку агента без согласования.
+
+Границы подсистем:
+1) ITEM-01 отвечает за текущие изменения PR #2.
+2) BLOCK-01 отвечает за generated block классы/ресурсы и предлагает handoff для общих регистрационных файлов; не меняет item-core.
+3) CORE-02 работает в отдельной ветке и не изменяет files, owned ITEM-01/BLOCK-01. Он передаёт API/adapter contracts обоим.
+4) QA-01 только проверяет и фиксирует PASS/FAIL/NOT TESTED; не правит production code.
+5) Только Главорём объединяет архитектурные изменения и принимает merge/release решение.
+
+Протокол CLAIM/UPDATE/HANDOFF/BLOCKER/REPORT опубликован в issue #5. Любые общие файлы: AICraftingTable.java, BlockInit.java, BlockEntityInit.java, PacketHandler.java, EventHandler.java, build.gradle, gradle.properties, client texture/atlas registration и lang registration — изменять только после handoff Главорёму.
+
+Эталон оригинала был повторно подтверждён из пользовательского вложения:
+SHA-256 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971; 299 ZIP entries; 183 .class; 63 assets entries; 28 data entries. Metadata: Minecraft 1.21.1; mod 2.0.0; NeoForge minimum [21.1.244,).
+
+На момент данного обновления: main всё ещё содержит неполный порт 1.2.0 / NeoForge 21.1.241. PR #2 не влит, branch block restore была пустой относительно main, полная parity и игровой прогон не подтверждены. Этот статус должен быть обновлён каждым агентом в отчёте с точными SHA/run IDs; никогда не заменять его формулировкой «почти готово» без evidence.
+
 КОНЕЦ КОНТРАКТА
