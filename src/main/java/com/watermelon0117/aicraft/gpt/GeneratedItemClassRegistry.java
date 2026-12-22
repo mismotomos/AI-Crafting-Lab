@@ -124,17 +124,17 @@ public final class GeneratedItemClassRegistry {
 
     public static String promptDescription() {
         StringBuilder prompt = new StringBuilder();
-        prompt.append("item_class (choose exactly one ID from the registered implementations):\\n");
+        prompt.append("item_class (choose exactly one ID from the registered implementations):\n");
 
         for (Implementation implementation : getImplementations()) {
             prompt.append("- ")
                     .append(implementation.id())
                     .append(": ")
-                    .append(implementation.description().replace('\\n', ' '))
-                    .append('\\n');
+                    .append(implementation.description().replace('\n', ' '))
+                    .append('\n');
         }
 
-        prompt.append("Do not invent IDs, Java class names, or unregistered classes.\\n");
+        prompt.append("Do not invent IDs, Java class names, or unregistered classes.\n");
         prompt.append("If no special implementation fits, choose ")
                 .append(IMPLEMENTATIONS.containsKey(STANDARD) ? STANDARD : getImplementations().get(0).id())
                 .append('.');
