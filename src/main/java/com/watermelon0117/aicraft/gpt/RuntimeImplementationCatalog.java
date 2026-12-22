@@ -446,6 +446,16 @@ public final class RuntimeImplementationCatalog {
                             MechanicEvidenceDescriptor.Scope.IMPLEMENTATION,
                             "BuiltInRegistries.BLOCK", "No block with this exact full registry ID")));
         }
+        if (actualState != null && actualState.getBlock() != block.block()) {
+            return new CandidateAssessment(fullRegistryId, true, false,
+                    List.of(new MechanicEvidenceDescriptor("registry_identity",
+                            ItemMechanicValidator.EvidenceState.MISSING,
+                            MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE,
+                            "actual BlockState",
+                            "The supplied state belongs to "
+                                    + BuiltInRegistries.BLOCK.getKey(actualState.getBlock())
+                                    + ", not " + fullRegistryId)));
+        }
 
         BlockState checkedState = actualState == null ? block.block().defaultBlockState() : actualState;
         List<MechanicEvidenceDescriptor> evidence = new ArrayList<>();
@@ -629,6 +639,17 @@ public final class RuntimeImplementationCatalog {
                 || normalized.equals("charged");
     }
 
+
+
+    /** A BlockState from another implementation cannot satisfy the requested candidate. */
+    public static boolean selfTestBlockStateIdentity() {
+        CandidateAssessment result = assessBlock(
+                "minecraft:stone", List.of("sound"), Blocks.DIRT.defaultBlockState());
+        return !result.allRequiredMechanicsVerified()
+                && result.evidence().size() == 1
+                && result.evidence().get(0).state() == ItemMechanicValidator.EvidenceState.MISSING
+                && result.evidence().get(0).value().contains("minecraft:dirt");
+    }
 
     /** Exercises both trusted adapter dispatch paths with the exact supplied objects. */
     public static boolean selfTestAdapterDispatch() {
