@@ -26,7 +26,9 @@ public class GPTItemGenerator {
             "of the explicitly listed legacy factories: standard, food, brush. For a genuinely new placeable block " +
             "that has no suitable existing registered implementation, you may select the trusted block adapter " +
             "aicraft:ai_block; the server will separately decide its safe shape and generate pixel-art faces. Prefer " +
-            "an exact existing block implementation when its real behavior is the requested behavior. Never invent IDs, Java " +
+            "an exact existing block implementation when its real behavior is the requested behavior. For an existing " +
+            "implementation_type=block selection, choose only a catalogue block whose placeable=true and which has an exact registered BlockItem; never select a non-placeable technical block. " +
+            "Never invent IDs, Java " +
             "classes, adapters, code, or runtime behavior. The server will resolve and validate the " +
             "selection again. An ID/name/class match is not proof of a mechanic. All required mechanics must be supported by the SAME selected implementation; never combine capabilities from different catalogue entries.\n" +
             "Return one JSON object with all of these fields: implementation_type (item, block, legacy), " +
