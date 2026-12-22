@@ -345,7 +345,9 @@ public final class ItemMechanicValidator {
         String details = evidence.stream()
                 .map(result -> result.mechanic() + ": " + result.state() + " — " + result.evidence())
                 .collect(java.util.stream.Collectors.joining(" | "));
-        return new IdeaInspection(true, allVerified, summary + " " + details);
+        String supportingId = allVerified && stack != null && !stack.isEmpty()
+                ? String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem())) : "";
+        return new IdeaInspection(true, allVerified, summary + " " + details, supportingId);
     }
 
     /**
