@@ -25,6 +25,7 @@ import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -322,7 +323,8 @@ public final class AICraftDebugCommand {
         boolean emptyBookRejected = !emptyBookGrid.hasBookModifierWithTarget();
 
         ItemStack enchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
-        var efficiencyHolder = BuiltInRegistries.ENCHANTMENT.getHolderOrThrow(Enchantments.EFFICIENCY);
+        var efficiencyHolder = source.getLevel().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.EFFICIENCY);
         ItemEnchantments.Mutable incomingEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         incomingEnchantments.upgrade(efficiencyHolder, 3);
         enchantedBook.set(DataComponents.STORED_ENCHANTMENTS, incomingEnchantments.toImmutable());
