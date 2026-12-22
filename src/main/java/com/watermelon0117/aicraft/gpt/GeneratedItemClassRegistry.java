@@ -173,28 +173,28 @@ public final class GeneratedItemClassRegistry {
         prompt.append("Every loaded mod and the vanilla game are already represented below.\n");
         prompt.append("ITEMS (select implementation_type=\"item\"): \n");
 
-        for (Map.Entry<ResourceLocation, Item> entry : BuiltInRegistries.ITEM.entrySet()) {
-            Item item = entry.getValue();
+        for (Item item : BuiltInRegistries.ITEM) {
             if (item == Items.AIR) {
                 continue;
             }
-            prompt.append("ITEM ").append(entry.getKey())
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
+            prompt.append("ITEM ").append(itemId)
                     .append(" | class=").append(item.getClass().getName())
                     .append(" | name_key=").append(item.getDescriptionId())
                     .append('\n');
         }
 
         prompt.append("BLOCKS (select implementation_type=\"block\"; use the block ID, not its item ID):\n");
-        for (Map.Entry<ResourceLocation, Block> entry : BuiltInRegistries.BLOCK.entrySet()) {
-            Block block = entry.getValue();
+        for (Block block : BuiltInRegistries.BLOCK) {
             if (block == Blocks.AIR) {
                 continue;
             }
+            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
             Item blockItem = block.asItem();
             if (!(blockItem instanceof BlockItem) || blockItem == Items.AIR) {
                 continue;
             }
-            prompt.append("BLOCK ").append(entry.getKey())
+            prompt.append("BLOCK ").append(blockId)
                     .append(" | class=").append(block.getClass().getName())
                     .append(" | block_item=").append(BuiltInRegistries.ITEM.getKey(blockItem))
                     .append(" | name_key=").append(block.getDescriptionId())
