@@ -80,7 +80,38 @@ public record ShapedBlockRecipe(AIBlockShape shape, ItemStack material) {
 
     public static boolean names(AIBlockShape shape, String id) {
         Pattern word = WORDS.get(shape);
-        return word != null && id != null && word.matcher(id).find();
+        if (word == null || id == null) {
+            return false;
+        }
+        // Generated IDs normally use underscores. Turn filename separators
+        // into word boundaries before matching localized shape names.
+        String searchable = id.toLowerCase(java.util.Locale.ROOT)
+                .replace('_', ' ').replace('-', ' ').replace('.', ' ');
+        return word.matcher(searchable).find()
+                || localizedShapeName(shape, searchable);
+    }
+
+    private static boolean localizedShapeName(AIBlockShape shape, String id) {
+        return switch (shape) {
+            case SLAB -> containsToken(id, "плита", "плиты", "плит");
+            case STAIRS -> containsToken(id, "ступенька", "ступеньки", "лестница", "лестницы");
+            case FENCE -> containsToken(id, "забор", "ограждение");
+            case WALL -> containsToken(id, "стена", "стены", "стен");
+            default -> false;
+        };
+    }
+
+    private static boolean containsToken(String value, String... tokens) {
+        for (String token : tokens) {
+            if (java.util.regex.Pattern.compile(
+                    "(^|[^\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(token)
+                            + "([^\\p{L}\\p{N}]|$)",
+                    java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE)
+                    .matcher(value).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static Optional<ShapedBlockRecipe> match(ItemStack[] grid, String id) {
