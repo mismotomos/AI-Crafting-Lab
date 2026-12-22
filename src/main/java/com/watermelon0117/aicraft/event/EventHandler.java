@@ -75,8 +75,8 @@ public class EventHandler {
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            PacketHandler.sendToPlayer(new CSyncSpecialItemsPacket(SpecialItemManager.ServerSide.data().data), player);
-            PacketHandler.sendToPlayer(new CSyncRecipesPacket(RecipeManager.ServerSide.data().recipes), player);
+            PacketHandler.sendSpecialItemsToPlayer(SpecialItemManager.ServerSide.data().data, player);
+            PacketHandler.sendRecipesToPlayer(RecipeManager.ServerSide.data().recipes, player);
             TextureManager.loadFromFileAsync().thenAccept(map ->
                     TextureManager.sendToPlayer(player, map));
         }
