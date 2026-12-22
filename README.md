@@ -51,6 +51,8 @@ Requires permission level 2 (operator/cheats):
 - `/aicraft debug held` — inspect the main-hand item ID, Java class, components, durability, and detected behavior.
 - `/aicraft debug grid` — inspect all nine input stacks and the detected recipe shape while the AI Crafting Table is open.
 - `/aicraft debug registry` — print counts for loaded items, placeable blocks, and factory implementations.
+- `/aicraft debug implementation <namespace:id>` — inspect one exact registered item/block implementation, its class, attributes, mechanics, and whether it is an allowed generation candidate.
+- `/aicraft debug specialbook` — show the exact held item's registry ID and whether it is registered in the special-book modifier tag.
 - `/aicraft debug selftest` — run five checks: mixed-material ItemStack pickaxe, reject a handle in the wrong slot, decorative wings remain red, Elytra-backed wings verify flight, and powered wings require flight plus energy on the same output stack.
 - `/aicraft debug concept <name>` — test whether an idea name has a matching registered mechanic (for example a flight-capable wing or an energy-storage item).
 
