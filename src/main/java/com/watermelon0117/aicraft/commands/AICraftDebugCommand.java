@@ -3,6 +3,12 @@ package com.watermelon0117.aicraft.commands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.BlockFaces;
+import com.watermelon0117.aicraft.common.BlockTextureStore;
+import com.watermelon0117.aicraft.common.FileUtil;
+import com.watermelon0117.aicraft.blocks.AIBlockShape;
+import com.watermelon0117.aicraft.init.BlockInit;
+import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
@@ -14,6 +20,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.util.Map;
 
 import static net.minecraft.commands.Commands.literal;
 import static net.minecraft.commands.Commands.argument;
@@ -31,6 +42,12 @@ public final class AICraftDebugCommand {
                         showRegistry(context.getSource())))
                 .then(literal("selftest").executes(context ->
                         runSelfTests(context.getSource())))
+                .then(literal("blockselftest").executes(context ->
+                        runBlockSelfTests(context.getSource())))
+                .then(literal("blocktextures").executes(context ->
+                        inspectBlockTextures(context.getSource())))
+                .then(literal("blockheld").executes(context ->
+                        inspectHeldBlock(context.getSource().getPlayerOrException())))
                 .then(literal("concept")
                         .then(argument("name", StringArgumentType.greedyString())
                                 .executes(context -> inspectConcept(
@@ -152,4 +169,96 @@ public final class AICraftDebugCommand {
                 .withStyle(totalPassed == checks.length ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         return totalPassed == checks.length ? 1 : 0;
     }
+    private static int inspectHeldBlock(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        String id = AIBlockItem.getGeneratedId(stack);
+        if (id == null) {
+            player.sendSystemMessage(Component.literal("Main hand is not a generated AI block item.")
+                    .withStyle(ChatFormatting.YELLOW));
+            return 0;
+        }
+        player.sendSystemMessage(Component.literal("Generated block ID: " + id).withStyle(ChatFormatting.GREEN));
+        player.sendSystemMessage(Component.literal("Registered block item: "
+                + BuiltInRegistries.ITEM.getKey(stack.getItem())));
+        player.sendSystemMessage(Component.literal("Implementation class: "
+                + stack.getItem().getClass().getName()));
+        player.sendSystemMessage(Component.literal("Custom data: " + stack.getOrDefault(
+                net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.EMPTY).copyTag()));
+        try {
+            BlockFaces faces = BlockTextureStore.load(FileUtil.getBlockTextureFolder(), id);
+            player.sendSystemMessage(Component.literal("Saved faces: top=" + faces.top().length
+                    + "B, front=" + faces.front().length + "B, side=" + faces.side().length + "B")
+                    .withStyle(ChatFormatting.GREEN));
+        } catch (Exception error) {
+            player.sendSystemMessage(Component.literal("Texture load FAILED: " + error.getMessage())
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int inspectBlockTextures(CommandSourceStack source) {
+        try {
+            Map<String, BlockFaces> all = BlockTextureStore.loadAll(FileUtil.getBlockTextureFolder());
+            source.sendSuccess(() -> Component.literal("Saved generated block texture sets: " + all.size())
+                    .withStyle(ChatFormatting.GREEN), false);
+            all.entrySet().stream().limit(12).forEach(entry -> source.sendSuccess(
+                    () -> Component.literal(entry.getKey() + " | " + entry.getValue().byteSize() + " bytes"),
+                    false));
+            return 1;
+        } catch (Exception error) {
+            source.sendFailure(Component.literal("Block texture scan FAILED: " + error.getMessage()));
+            return 0;
+        }
+    }
+
+    private static int runBlockSelfTests(CommandSourceStack source) {
+        boolean pngPassed;
+        boolean facePassed = false;
+        boolean crossPassed = false;
+        boolean batchPassed = false;
+        boolean variantsPassed = false;
+        try {
+            BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) image.setRGB(x, y, 0xFF55AA55);
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            pngPassed = ImageIO.write(image, "png", out);
+            byte[] png = out.toByteArray();
+            BlockFaces faces = BlockFaces.of("material", png, png, png).validated();
+            facePassed = faces.byteSize() == png.length * 3 && faces.transparency()
+                    == com.watermelon0117.aicraft.blocks.AIBlockTransparency.OPAQUE;
+            crossPassed = BlockFaces.ofCross(png).validatedCross().plantBounds() != null;
+            batchPassed = BlockTextureStore.batches(Map.of("selftest", faces), 1).size() == 1;
+            variantsPassed = BlockInit.itemFor(AIBlockShape.CUBE) != null
+                    && BlockInit.itemFor(AIBlockShape.SLAB) != null
+                    && BlockInit.itemFor(AIBlockShape.STAIRS) != null
+                    && BlockInit.itemFor(AIBlockShape.FENCE) != null
+                    && BlockInit.itemFor(AIBlockShape.WALL) != null
+                    && BlockInit.itemFor(AIBlockShape.CROSS) != null;
+        } catch (Exception error) {
+            source.sendFailure(Component.literal("Block self-test threw: " + error.getMessage()));
+            return 0;
+        }
+
+        boolean[] checks = {pngPassed, facePassed, crossPassed, batchPassed, variantsPassed};
+        String[] labels = {"PNG fixture encoding", "Three 16x16 faces validate as opaque block",
+                "Cross sprite and plant bounds validate", "Texture batching keeps one oversized first entry",
+                "Cube/slab/stairs/fence/wall/cross items are registered"};
+        int passed = 0;
+        for (int i = 0; i < checks.length; i++) {
+            boolean ok = checks[i];
+            if (ok) passed++;
+            String label = labels[i];
+            source.sendSuccess(() -> Component.literal(label + ": " + (ok ? "PASS" : "FAIL"))
+                    .withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        }
+        final int result = passed;
+        source.sendSuccess(() -> Component.literal("Block self-test: " + result + "/" + checks.length + " PASS")
+                .withStyle(result == checks.length ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        return result == checks.length ? 1 : 0;
+    }
+
 }
