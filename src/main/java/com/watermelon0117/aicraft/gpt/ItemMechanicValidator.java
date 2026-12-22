@@ -12,6 +12,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -76,6 +77,15 @@ public final class ItemMechanicValidator {
         }
         if (hasComponent(stack, "ATTRIBUTE_MODIFIERS")) {
             features.add("Has gameplay attribute modifiers");
+        }
+        try {
+            ItemAttributeModifiers effectiveAttributes = stack.getAttributeModifiers();
+            if (effectiveAttributes != null && !effectiveAttributes.modifiers().isEmpty()) {
+                features.add("Has active gameplay attribute modifiers ("
+                        + effectiveAttributes.modifiers().size() + " entries)");
+            }
+        } catch (RuntimeException error) {
+            features.add("Active attribute modifiers are UNKNOWN in this context");
         }
         if (hasComponent(stack, "CONTAINER") || hasComponent(stack, "BUNDLE_CONTENTS")) {
             features.add("Stores item contents");
