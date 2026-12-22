@@ -605,7 +605,7 @@ public final class AICraftDebugCommand {
                 + (registryPassed ? "PASS" : "FAIL"))
                 .withStyle(registryPassed ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         source.sendSuccess(() -> Component.literal(
-                "Special turquoise book: hold it and run /aicraft debug specialbook; the exact modpack ID must be added to aicraft:special_book_modifiers.")
+                "Special turquoise book: hold it and run /aicraft debug specialbook register; exact item ID is saved in config/aicraft-special-books.json. Use list/unregister to manage it.")
                 .withStyle(ChatFormatting.YELLOW), false);
         boolean passed = itemResult == 1 && blockResult == 1 && resourceResult == 1 && registryPassed;
         source.sendSuccess(() -> Component.literal(passed
