@@ -13,6 +13,7 @@ import com.watermelon0117.aicraft.gpt.opanai.OpenAIImageClient;
 import com.watermelon0117.aicraft.network.CSyncRecipesPacket;
 import com.watermelon0117.aicraft.network.CSyncSpecialItemsPacket;
 import com.watermelon0117.aicraft.network.PacketHandler;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionResult;
@@ -77,8 +78,17 @@ public class EventHandler {
         if (event.getEntity() instanceof ServerPlayer player) {
             PacketHandler.sendSpecialItemsToPlayer(SpecialItemManager.ServerSide.data().data, player);
             PacketHandler.sendRecipesToPlayer(RecipeManager.ServerSide.data().recipes, player);
-            TextureManager.loadFromFileAsync().thenAccept(map ->
-                    TextureManager.sendToPlayer(player, map));
+            MinecraftServer server = player.getServer();
+            if (server != null) {
+                TextureManager.loadFromFileAsync().thenAccept(map ->
+                        server.execute(() -> {
+                            // Async file loading must hand packet distribution back to
+                            // the server thread. The player may have disconnected meanwhile.
+                            if (!player.isRemoved() && player.getServer() == server) {
+                                TextureManager.sendToPlayer(player, map);
+                            }
+                        }));
+            }
         }
     }
 }
