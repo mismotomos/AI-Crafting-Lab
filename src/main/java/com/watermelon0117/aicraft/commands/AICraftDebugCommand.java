@@ -147,7 +147,9 @@ public final class AICraftDebugCommand {
         source.sendSuccess(() -> Component.literal(
                 "Registry descriptor index generation " + RuntimeImplementationCatalog.generation()
                         + ": " + RuntimeImplementationCatalog.itemDescriptors().size()
-                        + " items; " + RuntimeImplementationCatalog.blockDescriptors().size() + " blocks")
+                        + " items; " + RuntimeImplementationCatalog.blockDescriptors().size()
+                        + " blocks; trusted adapters: " + RuntimeImplementationCatalog.itemAdapterCount()
+                        + " item / " + RuntimeImplementationCatalog.blockAdapterCount() + " block")
                 .withStyle(ChatFormatting.AQUA), false);
         descriptors.stream().filter(ImplementationDescriptor::generationAllowed).limit(20)
                 .forEach(descriptor -> source.sendSuccess(() -> Component.literal(
@@ -705,6 +707,7 @@ public final class AICraftDebugCommand {
         boolean descriptorIndexPassed = RuntimeImplementationCatalog.selfTestDescriptorIndex();
         boolean namespaceIdentityPassed = RuntimeImplementationCatalog.selfTestFullNamespaceIdentity();
         boolean chargeStackBoundPassed = RuntimeImplementationCatalog.selfTestChargeIsStackBound();
+        boolean adapterChargeScopePassed = RuntimeImplementationCatalog.selfTestAdapterChargeScope();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
@@ -716,7 +719,7 @@ public final class AICraftDebugCommand {
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
                 bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
-                namespaceIdentityPassed, chargeStackBoundPassed
+                namespaceIdentityPassed, chargeStackBoundPassed, adapterChargeScopePassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -745,7 +748,8 @@ public final class AICraftDebugCommand {
                 "Multiple mechanics require VERIFIED evidence from one exact candidate",
                 "Registry descriptors cover every Item/Block, preserve full IDs and reuse cached immutable index",
                 "Identical item paths in two namespaces remain separate implementations",
-                "Default-stack energy is never treated as proof of live charged ingredient"
+                "Default-stack energy is never treated as proof of live charged ingredient",
+                "Trusted adapter charge evidence is UNKNOWN for default probes and usable for actual stacks"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
