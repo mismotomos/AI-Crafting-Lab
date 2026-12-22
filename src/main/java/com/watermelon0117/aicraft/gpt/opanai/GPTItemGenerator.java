@@ -343,35 +343,55 @@ public class GPTItemGenerator {
     private static BookModifier findConfirmedBookModifier(ItemStackArray recipe) {
         if (recipe == null || recipe.items == null) return null;
 
-        int bookSlot = -1;
-        int targetSlot = -1;
+        ItemStack first = ItemStack.EMPTY;
+        ItemStack second = ItemStack.EMPTY;
         int occupiedSlots = 0;
-        boolean special = false;
+        int firstSlot = -1;
+        int secondSlot = -1;
 
         for (int i = 0; i < recipe.items.length; i++) {
             ItemStack stack = recipe.items[i];
             if (stack == null || stack.isEmpty()) continue;
-            occupiedSlots++;
-
-            boolean taggedSpecialBook = stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS)
-                    || SpecialBookRegistry.isModifier(stack);
-            boolean confirmedEnchantedBook = stack.getItem() instanceof EnchantedBookItem
-                    && !stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
-
-            if (taggedSpecialBook || confirmedEnchantedBook) {
-                if (bookSlot >= 0) return null;
-                bookSlot = i;
-                special = taggedSpecialBook;
+            if (occupiedSlots == 0) {
+                first = stack;
+                firstSlot = i;
+            } else if (occupiedSlots == 1) {
+                second = stack;
+                secondSlot = i;
             } else {
-                // Use exact item identity for the target as well. A target
-                // book is permitted only with the explicitly registered
-                // special marker, never with an ordinary enchanted book.
-                if (targetSlot >= 0) return null;
-                targetSlot = i;
+                return null;
             }
+            occupiedSlots++;
+        }
+        if (occupiedSlots != 2) return null;
+
+        boolean firstSpecial = first.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS)
+                || SpecialBookRegistry.isModifier(first);
+        boolean secondSpecial = second.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS)
+                || SpecialBookRegistry.isModifier(second);
+
+        int bookSlot;
+        int targetSlot;
+        boolean special;
+        if (firstSpecial != secondSpecial) {
+            // An exact special marker wins even when the target is itself an
+            // EnchantedBookItem with stored enchantments.
+            bookSlot = firstSpecial ? firstSlot : secondSlot;
+            targetSlot = firstSpecial ? secondSlot : firstSlot;
+            special = true;
+        } else {
+            if (firstSpecial) return null; // Two special marker books are ambiguous.
+            boolean firstEnchanted = first.getItem() instanceof EnchantedBookItem
+                    && !first.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
+            boolean secondEnchanted = second.getItem() instanceof EnchantedBookItem
+                    && !second.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
+            if (firstEnchanted == secondEnchanted) return null;
+
+            bookSlot = firstEnchanted ? firstSlot : secondSlot;
+            targetSlot = firstEnchanted ? secondSlot : firstSlot;
+            special = false;
         }
 
-        if (occupiedSlots != 2 || bookSlot < 0 || targetSlot < 0) return null;
         ItemStack target = recipe.items[targetSlot];
         boolean targetIsBook = ItemStackArray.isBookLike(target);
         if (!special && targetIsBook) return null;
