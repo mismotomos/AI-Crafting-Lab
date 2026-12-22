@@ -176,7 +176,9 @@ public class MainItem extends Item {
     }
     public static boolean isMainItem(ItemStack a) {
         if (a == null) return false;
-        return a.is(ItemInit.MAIN_ITEM.get())\n                || a.is(ItemInit.MAIN_FOOD_ITEM.get())\n                || a.is(ItemInit.MAIN_BRUSH_ITEM.get());
+        return a.is(ItemInit.MAIN_ITEM.get())
+                || a.is(ItemInit.MAIN_FOOD_ITEM.get())
+                || a.is(ItemInit.MAIN_BRUSH_ITEM.get());
     }
     private static Tier getTier(CompoundTag tag){
         int index = Math.max(0, Math.min(Tiers.values().length - 1, tag.getByte("tier")));
