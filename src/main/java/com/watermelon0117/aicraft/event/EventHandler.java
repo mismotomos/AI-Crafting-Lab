@@ -10,7 +10,6 @@ import com.watermelon0117.aicraft.common.SpecialItemManager;
 import com.watermelon0117.aicraft.common.TextureManager;
 import com.watermelon0117.aicraft.gpt.opanai.OpenAIChatClient;
 import com.watermelon0117.aicraft.gpt.opanai.OpenAIImageClient;
-import com.watermelon0117.aicraft.network.CSendAllTexturePacket;
 import com.watermelon0117.aicraft.network.CSyncRecipesPacket;
 import com.watermelon0117.aicraft.network.CSyncSpecialItemsPacket;
 import com.watermelon0117.aicraft.network.PacketHandler;
@@ -79,7 +78,7 @@ public class EventHandler {
             PacketHandler.sendToPlayer(new CSyncSpecialItemsPacket(SpecialItemManager.ServerSide.data().data), player);
             PacketHandler.sendToPlayer(new CSyncRecipesPacket(RecipeManager.ServerSide.data().recipes), player);
             TextureManager.loadFromFileAsync().thenAccept(map ->
-                    PacketHandler.sendToPlayer(new CSendAllTexturePacket(map), player));
+                    TextureManager.sendToPlayer(player, map));
         }
     }
 }
