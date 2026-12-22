@@ -80,13 +80,22 @@ public class GPTItemGenerator {
     private final GPTImageGenerator imgClient = new GPTImageGenerator();
 
     private String buildPrompt(String name, String[] names, String[] details,
-                               BookModifier bookModifier, RecipeShapeMatcher.Match shape) {
+                               BookModifier bookModifier, RecipeShapeMatcher.Match shape,
+                               String requiredImplementationId) {
         JsonObject payload = new JsonObject();
         payload.addProperty("request_type", "crafting_result");
         payload.addProperty("requested_result_concept", safe(name));
         payload.addProperty("implementation_catalogue", GeneratedItemClassRegistry.promptDescription());
         payload.addProperty("catalogue_evidence_status",
                 "This catalogue lists real registered IDs/classes; it is not itself proof of gameplay mechanics.");
+        if (requiredImplementationId != null && !requiredImplementationId.isBlank()
+                && bookModifier == null) {
+            payload.addProperty("required_evidence_backed_implementation_id", requiredImplementationId);
+            payload.addProperty("required_evidence_backed_implementation_type", "item");
+            payload.addProperty("implementation_selection_rule",
+                    "You MUST return implementation_type=item and implementation_id exactly equal to "
+                            + requiredImplementationId + ". Any other implementation is invalid.");
+        }
 
         JsonArray slots = new JsonArray();
         for (int i = 0; i < 9; i++) {
@@ -146,26 +155,34 @@ public class GPTItemGenerator {
                     + " (no ItemStack data available)";
         }
         return generateInternal(id, recipe, details,
-                recipe == null ? "" : String.join(", ", recipe), null, user);
+                recipe == null ? "" : String.join(", ", recipe), null, user, "");
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(String id, ItemStackArray recipe, String user) {
+        return generate(id, recipe, user, "");
+    }
+
+    public CompletableFuture<GPTItemGeneratorResult> generate(
+            String id, ItemStackArray recipe, String user, String requiredImplementationId) {
         String[] names = recipe.getDisplayNames();
         String[] details = recipe.getDetailedDescriptions();
-        return generateInternal(id, names, details, String.join(", ", names), recipe, user);
+        return generateInternal(id, names, details, String.join(", ", names),
+                recipe, user, requiredImplementationId);
     }
 
     private CompletableFuture<GPTItemGeneratorResult> generateInternal(
             String id, String[] names, String[] details, String visualContext,
-            ItemStackArray recipe, String user) {
+            ItemStackArray recipe, String user, String requiredImplementationId) {
         BookModifier bookModifier = findConfirmedBookModifier(recipe);
         RecipeShapeMatcher.Match shape = recipe == null
                 ? RecipeShapeMatcher.match(names)
                 : RecipeShapeMatcher.match(recipe);
-        String prompt = buildPrompt(id, names, details, bookModifier, shape);
+        String enforcedImplementationId = bookModifier == null
+                ? (requiredImplementationId == null ? "" : requiredImplementationId.trim()) : "";
+        String prompt = buildPrompt(id, names, details, bookModifier, shape, enforcedImplementationId);
         System.out.println("[AICraft] Building structured live implementation request for: " + id);
 
-        return requestValidatedItem(prompt, user, 1).thenCompose(response -> {
+        return requestValidatedItem(prompt, user, 1, enforcedImplementationId).thenCompose(response -> {
             ItemResult json = response.itemResult();
 
             String bookOperation = json.special_book_operation == null
@@ -212,12 +229,18 @@ public class GPTItemGenerator {
      * are propagated without retry.
      */
     private CompletableFuture<ParsedItemResponse> requestValidatedItem(
-            String prompt, String user, int retriesRemaining) {
+            String prompt, String user, int retriesRemaining, String requiredImplementationId) {
         return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
             try {
                 validateResponseShape(rawJson);
                 ItemResult result = gson.fromJson(rawJson, ItemResult.class);
                 normalizeAndValidateSelection(result);
+                if (requiredImplementationId != null && !requiredImplementationId.isBlank()
+                        && (!"item".equalsIgnoreCase(result.implementation_type)
+                        || !requiredImplementationId.equals(result.implementation_id))) {
+                    throw new IllegalArgumentException("The generated item must use the exact mechanic-proven implementation "
+                            + requiredImplementationId + ".");
+                }
                 return CompletableFuture.completedFuture(new ParsedItemResponse(rawJson, result));
             } catch (RuntimeException validationError) {
                 if (retriesRemaining <= 0) {
@@ -231,8 +254,12 @@ public class GPTItemGenerator {
                         + "select a resolvable registered implementation. Return one corrected JSON object "
                         + "with every required field, a valid exact implementation ID from the supplied "
                         + "catalogue (or standard/food/brush legacy factory), and no unsupported mechanics. "
+                        + (requiredImplementationId == null || requiredImplementationId.isBlank()
+                        ? "" : "The exact required implementation_id is " + requiredImplementationId
+                        + " and implementation_type must be item. ")
                         + "Do not repeat or explain the previous response.";
-                return requestValidatedItem(correctionPrompt, user, retriesRemaining - 1);
+                return requestValidatedItem(
+                        correctionPrompt, user, retriesRemaining - 1, requiredImplementationId);
             }
         });
     }
