@@ -38,7 +38,8 @@ public class GPTItemGenerator {
             .create();
     private final GPTImageGenerator imgClient = new GPTImageGenerator();
 
-    private static String buildPrompt(String name, String[] names, String[] details) {
+    private static String buildPrompt(String name, String[] names, String[] details,
+                                       com.watermelon0117.aicraft.common.ItemStackArray recipe) {
         StringBuilder prompt = new StringBuilder(INSTRUCTIONS).append("\n")
                 .append(GeneratedItemClassRegistry.promptDescription())
                 .append("\nCrafting result concept: ").append(name).append("\n")
@@ -49,7 +50,9 @@ public class GPTItemGenerator {
             prompt.append(positions[i]).append(": ").append(names[i]).append("\n")
                     .append("  Stack data: ").append(details[i]).append("\n");
         }
-        RecipeShapeMatcher.Match shape = RecipeShapeMatcher.match(names);
+        RecipeShapeMatcher.Match shape = recipe == null
+                ? RecipeShapeMatcher.match(names)
+                : RecipeShapeMatcher.match(recipe);
         if (shape != null) {
             prompt.append("Detected recipe shape: ").append(shape.shapeName())
                     .append("; materials: ").append(shape.material()).append(".\n");
@@ -77,7 +80,7 @@ public class GPTItemGenerator {
     private CompletableFuture<GPTItemGeneratorResult> generateInternal(
             String id, String[] names, String[] details, String visualContext,
             com.watermelon0117.aicraft.common.ItemStackArray recipe, String user) {
-        String prompt = buildPrompt(id, names, details);
+        String prompt = buildPrompt(id, names, details, recipe);
         if (recipe != null && recipe.hasSpecialBookModifierWithTarget()) {
             prompt += "\nSPECIAL TURQUOISE BOOK MODIFIER MODE: the tagged special book is a modifier, never the output subject. "
                     + "The exact non-book target is the output base and its registered implementation must be preserved. "
