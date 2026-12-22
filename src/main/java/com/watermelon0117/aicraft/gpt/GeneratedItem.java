@@ -65,7 +65,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // Reusing the exact registered item instance keeps all of its actual
         // components and mod-specific state (charge, battery data, durability,
         // custom model data, and existing enchantments).
+        String preservedTextureId = "";
         if (ingredients != null) {
+            preservedTextureId = ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem());
             for (ItemStack ingredient : ingredients.items) {
                 if (!ingredient.isEmpty() && ingredient.getItem() == itemStack.getItem()) {
                     itemStack = ingredient.copyWithCount(1);
@@ -84,6 +86,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.putString("implementationType", resolved.type());
         tag.putString("implementationId", resolved.id());
         tag.putString("implementationJavaClass", itemStack.getItem().getClass().getName());
+        if (!preservedTextureId.isBlank()) {
+            tag.putString("textureId", preservedTextureId);
+        }
 
         boolean brush = itemStack.getItem() instanceof BrushItem;
         boolean dynamicItem = itemStack.getItem() instanceof MainItem;
