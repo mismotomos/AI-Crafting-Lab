@@ -3,8 +3,8 @@ name: Build
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ main ]
+  # PRs may be stacked on integration branches as well as main. Run the same
+  # release build for every PR target branch so stacked agent PRs are checked.
   workflow_dispatch:
 
 concurrency:
