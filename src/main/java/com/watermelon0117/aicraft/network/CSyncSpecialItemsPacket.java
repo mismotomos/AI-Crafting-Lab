@@ -49,6 +49,7 @@ public class CSyncSpecialItemsPacket implements CustomPacketPayload {
     }
 
     private CSyncSpecialItemsPacket(RegistryFriendlyByteBuf buf) {
+        int packetStart = buf.readerIndex();
         if (buf.readableBytes() > MAX_PACKET_BYTES) {
             throw new DecoderException("Special-item sync packet exceeds the maximum payload size");
         }
@@ -64,7 +65,7 @@ public class CSyncSpecialItemsPacket implements CustomPacketPayload {
                 throw new DecoderException("Invalid or duplicate special-item ID");
             }
             payload.put(id, ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
-            if (buf.readerIndex() > MAX_PACKET_BYTES) {
+            if (buf.readerIndex() - packetStart > MAX_PACKET_BYTES) {
                 throw new DecoderException("Special-item sync packet exceeds the maximum payload size");
             }
         }
