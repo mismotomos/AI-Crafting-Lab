@@ -60,8 +60,11 @@ public final class RuntimeImplementationCatalog {
     }
 
     private static String validateAdapterId(String rawId) {
+        if (rawId == null || rawId.isBlank()) {
+            throw new IllegalArgumentException("Trusted mechanic adapter ID must be a namespaced resource ID.");
+        }
         ResourceLocation id = ResourceLocation.tryParse(rawId);
-        if (id == null || rawId == null || !id.toString().equals(rawId)) {
+        if (id == null || !id.toString().equals(rawId)) {
             throw new IllegalArgumentException("Trusted mechanic adapter ID must be a namespaced resource ID.");
         }
         return rawId;
@@ -444,6 +447,7 @@ public final class RuntimeImplementationCatalog {
                             "BuiltInRegistries.BLOCK", "No block with this exact full registry ID")));
         }
 
+        BlockState checkedState = actualState == null ? block.block().defaultBlockState() : actualState;
         List<MechanicEvidenceDescriptor> evidence = new ArrayList<>();
         for (String required : requiredFacts == null ? List.<String>of() : requiredFacts) {
             String key = required == null ? "" : required.trim().toLowerCase(java.util.Locale.ROOT);
@@ -461,38 +465,45 @@ public final class RuntimeImplementationCatalog {
                             : ItemMechanicValidator.EvidenceState.MISSING;
                 }
                 case "mineable_pickaxe", "mineable_axe", "mineable_shovel", "mineable_hoe" -> {
-                    value = block.tags();
-                    state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
-                            : hasTag(block.tags(), key) ? ItemMechanicValidator.EvidenceState.VERIFIED
+                    boolean matches = switch (key) {
+                        case "mineable_pickaxe" -> checkedState.is(BlockTags.MINEABLE_WITH_PICKAXE);
+                        case "mineable_axe" -> checkedState.is(BlockTags.MINEABLE_WITH_AXE);
+                        case "mineable_shovel" -> checkedState.is(BlockTags.MINEABLE_WITH_SHOVEL);
+                        default -> checkedState.is(BlockTags.MINEABLE_WITH_HOE);
+                    };
+                    value = checkedState.getTags().map(tag -> tag.location().toString())
+                            .sorted().collect(java.util.stream.Collectors.joining(","));
+                    state = "UNKNOWN".equals(block.tagIds()) ? ItemMechanicValidator.EvidenceState.UNKNOWN
+                            : matches ? ItemMechanicValidator.EvidenceState.VERIFIED
                             : ItemMechanicValidator.EvidenceState.UNKNOWN;
                 }
                 case "fluid" -> {
-                    value = block.fluid();
-                    state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
-                            : ItemMechanicValidator.EvidenceState.VERIFIED;
+                    value = String.valueOf(checkedState.getFluidState().getType());
+                    state = ItemMechanicValidator.EvidenceState.VERIFIED;
                 }
                 case "sound" -> {
-                    value = block.soundType();
-                    state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
-                            : ItemMechanicValidator.EvidenceState.VERIFIED;
+                    value = String.valueOf(checkedState.getSoundType());
+                    state = ItemMechanicValidator.EvidenceState.VERIFIED;
                 }
                 case "light" -> {
-                    value = String.valueOf(block.lightEmission());
-                    state = block.lightEmission() < 0 ? ItemMechanicValidator.EvidenceState.UNKNOWN
-                            : ItemMechanicValidator.EvidenceState.VERIFIED;
+                    value = String.valueOf(checkedState.getLightEmission());
+                    state = ItemMechanicValidator.EvidenceState.VERIFIED;
                 }
                 case "destroy_speed" -> {
-                    value = block.destroySpeed();
-                    state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
-                            : ItemMechanicValidator.EvidenceState.VERIFIED;
+                    try {
+                        value = String.valueOf(checkedState.getDestroySpeed(null, BlockPos.ZERO));
+                        state = ItemMechanicValidator.EvidenceState.VERIFIED;
+                    } catch (RuntimeException error) {
+                        value = "UNKNOWN";
+                        state = ItemMechanicValidator.EvidenceState.UNKNOWN;
+                    }
                 }
                 case "render_shape" -> {
-                    value = block.renderShape();
-                    state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
-                            : ItemMechanicValidator.EvidenceState.VERIFIED;
+                    value = String.valueOf(checkedState.getRenderShape());
+                    state = ItemMechanicValidator.EvidenceState.VERIFIED;
                 }
                 case "occlusion" -> {
-                    value = String.valueOf(block.canOcclude());
+                    value = String.valueOf(checkedState.canOcclude());
                     state = ItemMechanicValidator.EvidenceState.VERIFIED;
                 }
                 default -> {
