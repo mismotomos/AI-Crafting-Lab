@@ -11,6 +11,7 @@ import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
+import com.watermelon0117.aicraft.common.SpritePipeline;
 import com.watermelon0117.aicraft.common.TextureManager;
 import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.common.ShapedBlockRecipe;
