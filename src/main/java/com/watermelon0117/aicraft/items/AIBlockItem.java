@@ -97,10 +97,41 @@ public class AIBlockItem extends BlockItem {
     public void appendHoverText(ItemStack stack, TooltipContext context,
                                 List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
-        if (flag.isAdvanced()) {
-            CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
-                    .copyTag().getCompound(AIBlockEntity.DATA_KEY);
-            if (!data.isEmpty()) tooltip.add(Component.literal(data.toString()).withStyle(ChatFormatting.DARK_GRAY));
+        CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                .copyTag().getCompound(AIBlockEntity.DATA_KEY);
+        if (!data.isEmpty() && tooltip.stream().noneMatch(line ->
+                line.getString().startsWith("AICraft:"))) {
+            boolean required = data.getBoolean("mechanicRequired");
+            boolean verified = data.getBoolean("mechanicVerified");
+            String description;
+            String label;
+            ChatFormatting color;
+            if (required && verified) {
+                description = data.getString("mechanicDescription");
+                label = "AICraft: Verified - ";
+                color = ChatFormatting.GREEN;
+            } else if (required) {
+                description = data.getString("mechanicFailureReason");
+                label = "AICraft: MISSING - ";
+                color = ChatFormatting.RED;
+            } else {
+                description = "Placeable block; tool=" + data.getString(AIBlockEntity.TOOL_KEY)
+                        + "; hardness=" + data.getString(AIBlockEntity.HARDNESS_KEY)
+                        + "; light=" + data.getString(AIPlacedBlock.LIGHT.getName())
+                        + "; sound=" + data.getString(AIBlockEntity.SOUND_KEY)
+                        + "; flammable=" + data.getBoolean(AIBlockEntity.FLAMMABLE_KEY)
+                        + "; transparency=" + data.getString(AIPlacedBlock.TRANSPARENCY.getName());
+                label = "AICraft: Block properties - ";
+                color = ChatFormatting.GRAY;
+            }
+            if (description == null || description.isBlank()) {
+                description = "No mechanic evidence was stored.";
+            }
+            if (description.length() > 220) description = description.substring(0, 217) + "...";
+            tooltip.add(Component.literal(label + description).withStyle(color));
+        }
+        if (flag.isAdvanced() && !data.isEmpty()) {
+            tooltip.add(Component.literal(data.toString()).withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 }
