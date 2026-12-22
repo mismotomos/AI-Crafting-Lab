@@ -27,7 +27,7 @@ public final class GeneratedItemClassRegistry {
         return switch (key) {
             case "brush", "brush_item", "minecraft:brush" -> BRUSH;
             case "food", "food_item" -> FOOD;
-            case "standard", "item", "main_item", "tool" -> STANDARD;
+            case "standard", "item", "main_item", "tool" -> edible ? FOOD : STANDARD;
             default -> edible ? FOOD : STANDARD;
         };
     }
