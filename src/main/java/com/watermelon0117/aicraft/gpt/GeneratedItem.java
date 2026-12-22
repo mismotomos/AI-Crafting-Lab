@@ -166,7 +166,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
             for (Holder<Enchantment> enchantment : incoming.keySet()) {
                 int level = incoming.getLevel(enchantment);
-                if (level > 0) {
+                if (level > 0
+                        && target.supportsEnchantment(enchantment)
+                        && EnchantmentHelper.isEnchantmentCompatible(merged.keySet(), enchantment)) {
                     merged.upgrade(enchantment, level);
                     changed = true;
                 }
