@@ -14,6 +14,8 @@ import com.watermelon0117.aicraft.gpt.delegate.ItemGenerator;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -22,6 +24,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -172,6 +175,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
 
         ItemStack itemStack;
         byte[] processedTexture = null;
+        String processedTextureId = id;
         if (generatedItem.generatedBlock() != null) {
             try {
                 itemStack = AIBlockInstaller.install(id, name, generatedItem.generatedBlock());
@@ -183,6 +187,25 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             itemStack = generatedItem.itemStack().copy();
             if (generatedItem.rawTexture() != null) {
                 processedTexture = TextureManager.applyTexture(generatedItem.rawTexture(), id);
+            } else if (MainItem.isMainItem(itemStack)) {
+                CompoundTag currentData = MainItem.getAICraftData(itemStack);
+                String bookState = currentData.getString("bookState");
+                if (bookState.equals("OPEN") || bookState.equals("SEALED")) {
+                    String sourceTextureId = currentData.getString("textureId");
+                    if (sourceTextureId == null || sourceTextureId.isBlank()) {
+                        sourceTextureId = MainItem.getID(itemStack);
+                    }
+                    processedTextureId = TextureManager.bookStateTextureId(id, bookState);
+                    processedTexture = TextureManager.applyBookStateVariant(
+                            sourceTextureId, processedTextureId, bookState);
+
+                    CompoundTag root = itemStack.getOrDefault(
+                            DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+                    CompoundTag aicraftData = root.getCompound("aicraft");
+                    aicraftData.putString("textureId", processedTextureId);
+                    root.put("aicraft", aicraftData);
+                    itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+                }
             }
         }
         SpecialItemManager.get(level).put(itemStack);
@@ -190,7 +213,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         RecipeManager.get().addRecipe(canonicalStack, recipe.items, generatedItem.shapeless());
         if (be.armGeneratedResult(taskID, canonicalStack, recipe)) {
             if (processedTexture != null) {
-                PacketHandler.sendToAllClients(new CAddTexturePacket(id, processedTexture));
+                PacketHandler.sendToAllClients(new CAddTexturePacket(processedTextureId, processedTexture));
             }
             if (player.containerMenu == menu && menu.blockEntity == be) {
                 menu.syncResultSlot(player);
