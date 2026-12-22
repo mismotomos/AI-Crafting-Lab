@@ -424,6 +424,7 @@ public final class AICraftDebugCommand {
                 "/data/aicraft/loot_table/blocks/ai_stairs.json",
                 "/data/aicraft/loot_table/blocks/ai_wall.json",
                 "/data/aicraft/tags/item/special_book_modifiers.json",
+                "/data/aicraft/tags/item/special_book_targets.json",
                 "/META-INF/LICENSE-MISMOTOMOS.txt",
                 "/META-INF/LICENSE-UPSTREAM.txt",
                 "/META-INF/LICENSE.txt",
