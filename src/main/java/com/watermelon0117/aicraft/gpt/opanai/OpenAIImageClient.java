@@ -35,7 +35,7 @@ public final class OpenAIImageClient {
             return CompletableFuture.failedFuture(
                     new IllegalStateException("OpenAI API key is not configured"));
         }
-        Request body = new Request(prompt, "gpt-image-1", 1, size, background, moderation, quality, "jpeg");
+        Request body = new Request(prompt, "gpt-image-1", 1, size, background, moderation, quality, "png");
         String json  = gson.toJson(body);
 
         HttpRequest req = HttpRequest.newBuilder()
