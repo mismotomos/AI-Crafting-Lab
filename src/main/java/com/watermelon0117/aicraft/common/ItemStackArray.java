@@ -15,7 +15,6 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.Arrays;
