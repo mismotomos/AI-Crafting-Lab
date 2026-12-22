@@ -280,14 +280,16 @@ public final class ItemMechanicValidator {
                         + " [real recipe stack has stored energy]";
                 return new IdeaInspection(true, true,
                         "One implementation satisfies every required mechanic: " + evidence + ". "
-                                + String.join(", ", requirements.stream().map(m -> m.label).toList()));
+                                + String.join(", ", requirements.stream().map(m -> m.label).toList()),
+                        String.valueOf(BuiltInRegistries.ITEM.getKey(candidate)));
             }
 
             String evidence = BuiltInRegistries.ITEM.getKey(candidate)
                     + " [" + String.join("; ", staticRequirements.stream()
                     .map(m -> evidenceFor(m, inspection)).toList()) + "]";
             return new IdeaInspection(true, true,
-                    "One implementation satisfies every required mechanic: " + evidence + ".");
+                    "One implementation satisfies every required mechanic: " + evidence + ".",
+                    String.valueOf(BuiltInRegistries.ITEM.getKey(candidate)));
         }
 
         List<String> details = new ArrayList<>();
@@ -664,7 +666,15 @@ public final class ItemMechanicValidator {
     public record MechanicEvidence(String mechanic, EvidenceState state, String evidence) {
     }
 
-    public record IdeaInspection(boolean mechanicRequired, boolean mechanicVerified, String description) {
+    public record IdeaInspection(
+            boolean mechanicRequired,
+            boolean mechanicVerified,
+            String description,
+            String supportingImplementationId
+    ) {
+        public IdeaInspection(boolean mechanicRequired, boolean mechanicVerified, String description) {
+            this(mechanicRequired, mechanicVerified, description, "");
+        }
     }
 
     public record Inspection(boolean hasMechanics, List<String> features, String description) {
