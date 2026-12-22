@@ -11,7 +11,7 @@ public class GPTItemGenerator {
     private static final String inst = "given a minecraft item, please answer following questions:\n" +
             "visual_description(one sentence describe what the finished item(not block) itself looks like in-game. Based on the arrangement of materials)?\n" +
             "is_shapeless_crafting(true if is mixing, combine, etc)?\n" +
-            GeneratedItemClassRegistry.promptDescription() +\n            "is_tool?\n" +
+            "is_tool?\n" +
             "tier(equivalent in wooden, stone, iron, diamond, netherite, bedrock, golden)?\n" +
             "is_suitable_for_breaking_stone(like pickaxe)?\n" +
             "is_suitable_for_breaking_woods(like axe)?\n" +
@@ -23,12 +23,15 @@ public class GPTItemGenerator {
             "is_edible?\n" +
             "nutrition_value(0 to 20, apple is 4 for reference)?\n" +
             "food_is_solid_or_liquid?\n";
+
     private final OpenAIChatClient client = new OpenAIChatClient("gpt-4.1", 1.0, 1024, "", "json_object");
-    private final Gson gson = new GsonBuilder().setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES).create();
+    private final Gson gson = new GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .create();
     private final GPTImageGenerator imgClient = new GPTImageGenerator();
 
     private static String buildPrompt(String name, String[] in) {
-        String r = String.format("Recipe:\n" +
+        String recipe = String.format("Recipe:\n" +
                         "\tTop Left: %s\n" +
                         "\tTop: %s\n" +
                         "\tTop Right: %s\n" +
@@ -40,7 +43,13 @@ public class GPTItemGenerator {
                         "\tBottom Right: %s\n",
                 in[0], in[1], in[2], in[3], in[4], in[5], in[6], in[7], in[8]
         );
-        return inst + String.format("Item: %s\n", name) + r + "\nplease answer in json format";
+
+        // Build this section at request time so implementations registered by
+        // other mods during startup are included in the AI's available choices.
+        String availableClasses = GeneratedItemClassRegistry.promptDescription();
+        return inst + "\n" + availableClasses
+                + "\nItem: " + name + "\n" + recipe
+                + "\nplease answer in json format";
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(String id, String[] recipe, String user) {
@@ -49,7 +58,9 @@ public class GPTItemGenerator {
         return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
             System.out.println(rawJson);
             ItemResult json = gson.fromJson(rawJson, ItemResult.class);
-            if (json.visual_description == null) json.visual_description = "";
+            if (json.visual_description == null) {
+                json.visual_description = "";
+            }
             return imgClient.generateItem(id, json.visual_description).thenApply(textureB64 ->
                     new GPTItemGeneratorResult(rawJson, textureB64, json));
         });
@@ -58,24 +69,3 @@ public class GPTItemGenerator {
     public record GPTItemGeneratorResult(String rawJson, String b64Tex, ItemResult json) {
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
