@@ -1,0 +1,20 @@
+# Original 2.0.0 resource parity notes
+
+Baseline: `AICraftingTable-1.21.1-2.0.0 (1)(5).jar` (SHA-256
+`6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`).
+
+## Restored in this change
+- `data/aicraft/recipe/ai_tool_repair.json` and the registered
+  `aicraft:ai_tool_repair` serializer/recipe implementation.
+- `assets/aicraft/textures/block/ai_crafting_table_front.png`; the
+  crafting-table block model uses it again on its original north/west faces
+  and as the particle texture.
+
+## Retained as an unused compatibility resource
+- `assets/aicraft/textures/gui/options_3_buttons.png` is preserved at its
+  original path. The current options UI is built from native Minecraft
+  `Button` widgets and no longer samples this old button-sheet texture;
+  this is an intentional rendering replacement, not a missing feature.
+
+This note records asset-level parity only. It does not claim that all classes,
+assets, data entries or runtime behaviors have passed the full release audit.
