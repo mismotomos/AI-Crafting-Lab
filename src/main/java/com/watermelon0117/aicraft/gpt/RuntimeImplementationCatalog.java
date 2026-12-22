@@ -1,6 +1,7 @@
 package com.watermelon0117.aicraft.gpt;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
@@ -54,7 +55,7 @@ public final class RuntimeImplementationCatalog {
         Map<String, ItemDescriptor> itemsById = new LinkedHashMap<>();
 
         for (Item item : BuiltInRegistries.ITEM) {
-            if (item == null || item == Items.AIR) {
+            if (!GeneratedItemClassRegistry.isAllowedItemImplementation(item)) {
                 continue;
             }
 
@@ -76,7 +77,10 @@ public final class RuntimeImplementationCatalog {
             String components = abbreviate(String.valueOf(probe.getComponents()), 220);
             String attributes;
             try {
-                attributes = abbreviate(String.valueOf(item.getDefaultAttributeModifiers(probe)), 180);
+                attributes = abbreviate(
+                        "effective=" + String.valueOf(probe.get(DataComponents.ATTRIBUTE_MODIFIERS))
+                                + "|default=" + String.valueOf(item.getDefaultAttributeModifiers(probe)),
+                        360);
             } catch (RuntimeException error) {
                 attributes = "UNKNOWN";
             }
@@ -101,7 +105,7 @@ public final class RuntimeImplementationCatalog {
         List<BlockDescriptor> blocks = new ArrayList<>();
         Map<String, BlockDescriptor> blocksById = new LinkedHashMap<>();
         for (Block block : BuiltInRegistries.BLOCK) {
-            if (block == null || block == Blocks.AIR) {
+            if (!GeneratedItemClassRegistry.isAllowedBlockImplementation(block)) {
                 continue;
             }
 
