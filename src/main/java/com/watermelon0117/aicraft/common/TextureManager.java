@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.concurrent.CompletableFuture;
 
 public class TextureManager {
@@ -65,5 +67,99 @@ public class TextureManager {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    private static final Pattern SAFE_TEXTURE_ID = Pattern.compile("[a-z0-9_]{1,64}");
+
+    /**
+     * Creates a minimal state variant from an existing pixel-art sprite.
+     * The original pixels, canvas size and silhouette are kept; only a tiny
+     * central page crease or seal marker is added.
+     */
+    public static byte[] applyBookStateVariant(
+            String sourceTextureId, String outputTextureId, String state) {
+        if (sourceTextureId == null || !SAFE_TEXTURE_ID.matcher(sourceTextureId).matches()
+                || outputTextureId == null || !SAFE_TEXTURE_ID.matcher(outputTextureId).matches()) {
+            throw new IllegalArgumentException("Invalid book-state texture identity.");
+        }
+        String normalizedState = state == null ? "" : state.toUpperCase(Locale.ROOT);
+        if (!normalizedState.equals("OPEN") && !normalizedState.equals("SEALED")) {
+            throw new IllegalArgumentException("Book state must be OPEN or SEALED.");
+        }
+
+        try {
+            File sourceFile = new File(FileUtil.getTextureFolder(), sourceTextureId + ".png");
+            BufferedImage source = ImageIO.read(sourceFile);
+            if (source == null || source.getWidth() < 4 || source.getHeight() < 4) {
+                throw new IOException("The original generated book texture is unavailable or too small.");
+            }
+
+            BufferedImage variant = applyBookStateMark(source, normalizedState);
+            byte[] png = toBytes(variant);
+            Files.write(new File(FileUtil.getTextureFolder(), outputTextureId + ".png").toPath(), png);
+            return png;
+        } catch (IOException error) {
+            throw new IllegalStateException("Could not preserve and mark the original book texture.", error);
+        }
+    }
+
+    /** Package-visible pure image transform used by debug fixtures. */
+    static BufferedImage applyBookStateMark(BufferedImage source, String state) {
+        int width = source.getWidth();
+        int height = source.getHeight();
+        BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        result.setRGB(0, 0, width, height,
+                source.getRGB(0, 0, width, height, null, 0, width), 0, width);
+
+        int darkest = 0xFF202020;
+        int darkestBrightness = Integer.MAX_VALUE;
+        boolean foundOpaque = false;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int pixel = source.getRGB(x, y);
+                if ((pixel >>> 24) == 0) continue;
+                foundOpaque = true;
+                int brightness = ((pixel >> 16 & 0xFF) * 3
+                        + (pixel >> 8 & 0xFF) * 6 + (pixel & 0xFF)) / 10;
+                if (brightness < darkestBrightness) {
+                    darkestBrightness = brightness;
+                    darkest = 0xFF000000 | (pixel & 0xFFFFFF);
+                }
+            }
+        }
+        if (!foundOpaque) {
+            throw new IllegalArgumentException("The original book texture is fully transparent.");
+        }
+
+        if ("OPEN".equals(state)) {
+            int centerX = width / 2;
+            for (int y = Math.max(1, height / 4); y < Math.min(height - 1, height * 3 / 4); y++) {
+                int original = result.getRGB(centerX, y);
+                if ((original >>> 24) != 0) {
+                    result.setRGB(centerX, y, darkest);
+                }
+            }
+        } else if ("SEALED".equals(state)) {
+            // A tiny 2x2 seal mark on the cover; do not redraw or resize the sprite.
+            int startX = Math.min(width - 2, Math.max(1, width * 2 / 3));
+            int startY = Math.min(height - 2, Math.max(1, height / 3));
+            int seal = 0xFFC49A45;
+            for (int y = startY; y < startY + 2; y++) {
+                for (int x = startX; x < startX + 2; x++) {
+                    if ((result.getRGB(x, y) >>> 24) != 0) {
+                        result.setRGB(x, y, seal);
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    public static String bookStateTextureId(String itemId, String state) {
+        String safe = itemId == null ? "item"
+                : itemId.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+        if (safe.length() > 44) safe = safe.substring(0, 44);
+        String suffix = "OPEN".equalsIgnoreCase(state) ? "_book_open" : "_book_sealed";
+        return "aicraft_" + safe + suffix;
     }
 }
