@@ -122,7 +122,11 @@ public final class GeneratedItemClassRegistry {
                     || simpleName.contains("rifle")
                     || simpleName.contains("pistol")
                     || simpleName.contains("ammo")
-                    || simpleName.contains("bullet")) {
+                    || simpleName.contains("bullet")
+                    || simpleName.contains("nuke")
+                    || simpleName.contains("warhead")
+                    || simpleName.contains("missile")
+                    || simpleName.contains("launcher")) {
                 return false;
             }
         }
@@ -141,7 +145,11 @@ public final class GeneratedItemClassRegistry {
                 && !simpleName.contains("grenade")
                 && !simpleName.contains("bomb")
                 && !simpleName.contains("weapon")
-                && !simpleName.contains("projectile");
+                && !simpleName.contains("projectile")
+                && !simpleName.contains("nuke")
+                && !simpleName.contains("warhead")
+                && !simpleName.contains("missile")
+                && !simpleName.contains("launcher");
     }
 
     private static boolean containsDisallowedIdPart(String path) {
