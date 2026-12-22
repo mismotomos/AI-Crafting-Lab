@@ -13,48 +13,65 @@ import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.component.CustomData;
 
 public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless) {
-    private static final Gson gson = new GsonBuilder().setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES).create();
-    public static GeneratedItem fromJson(ItemResult json, String id, String name, byte[] rawTexture){
-        ItemStack itemStack1=makeItem(json, id, name);
-        return new GeneratedItem(itemStack1, rawTexture, json.is_shapeless_crafting);
+    private static final Gson gson = new GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .create();
+
+    public static GeneratedItem fromJson(ItemResult json, String id, String name, byte[] rawTexture) {
+        ItemStack itemStack = makeItem(json, id, name);
+        return new GeneratedItem(itemStack, rawTexture, json.is_shapeless_crafting);
     }
+
     public static GeneratedItem fromJson(String rawJson, String id, String name, byte[] rawTexture) {
-        var json = gson.fromJson(rawJson, ItemResult.class);
+        ItemResult json = gson.fromJson(rawJson, ItemResult.class);
         return GeneratedItem.fromJson(json, id, name, rawTexture);
     }
 
     public static ItemStack makeItem(ItemResult json, String id, String name) {
-        ItemStack itemStack = json.is_edible
-                ? new ItemStack(ItemInit.MAIN_FOOD_ITEM.get())
-                : new ItemStack(ItemInit.MAIN_ITEM.get());
+        String itemClass = GeneratedItemClassRegistry.normalize(json.item_class, json.is_edible);
+        ItemStack itemStack = GeneratedItemClassRegistry.createStack(itemClass, json.is_edible);
 
         CompoundTag tag = new CompoundTag();
         tag.putString("id", id);
         tag.putString("name", name);
+        tag.putString("itemClass", itemClass);
 
-        putBooleanIfTrue(tag, "isPickaxe", json.is_suitable_for_breaking_stone);
-        putBooleanIfTrue(tag, "isAxe", json.is_suitable_for_breaking_woods);
-        putBooleanIfTrue(tag, "isShovel", json.is_suitable_for_breaking_dirt);
-        putBooleanIfTrue(tag, "isHoe", json.is_suitable_to_plow);
-        putBooleanIfTrue(tag, "isMelee", json.is_melee_weapon);
+        boolean brush = GeneratedItemClassRegistry.BRUSH.equals(itemClass);
+        boolean food = GeneratedItemClassRegistry.FOOD.equals(itemClass);
 
-        if (isToolOrWeapon(json)) {
+        // A brush keeps the real vanilla BrushItem interaction; do not turn it
+        // into a pickaxe/weapon just because the model returned unrelated flags.
+        if (!brush) {
+            putBooleanIfTrue(tag, "isPickaxe", json.is_suitable_for_breaking_stone);
+            putBooleanIfTrue(tag, "isAxe", json.is_suitable_for_breaking_woods);
+            putBooleanIfTrue(tag, "isShovel", json.is_suitable_for_breaking_dirt);
+            putBooleanIfTrue(tag, "isHoe", json.is_suitable_to_plow);
+            putBooleanIfTrue(tag, "isMelee", json.is_melee_weapon);
+        }
+
+        boolean toolOrWeapon = !brush && isToolOrWeapon(json);
+        if (toolOrWeapon) {
             tag.putByte("tier", getTier(json));
-            if (json.tier != null && json.tier.contentEquals("bedrock"))
+            if (json.tier != null && json.tier.contentEquals("bedrock")) {
                 tag.putBoolean("invincible", true);
+            }
             tag.putDouble("attackDamage", getDamage(json.damage));
             tag.putDouble("attackSpeed", getAttackSpeed(json.attack_speed));
         }
 
-        if (json.is_edible) {
-            tag.putByte("nutrition", (byte) json.nutrition_value);
-            tag.putBoolean(json.food_is_solid_or_liquid != null && json.food_is_solid_or_liquid.equals("liquid") ? "isDrink" : "isFood", true);
+        if (food) {
+            int nutrition = Math.max(0, Math.min(20, json.nutrition_value));
+            tag.putByte("nutrition", (byte) nutrition);
+            boolean drink = json.food_is_solid_or_liquid != null
+                    && json.food_is_solid_or_liquid.equalsIgnoreCase("liquid");
+            tag.putBoolean(drink ? "isDrink" : "isFood", true);
         }
 
         CompoundTag customData = new CompoundTag();
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
-        if (isToolOrWeapon(json)) {
+
+        if (toolOrWeapon) {
             itemStack.set(DataComponents.MAX_STACK_SIZE, 1);
             if (json.tier == null || !json.tier.contentEquals("bedrock")) {
                 int tierIndex = Byte.toUnsignedInt(getTier(json));
@@ -71,14 +88,15 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
     }
 
     private static boolean isToolOrWeapon(ItemResult json) {
-        return json.is_tool || json.is_melee_weapon ||
-                json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods ||
-                json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow;
+        return json.is_tool || json.is_melee_weapon
+                || json.is_suitable_for_breaking_stone
+                || json.is_suitable_for_breaking_woods
+                || json.is_suitable_for_breaking_dirt
+                || json.is_suitable_to_plow;
     }
 
     private static byte getTier(ItemResult json) {
-        if (json.tier == null)
-            return (byte) Tiers.STONE.ordinal();
+        if (json.tier == null) return (byte) Tiers.STONE.ordinal();
         return switch (json.tier) {
             case "wooden" -> (byte) Tiers.WOOD.ordinal();
             case "stone" -> (byte) Tiers.STONE.ordinal();
