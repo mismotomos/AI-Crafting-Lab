@@ -135,7 +135,7 @@ public class OptionsComponent implements Renderable, GuiEventListener, Narratabl
     private static void setOptionMessage(Button button, String text,
                                          boolean mechanicRequired, boolean mechanicVerified,
                                          String description) {
-        Component message = Component.literal(text == null ? "" : text);
+        var message = Component.literal(text == null ? "" : text);
         if (mechanicRequired && !mechanicVerified) {
             message = message.withStyle(ChatFormatting.RED);
         }
