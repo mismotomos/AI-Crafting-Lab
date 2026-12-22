@@ -51,7 +51,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         ItemStack itemStack = resolved.stack();
 
         RecipeShapeMatcher.Match recipeShape = ingredients == null
-                ? null : RecipeShapeMatcher.match(ingredients.getDisplayNames());
+                ? null : RecipeShapeMatcher.match(ingredients);
         String requiredToolFeature = recipeShape == null ? null : switch (recipeShape.shapeName()) {
             case "Pickaxe" -> "Can mine with pickaxe rules";
             case "Axe" -> "Can mine with axe rules";
