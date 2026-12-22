@@ -14,7 +14,7 @@ This repository starts from the public, unofficial NeoForge port of AICraftingTa
 
 ## AI implementation discovery
 
-With the OpenAI generation provider enabled, the mod builds a live catalogue from Minecraft's registered item and block registries when generating a result.
+When an OpenAI API key is configured in the mod's common config, the local OpenAI generation provider builds a live catalogue from Minecraft's registered item and block registries when generating a result. The same key enables OpenAI-backed idea generation; without it, the legacy remote proxy remains in use and its server-side model does not receive this local live catalogue.
 
 - Every registered item from vanilla Minecraft and every currently loaded mod is included automatically.
 - Every registered block that has a real `BlockItem` is included automatically.
