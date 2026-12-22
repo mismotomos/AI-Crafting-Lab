@@ -172,10 +172,11 @@ public final class AICraftDebugCommand {
         player.sendSystemMessage(Component.literal("Durability: " + stack.getDamageValue() + "/" + stack.getMaxDamage()));
         player.sendSystemMessage(Component.literal("Components: " + stack.getComponents()));
         player.sendSystemMessage(Component.literal("Effective attributes: " + stack.getAttributeModifiers()));
-        player.sendSystemMessage(Component.literal("Special book modifier tag: "
-                + stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS))
-                .withStyle(stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS)
-                        ? ChatFormatting.AQUA : ChatFormatting.GRAY));
+        boolean specialBookRegistered = stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS)
+                || SpecialBookRegistry.isModifier(stack);
+        player.sendSystemMessage(Component.literal("Special book modifier: "
+                + (specialBookRegistered ? "REGISTERED" : "not registered"))
+                .withStyle(specialBookRegistered ? ChatFormatting.AQUA : ChatFormatting.GRAY));
         player.sendSystemMessage(Component.literal("Active enchantments: "
                 + stack.getOrDefault(net.minecraft.core.component.DataComponents.ENCHANTMENTS,
                 net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY)));
