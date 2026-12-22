@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.common;
 
 import com.mojang.serialization.Dynamic;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -28,8 +29,8 @@ public final class LegacyItemStackSerialization {
                 || tag.contains("tag", Tag.TAG_COMPOUND));
     }
 
-    static ItemStack parseOptional(HolderLookupProvider registries, CompoundTag tag) {
-        return ItemStack.parseOptional(registries.provider(), upgrade(tag));
+    static ItemStack parseOptional(HolderLookup.Provider registries, CompoundTag tag) {
+        return ItemStack.parseOptional(registries, upgrade(tag));
     }
 
     static CompoundTag upgrade(CompoundTag tag) {
@@ -99,19 +100,4 @@ public final class LegacyItemStackSerialization {
         return false;
     }
 
-    /**
-     * Tiny wrapper which keeps the parse helper's registry dependency explicit
-     * without exposing internal conversion details to callers.
-     */
-    static final class HolderLookupProvider {
-        private final net.minecraft.core.HolderLookup.Provider provider;
-
-        HolderLookupProvider(net.minecraft.core.HolderLookup.Provider provider) {
-            this.provider = provider;
-        }
-
-        net.minecraft.core.HolderLookup.Provider provider() {
-            return provider;
-        }
-    }
 }
