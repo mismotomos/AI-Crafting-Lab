@@ -250,7 +250,8 @@ public class ItemStackArray {
                 || stack.is(Items.WRITABLE_BOOK)
                 || stack.is(Items.WRITTEN_BOOK)
                 || stack.is(Items.ENCHANTED_BOOK)
-                || stack.is(SPECIAL_BOOK_TARGETS);
+                || stack.is(SPECIAL_BOOK_TARGETS)
+                || SpecialBookRegistry.isTarget(stack);
     }
 
     private record BookModifierPair(ItemStack modifier, ItemStack target, boolean special) {
