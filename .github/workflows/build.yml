@@ -30,3 +30,10 @@ jobs:
         run: chmod +x ./gradlew
       - name: Build mod
         run: ./gradlew build --no-daemon --stacktrace
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Crafting-Lab-Minecraft-1.21.1
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
