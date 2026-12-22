@@ -18,6 +18,8 @@ public class BaseGPTIdeaGeneratorwParser {
             "have corresponding entries in the same order. No markdown or extra prose. Do not output " +
             "mechanic verification claims; the server computes those independently.";
 
+    private static final int MAX_SCHEMA_RETRIES = 1;
+
     private final Gson gson = new GsonBuilder()
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
             .create();
@@ -29,9 +31,32 @@ public class BaseGPTIdeaGeneratorwParser {
     }
 
     public CompletableFuture<ItemIdeas> generate(String prompt, String lang, String user) {
-        return client.chat(prompt, "Idea", user)
-                .thenApply(this::parseAndValidate)
+        return requestValidatedIdeas(prompt, user, MAX_SCHEMA_RETRIES)
                 .thenApply(ItemIdeas::new);
+    }
+
+    /**
+     * Retry once only when the model response violates the required JSON shape.
+     * Transport/API failures are propagated and never retried here.
+     */
+    private CompletableFuture<ItemResult> requestValidatedIdeas(
+            String prompt, String user, int retriesRemaining) {
+        return client.chat(prompt, "Idea", user).thenCompose(jsonResult -> {
+            try {
+                return CompletableFuture.completedFuture(parseAndValidate(jsonResult));
+            } catch (RuntimeException validationError) {
+                if (retriesRemaining <= 0) {
+                    return CompletableFuture.failedFuture(validationError);
+                }
+
+                String correctionPrompt = prompt
+                        + "\n\nYour previous response did not satisfy the required JSON contract. "
+                        + "Return a corrected JSON object with exactly three non-empty original names "
+                        + "in 'items', exactly three matching translations in 'translated', and "
+                        + "'error': false. Do not add descriptions, markdown, or mechanic-verification claims.";
+                return requestValidatedIdeas(correctionPrompt, user, retriesRemaining - 1);
+            }
+        });
     }
 
     private ItemResult parseAndValidate(String jsonResult) {
