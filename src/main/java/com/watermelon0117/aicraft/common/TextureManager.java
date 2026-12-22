@@ -108,13 +108,12 @@ public class TextureManager {
             // exact pixel sprite. The current item renderer consumes the
             // reconstructed sprite directly; if a legacy encoding cannot be
             // found for an unusual image, keep the already bounded pixel art.
-            LegacyModEncoder.encode(sprite).ifPresent(encoded -> {
-                // Use the canonical sprite recovered by the actual legacy
-                // processor so server storage and the in-game texture agree.
-            });
+            BufferedImage canonicalSprite = LegacyModEncoder.encode(sprite)
+                    .map(LegacyModEncoder.Encoded::playerTexture)
+                    .orElse(sprite);
 
-            ImageGridProcessor.saveImage(sprite, new File(FileUtil.getTextureFolder(), id + ".png"));
-            return toBytes(sprite);
+            ImageGridProcessor.saveImage(canonicalSprite, new File(FileUtil.getTextureFolder(), id + ".png"));
+            return toBytes(canonicalSprite);
         } catch (IOException error) {
             throw new IllegalStateException("Could not convert generated item art into a bounded pixel sprite.", error);
         }
