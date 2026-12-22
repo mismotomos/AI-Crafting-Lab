@@ -56,6 +56,6 @@ Use these as fixtures when changing generator policy. For each case, verify both
 | Placeable block | Select a real registered block/block item, not an imaginary class |
 | Decorative wings | Do not claim flight behavior |
 
-The idea response must contain exactly three original names and three translations. The parser rejects missing, blank or incorrectly sized arrays. Idea names are passed to the runtime validator; they are not marked verified by the model.
+The idea response must contain exactly three original names and three translations. The parser rejects missing, blank or incorrectly sized arrays and makes at most one retry for a schema-invalid model response; transport/API failures are propagated without retry. Idea names are passed to the runtime validator; they are not marked verified by the model.
 
 The idea generator currently does not consume evidence-backed implementation descriptors. PROMPT-01 must wait for the stable catalogue schema from CORE-02 before wiring those descriptors into prompts; do not invent a registry method or schema locally.
