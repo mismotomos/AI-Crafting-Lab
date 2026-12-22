@@ -102,7 +102,7 @@ public class GPTIdeaGenerator {
         return generator.generate(buildPrompt(recipe, lang, match), lang, user)
                 .thenApply(ideas -> {
                     ItemIdeas result = ensureRequiredToolIdea(ideas, match, lang);
-                    result.analyzeMechanics();
+                    result.analyzeMechanics(recipe);
                     return result;
                 });
     }
