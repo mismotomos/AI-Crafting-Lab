@@ -15,7 +15,7 @@ public class ItemGenerator {
 
     public CompletableFuture<GeneratedItem> generate(String id, String name, ItemStackArray recipe, String user) {
         if (AICraftingTableCommonConfigs.isOpenAIConfigured()) {
-            return gptItemGenerator.generate(id, recipe.getDisplayNames(), user).thenApply(res -> {
+            return gptItemGenerator.generate(id, recipe, user).thenApply(res -> {
                 byte[] texture = res.b64Tex() == null || res.b64Tex().isBlank()
                         ? null
                         : Base64.getDecoder().decode(res.b64Tex());
