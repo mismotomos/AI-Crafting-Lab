@@ -33,7 +33,7 @@ public class GPTItemGenerator {
             "implementation_id (exact catalogue ID or legacy factory ID), item_class (legacy compatibility " +
             "field; use the selected legacy ID when applicable), visual_description, requires_mechanic, " +
             "mechanic_description, special_book_operation (none, preserve, open_book, seal_book), " +
-            "is_shapeless_crafting, is_tool, tier (wooden, stone, iron, diamond, "
+            "is_shapeless_crafting, is_tool, tier (wooden, stone, iron, diamond, " +
             "netherite, bedrock, golden), is_suitable_for_breaking_stone, is_suitable_for_breaking_woods, " +
             "is_suitable_for_breaking_dirt, is_suitable_to_plow, is_edible, nutrition_value (0 to 20), " +
             "food_is_solid_or_liquid (solid or liquid). Include every field; use empty strings or false/0 " +
