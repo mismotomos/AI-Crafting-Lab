@@ -117,9 +117,25 @@ public final class RuntimeImplementationCatalog {
             BlockState state;
             String properties;
             String tags;
+            String destroySpeed;
+            String fluid;
+            String soundType;
+            String renderShape;
+            int lightEmission;
+            boolean canOcclude;
             try {
                 state = block.defaultBlockState();
                 properties = abbreviate(String.valueOf(state.getValues()), 240);
+                try {
+                    destroySpeed = String.valueOf(state.getDestroySpeed(null, BlockPos.ZERO));
+                } catch (RuntimeException error) {
+                    destroySpeed = "UNKNOWN";
+                }
+                fluid = String.valueOf(state.getFluidState().getType());
+                soundType = String.valueOf(state.getSoundType());
+                renderShape = String.valueOf(state.getRenderShape());
+                lightEmission = state.getLightEmission();
+                canOcclude = state.canOcclude();
                 List<String> tagEvidence = new ArrayList<>();
                 if (state.is(BlockTags.MINEABLE_WITH_PICKAXE)) tagEvidence.add("mineable_pickaxe");
                 if (state.is(BlockTags.MINEABLE_WITH_AXE)) tagEvidence.add("mineable_axe");
@@ -132,6 +148,12 @@ public final class RuntimeImplementationCatalog {
             } catch (RuntimeException error) {
                 properties = "UNKNOWN";
                 tags = "UNKNOWN";
+                destroySpeed = "UNKNOWN";
+                fluid = "UNKNOWN";
+                soundType = "UNKNOWN";
+                renderShape = "UNKNOWN";
+                lightEmission = -1;
+                canOcclude = false;
             }
 
             Item placeableItem = block.asItem();
@@ -143,6 +165,12 @@ public final class RuntimeImplementationCatalog {
                     block.getDescriptionId(),
                     properties,
                     tags,
+                    destroySpeed,
+                    fluid,
+                    soundType,
+                    renderShape,
+                    lightEmission,
+                    canOcclude,
                     placeable,
                     block instanceof EntityBlock,
                     placeable ? String.valueOf(BuiltInRegistries.ITEM.getKey(placeableItem)) : "none"
@@ -223,6 +251,12 @@ public final class RuntimeImplementationCatalog {
                     .append("|class=").append(block.javaClass)
                     .append("|state=").append(block.properties)
                     .append("|tags=").append(block.tags)
+                    .append("|destroy_speed=").append(block.destroySpeed)
+                    .append("|fluid=").append(block.fluid)
+                    .append("|sound_type=").append(block.soundType)
+                    .append("|render_shape=").append(block.renderShape)
+                    .append("|light_emission=").append(block.lightEmission)
+                    .append("|can_occlude=").append(block.canOcclude)
                     .append("|block_entity=").append(block.hasBlockEntity)
                     .append("|placeable=").append(block.placeable)
                     .append("|block_item=").append(block.blockItemId)
@@ -266,6 +300,12 @@ public final class RuntimeImplementationCatalog {
             String descriptionKey,
             String properties,
             String tags,
+            String destroySpeed,
+            String fluid,
+            String soundType,
+            String renderShape,
+            int lightEmission,
+            boolean canOcclude,
             boolean placeable,
             boolean hasBlockEntity,
             String blockItemId
