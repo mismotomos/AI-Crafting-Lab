@@ -529,11 +529,15 @@ public final class RuntimeImplementationCatalog {
             String mechanic = itemMechanicKey(feature);
             // A default probe stack is never evidence that the actual recipe
             // ingredient is charged, even when the probe itself starts charged.
-            ItemMechanicValidator.EvidenceState state = feature.contains("UNKNOWN")
-                    || mechanic.equals("unclassified_hook")
-                    || mechanic.equals("energy_charged")
-                    ? ItemMechanicValidator.EvidenceState.UNKNOWN
-                    : ItemMechanicValidator.EvidenceState.VERIFIED;
+            ItemMechanicValidator.EvidenceState state;
+            if (feature.contains("UNKNOWN") || mechanic.equals("unclassified_hook")
+                    || mechanic.equals("energy_charged") || feature.startsWith("Has custom")) {
+                state = ItemMechanicValidator.EvidenceState.UNKNOWN;
+            } else if (feature.contains("zero capacity")) {
+                state = ItemMechanicValidator.EvidenceState.MISSING;
+            } else {
+                state = ItemMechanicValidator.EvidenceState.VERIFIED;
+            }
             String scopeNote = sourceForItemFeature(feature);
             evidence.add(new MechanicEvidenceDescriptor(mechanic, state,
                     MechanicEvidenceDescriptor.Scope.DEFAULT_ITEM_STACK_PROBE,
@@ -643,8 +647,8 @@ public final class RuntimeImplementationCatalog {
     private static String itemMechanicKey(String feature) {
         String lower = feature.toLowerCase(java.util.Locale.ROOT);
         if (lower.contains("flight")) return "flight";
-        if (lower.contains("energy storage")) return "energy_storage";
         if (lower.contains("stored energy")) return "energy_charged";
+        if (lower.contains("energy storage") || lower.contains("energy capability")) return "energy_storage";
         if (lower.contains("pickaxe")) return "pickaxe_mining";
         if (lower.contains("shovel")) return "shovel_mining";
         if (lower.contains("axe")) return "axe_mining";
