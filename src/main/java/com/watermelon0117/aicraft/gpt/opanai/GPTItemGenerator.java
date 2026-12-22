@@ -62,16 +62,17 @@ public class GPTItemGenerator {
     public CompletableFuture<GPTItemGeneratorResult> generate(String id, String[] recipe, String user) {
         String[] details = new String[9];
         for (int i = 0; i < 9; i++) details[i] = "Slot " + i + ": " + recipe[i] + " (no ItemStack data available)";
-        return generateInternal(id, recipe, details, "", user);
+        return generateInternal(id, recipe, details, "", null, user);
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(String id, ItemStackArray recipe, String user) {
         return generateInternal(id, recipe.getDisplayNames(), recipe.getDetailedDescriptions(),
-                String.join("\n", recipe.getDetailedDescriptions()), user);
+                String.join("\n", recipe.getDetailedDescriptions()), recipe, user);
     }
 
     private CompletableFuture<GPTItemGeneratorResult> generateInternal(
-            String id, String[] names, String[] details, String visualContext, String user) {
+            String id, String[] names, String[] details, String visualContext,
+            com.watermelon0117.aicraft.common.ItemStackArray recipe, String user) {
         String prompt = buildPrompt(id, names, details);
         System.out.println("[AICraft] Building live implementation prompt for: " + id);
         return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
@@ -83,7 +84,13 @@ public class GPTItemGenerator {
             if (json.visual_description == null) json.visual_description = "";
             if (json.mechanic_description == null) json.mechanic_description = "";
 
+            boolean keepOriginalTexture = false;
+            if (recipe != null && GeneratedItemClassRegistry.usesGeneratedTexture(json)) {
+                net.minecraft.world.item.Item outputItem = GeneratedItemClassRegistry.resolve(json).stack().getItem();
+                keepOriginalTexture = !recipe.getTextureSourceIdForBookModifiedResult(outputItem).isBlank();
+            }
             CompletableFuture<String> texture = GeneratedItemClassRegistry.usesGeneratedTexture(json)
+                    && !keepOriginalTexture
                     ? imgClient.generateItem(id, json.visual_description, visualContext)
                     : CompletableFuture.completedFuture(null);
 
