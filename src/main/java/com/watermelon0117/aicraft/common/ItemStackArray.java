@@ -152,6 +152,27 @@ public class ItemStackArray {
         return hasBook && hasTarget;
     }
 
+
+    /**
+     * Returns the original generated texture ID when a book is modifying
+     * an existing generated item of the exact output implementation.
+     */
+    public String getTextureSourceIdForBookModifiedResult(net.minecraft.world.item.Item outputItem) {
+        if (!hasBookModifierWithTarget()) return "";
+        for (ItemStack stack : items) {
+            if (stack == null || stack.isEmpty() || stack.getItem() != outputItem
+                    || !MainItem.isMainItem(stack)) {
+                continue;
+            }
+            String textureId = MainItem.getAICraftData(stack).getString("textureId");
+            if (textureId == null || textureId.isBlank()) {
+                textureId = MainItem.getID(stack);
+            }
+            return textureId == null ? "" : textureId;
+        }
+        return "";
+    }
+
     public boolean isEmpty() {
         for (ItemStack item : items) if (!item.isEmpty()) return false;
         return true;
