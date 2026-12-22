@@ -50,8 +50,8 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 @OnlyIn(Dist.CLIENT)
 public final class BlockTileAtlas {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final ResourceLocation POOL_ID = new ResourceLocation(AICraftingTable.MODID, "block/ai_pool");
-    private static final ResourceLocation TILE_ID = new ResourceLocation(AICraftingTable.MODID, "block/ai_tile");
+    private static final ResourceLocation POOL_ID = ResourceLocation.fromNamespaceAndPath(AICraftingTable.MODID, "block/ai_pool");
+    private static final ResourceLocation TILE_ID = ResourceLocation.fromNamespaceAndPath(AICraftingTable.MODID, "block/ai_tile");
     private static final int TILE_SIZE = BlockFaces.FACE_SIZE;
     private static final int CELL_SIZE = TileAllocator.CELL_TILES * TILE_SIZE;
     /** The sides a plant's picture has when it needs a cell. */
