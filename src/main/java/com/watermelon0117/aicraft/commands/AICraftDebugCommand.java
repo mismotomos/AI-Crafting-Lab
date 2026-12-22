@@ -708,6 +708,7 @@ public final class AICraftDebugCommand {
         boolean namespaceIdentityPassed = RuntimeImplementationCatalog.selfTestFullNamespaceIdentity();
         boolean chargeStackBoundPassed = RuntimeImplementationCatalog.selfTestChargeIsStackBound();
         boolean adapterChargeScopePassed = RuntimeImplementationCatalog.selfTestAdapterChargeScope();
+        boolean adapterDispatchPassed = RuntimeImplementationCatalog.selfTestAdapterDispatch();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
@@ -719,7 +720,8 @@ public final class AICraftDebugCommand {
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
                 bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
-                namespaceIdentityPassed, chargeStackBoundPassed, adapterChargeScopePassed
+                namespaceIdentityPassed, chargeStackBoundPassed,
+                adapterChargeScopePassed, adapterDispatchPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -749,7 +751,8 @@ public final class AICraftDebugCommand {
                 "Registry descriptors cover every Item/Block, preserve full IDs and reuse cached immutable index",
                 "Identical item paths in two namespaces remain separate implementations",
                 "Default-stack energy is never treated as proof of live charged ingredient",
-                "Trusted adapter charge evidence is UNKNOWN for default probes and usable for actual stacks"
+                "Trusted adapter charge evidence is UNKNOWN for default probes and usable for actual stacks",
+                "Trusted Item/Block adapters receive the exact supplied stack/state and bind evidence to its candidate ID"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
