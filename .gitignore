@@ -1,0 +1,59 @@
+# Gradle and NeoGradle
+/.gradle/
+/build/
+/repo/
+**/src/generated/**/.cache/
+
+# Keep the Gradle wrapper executable JAR in version control.
+!gradle/wrapper/gradle-wrapper.jar
+
+# Minecraft development runs and generated local content
+/run/
+/runs/
+/errors/
+/logs/
+/crash-reports/
+/screenshots/
+/saves/
+/aicraft/
+
+# Unpacked NeoForge MDK reference; the root project is self-contained.
+/MDK-1.21.1-NeoGradle/
+
+# IDE metadata
+/.idea/
+/.run/
+/.vscode/
+*.iws
+*.iml
+*.ipr
+/out/
+/.classpath
+/.project
+/.settings/
+/.factorypath
+/.apt_generated/
+/.eclipse/
+/bin/
+
+# Local secrets and machine-specific settings
+.env
+.env.*
+!.env.example
+local.properties
+secrets.properties
+
+# Java crash dumps and compiler output
+*.class
+*.hprof
+hs_err_pid*.log
+replay_pid*.log
+
+# Operating-system and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+

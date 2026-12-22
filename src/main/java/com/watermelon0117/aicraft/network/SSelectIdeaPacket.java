@@ -1,0 +1,209 @@
+package com.watermelon0117.aicraft.network;
+
+import com.watermelon0117.aicraft.AICraftingTable;
+import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
+import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.RateLimitManager;
+import com.watermelon0117.aicraft.common.RecipeManager;
+import com.watermelon0117.aicraft.common.SpecialItemManager;
+import com.watermelon0117.aicraft.common.TextureManager;
+import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.ItemIdeas;
+import com.watermelon0117.aicraft.gpt.delegate.ItemGenerator;
+import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+public class SSelectIdeaPacket implements CustomPacketPayload {
+    public static final Type<SSelectIdeaPacket> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(AICraftingTable.MODID, "select_idea"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, SSelectIdeaPacket> STREAM_CODEC =
+            StreamCodec.ofMember(SSelectIdeaPacket::encode, SSelectIdeaPacket::new);
+
+    private final BlockPos pos;
+    private final String id;
+    private final String name;
+    private final ItemStack[] recipe;
+    private final boolean override;
+
+    public SSelectIdeaPacket(BlockPos pos, String id, String name, ItemStack[] recipe, boolean override) {
+        this.pos = pos;
+        this.id = id == null ? "" : id;
+        this.name = name == null ? "" : name;
+        this.recipe = new ItemStackArray(recipe).items;
+        this.override = override;
+    }
+
+    private SSelectIdeaPacket(RegistryFriendlyByteBuf buf) {
+        this.pos = buf.readBlockPos();
+        this.id = buf.readUtf(256);
+        this.name = buf.readUtf(512);
+        ItemStack[] recipe = new ItemStack[9];
+        for (int i = 0; i < 9; i++)
+            recipe[i] = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+        this.recipe = recipe;
+        this.override = buf.readBoolean();
+    }
+
+    private void encode(RegistryFriendlyByteBuf buf) {
+        buf.writeBlockPos(pos);
+        buf.writeUtf(id, 256);
+        buf.writeUtf(name, 512);
+        for (int i = 0; i < 9; i++)
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, recipe[i]);
+        buf.writeBoolean(override);
+    }
+
+    public void handle(IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player && !player.level().isClientSide) {
+            if (!(player.containerMenu instanceof AICraftingTableMenu menu) || !menu.isFor(pos)
+                    || !menu.submittedRecipeMatches(recipe)) {
+                return;
+            }
+
+            AICraftingTableBlockEntity be = menu.blockEntity;
+            ItemStackArray serverRecipe = menu.copyInputGrid();
+            var craftLimit = RateLimitManager.checkCraft(player);
+            if (!craftLimit.allowed()) {
+                PacketHandler.sendToPlayer(CGenIdeaPacket.craftRateLimit(
+                        pos, serverRecipe.items, craftLimit.retryAfterMillis()), player);
+                return;
+            }
+            String selectedID;
+            String selectedName;
+            ItemStack resultBeingRegenerated = ItemStack.EMPTY;
+
+            if (override) {
+                if (!be.isGeneratedResultReady()) {
+                    return;
+                }
+                ItemStack currentResult = be.getInventory().getStackInSlot(0);
+                resultBeingRegenerated = currentResult.copy();
+                selectedID = MainItem.getID(currentResult);
+                selectedName = currentResult.getHoverName().getString();
+                menu.invalidateIdeaRequest();
+            } else {
+                if (be.getProgress() != 0 || !be.getInventory().getStackInSlot(0).isEmpty()) {
+                    sendRequestError(player, pos, serverRecipe, "The AI crafting table is busy.");
+                    return;
+                }
+                AICraftingTableMenu.IdeaSelection selection = menu.consumePendingIdea(id, name);
+                if (selection == null || !selection.recipe().equals(serverRecipe)) {
+                    sendRequestError(player, pos, serverRecipe, "The generated choices are no longer valid.");
+                    return;
+                }
+                selectedID = selection.id();
+                selectedName = selection.name();
+                serverRecipe = selection.recipe();
+            }
+
+            if (selectedID == null || selectedID.isBlank() || selectedName == null || selectedName.isBlank()) {
+                return;
+            }
+
+            int taskID = override
+                    ? be.beginRegeneration(serverRecipe, resultBeingRegenerated)
+                    : be.beginGeneration(serverRecipe);
+            if (taskID < 0) {
+                sendRequestError(player, pos, serverRecipe, "The AI crafting table is busy.");
+                return;
+            }
+
+            ServerLevel level = player.serverLevel();
+            if (SpecialItemManager.get(level).hasItem(selectedID) && !override) {
+                ItemStack stack = SpecialItemManager.get(level).getItem(selectedID).copyWithCount(1);
+                RecipeManager.get().addRecipe(stack, serverRecipe.items, RecipeManager.get().itemIsShapeless(stack));
+                if (be.armGeneratedResult(taskID, stack, serverRecipe)) {
+                    menu.syncResultSlot(player);
+                }
+                return;
+            }
+
+            MinecraftServer server = player.getServer();
+            if (server == null) {
+                be.failGeneration(taskID);
+                return;
+            }
+
+            ItemStackArray recipeSnapshot = ItemStackArray.deepCopy(serverRecipe);
+            String resultID = selectedID;
+            new ItemGenerator().generate(resultID, selectedName, recipeSnapshot, player.getStringUUID())
+                    .whenComplete((generatedItem, error) -> server.execute(() -> {
+                        if (error != null) {
+                            applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, error);
+                            return;
+                        }
+                        try {
+                            applyGeneratedResult(level, player, menu, pos, resultID, recipeSnapshot, taskID, generatedItem);
+                        } catch (Throwable applyError) {
+                            applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, applyError);
+                        }
+                    }));
+        }
+    }
+
+    @Override
+    public Type<SSelectIdeaPacket> type() {
+        return TYPE;
+    }
+
+    private static void applyGeneratedResult(ServerLevel level, ServerPlayer player, AICraftingTableMenu menu,
+                                             BlockPos pos, String id, ItemStackArray recipe, int taskID,
+                                             GeneratedItem generatedItem) {
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (!(blockEntity instanceof AICraftingTableBlockEntity be)) {
+            return;
+        }
+        if (!be.isGenerationActive(taskID, recipe)) {
+            return;
+        }
+
+        ItemStack itemStack = generatedItem.itemStack().copyWithCount(1);
+        byte[] processedTexture = TextureManager.applyTexture(generatedItem.rawTexture(), id);
+        SpecialItemManager.get(level).put(itemStack);
+        ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id).copyWithCount(1);
+        RecipeManager.get().addRecipe(canonicalStack, recipe.items, generatedItem.shapeless());
+        if (be.armGeneratedResult(taskID, canonicalStack, recipe)) {
+            PacketHandler.sendToAllClients(new CAddTexturePacket(id, processedTexture));
+            if (player.containerMenu == menu && menu.blockEntity == be) {
+                menu.syncResultSlot(player);
+            }
+        }
+    }
+
+    private static void applyGeneratedFailure(ServerLevel level, ServerPlayer player, BlockPos pos,
+                                              ItemStackArray recipe, int taskID, Throwable error) {
+        error.printStackTrace();
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (blockEntity instanceof AICraftingTableBlockEntity be
+                && be.isGenerationActive(taskID, recipe) && be.failGeneration(taskID)) {
+            sendRequestError(player, pos, recipe, unwrapMessage(error));
+        }
+    }
+
+    private static String unwrapMessage(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current.getMessage() != null && !current.getMessage().isBlank()) {
+                return current.getMessage();
+            }
+            current = current.getCause();
+        }
+        return "Unknown error";
+    }
+
+    private static void sendRequestError(ServerPlayer player, BlockPos pos, ItemStackArray recipe, String message) {
+        PacketHandler.sendToPlayer(new CGenIdeaPacket(
+                pos, recipe.items, new ItemIdeas(), true, message), player);
+    }
+}
