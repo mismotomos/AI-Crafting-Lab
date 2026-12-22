@@ -1,6 +1,6 @@
 # AI Crafting Lab
 
-> **ATTRIBUTION REQUIRED FOR FORKS** - Forks and redistributions are allowed, but copies of any contributions owned by mismotomos must visibly credit **AI Crafting Lab by mismotomos** and link to [the original repository](https://github.com/mismotomos/AI-Crafting-Lab). Forks must identify themselves as unofficial and must not claim the original work as their own. See [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS), [ATTRIBUTION.md](ATTRIBUTION.md), [LICENSE](LICENSE), and [LICENSE-UPSTREAM](LICENSE-UPSTREAM).
+> **ATTRIBUTION REQUIRED FOR FORKS** — Forks and redistributions containing original contributions owned by mismotomos must visibly credit **AI Crafting Lab by mismotomos**, link to [the original repository](https://github.com/mismotomos/AI-Crafting-Lab), and identify the fork as unofficial. See [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS) and [ATTRIBUTION.md](ATTRIBUTION.md). Existing upstream and other-contributor licenses remain in force.
 
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
@@ -53,7 +53,8 @@ Requires permission level 2 (operator/cheats):
 - `/aicraft debug registry` — print counts for loaded items, placeable blocks, and factory implementations.
 - `/aicraft debug implementation <namespace:id>` — inspect one exact registered item/block implementation, its class, attributes, mechanics, and whether it is an allowed generation candidate.
 - `/aicraft debug specialbook` — show the exact held item's registry ID and whether it is registered in the special-book modifier tag.
-- `/aicraft debug selftest` — run five checks: mixed-material ItemStack pickaxe, reject a handle in the wrong slot, decorative wings remain red, Elytra-backed wings verify flight, and powered wings require flight plus energy on the same output stack.
+- `/aicraft debug audit` — run the complete item/mechanic and generated-block fixture suites and verify the loaded safe implementation catalogue. This is a server-side smoke audit, not a substitute for in-game client/server integration tests.
+- `/aicraft debug selftest` — run deterministic ItemStack/mechanic checks: mixed-material pickaxe, handle positions, distinct materials, decorative and functional wings, same-implementation mechanic combinations, attribute modifiers, ItemStack state snapshots, placeable block evidence, safe catalogue filtering, and rejection of empty enchanted books as modifiers.
 - `/aicraft debug concept <name>` — test whether an idea name has a matching registered mechanic (for example a flight-capable wing or an energy-storage item).
 
 ## Pixel-art generation
@@ -100,3 +101,8 @@ Retained license notices: `LICENSE` and `LICENSE-UPSTREAM`.
 ## Attribution and redistribution
 
 You may create, modify, publish, and redistribute unofficial forks, including compiled JARs and modpacks, provided that you keep all license notices and visibly identify the original project and author. The mandatory wording and where it must appear are defined in [ATTRIBUTION.md](ATTRIBUTION.md). Do not claim that copied portions are entirely your own work or imply that your fork is official. The custom `LICENSE-MISMOTOMOS` applies only to original contributions owned by mismotomos; the upstream AICraftingTable code retains its MIT notice and other contributors' code retains its own terms. This custom attribution license is not OSI-approved.
+
+
+## Licensing and attribution
+
+The supplemental [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS) applies only to original contributions owned by mismotomos. It does not replace the existing [LICENSE](LICENSE) for contributions by Peacefull02 (AKA softboundless), the upstream [MIT license notice](LICENSE-UPSTREAM), or any third-party license. Every fork must retain applicable notices and visibly identify the original project and author as described in [ATTRIBUTION.md](ATTRIBUTION.md). The mismotomos license is a custom attribution license and is not OSI-approved.
