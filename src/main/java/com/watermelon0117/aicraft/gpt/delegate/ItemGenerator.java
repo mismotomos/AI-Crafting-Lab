@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.gpt.delegate;
 
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
@@ -11,6 +12,11 @@ import com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.GPTItemGeneratorRe
 
 import net.minecraft.world.item.ItemStack;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.Base64;
 import java.util.concurrent.CompletableFuture;
 
@@ -40,8 +46,36 @@ public class ItemGenerator {
             byte[] texture = response.b64Tex() == null || response.b64Tex().isBlank()
                     ? null
                     : Base64.getDecoder().decode(response.b64Tex());
+            if (texture != null) {
+                texture = pixelizeGeneratedItemTexture(texture);
+            }
             return CompletableFuture.completedFuture(
                     GeneratedItem.fromJson(response.json(), id, name, texture, recipe));
         });
+    }
+
+    /**
+     * The dynamic item renderer consumes the PNG directly. Pixelize before
+     * storing/syncing it so the model's 1024px source never becomes a huge
+     * in-game item texture.
+     */
+    private static byte[] pixelizeGeneratedItemTexture(byte[] sourcePng) {
+        try {
+            BufferedImage source = ImageIO.read(new ByteArrayInputStream(sourcePng));
+            if (source == null) {
+                throw new IllegalArgumentException("The generated item image is not a readable PNG.");
+            }
+            BufferedImage sprite = SpritePixelizer.pixelizeGuaranteed(source);
+            try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                if (!ImageIO.write(sprite, "png", output)) {
+                    throw new IllegalStateException("PNG encoder is unavailable for the generated item sprite.");
+                }
+                System.out.println("[AICraft] Item sprite pixelized to "
+                        + sprite.getWidth() + "x" + sprite.getHeight());
+                return output.toByteArray();
+            }
+        } catch (IOException error) {
+            throw new IllegalStateException("Could not pixelize the generated item texture.", error);
+        }
     }
 }
