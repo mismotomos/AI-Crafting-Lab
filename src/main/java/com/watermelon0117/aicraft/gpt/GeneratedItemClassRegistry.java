@@ -37,11 +37,13 @@ public final class GeneratedItemClassRegistry {
     private static final Map<String, Implementation> IMPLEMENTATIONS = new LinkedHashMap<>();
     private static final Set<String> DISALLOWED_CLASS_NAMES = Set.of(
             "sworditem", "bowitem", "crossbowitem", "tridentitem", "maceitem",
-            "shielditem", "fireworkrocketitem", "tntminecart"
+            "shielditem", "fireworkrocketitem", "tntminecart", "projectileweaponitem",
+            "rangedweaponitem", "gunitem", "rifleitem", "pistolitem", "ammoitem"
     );
     private static final String[] DISALLOWED_ID_PARTS = {
             "_sword", "_bow", "_crossbow", "_trident", "_mace", "_shield",
-            "tnt", "explosive", "dynamite", "grenade", "rocket"
+            "_gun", "_rifle", "_pistol", "_ammo", "_bullet", "_projectile",
+            "weapon", "tnt", "explosive", "dynamite", "grenade", "rocket"
     };
 
     static {
@@ -103,7 +105,15 @@ public final class GeneratedItemClassRegistry {
                     || simpleName.contains("explosive")
                     || simpleName.contains("dynamite")
                     || simpleName.contains("grenade")
-                    || simpleName.contains("bomb")) {
+                    || simpleName.contains("bomb")
+                    || simpleName.contains("weapon")
+                    || simpleName.contains("projectile")
+                    || simpleName.contains("firearm")
+                    || simpleName.contains("gun")
+                    || simpleName.contains("rifle")
+                    || simpleName.contains("pistol")
+                    || simpleName.contains("ammo")
+                    || simpleName.contains("bullet")) {
                 return false;
             }
         }
@@ -120,7 +130,9 @@ public final class GeneratedItemClassRegistry {
                 && !simpleName.contains("explosive")
                 && !simpleName.contains("dynamite")
                 && !simpleName.contains("grenade")
-                && !simpleName.contains("bomb");
+                && !simpleName.contains("bomb")
+                && !simpleName.contains("weapon")
+                && !simpleName.contains("projectile");
     }
 
     private static boolean containsDisallowedIdPart(String path) {
