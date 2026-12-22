@@ -80,7 +80,7 @@ public class AICrossBlock extends BushBlock implements AIPlacedBlock {
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         // Never creates a block entity, as a caller may be on a thread that must not.
-        VoxelShape outline = level.getExistingBlockEntity(pos) instanceof AIBlockEntity blockEntity ? blockEntity.outline(state.getValue(HANGING)) : null;
+        VoxelShape outline = level.getBlockEntity(pos) instanceof AIBlockEntity blockEntity ? blockEntity.outline(state.getValue(HANGING)) : null;
         return outline != null ? outline : SHAPE;
     }
 
