@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.event;
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.blocks.MyCraftingTableBlock;
 import com.watermelon0117.aicraft.commands.RemoveItemCommand;
+import com.watermelon0117.aicraft.commands.AICraftingDebugCommand;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.RecipeManager;
 import com.watermelon0117.aicraft.common.SpecialItemManager;
@@ -65,6 +66,7 @@ public class EventHandler {
     @SubscribeEvent
     public static void registerCommands(RegisterCommandsEvent event){
         RemoveItemCommand.register(event.getDispatcher(), event.getBuildContext());
+        AICraftingDebugCommand.register(event.getDispatcher());
     }
 
     @SubscribeEvent
