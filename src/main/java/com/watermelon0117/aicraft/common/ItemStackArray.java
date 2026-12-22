@@ -82,6 +82,22 @@ public class ItemStackArray {
         return false;
     }
 
+
+    public boolean hasBookModifierWithTarget() {
+        boolean hasBook = false;
+        boolean hasTarget = false;
+        for (ItemStack stack : items) {
+            if (stack == null || stack.isEmpty()) continue;
+            String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
+                    .toLowerCase(java.util.Locale.ROOT);
+            String name = stack.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
+            boolean book = path.contains("book") || name.contains("book") || name.contains("книг");
+            hasBook |= book;
+            hasTarget |= !book;
+        }
+        return hasBook && hasTarget;
+    }
+
     public boolean isEmpty() {
         for (int i = 0; i < 9; i++) {
             if (!items[i].isEmpty()) {
