@@ -2,35 +2,56 @@
 
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
-## Imported source baseline
+## Current implementation
 
-This repository starts from the public, unofficial NeoForge port of AICraftingTable by **softboundless**, based on the original project by **AlexLee1235 / Watermelon0117**.
-
-- Minecraft: 1.21.1
-- NeoForge: 21.1.241
-- Java: 21
+- Minecraft 1.21.1
+- NeoForge 21.1.241
+- Java 21
 - Mod ID: `aicraft`
-- Imported source baseline: upstream NeoForge port **1.2.0**
+- Imported editable source baseline: upstream NeoForge port 1.2.0
 
-## AI implementation discovery
+## Live implementation catalogue
 
-When an OpenAI API key is configured in the mod's common config, the local OpenAI generation provider builds a live catalogue from Minecraft's registered item and block registries when generating a result. The same key enables OpenAI-backed idea generation; without it, the legacy remote proxy remains in use and its server-side model does not receive this local live catalogue.
+The local OpenAI generation provider builds a live catalogue from the Minecraft item and block registries when generating a result. It includes all registered entries from vanilla and currently loaded mods, without manually listing mod IDs.
 
-- Every registered item from vanilla Minecraft and every currently loaded mod is included automatically.
-- Every registered block that has a real `BlockItem` is included automatically.
-- The catalogue includes the exact namespaced registry ID and Java implementation class.
-- No mod needs to be named in a configuration, prompt, or dependency list for its entries to appear.
-- The AI selects an exact item or block registry ID. The result stack uses that already-registered object, preserving its actual class behavior, components, block placement behavior, and original assets.
-- Blocks are delivered as their real `BlockItem`, so the player can place them normally.
-- The legacy `standard`, `food`, and `brush` factories remain available for dynamic generated items.
+The AI receives the exact registry ID, Java implementation class, and default item-component information. Selected blocks are returned as their registered `BlockItem`, so they remain placeable and retain their real behavior.
 
-This reuses implementations that are actually present in the running game. It does **not** create a brand-new Java class or register a brand-new block at runtime, and it does not fabricate mechanics that the selected implementation does not have. A brand-new mechanic still needs to exist in a loaded mod or in reviewed mod code.
+## State-aware crafting
 
-See [Registry discovery and selection](docs/GENERATED_ITEM_CLASSES.md) and [Extending the factory registry](docs/EXTENDING_ITEM_CLASSES.md).
+The crafting prompt includes data from the actual input `ItemStack`: registry ID, implementation class, count, durability, item components, and custom NBT. This is text data; the model is instructed not to infer state from pictures.
 
-## Important version distinction
+When the result reuses an ingredient's exact registered item, its complete stack is copied first. That preserves mod-specific components and stored state such as charge, battery data, durability, custom data, and existing enchantments. Enchanted books can transfer their stored enchantments onto compatible enchantable results.
 
-The separately supplied JAR identifies itself as **AICraftingTable 2.0.0** and declares a dependency on NeoForge **21.1.244 or newer**. The imported editable source baseline here is version **1.2.0 / NeoForge 21.1.241**. It is not represented as an exact source reconstruction of the 2.0.0 JAR.
+Mixed-material pickaxe recipes are recognized when the top row contains three material-like items and the two handle slots contain stick/rod/shaft/handle-like items. The idea list guarantees at least one pickaxe suggestion for this detected shape.
+
+## Mechanic verification and status
+
+An AI-provided description is not accepted as proof of functionality. A required mechanic is considered present only when runtime inspection finds a real placeable block, relevant Minecraft data components, functional MainItem tool flags, or an overridden gameplay hook on the selected item class.
+
+- Required mechanic found: the item receives a tooltip line listing the verified capabilities.
+- Required mechanic not found: the item's custom name is red and its tooltip explains that the capability could not be verified.
+- A class with no detected behavior is not promoted as a working tool just because its name or generated picture looks like one.
+
+This check is conservative. For arbitrary mod classes, detecting an overridden hook proves that the class implements a custom interaction, but cannot mathematically prove every semantic claim made by a third-party mod. The debug commands expose the class and components for inspection.
+
+## AI provider requirement
+
+The state-aware features require an OpenAI API key in the mod's common config. The legacy remote proxy only receives ingredient display names and cannot inspect the local registry or live ItemStack data. To avoid silently guessing, AI suggestion and item generation requests return a clear error when no local key is configured.
+
+## Debug commands
+
+Requires permission level 2 (operator/cheats):
+
+- `/aicraft debug held` — inspect the main-hand item ID, Java class, components, durability, and detected behavior.
+- `/aicraft debug grid` — inspect all nine input stacks and the detected recipe shape while the AI Crafting Table is open.
+- `/aicraft debug registry` — print counts for loaded items, placeable blocks, and factory implementations.
+- `/aicraft debug selftest` — run deterministic mixed-material pickaxe shape checks.
+
+## Pixel-art generation
+
+Generated dynamic item art is requested as a Minecraft-style pixel sprite with a 16x16 target grid, transparent background, crisp pixel clusters, and preservation of the source silhouette/palette when a book or state modifier changes an existing concept.
+
+The image endpoint returns a larger source image; the mod's existing image post-processing converts it into the dynamic item texture used in-game. Visual appearance is never used as evidence that an item has working mechanics.
 
 ## Build
 
@@ -41,17 +62,15 @@ Linux/macOS: `./gradlew build`
 
 GitHub Actions also builds the project and uploads the resulting JAR as a workflow artifact.
 
-## Project layout
+## Source version and attribution
 
-- `src/main/java` — Java sources.
-- `src/main/resources` — mod metadata, models, textures, language files, recipes and loot tables.
-- `docs/` — upstream documentation and source provenance.
-- `gradle/`, `gradlew*`, `build.gradle` — Gradle/NeoGradle build.
+This repository starts from the public, unofficial NeoForge port of AICraftingTable by **softboundless**, based on the original project by **AlexLee1235 / Watermelon0117**.
 
-## Attribution and licensing
+The separately supplied JAR identifies itself as **AICraftingTable 2.0.0** and requires NeoForge 21.1.244 or newer. This repository's editable source baseline is the port version 1.2.0 / NeoForge 21.1.241; it is not represented as an exact source reconstruction of the 2.0.0 JAR.
 
-This repository retains both upstream notices:
-- `LICENSE-UPSTREAM` — original AICraftingTable MIT license.
-- `LICENSE` — terms for the NeoForge port's modifications.
+See:
+- `docs/GENERATED_ITEM_CLASSES.md`
+- `docs/EXTENDING_ITEM_CLASSES.md`
+- `docs/SOURCE_PROVENANCE.md`
 
-Read both licenses before redistributing this project. The original authorship and port attribution are preserved.
+Retained license notices: `LICENSE` and `LICENSE-UPSTREAM`.

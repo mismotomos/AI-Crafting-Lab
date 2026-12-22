@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.event;
 
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.blocks.MyCraftingTableBlock;
+import com.watermelon0117.aicraft.commands.AICraftDebugCommand;
 import com.watermelon0117.aicraft.commands.RemoveItemCommand;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.RecipeManager;
@@ -30,30 +31,22 @@ import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 @EventBusSubscriber(modid = AICraftingTable.MODID)
 public class EventHandler {
     @SubscribeEvent
-    public static void playerLoggedInEvent(PlayerEvent.PlayerLoggedInEvent event){
-    }
+    public static void playerLoggedInEvent(PlayerEvent.PlayerLoggedInEvent event) {}
 
     @SubscribeEvent
-    public static void CommandEvent(CommandEvent event){
-    }
+    public static void CommandEvent(CommandEvent event) {}
 
     @SubscribeEvent
-    public static void EntityJoinLevelEvent(EntityJoinLevelEvent event){
-        if(event.getEntity() instanceof Player) {
-            if (!event.getEntity().level().isClientSide) {
-                if (!AICraftingTableCommonConfigs.useOpenAI) {
-                    // todo: test connect server
-                }
-            }
+    public static void EntityJoinLevelEvent(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof Player && !event.getEntity().level().isClientSide
+                && !AICraftingTableCommonConfigs.useOpenAI) {
+            // The UI reports the local-key requirement when the player starts an AI request.
         }
     }
 
     @SubscribeEvent
     public static void useVanillaCraftingTable(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().isClientSide || !event.getLevel().getBlockState(event.getPos()).is(Blocks.CRAFTING_TABLE)) {
-            return;
-        }
-
+        if (event.getLevel().isClientSide || !event.getLevel().getBlockState(event.getPos()).is(Blocks.CRAFTING_TABLE)) return;
         if (event.getEntity() instanceof ServerPlayer serverPlayer) {
             serverPlayer.openMenu(MyCraftingTableBlock.createMenuProvider(event.getLevel(), event.getPos()), event.getPos());
             serverPlayer.awardStat(Stats.INTERACT_WITH_CRAFTING_TABLE);
@@ -63,28 +56,30 @@ public class EventHandler {
     }
 
     @SubscribeEvent
-    public static void registerCommands(RegisterCommandsEvent event){
+    public static void registerCommands(RegisterCommandsEvent event) {
         RemoveItemCommand.register(event.getDispatcher(), event.getBuildContext());
+        AICraftDebugCommand.register(event.getDispatcher());
     }
 
     @SubscribeEvent
-    public static void onServerStart(ServerAboutToStartEvent e) {
-        SpecialItemManager.ServerSide.init(e.getServer());
-        RecipeManager.ServerSide.init(e.getServer());
+    public static void onServerStart(ServerAboutToStartEvent event) {
+        SpecialItemManager.ServerSide.init(event.getServer());
+        RecipeManager.ServerSide.init(event.getServer());
         String key = AICraftingTableCommonConfigs.OPENAI_API_KEY.get();
-        AICraftingTableCommonConfigs.useOpenAI = !key.isEmpty();
-        if(!key.isEmpty()) {
-            OpenAIChatClient.apiKey = key;
-            OpenAIImageClient.apiKey = key;
+        AICraftingTableCommonConfigs.useOpenAI = key != null && !key.isBlank();
+        if (AICraftingTableCommonConfigs.useOpenAI) {
+            OpenAIChatClient.apiKey = key.trim();
+            OpenAIImageClient.apiKey = key.trim();
         }
     }
 
     @SubscribeEvent
-    public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer sp) {
-            PacketHandler.sendToPlayer(new CSyncSpecialItemsPacket(SpecialItemManager.ServerSide.data().data), sp);
-            PacketHandler.sendToPlayer(new CSyncRecipesPacket(RecipeManager.ServerSide.data().recipes), sp);
-            TextureManager.loadFromFileAsync().thenAccept(map-> PacketHandler.sendToPlayer(new CSendAllTexturePacket(map), sp));
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PacketHandler.sendToPlayer(new CSyncSpecialItemsPacket(SpecialItemManager.ServerSide.data().data), player);
+            PacketHandler.sendToPlayer(new CSyncRecipesPacket(RecipeManager.ServerSide.data().recipes), player);
+            TextureManager.loadFromFileAsync().thenAccept(map ->
+                    PacketHandler.sendToPlayer(new CSendAllTexturePacket(map), player));
         }
     }
 }
