@@ -20,6 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Immutable, lazily-built snapshot of every registered Item and Block.
@@ -29,9 +32,22 @@ import java.util.Optional;
  * ItemStacks, item components/capabilities/actions, and BlockStates.
  */
 public final class RuntimeImplementationCatalog {
+    private static final AtomicLong SNAPSHOT_GENERATION = new AtomicLong();
     private static volatile Snapshot snapshot;
 
     private RuntimeImplementationCatalog() {
+    }
+
+    /**
+     * Rebuild after mod registration has completed. Readers keep using the
+     * previous immutable snapshot until the replacement is fully published.
+     */
+    public static synchronized void refresh() {
+        snapshot = buildSnapshot();
+    }
+
+    public static long generation() {
+        return snapshot().generation;
     }
 
     private static Snapshot snapshot() {
@@ -176,8 +192,34 @@ public final class RuntimeImplementationCatalog {
         }
 
         blocks.sort(Comparator.comparing(BlockDescriptor::registryId));
+        List<ImplementationDescriptor> itemImplementations = new ArrayList<>(items.size());
+        Map<String, ImplementationDescriptor> itemImplementationsById = new LinkedHashMap<>();
+        for (ItemDescriptor item : items) {
+            ImplementationDescriptor implementation = describeItem(item);
+            itemImplementations.add(implementation);
+            itemImplementationsById.put(item.registryId(), implementation);
+        }
+
+        List<ImplementationDescriptor> blockImplementations = new ArrayList<>(blocks.size());
+        Map<String, ImplementationDescriptor> blockImplementationsById = new LinkedHashMap<>();
+        for (BlockDescriptor block : blocks) {
+            ImplementationDescriptor implementation = describeBlock(block);
+            blockImplementations.add(implementation);
+            blockImplementationsById.put(block.registryId(), implementation);
+        }
+
+        List<ImplementationDescriptor> all = new ArrayList<>(
+                itemImplementations.size() + blockImplementations.size());
+        all.addAll(itemImplementations);
+        all.addAll(blockImplementations);
+        all.sort(Comparator.comparing(ImplementationDescriptor::kind)
+                .thenComparing(ImplementationDescriptor::registryId));
+
         return new Snapshot(List.copyOf(items), List.copyOf(blocks),
-                Map.copyOf(itemsById), Map.copyOf(blocksById));
+                Map.copyOf(itemsById), Map.copyOf(blocksById),
+                List.copyOf(itemImplementations), List.copyOf(blockImplementations),
+                Map.copyOf(itemImplementationsById), Map.copyOf(blockImplementationsById),
+                List.copyOf(all), SNAPSHOT_GENERATION.incrementAndGet());
     }
 
     private static String abbreviate(String value, int maxLength) {
@@ -211,6 +253,336 @@ public final class RuntimeImplementationCatalog {
 
     public static int blockCount() {
         return snapshot().blocks.size();
+    }
+
+
+    /** All immutable descriptors, sorted by kind and full registry ID. */
+    public static List<ImplementationDescriptor> descriptors() {
+        return snapshot().allDescriptors;
+    }
+
+    public static List<ImplementationDescriptor> itemDescriptors() {
+        return snapshot().itemImplementations;
+    }
+
+    public static List<ImplementationDescriptor> blockDescriptors() {
+        return snapshot().blockImplementations;
+    }
+
+    public static Optional<ImplementationDescriptor> findItemDescriptor(String fullRegistryId) {
+        return Optional.ofNullable(snapshot().itemImplementationsById.get(fullRegistryId));
+    }
+
+    public static Optional<ImplementationDescriptor> findBlockDescriptor(String fullRegistryId) {
+        return Optional.ofNullable(snapshot().blockImplementationsById.get(fullRegistryId));
+    }
+
+    /**
+     * Inspects all requested mechanics against one exact Item implementation
+     * and the caller-supplied real crafting ItemStack. No default stack is
+     * created here. A mismatched stack fails closed.
+     */
+    public static CandidateAssessment assessItem(
+            String fullRegistryId, String concept, ItemStack actualRecipeStack) {
+        ItemDescriptor indexed = snapshot().itemsById.get(fullRegistryId);
+        if (indexed == null) {
+            return new CandidateAssessment(fullRegistryId, false, false,
+                    List.of(new MechanicEvidenceDescriptor("registry_identity",
+                            ItemMechanicValidator.EvidenceState.MISSING,
+                            MechanicEvidenceDescriptor.Scope.IMPLEMENTATION,
+                            "BuiltInRegistries.ITEM", "No item with this exact full registry ID")));
+        }
+
+        if (actualRecipeStack == null || actualRecipeStack.isEmpty()) {
+            List<ItemMechanicValidator.MechanicEvidence> unknown =
+                    ItemMechanicValidator.inspectMechanicsOnStack(concept, ItemStack.EMPTY);
+            return new CandidateAssessment(fullRegistryId, !unknown.isEmpty(), false,
+                    unknown.stream().map(result -> new MechanicEvidenceDescriptor(
+                            result.mechanic(), ItemMechanicValidator.EvidenceState.UNKNOWN,
+                            MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
+                            "actual recipe ItemStack", result.evidence())).toList());
+        }
+
+        if (actualRecipeStack.getItem() != indexed.item()) {
+            return new CandidateAssessment(fullRegistryId, true, false,
+                    List.of(new MechanicEvidenceDescriptor("registry_identity",
+                            ItemMechanicValidator.EvidenceState.MISSING,
+                            MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
+                            "actual recipe ItemStack",
+                            "The supplied stack is " + BuiltInRegistries.ITEM.getKey(actualRecipeStack.getItem())
+                                    + ", not " + fullRegistryId)));
+        }
+
+        List<ItemMechanicValidator.MechanicEvidence> checked =
+                ItemMechanicValidator.inspectMechanicsOnStack(concept, actualRecipeStack);
+        List<MechanicEvidenceDescriptor> evidence = checked.stream()
+                .map(result -> new MechanicEvidenceDescriptor(
+                        result.mechanic(), result.state(),
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
+                        "ItemMechanicValidator.inspectMechanicsOnStack(actual ItemStack)",
+                        result.evidence()))
+                .toList();
+        boolean required = !evidence.isEmpty();
+        boolean allVerified = evidence.stream().allMatch(
+                result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
+        return new CandidateAssessment(fullRegistryId, required, allVerified, evidence);
+    }
+
+    /**
+     * Evaluates concrete BlockState facts on one exact registered Block.
+     * Supported facts: placeable, block_entity, mineable_pickaxe/axe/shovel/hoe,
+     * fluid, sound, light, destroy_speed, render_shape and occlusion.
+     */
+    public static CandidateAssessment assessBlock(String fullRegistryId, List<String> requiredFacts) {
+        BlockDescriptor block = snapshot().blocksById.get(fullRegistryId);
+        if (block == null) {
+            return new CandidateAssessment(fullRegistryId, true, false,
+                    List.of(new MechanicEvidenceDescriptor("registry_identity",
+                            ItemMechanicValidator.EvidenceState.MISSING,
+                            MechanicEvidenceDescriptor.Scope.IMPLEMENTATION,
+                            "BuiltInRegistries.BLOCK", "No block with this exact full registry ID")));
+        }
+
+        List<MechanicEvidenceDescriptor> evidence = new ArrayList<>();
+        for (String required : requiredFacts == null ? List.<String>of() : requiredFacts) {
+            String key = required == null ? "" : required.trim().toLowerCase(java.util.Locale.ROOT);
+            String value;
+            ItemMechanicValidator.EvidenceState state;
+            switch (key) {
+                case "placeable" -> {
+                    value = String.valueOf(block.placeable());
+                    state = block.placeable() ? ItemMechanicValidator.EvidenceState.VERIFIED
+                            : ItemMechanicValidator.EvidenceState.MISSING;
+                }
+                case "block_entity" -> {
+                    value = String.valueOf(block.hasBlockEntity());
+                    state = block.hasBlockEntity() ? ItemMechanicValidator.EvidenceState.VERIFIED
+                            : ItemMechanicValidator.EvidenceState.MISSING;
+                }
+                case "mineable_pickaxe", "mineable_axe", "mineable_shovel", "mineable_hoe" -> {
+                    value = block.tags();
+                    state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
+                            : hasTag(block.tags(), key) ? ItemMechanicValidator.EvidenceState.VERIFIED
+                            : ItemMechanicValidator.EvidenceState.MISSING;
+                }
+                case "fluid" -> {
+                    value = block.fluid();
+                    state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
+                            : ItemMechanicValidator.EvidenceState.VERIFIED;
+                }
+                case "sound" -> {
+                    value = block.soundType();
+                    state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
+                            : ItemMechanicValidator.EvidenceState.VERIFIED;
+                }
+                case "light" -> {
+                    value = String.valueOf(block.lightEmission());
+                    state = block.lightEmission() < 0 ? ItemMechanicValidator.EvidenceState.UNKNOWN
+                            : ItemMechanicValidator.EvidenceState.VERIFIED;
+                }
+                case "destroy_speed" -> {
+                    value = block.destroySpeed();
+                    state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
+                            : ItemMechanicValidator.EvidenceState.VERIFIED;
+                }
+                case "render_shape" -> {
+                    value = block.renderShape();
+                    state = "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
+                            : ItemMechanicValidator.EvidenceState.VERIFIED;
+                }
+                case "occlusion" -> {
+                    value = String.valueOf(block.canOcclude());
+                    state = ItemMechanicValidator.EvidenceState.VERIFIED;
+                }
+                default -> {
+                    value = "No trusted block evidence adapter is registered for this fact.";
+                    state = ItemMechanicValidator.EvidenceState.UNKNOWN;
+                }
+            }
+            evidence.add(new MechanicEvidenceDescriptor(key, state,
+                    MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE,
+                    "BuiltInRegistries.BLOCK default BlockState / properties / tags", value));
+        }
+        boolean allVerified = !evidence.isEmpty() && evidence.stream().allMatch(
+                result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
+        return new CandidateAssessment(fullRegistryId, !evidence.isEmpty(), allVerified, evidence);
+    }
+
+    /** Pure fixture: all required mechanics must be VERIFIED on the same candidate. */
+    public static boolean selfTestSameCandidateAnd() {
+        List<MechanicEvidenceDescriptor> pass = List.of(
+                new MechanicEvidenceDescriptor("flight", ItemMechanicValidator.EvidenceState.VERIFIED,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK, "fake item hook", "canElytraFly"),
+                new MechanicEvidenceDescriptor("energy_storage", ItemMechanicValidator.EvidenceState.VERIFIED,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK, "fake item capability", "stored=1/capacity=10"));
+        List<MechanicEvidenceDescriptor> fail = List.of(
+                pass.get(0),
+                new MechanicEvidenceDescriptor("energy_storage", ItemMechanicValidator.EvidenceState.MISSING,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK, "same fake item", "no energy capability"));
+        return allVerifiedOnOneCandidate(pass) && !allVerifiedOnOneCandidate(fail);
+    }
+
+    public static boolean allVerifiedOnOneCandidate(List<MechanicEvidenceDescriptor> evidence) {
+        return evidence != null && !evidence.isEmpty() && evidence.stream().allMatch(
+                result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
+    }
+
+    private static ImplementationDescriptor describeItem(ItemDescriptor item) {
+        Map<String, String> properties = new LinkedHashMap<>();
+        properties.put("components", item.components());
+        properties.put("attributes", item.attributes());
+        properties.put("block_item", String.valueOf(item.blockItem()));
+        List<MechanicEvidenceDescriptor> evidence = new ArrayList<>();
+        for (String feature : item.inspection().features()) {
+            if (feature == null || feature.isBlank()) continue;
+            String mechanic = itemMechanicKey(feature);
+            ItemMechanicValidator.EvidenceState state = feature.contains("UNKNOWN")
+                    ? ItemMechanicValidator.EvidenceState.UNKNOWN
+                    : ItemMechanicValidator.EvidenceState.VERIFIED;
+            String scopeNote = sourceForItemFeature(feature);
+            evidence.add(new MechanicEvidenceDescriptor(mechanic, state,
+                    MechanicEvidenceDescriptor.Scope.DEFAULT_ITEM_STACK_PROBE,
+                    scopeNote, feature));
+        }
+        return new ImplementationDescriptor(
+                item.registryId(), namespace(item.registryId()),
+                ImplementationDescriptor.Kind.ITEM, item.javaClass(),
+                classHierarchy(item.item().getClass()), item.descriptionKey(),
+                item.generationAllowed(), properties, evidence);
+    }
+
+    private static ImplementationDescriptor describeBlock(BlockDescriptor block) {
+        Map<String, String> properties = new LinkedHashMap<>();
+        properties.put("state", block.properties());
+        properties.put("tags", block.tags());
+        properties.put("destroy_speed", block.destroySpeed());
+        properties.put("fluid", block.fluid());
+        properties.put("sound", block.soundType());
+        properties.put("render_shape", block.renderShape());
+        properties.put("light_emission", String.valueOf(block.lightEmission()));
+        properties.put("can_occlude", String.valueOf(block.canOcclude()));
+        properties.put("placeable", String.valueOf(block.placeable()));
+        properties.put("block_entity", String.valueOf(block.hasBlockEntity()));
+        properties.put("block_item", block.blockItemId());
+
+        List<MechanicEvidenceDescriptor> evidence = new ArrayList<>();
+        addBlockEvidence(evidence, "placeable", block.placeable(),
+                "Block.asItem()", String.valueOf(block.blockItemId()));
+        addBlockEvidence(evidence, "block_entity", block.hasBlockEntity(),
+                "Block instanceof EntityBlock", block.javaClass());
+        addBlockEvidence(evidence, "mineable_pickaxe", block.tags(), "mineable_pickaxe",
+                "BlockState BlockTags.MINEABLE_WITH_PICKAXE");
+        addBlockEvidence(evidence, "mineable_axe", block.tags(), "mineable_axe",
+                "BlockState BlockTags.MINEABLE_WITH_AXE");
+        addBlockEvidence(evidence, "mineable_shovel", block.tags(), "mineable_shovel",
+                "BlockState BlockTags.MINEABLE_WITH_SHOVEL");
+        addBlockEvidence(evidence, "mineable_hoe", block.tags(), "mineable_hoe",
+                "BlockState BlockTags.MINEABLE_WITH_HOE");
+        addPropertyEvidence(evidence, "fluid", block.fluid(), "BlockState.getFluidState");
+        addPropertyEvidence(evidence, "sound", block.soundType(), "BlockState.getSoundType");
+        addPropertyEvidence(evidence, "destroy_speed", block.destroySpeed(), "BlockState.getDestroySpeed");
+        addPropertyEvidence(evidence, "render_shape", block.renderShape(), "BlockState.getRenderShape");
+        addPropertyEvidence(evidence, "light", block.lightEmission() < 0 ? "UNKNOWN"
+                : String.valueOf(block.lightEmission()), "BlockState.getLightEmission");
+        addPropertyEvidence(evidence, "occlusion", String.valueOf(block.canOcclude()), "BlockState.canOcclude");
+
+        return new ImplementationDescriptor(
+                block.registryId(), namespace(block.registryId()),
+                ImplementationDescriptor.Kind.BLOCK, block.javaClass(),
+                classHierarchy(block.block().getClass()), block.descriptionKey(),
+                block.generationAllowed(), properties, evidence);
+    }
+
+    private static void addBlockEvidence(List<MechanicEvidenceDescriptor> evidence,
+                                         String key, boolean present, String source, String value) {
+        evidence.add(new MechanicEvidenceDescriptor(key,
+                present ? ItemMechanicValidator.EvidenceState.VERIFIED
+                        : ItemMechanicValidator.EvidenceState.MISSING,
+                MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE, source, value));
+    }
+
+    private static void addBlockEvidence(List<MechanicEvidenceDescriptor> evidence,
+                                         String key, String tags, String tag, String source) {
+        ItemMechanicValidator.EvidenceState state = "UNKNOWN".equals(tags)
+                ? ItemMechanicValidator.EvidenceState.UNKNOWN
+                : hasTag(tags, tag) ? ItemMechanicValidator.EvidenceState.VERIFIED
+                : ItemMechanicValidator.EvidenceState.MISSING;
+        evidence.add(new MechanicEvidenceDescriptor(key, state,
+                MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE, source, tags));
+    }
+
+    private static void addPropertyEvidence(List<MechanicEvidenceDescriptor> evidence,
+                                            String key, String value, String source) {
+        evidence.add(new MechanicEvidenceDescriptor(key,
+                "UNKNOWN".equals(value) ? ItemMechanicValidator.EvidenceState.UNKNOWN
+                        : ItemMechanicValidator.EvidenceState.VERIFIED,
+                MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE, source, value));
+    }
+
+    private static boolean hasTag(String tags, String tag) {
+        return tags != null && !tags.equals("UNKNOWN")
+                && java.util.Arrays.asList(tags.split(",")).contains(tag);
+    }
+
+    private static String namespace(String registryId) {
+        ResourceLocation id = ResourceLocation.tryParse(registryId);
+        return id == null ? "unknown" : id.getNamespace();
+    }
+
+    private static List<String> classHierarchy(Class<?> initial) {
+        Set<String> names = new LinkedHashSet<>();
+        appendClassHierarchy(initial, names, new LinkedHashSet<>());
+        return List.copyOf(names);
+    }
+
+    private static void appendClassHierarchy(Class<?> type, Set<String> names, Set<Class<?>> visited) {
+        if (type == null || !visited.add(type)) return;
+        names.add(type.getName());
+        for (Class<?> iface : type.getInterfaces()) {
+            appendClassHierarchy(iface, names, visited);
+        }
+        appendClassHierarchy(type.getSuperclass(), names, visited);
+    }
+
+    private static String itemMechanicKey(String feature) {
+        String lower = feature.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("flight")) return "flight";
+        if (lower.contains("energy storage")) return "energy_storage";
+        if (lower.contains("stored energy")) return "energy_charged";
+        if (lower.contains("pickaxe")) return "pickaxe_mining";
+        if (lower.contains("shovel")) return "shovel_mining";
+        if (lower.contains("axe")) return "axe_mining";
+        if (lower.contains("hoe")) return "hoe_tilling";
+        if (lower.contains("stores item") || lower.contains("storage")) return "storage";
+        if (lower.contains("food") || lower.contains("consum")) return "consumable";
+        if (lower.contains("equip")) return "equipment";
+        if (lower.contains("attribute")) return "attribute_modifiers";
+        if (lower.contains("placed as a block")) return "placeable";
+        if (lower.contains("block")) return "block_interaction";
+        return "custom_behavior";
+    }
+
+    private static String sourceForItemFeature(String feature) {
+        String lower = feature.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("energy")) return "NeoForge Capabilities.EnergyStorage.ITEM on a default probe stack; not live recipe charge";
+        if (lower.contains("attribute")) return "DataComponents.ATTRIBUTE_MODIFIERS / ItemStack.getAttributeModifiers";
+        if (lower.contains("food") || lower.contains("consum")) return "DataComponents.FOOD / CONSUMABLE or trusted MainItem data";
+        if (lower.contains("equip")) return "DataComponents.EQUIPPABLE";
+        if (lower.contains("place") || lower.contains("block")) return "Item implementation / BlockItem";
+        if (lower.contains("mine") || lower.contains("till")) return "NeoForge ItemAbilities on a default probe stack";
+        if (lower.contains("elytra") || lower.contains("flight")) return "Item.canElytraFly / elytraFlightTick override";
+        return "ItemStack component or runtime Item implementation";
+    }
+
+    public record CandidateAssessment(
+            String registryId,
+            boolean mechanicRequired,
+            boolean allRequiredMechanicsVerified,
+            List<MechanicEvidenceDescriptor> evidence
+    ) {
+        public CandidateAssessment {
+            evidence = List.copyOf(evidence == null ? List.of() : evidence);
+        }
     }
 
     /**
@@ -320,7 +692,13 @@ public final class RuntimeImplementationCatalog {
             List<ItemDescriptor> items,
             List<BlockDescriptor> blocks,
             Map<String, ItemDescriptor> itemsById,
-            Map<String, BlockDescriptor> blocksById
+            Map<String, BlockDescriptor> blocksById,
+            List<ImplementationDescriptor> itemImplementations,
+            List<ImplementationDescriptor> blockImplementations,
+            Map<String, ImplementationDescriptor> itemImplementationsById,
+            Map<String, ImplementationDescriptor> blockImplementationsById,
+            List<ImplementationDescriptor> allDescriptors,
+            long generation
     ) {
     }
 }
