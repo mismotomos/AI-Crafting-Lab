@@ -217,7 +217,11 @@ public final class RecipeManager {
         public static final List<RecipeManager.Recipe> CACHE = new ArrayList<>();
         /* Packet handler fills the cache */
         public static void refill(List<RecipeManager.Recipe> fresh) {
-            CACHE.clear();
+            applySync(fresh, true);
+        }
+
+        public static void applySync(List<RecipeManager.Recipe> fresh, boolean replace) {
+            if (replace) CACHE.clear();
             CACHE.addAll(fresh);
         }
     }
