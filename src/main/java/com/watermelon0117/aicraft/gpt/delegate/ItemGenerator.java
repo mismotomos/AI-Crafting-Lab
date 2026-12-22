@@ -19,7 +19,10 @@ public class ItemGenerator {
                 byte[] texture = res.b64Tex() == null || res.b64Tex().isBlank()
                         ? null
                         : Base64.getDecoder().decode(res.b64Tex());
-                return GeneratedItem.fromJson(res.json(), id, name, texture);
+                GeneratedItem generated = GeneratedItem.fromJson(res.json(), id, name, texture);
+                ItemStack transferred = com.watermelon0117.aicraft.gpt.CraftingDataTransfer
+                        .apply(recipe, generated.itemStack());
+                return new GeneratedItem(transferred, generated.rawTexture(), generated.shapeless());
             });
         } else {
             return proxyItemGenerator.generate(id, name, recipe, user);
