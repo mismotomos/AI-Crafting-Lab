@@ -49,7 +49,7 @@ public final class ClientBlockModelEvents {
             ResourceLocation key = BlockModelShaper.stateToModelLocation(state);
             models.put(key, AIBlockModel.forState(state.getValue(AIBlock.FACING), layerOf(state), transformsOf(models.get(key))));
         }
-        ResourceLocation itemKey = new ModelResourceLocation(BuiltInRegistries.ITEM.getKey(BlockInit.AI_BLOCK_ITEM.get()), "inventory");
+        ModelResourceLocation itemKey = new ModelResourceLocation(BuiltInRegistries.ITEM.getKey(BlockInit.AI_BLOCK_ITEM.get()), "inventory");
         models.put(itemKey, AIBlockModel.forItem(transformsOf(models.get(itemKey)), furnaceTransforms));
 
         shapeLike(models, BlockInit.AI_SLAB.get(), Blocks.OAK_SLAB, ClientBlockModelEvents::layerOf);
