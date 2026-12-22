@@ -15,7 +15,6 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.Arrays;
@@ -97,19 +96,17 @@ public class ItemStackArray {
             }
 
             details.append("; components=").append(stack.getComponents())
-                    .append("; stack_attribute_modifiers=")
+                    .append("; raw_attribute_component=")
                     .append(String.valueOf(stack.get(DataComponents.ATTRIBUTE_MODIFIERS)))
-                    .append("; default_attributes=")
-                    .append(stack.getItem().getDefaultAttributeModifiers(stack))
                     .append("; active_enchantments=")
                     .append(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY))
                     .append("; stored_enchantments=")
                     .append(stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
             try {
-                details.append("; item_attribute_modifiers_component=")
-                        .append(stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY));
+                details.append("; effective_attributes=").append(stack.getAttributeModifiers());
             } catch (RuntimeException error) {
-                details.append("; default_attributes=<unavailable>");
+                details.append("; effective_attributes=UNKNOWN(")
+                        .append(error.getClass().getSimpleName()).append(')');
             }
             if (stack.getItem() instanceof BlockItem blockItem) {
                 Block block = blockItem.getBlock();
