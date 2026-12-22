@@ -9,6 +9,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
@@ -97,6 +98,12 @@ public final class GeneratedItemClassRegistry {
         if (item == null || item == Items.AIR) return false;
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         if (id == null || containsDisallowedIdPart(id.getPath())) return false;
+        try {
+            if (new ItemStack(item).canPerformAction(ItemAbilities.SWORD_SWEEP)) return false;
+        } catch (RuntimeException ignored) {
+            // Unknown action state is not admitted as a generation candidate.
+            return false;
+        }
 
         for (Class<?> type = item.getClass(); type != null && type != Item.class;
              type = type.getSuperclass()) {
