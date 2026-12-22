@@ -235,7 +235,7 @@ public final class GeneratedItemClassRegistry {
     }
 
     private static String normalizeKey(String value) {
-        return value.trim().toLowerCase(Locale.ROOT);
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
     public record Implementation(
