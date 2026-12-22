@@ -58,6 +58,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.List;
 
 import static net.minecraft.commands.Commands.literal;
 import static net.minecraft.commands.Commands.argument;
@@ -125,6 +126,58 @@ public final class AICraftDebugCommand {
     }
 
 
+
+
+    private static int listImplementationDescriptors(CommandSourceStack source) {
+        List<ImplementationDescriptor> descriptors = RuntimeImplementationCatalog.descriptors();
+        source.sendSuccess(() -> Component.literal(
+                "Registry descriptor index generation " + RuntimeImplementationCatalog.generation()
+                        + ": " + RuntimeImplementationCatalog.itemDescriptors().size()
+                        + " items; " + RuntimeImplementationCatalog.blockDescriptors().size() + " blocks")
+                .withStyle(ChatFormatting.AQUA), false);
+        descriptors.stream().filter(ImplementationDescriptor::generationAllowed).limit(20)
+                .forEach(descriptor -> source.sendSuccess(() -> Component.literal(
+                        descriptor.kind() + " " + descriptor.registryId()
+                                + " | mod=" + descriptor.modId()
+                                + " | class=" + descriptor.javaClass()
+                                + " | evidence=" + descriptor.staticEvidence().size()), false));
+        return descriptors.isEmpty() ? 0 : 1;
+    }
+
+    private static int inspectHeldMechanic(ServerPlayer player, String concept) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Hold the exact item stack to inspect.")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (id == null) {
+            player.sendSystemMessage(Component.literal("Held item has no registered registry ID.")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        RuntimeImplementationCatalog.CandidateAssessment assessment =
+                RuntimeImplementationCatalog.assessItem(id.toString(), concept, stack);
+        player.sendSystemMessage(Component.literal(
+                "Exact candidate: " + assessment.registryId()
+                        + " | mechanic required=" + assessment.mechanicRequired()
+                        + " | all verified=" + assessment.allRequiredMechanicsVerified())
+                .withStyle(assessment.allRequiredMechanicsVerified()
+                        ? ChatFormatting.GREEN : ChatFormatting.RED));
+        for (var evidence : assessment.evidence()) {
+            ChatFormatting color = switch (evidence.state()) {
+                case VERIFIED -> ChatFormatting.GREEN;
+                case MISSING -> ChatFormatting.RED;
+                case UNKNOWN -> ChatFormatting.YELLOW;
+            };
+            player.sendSystemMessage(Component.literal(
+                    evidence.mechanic() + " = " + evidence.state()
+                            + " [" + evidence.scope() + "] via " + evidence.source()
+                            + " — " + evidence.value()).withStyle(color));
+        }
+        return assessment.allRequiredMechanicsVerified() ? 1 : 0;
+    }
 
     private static int inspectImplementation(CommandSourceStack source, String rawId) {
         ResourceLocation id = ResourceLocation.tryParse(rawId);
