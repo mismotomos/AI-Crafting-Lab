@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.network;
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.AIBlockInstaller;
 import com.watermelon0117.aicraft.common.RateLimitManager;
 import com.watermelon0117.aicraft.common.RecipeManager;
 import com.watermelon0117.aicraft.common.SpecialItemManager;
@@ -145,7 +146,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                             return;
                         }
                         try {
-                            applyGeneratedResult(level, player, menu, pos, resultID, recipeSnapshot, taskID, generatedItem);
+                            applyGeneratedResult(level, player, menu, pos, resultID, selectedName, recipeSnapshot, taskID, generatedItem);
                         } catch (Throwable applyError) {
                             applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, applyError);
                         }
@@ -159,7 +160,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
     }
 
     private static void applyGeneratedResult(ServerLevel level, ServerPlayer player, AICraftingTableMenu menu,
-                                             BlockPos pos, String id, ItemStackArray recipe, int taskID,
+                                             BlockPos pos, String id, String name, ItemStackArray recipe, int taskID,
                                              GeneratedItem generatedItem) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (!(blockEntity instanceof AICraftingTableBlockEntity be)) {
@@ -169,12 +170,23 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             return;
         }
 
-        ItemStack itemStack = generatedItem.itemStack().copyWithCount(1);
-        byte[] processedTexture = generatedItem.rawTexture() == null
-                ? null
-                : TextureManager.applyTexture(generatedItem.rawTexture(), id);
+        ItemStack itemStack;
+        byte[] processedTexture = null;
+        if (generatedItem.generatedBlock() != null) {
+            try {
+                itemStack = AIBlockInstaller.install(id, name, generatedItem.generatedBlock());
+                itemStack.setCount(generatedItem.generatedBlock().count());
+            } catch (java.io.IOException error) {
+                throw new IllegalStateException("Could not save generated block texture data.", error);
+            }
+        } else {
+            itemStack = generatedItem.itemStack().copy();
+            if (generatedItem.rawTexture() != null) {
+                processedTexture = TextureManager.applyTexture(generatedItem.rawTexture(), id);
+            }
+        }
         SpecialItemManager.get(level).put(itemStack);
-        ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id).copyWithCount(1);
+        ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id);
         RecipeManager.get().addRecipe(canonicalStack, recipe.items, generatedItem.shapeless());
         if (be.armGeneratedResult(taskID, canonicalStack, recipe)) {
             if (processedTexture != null) {
