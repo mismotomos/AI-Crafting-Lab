@@ -1,6 +1,6 @@
 # AI Crafting Lab
 
-> **ATTRIBUTION REQUIRED FOR FORKS** - Forks and redistributions are allowed, but substantial copies of contributions owned by mismotomos must visibly credit **AI Crafting Lab by mismotomos** and link to [the original repository](https://github.com/mismotomos/AI-Crafting-Lab). Forks must identify themselves as unofficial and must not claim the original work as their own. See [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS), [ATTRIBUTION.md](ATTRIBUTION.md), [LICENSE](LICENSE), and [LICENSE-UPSTREAM](LICENSE-UPSTREAM).
+> **ATTRIBUTION REQUIRED FOR FORKS** - Forks and redistributions are allowed, but copies of any contributions owned by mismotomos must visibly credit **AI Crafting Lab by mismotomos** and link to [the original repository](https://github.com/mismotomos/AI-Crafting-Lab). Forks must identify themselves as unofficial and must not claim the original work as their own. See [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS), [ATTRIBUTION.md](ATTRIBUTION.md), [LICENSE](LICENSE), and [LICENSE-UPSTREAM](LICENSE-UPSTREAM).
 
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
