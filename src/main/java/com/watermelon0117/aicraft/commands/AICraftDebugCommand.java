@@ -672,6 +672,8 @@ public final class AICraftDebugCommand {
         boolean spritePipelinePassed = SpritePipeline.selfTest();
         boolean sameCandidateAndPassed = RuntimeImplementationCatalog.selfTestSameCandidateAnd();
         boolean descriptorIndexPassed = RuntimeImplementationCatalog.selfTestDescriptorIndex();
+        boolean namespaceIdentityPassed = RuntimeImplementationCatalog.selfTestFullNamespaceIdentity();
+        boolean chargeStackBoundPassed = RuntimeImplementationCatalog.selfTestChargeIsStackBound();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
@@ -682,7 +684,8 @@ public final class AICraftDebugCommand {
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
                 bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
-                sameCandidateAndPassed, descriptorIndexPassed
+                sameCandidateAndPassed, descriptorIndexPassed,
+                namespaceIdentityPassed, chargeStackBoundPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -709,7 +712,9 @@ public final class AICraftDebugCommand {
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly",
                 "SpritePipeline records normal, fallback and unreadable image routes",
                 "Multiple mechanics require VERIFIED evidence from one exact candidate",
-                "Registry descriptors cover every Item/Block, preserve full IDs and reuse cached immutable index"
+                "Registry descriptors cover every Item/Block, preserve full IDs and reuse cached immutable index",
+                "Identical item paths in two namespaces remain separate implementations",
+                "Default-stack energy is never treated as proof of live charged ingredient"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
