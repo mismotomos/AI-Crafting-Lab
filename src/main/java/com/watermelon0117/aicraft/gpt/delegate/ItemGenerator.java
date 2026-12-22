@@ -25,7 +25,11 @@ public class ItemGenerator {
                 return new GeneratedItem(transferred, generated.rawTexture(), generated.shapeless());
             });
         } else {
-            return proxyItemGenerator.generate(id, name, recipe, user);
+            return proxyItemGenerator.generate(id, name, recipe, user).thenApply(generated -> {
+                ItemStack transferred = com.watermelon0117.aicraft.gpt.CraftingDataTransfer
+                        .apply(recipe, generated.itemStack());
+                return new GeneratedItem(transferred, generated.rawTexture(), generated.shapeless());
+            });
         }
     }
 }
