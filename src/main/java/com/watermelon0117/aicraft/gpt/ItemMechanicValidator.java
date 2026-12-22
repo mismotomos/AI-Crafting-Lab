@@ -243,10 +243,10 @@ public final class ItemMechanicValidator {
                 "decorative", "decoration", "ornamental", "cosmetic",
                 "декоратив", "декор", "украш", "орнамент");
         boolean explicitFunction = containsAny(concept,
-                "functional", "functioning", "powered", "withflight", "canfly",
+                "functional", "functioning", "powered", "power", "withflight", "canfly",
                 "flight", "flying", "fly", "energy", "battery", "storage",
-                "функцион", "работающ", "с полет", "с полёт", "полет", "полёт",
-                "летать", "летающ", "энерг", "заряд", "аккумулятор", "батар");
+                "функцион", "работающ", "полет", "летать", "летающ",
+                "энерг", "заряд", "аккумулятор", "батар");
         if (decorative && !explicitFunction) {
             return requirements;
         }
@@ -259,7 +259,8 @@ public final class ItemMechanicValidator {
 
         if (containsAny(concept,
                 "battery", "batteries", "charger", "energy", "powercell", "capacitor",
-                "аккумулятор", "батар", "заряд", "энерг", "источникпитания")) {
+                "powered", "power", "аккумулятор", "батар", "заряд", "энерг",
+                "электрическ", "энергопитан", "источникпитания")) {
             requirements.add(Mechanic.ENERGY_STORAGE);
         }
         if (containsAny(concept,
@@ -325,9 +326,11 @@ public final class ItemMechanicValidator {
     }
 
     private static boolean isUnknown(Mechanic mechanic, Inspection inspection) {
+        if (mechanic == Mechanic.FLIGHT) {
+            return inspection.features().contains("Has an elytra flight tick hook; activation is UNKNOWN");
+        }
         if (mechanic == Mechanic.ENERGY_STORAGE || mechanic == Mechanic.ENERGY_CHARGED) {
-            return inspection.features().contains("Energy capability is UNKNOWN in this context")
-                    || inspection.features().contains("Has an elytra flight tick hook; activation is UNKNOWN");
+            return inspection.features().contains("Energy capability is UNKNOWN in this context");
         }
         return false;
     }
