@@ -8,6 +8,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.nbt.CompoundTag;
+import net.neoforged.neoforge.common.ItemAbilities;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -43,16 +44,31 @@ public final class ItemMechanicValidator {
 
         if (MainItem.isMainItem(stack)) {
             CompoundTag data = MainItem.getAICraftData(stack);
-            if (data.getBoolean("isPickaxe")) features.add("Can mine pickaxe-tagged blocks");
-            if (data.getBoolean("isAxe")) features.add("Can use axe block transformations");
-            if (data.getBoolean("isShovel")) features.add("Can use shovel block transformations");
-            if (data.getBoolean("isHoe")) features.add("Can till hoe-compatible blocks");
+            if (data.getBoolean("isPickaxe")) features.add("Can mine with pickaxe rules");
+            if (data.getBoolean("isAxe")) {
+                features.add("Can mine with axe rules");
+                features.add("Can use axe block transformations");
+            }
+            if (data.getBoolean("isShovel")) {
+                features.add("Can mine with shovel rules");
+                features.add("Can use shovel block transformations");
+            }
+            if (data.getBoolean("isHoe")) {
+                features.add("Can mine with hoe rules");
+                features.add("Can till hoe-compatible blocks");
+            }
             if (data.getBoolean("isFood") || data.getBoolean("isDrink")) {
                 features.add("Can be consumed as generated food/drink");
             }
         }
 
         if (!(item instanceof MainItem)) {
+            if (stack.canPerformAction(ItemAbilities.PICKAXE_DIG)) features.add("Can mine with pickaxe rules");
+            if (stack.canPerformAction(ItemAbilities.AXE_DIG)) features.add("Can mine with axe rules");
+            if (stack.canPerformAction(ItemAbilities.SHOVEL_DIG)) features.add("Can mine with shovel rules");
+            if (stack.canPerformAction(ItemAbilities.HOE_DIG)) features.add("Can mine with hoe rules");
+            if (stack.canPerformAction(ItemAbilities.HOE_TILL)) features.add("Can till hoe-compatible blocks");
+
             Class<?> type = item.getClass();
             if (overrides(type, "useOn", net.minecraft.world.item.context.UseOnContext.class)) {
                 features.add("Has a custom block-use interaction");
