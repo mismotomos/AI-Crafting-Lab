@@ -862,13 +862,15 @@ public final class AICraftDebugCommand {
 
         boolean mechanicStatusPassed = AIBlockInstaller.selfTestMechanicStatus();
         boolean shapedLayoutPassed = ShapedBlockRecipe.selfTestLayouts();
+        boolean oversizedPngRejected = BlockFaces.selfTestRejectsOversizedPngHeader();
         boolean[] checks = {pngPassed, facePassed, crossPassed, batchPassed, variantsPassed,
-                mechanicStatusPassed, shapedLayoutPassed};
+                mechanicStatusPassed, shapedLayoutPassed, oversizedPngRejected};
         String[] labels = {"PNG fixture encoding", "Three 16x16 faces validate as opaque block",
                 "Cross sprite and plant bounds validate", "Texture batching keeps one oversized first entry",
                 "Cube/slab/stairs/fence/wall/cross items are registered",
                 "Generated block properties verify correctly; unsupported storage/energy/flight stay red",
-                "Original slab/stairs/wall/fence layouts and localized/sanitized names match"};
+                "Original slab/stairs/wall/fence layouts and localized/sanitized names match",
+                "Reject oversized PNG dimensions before image decoding"};
         int passed = 0;
         for (int i = 0; i < checks.length; i++) {
             boolean ok = checks[i];
