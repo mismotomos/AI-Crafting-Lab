@@ -473,8 +473,7 @@ public final class RuntimeImplementationCatalog {
                     };
                     value = checkedState.getTags().map(tag -> tag.location().toString())
                             .sorted().collect(java.util.stream.Collectors.joining(","));
-                    state = "UNKNOWN".equals(block.tagIds()) ? ItemMechanicValidator.EvidenceState.UNKNOWN
-                            : matches ? ItemMechanicValidator.EvidenceState.VERIFIED
+                    state = matches ? ItemMechanicValidator.EvidenceState.VERIFIED
                             : ItemMechanicValidator.EvidenceState.UNKNOWN;
                 }
                 case "fluid" -> {
@@ -607,9 +606,42 @@ public final class RuntimeImplementationCatalog {
     private static MechanicEvidenceDescriptor adapterDescriptor(
             String candidateId, MechanicAdapterEvidence evidence,
             MechanicEvidenceDescriptor.Scope scope) {
-        return new MechanicEvidenceDescriptor(candidateId, evidence.mechanic(), evidence.state(),
-                scope, "trusted-adapter:" + evidence.source(),
+        ItemMechanicValidator.EvidenceState state = evidence.state();
+        String source = evidence.source();
+        if (scope == MechanicEvidenceDescriptor.Scope.DEFAULT_ITEM_STACK_PROBE
+                && isStackChargeMechanic(evidence.mechanic())) {
+            // A trusted adapter may observe a pre-charged default stack, but
+            // that does not prove the actual ingredient's charge.
+            state = ItemMechanicValidator.EvidenceState.UNKNOWN;
+            source += " (default probe only; actual recipe stack required)";
+        }
+        return new MechanicEvidenceDescriptor(candidateId, evidence.mechanic(), state,
+                scope, "trusted-adapter:" + abbreviate(source, 256),
                 abbreviate(evidence.value(), 512));
+    }
+
+    private static boolean isStackChargeMechanic(String mechanic) {
+        String normalized = mechanic == null ? "" : mechanic.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]", "");
+        return normalized.contains("storedenergy")
+                || normalized.contains("energycharged")
+                || normalized.contains("fullycharged")
+                || normalized.equals("charged");
+    }
+
+    /** Confirms a default-stack adapter cannot mark charge VERIFIED in the static index. */
+    public static boolean selfTestAdapterChargeScope() {
+        MechanicAdapterEvidence probeEvidence = new MechanicAdapterEvidence(
+                "Stored energy", ItemMechanicValidator.EvidenceState.VERIFIED,
+                "fixture:charged_default_item", "stored=40/capacity=100");
+        MechanicEvidenceDescriptor indexed = adapterDescriptor(
+                "fixture:energy_tool", probeEvidence,
+                MechanicEvidenceDescriptor.Scope.DEFAULT_ITEM_STACK_PROBE);
+        MechanicEvidenceDescriptor actual = adapterDescriptor(
+                "fixture:energy_tool", probeEvidence,
+                MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK);
+        return indexed.state() == ItemMechanicValidator.EvidenceState.UNKNOWN
+                && actual.state() == ItemMechanicValidator.EvidenceState.VERIFIED;
     }
 
     /** Verifies descriptor coverage, full IDs, hierarchy provenance and cache reuse. */
