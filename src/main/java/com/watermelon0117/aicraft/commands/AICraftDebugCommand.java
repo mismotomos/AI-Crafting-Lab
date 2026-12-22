@@ -324,7 +324,7 @@ public final class AICraftDebugCommand {
 
         ItemStack enchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
         var efficiencyHolder = source.getLevel().registryAccess()
-                .lookupOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.EFFICIENCY);
+                .lookupOrThrow(Registries.ENCHANTMENT).get(Enchantments.EFFICIENCY).orElseThrow();
         ItemEnchantments.Mutable incomingEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         incomingEnchantments.upgrade(efficiencyHolder, 3);
         enchantedBook.set(DataComponents.STORED_ENCHANTMENTS, incomingEnchantments.toImmutable());
