@@ -95,6 +95,8 @@ public final class AICraftDebugCommand {
                                         StringArgumentType.getString(context, "id")))))
                 .then(literal("descriptors").executes(context ->
                         listImplementationDescriptors(context.getSource())))
+                .then(literal("catalogrefresh").executes(context ->
+                        refreshImplementationCatalog(context.getSource())))
                 .then(literal("stackmechanic")
                         .then(argument("concept", StringArgumentType.greedyString())
                                 .executes(context -> inspectHeldMechanic(
@@ -127,6 +129,18 @@ public final class AICraftDebugCommand {
 
 
 
+
+
+    private static int refreshImplementationCatalog(CommandSourceStack source) {
+        RuntimeImplementationCatalog.refresh();
+        source.sendSuccess(() -> Component.literal(
+                "Rebuilt registry descriptor index generation "
+                        + RuntimeImplementationCatalog.generation()
+                        + ": " + RuntimeImplementationCatalog.itemCount() + " items; "
+                        + RuntimeImplementationCatalog.blockCount() + " blocks")
+                .withStyle(ChatFormatting.AQUA), true);
+        return 1;
+    }
 
     private static int listImplementationDescriptors(CommandSourceStack source) {
         List<ImplementationDescriptor> descriptors = RuntimeImplementationCatalog.descriptors();
@@ -198,6 +212,13 @@ public final class AICraftDebugCommand {
             source.sendSuccess(() -> Component.literal("Components: " + itemStack.getComponents()), false);
             source.sendSuccess(() -> Component.literal("Effective attributes: " + itemStack.getAttributeModifiers()), false);
             source.sendSuccess(() -> Component.literal("Mechanics: " + inspection.description()), false);
+            RuntimeImplementationCatalog.findItemDescriptor(id.toString()).ifPresent(descriptor -> {
+                source.sendSuccess(() -> Component.literal("Mod: " + descriptor.modId()
+                        + " | hierarchy: " + String.join(" -> ", descriptor.classHierarchy())), false);
+                descriptor.staticEvidence().forEach(evidence -> source.sendSuccess(() ->
+                        Component.literal(evidence.mechanic() + " " + evidence.state()
+                                + " [" + evidence.scope() + "] via " + evidence.source()), false));
+            });
             return allowed ? 1 : 0;
         }
 
@@ -210,6 +231,13 @@ public final class AICraftDebugCommand {
             source.sendSuccess(() -> Component.literal("Class: " + block.getClass().getName()), false);
             source.sendSuccess(() -> Component.literal("Properties: " + state.getValues()), false);
             source.sendSuccess(() -> Component.literal("Placeable: " + (block.asItem() != Items.AIR)), false);
+            RuntimeImplementationCatalog.findBlockDescriptor(id.toString()).ifPresent(descriptor -> {
+                source.sendSuccess(() -> Component.literal("Mod: " + descriptor.modId()
+                        + " | hierarchy: " + String.join(" -> ", descriptor.classHierarchy())), false);
+                descriptor.staticEvidence().forEach(evidence -> source.sendSuccess(() ->
+                        Component.literal(evidence.mechanic() + " " + evidence.state()
+                                + " [" + evidence.scope() + "] via " + evidence.source()), false));
+            });
             return allowed ? 1 : 0;
         }
 
@@ -570,6 +598,9 @@ public final class AICraftDebugCommand {
                 .features().contains("Can be placed as a block");
         boolean catalogPassed = RuntimeImplementationCatalog.findItem("minecraft:brush").isPresent()
                 && RuntimeImplementationCatalog.findBlock("minecraft:stone").isPresent()
+                && RuntimeImplementationCatalog.selfTestDescriptorIndex()
+                && RuntimeImplementationCatalog.selfTestFullNamespaceIdentity()
+                && RuntimeImplementationCatalog.selfTestChargeIsStackBound()
                 && GeneratedItemClassRegistry.isAllowedItemImplementation(Items.BRUSH)
                 && !GeneratedItemClassRegistry.isAllowedItemImplementation(Items.TNT);
 
