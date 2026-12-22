@@ -69,6 +69,12 @@ public final class AICraftDebugCommand {
                                 registerSpecialBook(context.getSource().getPlayerOrException())))
                         .then(literal("unregister").executes(context ->
                                 unregisterSpecialBook(context.getSource().getPlayerOrException())))
+                        .then(literal("target-register").executes(context ->
+                                registerSpecialBookTarget(context.getSource().getPlayerOrException())))
+                        .then(literal("target-unregister").executes(context ->
+                                unregisterSpecialBookTarget(context.getSource().getPlayerOrException())))
+                        .then(literal("targets").executes(context ->
+                                listSpecialBookTargets(context.getSource())))
                         .then(literal("list").executes(context ->
                                 listSpecialBooks(context.getSource()))))
                 .then(literal("grid").executes(context ->
