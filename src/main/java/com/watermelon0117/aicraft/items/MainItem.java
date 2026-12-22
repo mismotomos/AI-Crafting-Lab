@@ -166,7 +166,11 @@ public class MainItem extends Item {
         if (name.contentEquals("")) {
             name = "Main Item";
         }
-        return Component.literal(name);
+        Component displayName = Component.literal(name);
+        if (tag.getBoolean("mechanicRequired") && !tag.getBoolean("mechanicVerified")) {
+            displayName = displayName.copy().withStyle(ChatFormatting.RED);
+        }
+        return displayName;
     }
     public static String getID(ItemStack stack) {
         if (stack == null || stack.isEmpty() || !MainItem.isMainItem(stack))
