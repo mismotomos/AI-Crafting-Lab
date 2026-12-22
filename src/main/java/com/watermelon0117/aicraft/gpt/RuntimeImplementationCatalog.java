@@ -168,7 +168,8 @@ public final class RuntimeImplementationCatalog {
                     canOcclude,
                     placeable,
                     block instanceof EntityBlock,
-                    placeable ? String.valueOf(BuiltInRegistries.ITEM.getKey(placeableItem)) : "none"
+                    placeable ? String.valueOf(BuiltInRegistries.ITEM.getKey(placeableItem)) : "none",
+                    generationAllowed
             );
             blocks.add(descriptor);
             blocksById.put(key.toString(), descriptor);
