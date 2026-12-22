@@ -539,6 +539,7 @@ public final class ItemMechanicValidator {
                     case CONSUMABLE -> feature.startsWith("Has real food/consumption behavior")
                             || feature.startsWith("Can be consumed as generated food/drink");
                     case EQUIPMENT -> feature.equals("Can be equipped");
+                    case ATTRIBUTE_MODIFIERS -> feature.startsWith("Has active gameplay attribute modifiers (");
                     case PLACEABLE -> feature.equals("Can be placed as a block");
                 })
                 .findFirst()
