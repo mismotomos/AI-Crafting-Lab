@@ -14,5 +14,15 @@
   "time.aicraft.days_short": "%s d",
   "time.aicraft.hours_short": "%s h",
   "time.aicraft.minutes_short": "%s min",
-  "time.aicraft.seconds_short": "%s s"
+  "time.aicraft.seconds_short": "%s s",
+  "tooltip.aicraft.implementation": "Implementation: %s",
+  "tooltip.aicraft.mechanics": "Verified mechanics:",
+  "tooltip.aicraft.pickaxe": "Mining tool for stone and ore.",
+  "tooltip.aicraft.shovel": "Tool for dirt and similar blocks.",
+  "tooltip.aicraft.hoe": "Tool for tilling soil.",
+  "tooltip.aicraft.flight": "Flight mechanic is supported.",
+  "tooltip.aicraft.placeable": "Places a real block.",
+  "tooltip.aicraft.energy": "Charge: %s / %s",
+  "tooltip.aicraft.enchantments": "Item enchantments are preserved.",
+  "tooltip.aicraft.no_mechanics": "No additional mechanic was verified."
 }
