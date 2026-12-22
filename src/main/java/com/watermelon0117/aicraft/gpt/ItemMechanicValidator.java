@@ -327,57 +327,90 @@ public final class ItemMechanicValidator {
      * making an unsupported selected output appear valid.
      */
     public static IdeaInspection inspectIdeaOnStack(String concept, ItemStack stack) {
+        List<MechanicEvidence> evidence = inspectMechanicsOnStack(concept, stack);
+        if (evidence.isEmpty()) {
+            return new IdeaInspection(false, true, "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
+        }
+
+        boolean allVerified = evidence.stream().allMatch(
+                result -> result.state() == EvidenceState.VERIFIED);
+        String summary = allVerified
+                ? "The selected output satisfies every required mechanic."
+                : "The selected output does not satisfy every required mechanic. UNKNOWN is not verified.";
+        String details = evidence.stream()
+                .map(result -> result.mechanic() + ": " + result.state() + " — " + result.evidence())
+                .collect(java.util.stream.Collectors.joining(" | "));
+        return new IdeaInspection(true, allVerified, summary + " " + details);
+    }
+
+    /**
+     * Stable per-mechanic descriptor API for a concrete selected output.
+     * Every requested capability is inspected on this exact ItemStack. The
+     * method never combines evidence from other registry entries.
+     */
+    public static List<MechanicEvidence> inspectMechanicsOnStack(String concept, ItemStack stack) {
         String normalized = normalizeConcept(concept);
         if (normalized.isBlank()) {
-            return new IdeaInspection(false, true, "No mechanic requested.");
+            return List.of();
         }
 
         Set<Mechanic> requirements = detectRequirements(normalized);
         if (requirements.isEmpty()) {
-            return new IdeaInspection(false, true,
-                    "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
+            return List.of();
         }
 
         if (requirements.contains(Mechanic.FLIGHT)
                 && containsAny(normalized, "decorative", "decoration", "ornamental", "cosmetic",
                 "декоратив", "декор", "украш", "орнамент")) {
-            return new IdeaInspection(true, false,
-                    "MISSING — decorative wings are not accepted as a functional flight implementation. "
-                            + "The selected concept itself describes decoration rather than working flight.");
+            return List.of(new MechanicEvidence(
+                    Mechanic.FLIGHT.label, EvidenceState.MISSING,
+                    "The concept explicitly describes decorative wings; no flight behavior is implied."));
+        }
+
+        if (requirements.contains(Mechanic.ENERGY_CHARGED)) {
+            requirements.add(Mechanic.ENERGY_STORAGE);
+        }
+
+        if (stack == null || stack.isEmpty()) {
+            return requirements.stream()
+                    .map(mechanic -> new MechanicEvidence(
+                            mechanic.label, EvidenceState.UNKNOWN,
+                            "No selected ItemStack was supplied for exact implementation validation."))
+                    .toList();
         }
 
         Inspection inspection;
         try {
             inspection = inspect(stack);
         } catch (RuntimeException error) {
-            return new IdeaInspection(true, false,
-                    "Required mechanics are UNKNOWN because the selected output could not be inspected: "
-                            + error.getClass().getSimpleName());
+            String reason = "The selected output could not be inspected: "
+                    + error.getClass().getSimpleName();
+            return requirements.stream()
+                    .map(mechanic -> new MechanicEvidence(
+                            mechanic.label, EvidenceState.UNKNOWN, reason))
+                    .toList();
         }
 
-        String registryId = stack == null || stack.isEmpty()
-                ? "<empty>"
-                : String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem()));
-        boolean allVerified = true;
-        List<String> results = new ArrayList<>();
+        List<MechanicEvidence> results = new ArrayList<>(requirements.size());
         for (Mechanic mechanic : requirements) {
             if (supports(mechanic, inspection)) {
-                results.add(mechanic.label + ": VERIFIED — " + registryId
-                        + " [" + evidenceFor(mechanic, inspection) + "]");
+                results.add(new MechanicEvidence(
+                        mechanic.label, EvidenceState.VERIFIED,
+                        evidenceFor(mechanic, inspection)));
+            } else if (isUnknown(mechanic, inspection)) {
+                results.add(new MechanicEvidence(
+                        mechanic.label, EvidenceState.UNKNOWN,
+                        inspection.features().stream()
+                                .filter(feature -> feature.contains("UNKNOWN"))
+                                .findFirst()
+                                .orElse("The required behavior could not be inspected reliably.")));
             } else {
-                allVerified = false;
-                if (isUnknown(mechanic, inspection)) {
-                    results.add(mechanic.label + ": UNKNOWN — the selected output could not be inspected reliably.");
-                } else {
-                    results.add(mechanic.label + ": MISSING — the selected output does not expose the required behavior.");
-                }
+                results.add(new MechanicEvidence(
+                        mechanic.label, EvidenceState.MISSING,
+                        "The selected implementation does not expose the required behavior."));
             }
         }
-
-        String summary = allVerified
-                ? "The selected output satisfies every required mechanic."
-                : "The selected output does not satisfy every required mechanic. UNKNOWN is not verified.";
-        return new IdeaInspection(true, allVerified, summary + " " + String.join(" | ", results));
+        return List.copyOf(results);
     }
 
     private static Set<Mechanic> detectRequirements(String concept) {
@@ -617,6 +650,15 @@ public final class ItemMechanicValidator {
         Mechanic(String label) {
             this.label = label;
         }
+    }
+
+    public enum EvidenceState {
+        VERIFIED,
+        MISSING,
+        UNKNOWN
+    }
+
+    public record MechanicEvidence(String mechanic, EvidenceState state, String evidence) {
     }
 
     public record IdeaInspection(boolean mechanicRequired, boolean mechanicVerified, String description) {
