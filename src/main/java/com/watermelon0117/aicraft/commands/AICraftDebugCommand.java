@@ -22,15 +22,24 @@ public final class AICraftDebugCommand {
     private AICraftDebugCommand() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(literal("aicraft").requires(source -> source.hasPermission(2))
-                .then(literal("debug")
-                        .then(literal("held").executes(context -> inspectHeld(context.getSource().getPlayerOrException())))
-                        .then(literal("grid").executes(context -> inspectGrid(context.getSource().getPlayerOrException())))
-                        .then(literal("registry").executes(context -> showRegistry(context.getSource())))
-                        .then(literal("selftest").executes(context -> runSelfTests(context.getSource())))
-                        .then(literal("concept").then(argument("name", StringArgumentType.greedyString())
-                                .executes(context -> inspectConcept(context.getSource(),
-                                        StringArgumentType.getString(context, "name"))))));
+        var debug = literal("debug")
+                .then(literal("held").executes(context ->
+                        inspectHeld(context.getSource().getPlayerOrException())))
+                .then(literal("grid").executes(context ->
+                        inspectGrid(context.getSource().getPlayerOrException())))
+                .then(literal("registry").executes(context ->
+                        showRegistry(context.getSource())))
+                .then(literal("selftest").executes(context ->
+                        runSelfTests(context.getSource())))
+                .then(literal("concept")
+                        .then(argument("name", StringArgumentType.greedyString())
+                                .executes(context -> inspectConcept(
+                                        context.getSource(),
+                                        StringArgumentType.getString(context, "name")))));
+
+        dispatcher.register(literal("aicraft")
+                .requires(sourceStack -> sourceStack.hasPermission(2))
+                .then(debug));
     }
 
 
