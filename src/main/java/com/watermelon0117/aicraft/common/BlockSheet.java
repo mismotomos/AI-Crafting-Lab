@@ -72,8 +72,25 @@ public final class BlockSheet {
         if (sheet == null) {
             throw new IllegalArgumentException("Block sheet is unreadable");
         }
+        if (sheet.getWidth() == 1024 && sheet.getHeight() == 1024) {
+            // gpt-image-1 returns a square canvas. The prompt places three
+            // equal square faces in a centered horizontal band. Normalize
+            // that band to the 3x512 sheet expected by the tested pixel grid.
+            int bandHeight = 1024 / 3;
+            int top = (1024 - bandHeight) / 2;
+            BufferedImage normalized = new BufferedImage(SHEET_WIDTH, SQUARE, BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < SQUARE; y++) {
+                int sourceY = top + (int) ((long) y * bandHeight / SQUARE);
+                for (int x = 0; x < SHEET_WIDTH; x++) {
+                    int sourceX = (int) ((long) x * 1024 / SHEET_WIDTH);
+                    normalized.setRGB(x, y, sheet.getRGB(sourceX, sourceY));
+                }
+            }
+            sheet = normalized;
+        }
         if (sheet.getWidth() != SHEET_WIDTH || sheet.getHeight() != SQUARE) {
-            throw new IllegalArgumentException("Expected a " + SHEET_WIDTH + "x" + SQUARE + " block sheet, got "
+            throw new IllegalArgumentException("Expected a 1024x1024 image or "
+                    + SHEET_WIDTH + "x" + SQUARE + " normalized block sheet, got "
                     + sheet.getWidth() + "x" + sheet.getHeight());
         }
         int[] argb = sheet.getRGB(0, 0, SHEET_WIDTH, SQUARE, null, 0, SHEET_WIDTH);
