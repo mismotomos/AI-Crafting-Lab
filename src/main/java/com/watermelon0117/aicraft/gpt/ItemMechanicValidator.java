@@ -236,6 +236,57 @@ public final class ItemMechanicValidator {
         return new IdeaInspection(true, allVerified, summary + " " + String.join(" | ", results));
     }
 
+    /**
+     * Verifies the requested mechanics on the exact output stack selected by
+     * the generator. This prevents a different item in the registry from
+     * making an unsupported selected output appear valid.
+     */
+    public static IdeaInspection inspectIdeaOnStack(String concept, ItemStack stack) {
+        String normalized = normalizeConcept(concept);
+        if (normalized.isBlank()) {
+            return new IdeaInspection(false, true, "No mechanic requested.");
+        }
+
+        Set<Mechanic> requirements = detectRequirements(normalized);
+        if (requirements.isEmpty()) {
+            return new IdeaInspection(false, true,
+                    "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
+        }
+
+        Inspection inspection;
+        try {
+            inspection = inspect(stack);
+        } catch (RuntimeException error) {
+            return new IdeaInspection(true, false,
+                    "Required mechanics are UNKNOWN because the selected output could not be inspected: "
+                            + error.getClass().getSimpleName());
+        }
+
+        String registryId = stack == null || stack.isEmpty()
+                ? "<empty>"
+                : String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        boolean allVerified = true;
+        List<String> results = new ArrayList<>();
+        for (Mechanic mechanic : requirements) {
+            if (supports(mechanic, inspection)) {
+                results.add(mechanic.label + ": VERIFIED — " + registryId
+                        + " [" + evidenceFor(mechanic, inspection) + "]");
+            } else {
+                allVerified = false;
+                if (isUnknown(mechanic, inspection)) {
+                    results.add(mechanic.label + ": UNKNOWN — the selected output could not be inspected reliably.");
+                } else {
+                    results.add(mechanic.label + ": MISSING — the selected output does not expose the required behavior.");
+                }
+            }
+        }
+
+        String summary = allVerified
+                ? "The selected output satisfies every required mechanic."
+                : "The selected output does not satisfy every required mechanic. UNKNOWN is not verified.";
+        return new IdeaInspection(true, allVerified, summary + " " + String.join(" | ", results));
+    }
+
     private static Set<Mechanic> detectRequirements(String concept) {
         Set<Mechanic> requirements = new LinkedHashSet<>();
 
