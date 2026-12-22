@@ -87,6 +87,11 @@ public class AICraftingTableMenu extends AbstractContainerMenu {
                 || slotId == RESULT_SLOT && !blockEntity.isGeneratedResultReady()) {
             return ItemStack.EMPTY;
         }
+        // Multi-output generated blocks are one authorized craft. Do not let
+        // shift-click move only part of the stack and then consume ingredients.
+        if (slotId == RESULT_SLOT && this.slots.get(RESULT_SLOT).getItem().getCount() > 1) {
+            return ItemStack.EMPTY;
+        }
         Slot slot = this.slots.get(slotId);
         if (slotId == RESULT_SLOT && !slot.mayPickup(player)) {
             isCraftLimitReached(player, true);
@@ -144,6 +149,15 @@ public class AICraftingTableMenu extends AbstractContainerMenu {
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (slotId == RESULT_SLOT && clickType == ClickType.CLONE) {
             return;
+        }
+        if (slotId == RESULT_SLOT && getSlot(RESULT_SLOT).hasItem()
+                && getSlot(RESULT_SLOT).getItem().getCount() > 1) {
+            // A multi-output block stack is authorized as a complete result.
+            // Avoid right-click splitting or merging it with a pre-existing cursor stack.
+            if (clickType == ClickType.QUICK_MOVE
+                    || clickType == ClickType.PICKUP && (button != 0 || !getCarried().isEmpty())) {
+                return;
+            }
         }
         if (slotId == RESULT_SLOT && isCraftLimitReached(player, true)) {
             return;
