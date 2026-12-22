@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.google.gson.JsonParser;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
@@ -43,6 +44,9 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import static net.minecraft.commands.Commands.literal;
@@ -402,21 +406,45 @@ public final class AICraftDebugCommand {
      * audit; placement, rendering, persistence and modpack-specific books
      * still require an actual client/server session.
      */
+    private static boolean validatePackagedResource(String path) {
+        try (InputStream input = AICraftDebugCommand.class.getResourceAsStream(path)) {
+            if (input == null) return false;
+            String content = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            if (path.endsWith(".json")) {
+                JsonParser.parseString(content);
+            }
+            if (path.contains("/loot_table/blocks/")) {
+                if (content.contains("minecraft:copy_nbt")) return false;
+                if (!path.endsWith("/ai_crafting_table.json")
+                        && !content.contains("minecraft:copy_custom_data")) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (IOException | RuntimeException error) {
+            return false;
+        }
+    }
+
     private static int runResourceAudit(CommandSourceStack source) {
         String[] resources = {
+                "/assets/aicraft/blockstates/ai_crafting_table.json",
                 "/assets/aicraft/blockstates/ai_block.json",
                 "/assets/aicraft/blockstates/ai_cross.json",
                 "/assets/aicraft/blockstates/ai_fence.json",
                 "/assets/aicraft/blockstates/ai_slab.json",
                 "/assets/aicraft/blockstates/ai_stairs.json",
                 "/assets/aicraft/blockstates/ai_wall.json",
+                "/assets/aicraft/models/block/ai_crafting_table.json",
                 "/assets/aicraft/models/block/ai_block.json",
+                "/assets/aicraft/models/item/ai_crafting_table.json",
                 "/assets/aicraft/models/item/ai_block.json",
                 "/assets/aicraft/models/item/ai_cross.json",
                 "/assets/aicraft/models/item/ai_fence.json",
                 "/assets/aicraft/models/item/ai_slab.json",
                 "/assets/aicraft/models/item/ai_stairs.json",
                 "/assets/aicraft/models/item/ai_wall.json",
+                "/data/aicraft/loot_table/blocks/ai_crafting_table.json",
                 "/data/aicraft/loot_table/blocks/ai_block.json",
                 "/data/aicraft/loot_table/blocks/ai_cross.json",
                 "/data/aicraft/loot_table/blocks/ai_fence.json",
@@ -432,10 +460,10 @@ public final class AICraftDebugCommand {
         };
         int passed = 0;
         for (String resource : resources) {
-            boolean exists = AICraftDebugCommand.class.getResource(resource) != null;
-            if (exists) passed++;
-            source.sendSuccess(() -> Component.literal(resource + ": " + (exists ? "FOUND" : "MISSING"))
-                    .withStyle(exists ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+            boolean valid = validatePackagedResource(resource);
+            if (valid) passed++;
+            source.sendSuccess(() -> Component.literal(resource + ": " + (valid ? "VALID" : "MISSING/INVALID"))
+                    .withStyle(valid ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         }
         final int total = resources.length;
         final int result = passed;
