@@ -169,12 +169,16 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         }
 
         ItemStack itemStack = generatedItem.itemStack().copyWithCount(1);
-        byte[] processedTexture = TextureManager.applyTexture(generatedItem.rawTexture(), id);
+        byte[] processedTexture = generatedItem.rawTexture() == null
+                ? null
+                : TextureManager.applyTexture(generatedItem.rawTexture(), id);
         SpecialItemManager.get(level).put(itemStack);
         ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id).copyWithCount(1);
         RecipeManager.get().addRecipe(canonicalStack, recipe.items, generatedItem.shapeless());
         if (be.armGeneratedResult(taskID, canonicalStack, recipe)) {
-            PacketHandler.sendToAllClients(new CAddTexturePacket(id, processedTexture));
+            if (processedTexture != null) {
+                PacketHandler.sendToAllClients(new CAddTexturePacket(id, processedTexture));
+            }
             if (player.containerMenu == menu && menu.blockEntity == be) {
                 menu.syncResultSlot(player);
             }
