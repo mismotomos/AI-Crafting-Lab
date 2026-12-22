@@ -4,11 +4,11 @@ Updated: 2026-12-22
 Target: Minecraft 1.21.1 · NeoForge >= 21.1.244 · Java 21 · mod version 2.0.0  
 Integration branch: `chief/generated-blocks-neoforge`  
 Integration PR: https://github.com/mismotomos/AI-Crafting-Lab/pull/11  
-Status snapshot HEAD before this documentation update: `9d98cc22e3550af331ca47a4a0b6f5162541deb2`
+Status snapshot HEAD before this documentation update: `b62265e0487c0cbf21fe081d5941ae2f71b1c121`
 
 ## Completion estimate
 
-**About 62% of the full release acceptance checklist is implemented.** This is an engineering estimate, not a test pass percentage. A green build alone does not close the release gate.
+**About 63% of the full release acceptance checklist is implemented.** This is an engineering estimate, not a test pass percentage. A green build alone does not close the release gate.
 
 ## Implemented on the integration branch
 
@@ -19,7 +19,10 @@ Status snapshot HEAD before this documentation update: `9d98cc22e3550af331ca47a4
 - Idea DTOs carry candidate implementation registry IDs. The candidate ID is displayed in the tooltip, survives the idea packet, is checked against server-side pending ideas, and is required by the item-generation response when a mechanic candidate is present.
 - Book modifier handling preserves the exact target implementation. Idea checks for a book modifier inspect the exact target stack. Normal enchanted books transfer compatible stored enchantments while retaining existing compatible enchantments.
 - The special-book marker is exact-ID/tag/config based; no marker is inferred from turquoise colour or display name. Debug commands can register and inspect the actual item ID.
+- Item sprite processing now has an explicit restored `SpritePipeline` stage with recorded normal/fallback/unreadable routes. It prefers a recovered grid + exact legacy round-trip; when the model image has no recoverable grid or exact legacy encoding, it still outputs a bounded 16–32px sprite for the current direct renderer. The debug selftest exercises normal and unreadable routes.
 - Item sprite processing uses a pixel-art/pixelizer pipeline targeted at 16–32 px, and the original sprite is reused for book-state variants rather than regenerated.
+- Added `docs/CLASS_PARITY.md`: all 183 original class entries are mapped at source-path level (157 direct, 24 relocated package files, 2 packet equivalences). This is not a behavior/runtime pass.
+- Exact reference-JAR resource path comparison reports 47/47 original asset files and 17/17 original data files present in `src/main/resources`; byte parity and runtime load still require separate verification.
 - Generated block classes/variants, block entity persistence, model/atlas pipeline, bounded block texture packets and block debug/self-test commands are present in this port.
 - The original full-block-to-slab/stairs/wall/fence path is reconnected: the client reads the selected model's top/underside/side faces, sends bounded PNG payloads, and the server independently validates the actual crafting grid before installing the copied-shape block and learned recipe. Unreadable model faces fall back to normal AI generation.
 - `/aicraft debug blockselftest` now includes regression fixtures for all original shaped layouts, sanitized IDs and Russian shape names.
@@ -48,7 +51,7 @@ The in-game `/aicraft debug selftest` suite covers recipe shapes, arbitrary Item
 4. The restored front texture/model mapping and the remaining asset files still need byte-for-byte comparison against the original archive; presence is not proof of exact visual parity.
 5. No actual NeoForge client launch, dedicated-server launch, placement/rendering, loot/drop, save/reload/restart, reconnect, texture-sync or full modpack session has been recorded. The shaped-block client/server integration and restored options texture have only source-level and CI validation so far.
 6. EnergyStorage copy behavior, enchanted-book transfer, network candidate enforcement and old-world data migration have source-level checks/debug paths, but their end-to-end behavior in a real modpack has not yet been run.
-7. CI success on SHA `b24334b080d852e1afb8f708c7f54e03ec8e2c26` confirms the first shaped-block client/server integration compiled and produced an artifact (push run `51127384285`; PR run `51127394398`). Later self-test, asset and OptionsComponent changes are newer and require CI on their exact final SHA.
+7. CI success on SHA `422e457096a4acf5f30775aab6eb81da0c68f97a` confirmed the restored options GUI, shaped-block integration and PNG header guard compiled and produced an artifact (push run `51128978280`; PR run `51128985597`). Later SpritePipeline and class-matrix changes are newer; their exact latest SHA requires its own CI result.
 
 ## Release gate
 
