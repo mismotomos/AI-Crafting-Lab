@@ -528,6 +528,7 @@ public final class RuntimeImplementationCatalog {
             if (feature == null || feature.isBlank()) continue;
             String mechanic = itemMechanicKey(feature);
             ItemMechanicValidator.EvidenceState state = feature.contains("UNKNOWN")
+                    || mechanic.equals("unclassified_hook")
                     ? ItemMechanicValidator.EvidenceState.UNKNOWN
                     : ItemMechanicValidator.EvidenceState.VERIFIED;
             String scopeNote = sourceForItemFeature(feature);
@@ -651,7 +652,7 @@ public final class RuntimeImplementationCatalog {
         if (lower.contains("attribute")) return "attribute_modifiers";
         if (lower.contains("placed as a block")) return "placeable";
         if (lower.contains("block")) return "block_interaction";
-        return "custom_behavior";
+        return "unclassified_hook";
     }
 
     private static String sourceForItemFeature(String feature) {
@@ -663,7 +664,7 @@ public final class RuntimeImplementationCatalog {
         if (lower.contains("place") || lower.contains("block")) return "Item implementation / BlockItem";
         if (lower.contains("mine") || lower.contains("till")) return "NeoForge ItemAbilities on a default probe stack";
         if (lower.contains("elytra") || lower.contains("flight")) return "Item.canElytraFly / elytraFlightTick override";
-        return "ItemStack component or runtime Item implementation";
+        return "Generic use/tick hook only; it is not proof of a named mechanic";
     }
 
 
