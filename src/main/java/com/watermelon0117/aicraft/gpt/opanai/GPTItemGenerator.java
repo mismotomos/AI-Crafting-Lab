@@ -60,9 +60,10 @@ public class GPTItemGenerator {
             "special turquoise-book operation from colour or a name; it requires a confirmed runtime marker.\n" +
             "When the payload confirms tagged_special_turquoise_book, choose special_book_operation as " +
             "preserve, open_book, or seal_book. Choose open_book or seal_book only when the exact target " +
-            "stack is itself a book; otherwise choose preserve. This operation is stored as an explicit " +
-            "serialized item state and tooltip marker. The exact target Item implementation and existing " +
-            "texture ID must remain unchanged; do not request a new image or redesign the texture for this modifier.\n" +
+            "stack is itself a book AND book_state_variant_supported is true (an existing generated texture " +
+            "file was found); otherwise choose preserve. This operation is stored as an explicit serialized " +
+            "item state and tooltip marker. The exact target Item implementation and existing texture ID " +
+            "must remain unchanged; do not request a new image or redesign the texture for this modifier.\n" +
             "The image generator is a separate visual-only stage. visual_description may describe appearance, " +
             "but an image must never establish or change mechanics. Do not design combat weapons or combat-use functionality.";
 
@@ -120,8 +121,11 @@ public class GPTItemGenerator {
                     : "enchanted_book_with_stored_enchantments");
             modifier.addProperty("book_slot", bookModifier.bookSlot());
             modifier.addProperty("target_slot", bookModifier.targetSlot());
+            modifier.addProperty("target_is_book", bookModifier.targetIsBook());
+            modifier.addProperty("book_state_variant_supported", bookModifier.bookStateVariantSupported());
             modifier.addProperty("allowed_special_operations", bookModifier.special()
-                    ? "preserve, open_book, seal_book" : "none");
+                    ? (bookModifier.bookStateVariantSupported() ? "preserve, open_book, seal_book" : "preserve")
+                    : "none");
             modifier.addProperty("preserve_exact_target_implementation", true);
             modifier.addProperty("preserve_existing_texture_id", true);
             payload.add("book_modifier", modifier);
@@ -350,18 +354,24 @@ public class GPTItemGenerator {
                 bookSlot = i;
                 special = taggedSpecialBook;
             } else {
-                // Use the same exact-identity rule as ItemStackArray. Never
-                // classify an arbitrary mod item by its display name or path.
-                if (ItemStackArray.isBookLike(stack) || targetSlot >= 0) return null;
+                // Use exact item identity for the target as well. A target
+                // book is permitted only with the explicitly registered
+                // special marker, never with an ordinary enchanted book.
+                if (targetSlot >= 0) return null;
                 targetSlot = i;
             }
         }
 
-        // A special book is accepted only through its exact registry-ID tag
-        // or explicit server config registration. Ordinary/writable/empty
-        // enchanted books and multi-item recipes cannot activate this path.
-        return occupiedSlots == 2 && bookSlot >= 0 && targetSlot >= 0
-                ? new BookModifier(bookSlot, targetSlot, special) : null;
+        if (occupiedSlots != 2 || bookSlot < 0 || targetSlot < 0) return null;
+        ItemStack target = recipe.items[targetSlot];
+        boolean targetIsBook = ItemStackArray.isBookLike(target);
+        if (!special && targetIsBook) return null;
+
+        // Open/seal needs a real saved dynamic sprite. If the target has no
+        // generated texture file, the only valid special-book operation is preserve.
+        boolean stateVariantSupported = special && targetIsBook
+                && !recipe.getTextureSourceIdForBookModifiedResult(target.getItem()).isBlank();
+        return new BookModifier(bookSlot, targetSlot, special, targetIsBook, stateVariantSupported);
     }
 
     private static String safe(String value) {
