@@ -94,23 +94,17 @@ public class TextureManager {
         }
         try {
             Files.write(FileUtil.getArchiveFolder(id + "_" + getCurrentDateTime() + ".png").toPath(), bytes);
-            BufferedImage source = ImageGridProcessor.readImageFromBytes(bytes);
-            if (source == null) {
-                throw new IOException("Generated item image could not be decoded.");
+            // Use the restored source pipeline. It prefers a recovered pixel
+            // grid + exact legacy round-trip, but always falls back to a
+            // bounded direct-renderer sprite when the old transport cannot
+            // reconstruct the same pixels.
+            SpritePipeline.Output output = SpritePipeline.process(bytes);
+            if (!output.usable()) {
+                throw new IOException("Generated item image could not be converted into a bounded sprite.");
             }
-
-            // The prompt asks for Minecraft pixel art, but the model output is
-            // still a large raster. Recover a real 16-32 cell sprite before it
-            // reaches the runtime item renderer.
-            BufferedImage sprite = SpritePixelizer.pixelizeGuaranteed(source);
-
-            // Validate that the legacy ImageGridProcessor can reproduce the
-            // exact pixel sprite. The current item renderer consumes the
-            // reconstructed sprite directly; if a legacy encoding cannot be
-            // found for an unusual image, keep the already bounded pixel art.
-            BufferedImage canonicalSprite = LegacyModEncoder.encode(sprite)
-                    .map(LegacyModEncoder.Encoded::playerTexture)
-                    .orElse(sprite);
+            BufferedImage canonicalSprite = output.sprite();
+            LOGGER.info("Processed item texture " + id + " via " + output.route()
+                    + " (" + output.contentWidth() + "x" + output.contentHeight() + " content).");
 
             ImageGridProcessor.saveImage(canonicalSprite, new File(FileUtil.getTextureFolder(), id + ".png"));
             return toBytes(canonicalSprite);
