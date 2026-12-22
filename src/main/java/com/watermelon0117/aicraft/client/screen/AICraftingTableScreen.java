@@ -160,7 +160,10 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         if (state == State.GENERATED) {
             String id = itemIdeas.id[i];
             String name = itemIdeas.names[i];
-            PacketHandler.sendToServer(new SSelectIdeaPacket(menu.blockEntity.getBlockPos(), id, name, currentRecipe.items, false));
+            String candidateImplementationId = itemIdeas.candidateImplementationIds[i] == null
+                    ? "" : itemIdeas.candidateImplementationIds[i];
+            PacketHandler.sendToServer(new SSelectIdeaPacket(
+                    menu.blockEntity.getBlockPos(), id, name, candidateImplementationId, currentRecipe.items, false));
             awaitItemGeneration();
         }
     }
