@@ -4,7 +4,7 @@ import com.watermelon0117.aicraft.blocks.AIBlockHardness;
 import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.blocks.PlantBounds;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
-import com.watermelon0117.aicraft.gpt.ItemIdSanitizer;
+import java.util.regex.Pattern;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.network.CAddBlockTexturePacket;
 import com.watermelon0117.aicraft.network.PacketHandler;
@@ -18,7 +18,7 @@ public final class AIBlockInstaller {
     }
 
     public static ItemStack install(String id, String name, GeneratedBlock block) throws IOException {
-        if (!ItemIdSanitizer.isClean(id)) {
+        if (id == null || !SAFE_ID.matcher(id).matches()) {
             throw new IllegalArgumentException("Unsafe generated block ID: " + id);
         }
         BlockTextureStore.save(FileUtil.getBlockTextureFolder(), id, block.faces());
