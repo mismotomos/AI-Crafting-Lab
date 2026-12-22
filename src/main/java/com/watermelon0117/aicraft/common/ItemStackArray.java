@@ -268,7 +268,11 @@ public class ItemStackArray {
                     || !MainItem.isMainItem(stack)) {
                 continue;
             }
-            String textureId = MainItem.getAICraftData(stack).getString("textureId");
+            CompoundTag itemData = MainItem.getAICraftData(stack);
+            String textureId = itemData.getString("baseTextureId");
+            if (textureId == null || textureId.isBlank()) {
+                textureId = itemData.getString("textureId");
+            }
             if (textureId == null || textureId.isBlank()) {
                 textureId = MainItem.getID(stack);
             }
