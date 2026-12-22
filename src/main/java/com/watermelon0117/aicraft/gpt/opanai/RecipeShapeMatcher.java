@@ -13,7 +13,6 @@ public final class RecipeShapeMatcher {
             Map.entry("Shovel", " I  S  S "),
             Map.entry("Hoe", "II  S  S "),
             Map.entry("Hoe", " II S  S "),
-            Map.entry("Sword", " I  I  S "),
             Map.entry("Helmet", "IIII I   "),
             Map.entry("Chestplate", "I IIIIIII"),
             Map.entry("Leggings", "IIII II I"),
