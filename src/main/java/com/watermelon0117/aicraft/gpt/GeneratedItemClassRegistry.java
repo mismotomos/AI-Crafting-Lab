@@ -284,6 +284,14 @@ public final class GeneratedItemClassRegistry {
         String normalized = concept == null ? "" : concept.toLowerCase(Locale.ROOT);
         String compact = normalized.replaceAll("[^a-zа-я0-9]", "");
 
+        boolean decorative = containsAny(compact,
+                "decor", "decoration", "ornamental", "ornament", "statue", "display",
+                "декор", "украш", "статуэт", "макет");
+        if (decorative) {
+            return new MechanicCheck(false,
+                    "Название указывает на декоративный объект; активная механика для него не подтверждена.");
+        }
+
         boolean asksFlight = containsAny(compact, "wing", "wings", "elytra", "flight", "fly", "крыл", "полёт", "полет");
         boolean asksBattery = containsAny(compact, "battery", "batteries", "charger", "energy", "аккумулятор", "батар", "заряд");
         boolean asksEnchant = containsAny(compact, "enchanted", "enchantment", "enchanting", "зачар", "чарован");
@@ -291,22 +299,31 @@ public final class GeneratedItemClassRegistry {
         if (asksFlight) {
             for (Item candidate : BuiltInRegistries.ITEM) {
                 if (candidate == Items.AIR) continue;
-                if (candidate instanceof net.minecraft.world.item.ElytraItem
+                String path = BuiltInRegistries.ITEM.getKey(candidate).getPath().toLowerCase(Locale.ROOT);
+                String className = candidate.getClass().getName().toLowerCase(Locale.ROOT);
+                boolean matchingIdentity = containsAny(path + className, "wing", "elytra", "flight", "крыл");
+                boolean realFlight = candidate instanceof net.minecraft.world.item.ElytraItem
                         || declaresMethod(candidate.getClass(), "elytraFlightTick")
-                        || declaresMethod(candidate.getClass(), "canElytraFly")) {
+                        || declaresMethod(candidate.getClass(), "canElytraFly");
+                if (matchingIdentity && realFlight) {
                     return new MechanicCheck(true, "Реализация полёта найдена: "
                             + BuiltInRegistries.ITEM.getKey(candidate));
                 }
             }
-            return new MechanicCheck(false, "Механика полёта не найдена в загруженных реализациях.");
+            return new MechanicCheck(false,
+                    "Для предмета-крыльев не найдена совпадающая реализация активного полёта; декоративная текстура не считается механикой.");
         }
 
         if (asksBattery) {
             for (Item candidate : BuiltInRegistries.ITEM) {
                 if (candidate == Items.AIR) continue;
-                ItemStack probe = new ItemStack(candidate);
+                String path = BuiltInRegistries.ITEM.getKey(candidate).getPath().toLowerCase(Locale.ROOT);
+                String className = candidate.getClass().getName().toLowerCase(Locale.ROOT);
+                if (!containsAny(path + className, "battery", "energy", "powercell", "capacitor", "аккумулятор", "батар")) {
+                    continue;
+                }
                 try {
-                    IEnergyStorage energy = probe.getCapability(Capabilities.EnergyStorage.ITEM);
+                    IEnergyStorage energy = new ItemStack(candidate).getCapability(Capabilities.EnergyStorage.ITEM);
                     if (energy != null) {
                         return new MechanicCheck(true, "Реальная energy-capability найдена: "
                                 + BuiltInRegistries.ITEM.getKey(candidate)
@@ -315,17 +332,21 @@ public final class GeneratedItemClassRegistry {
                 } catch (Throwable ignored) {
                 }
             }
-            return new MechanicCheck(false, "В загруженных предметах не найдена поддерживаемая energy-capability.");
+            return new MechanicCheck(false, "У подходящего предмета не найдена реальная энергетическая capability.");
         }
 
         if (asksEnchant) {
-            return new MechanicCheck(true,
-                    "Слияние STORED_ENCHANTMENTS с существующими ENCHANTMENTS поддерживается для кирок, лопат и мотыг; исходные компоненты сохраняются.");
+            boolean supportedTarget = containsAny(compact,
+                    "pickaxe", "shovel", "hoe", "кирк", "лопат", "мотыг");
+            return supportedTarget
+                    ? new MechanicCheck(true,
+                        "Для кирок, лопат и мотыг поддерживается слияние STORED_ENCHANTMENTS с существующими ENCHANTMENTS; исходные компоненты сохраняются.")
+                    : new MechanicCheck(false,
+                        "Перенос зачарований реализован только для совместимых кирок, лопат и мотыг; для этого предмета механика не подтверждена.");
         }
 
         // For ordinary concepts, require an exact/near-exact registered key
         // and a real action/state/attribute signal. A decorative icon alone fails.
-        String[] words = compact.split("(?=[а-я])|(?=[a-z])");
         for (Item candidate : BuiltInRegistries.ITEM) {
             if (candidate == Items.AIR) continue;
             String path = BuiltInRegistries.ITEM.getKey(candidate).getPath().toLowerCase(Locale.ROOT)
