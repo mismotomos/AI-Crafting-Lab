@@ -6,12 +6,13 @@ import com.google.gson.GsonBuilder;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.component.CustomData;
+import com.watermelon0117.aicraft.items.MainFoodItem;
+import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.network.chat.Component;
 
 public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless) {
@@ -42,9 +43,12 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // a hardcoded identifier. Additional registered BrushItem subclasses
         // therefore keep their vanilla archaeology behavior too.
         boolean brush = itemStack.getItem() instanceof BrushItem;
-        boolean food = GeneratedItemClassRegistry.FOOD.equals(itemClass);
+        boolean dynamicItem = itemStack.getItem() instanceof MainItem;
+        boolean food = itemStack.getItem() instanceof MainFoodItem;
 
-        if (!brush) {
+        // Generic classes keep their own components and behavior. The legacy
+        // dynamic tool flags only apply to this mod's MainItem implementation.
+        if (dynamicItem && !brush) {
             putBooleanIfTrue(tag, "isPickaxe", json.is_suitable_for_breaking_stone);
             putBooleanIfTrue(tag, "isAxe", json.is_suitable_for_breaking_woods);
             putBooleanIfTrue(tag, "isShovel", json.is_suitable_for_breaking_dirt);
@@ -52,7 +56,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             putBooleanIfTrue(tag, "isMelee", json.is_melee_weapon);
         }
 
-        boolean toolOrWeapon = !brush && isToolOrWeapon(json);
+        boolean toolOrWeapon = dynamicItem && !brush && isToolOrWeapon(json);
         if (toolOrWeapon) {
             tag.putByte("tier", getTier(json));
             if (json.tier != null && json.tier.contentEquals("bedrock")) {
