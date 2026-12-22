@@ -10,6 +10,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -29,6 +30,15 @@ public class ItemStackArray {
     public static final TagKey<Item> SPECIAL_BOOK_MODIFIERS = TagKey.create(
             Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath("aicraft", "special_book_modifiers"));
+
+    /**
+     * Exact item tag for modded books that may receive an open/seal state.
+     * Vanilla book identities are recognized directly; modded identities must
+     * opt in by registry ID instead of matching a display name or texture.
+     */
+    public static final TagKey<Item> SPECIAL_BOOK_TARGETS = TagKey.create(
+            Registries.ITEM,
+            ResourceLocation.fromNamespaceAndPath("aicraft", "special_book_targets"));
 
     public ItemStack[] items = new ItemStack[9];
 
@@ -235,13 +245,13 @@ public class ItemStackArray {
     }
 
     public static boolean isBookLike(ItemStack stack) {
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        String path = id == null ? "" : id.getPath().toLowerCase(Locale.ROOT);
-        String displayName = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
+        if (stack == null || stack.isEmpty()) return false;
         return stack.getItem() instanceof EnchantedBookItem
-                || path.contains("book")
-                || displayName.contains("book")
-                || displayName.contains("книг");
+                || stack.is(Items.BOOK)
+                || stack.is(Items.WRITABLE_BOOK)
+                || stack.is(Items.WRITTEN_BOOK)
+                || stack.is(Items.ENCHANTED_BOOK)
+                || stack.is(SPECIAL_BOOK_TARGETS);
     }
 
     private record BookModifierPair(ItemStack modifier, ItemStack target, boolean special) {
