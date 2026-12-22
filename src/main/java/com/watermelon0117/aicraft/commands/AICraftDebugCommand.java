@@ -11,11 +11,14 @@ import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
+import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +28,7 @@ import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.Items;
 
 import javax.imageio.ImageIO;
@@ -55,6 +59,8 @@ public final class AICraftDebugCommand {
                                         StringArgumentType.getString(context, "id")))))
                 .then(literal("selftest").executes(context ->
                         runSelfTests(context.getSource())))
+                .then(literal("audit").executes(context ->
+                        runFullAudit(context.getSource())))
                 .then(literal("blockselftest").executes(context ->
                         runBlockSelfTests(context.getSource())))
                 .then(literal("blocktextures").executes(context ->
@@ -231,10 +237,16 @@ public final class AICraftDebugCommand {
                 ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.STICK),
                 ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY
         };
+        ItemStack[] repeatedMaterial = {
+                new ItemStack(Items.IRON_INGOT), new ItemStack(Items.IRON_INGOT), new ItemStack(Items.DIAMOND),
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY
+        };
 
         RecipeShapeMatcher.Match mixed = RecipeShapeMatcher.match(mixedPickaxe);
         boolean mixedPassed = mixed != null && "Pickaxe".equals(mixed.shapeName());
         boolean wrongPassed = RecipeShapeMatcher.match(wrongHandlePosition) == null;
+        boolean distinctPassed = RecipeShapeMatcher.match(repeatedMaterial) == null;
 
         ItemMechanicValidator.IdeaInspection decorativeWings =
                 ItemMechanicValidator.inspectIdeaOnStack("Decorative Wings", new ItemStack(Items.LEATHER_CHESTPLATE));
@@ -247,7 +259,7 @@ public final class AICraftDebugCommand {
         boolean combinedMechanicsPassed = poweredWings.mechanicRequired() && !poweredWings.mechanicVerified();
 
         ItemStack attributedUtilityItem = new ItemStack(Items.STICK);
-        attributedUtilityItem.set(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS,
+        attributedUtilityItem.set(DataComponents.ATTRIBUTE_MODIFIERS,
                 ItemAttributeModifiers.builder().add(Attributes.MOVEMENT_SPEED,
                         new AttributeModifier(ResourceLocation.fromNamespaceAndPath("aicraft", "debug_speed"),
                                 0.05, AttributeModifier.Operation.ADD_VALUE),
@@ -256,12 +268,59 @@ public final class AICraftDebugCommand {
                 ItemMechanicValidator.inspectIdeaOnStack("Movement speed attributes", attributedUtilityItem);
         boolean attributePassed = attributeIdea.mechanicRequired() && attributeIdea.mechanicVerified();
 
-        boolean[] checks = {mixedPassed, wrongPassed, decorativePassed, functionalPassed,
-                combinedMechanicsPassed, attributePassed};
-        String[] labels = {"Mixed-material ItemStack pickaxe", "Reject handle in wrong slot",
-                "Decorative wings are RED", "Elytra-backed functional wings are VERIFIED",
-                "Powered wings require flight AND energy on the same stack",
-                "Active movement attribute is detected from the real ItemStack component"};
+        ItemStack dataProbe = new ItemStack(Items.DIAMOND_PICKAXE);
+        dataProbe.set(DataComponents.DAMAGE, 12);
+        CompoundTag customMarker = new CompoundTag();
+        customMarker.putString("aicraft_debug", "itemstack_probe");
+        dataProbe.set(DataComponents.CUSTOM_DATA, CustomData.of(customMarker));
+        ItemStackArray dataGrid = new ItemStackArray(new ItemStack[]{
+                dataProbe, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        });
+        String snapshot = dataGrid.getDetailedDescriptions()[0];
+        boolean stackSnapshotPassed = snapshot.contains("damage=12")
+                && snapshot.contains("custom_nbt=")
+                && snapshot.contains("active_enchantments=")
+                && snapshot.contains("stored_enchantments=")
+                && snapshot.contains("effective_attributes=")
+                && snapshot.contains("energy_state=NO_ENERGY_CAPABILITY");
+
+        boolean blockEvidencePassed = ItemMechanicValidator.inspect(new ItemStack(Items.STONE))
+                .features().contains("Can be placed as a block");
+        boolean catalogPassed = RuntimeImplementationCatalog.findItem("minecraft:brush").isPresent()
+                && RuntimeImplementationCatalog.findBlock("minecraft:stone").isPresent()
+                && GeneratedItemClassRegistry.isAllowedItemImplementation(Items.BRUSH)
+                && !GeneratedItemClassRegistry.isAllowedItemImplementation(Items.TNT);
+
+        ItemStack emptyEnchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
+        ItemStack bookTarget = new ItemStack(Items.DIAMOND_PICKAXE);
+        ItemStackArray emptyBookGrid = new ItemStackArray(new ItemStack[]{
+                emptyEnchantedBook, bookTarget, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        });
+        boolean emptyBookRejected = !emptyBookGrid.hasBookModifierWithTarget();
+
+        boolean[] checks = {
+                mixedPassed, wrongPassed, distinctPassed,
+                decorativePassed, functionalPassed, combinedMechanicsPassed,
+                attributePassed, stackSnapshotPassed, blockEvidencePassed,
+                catalogPassed, emptyBookRejected
+        };
+        String[] labels = {
+                "Mixed-material ItemStack pickaxe with two accepted handles",
+                "Reject handle in the wrong slot",
+                "Reject duplicate head-material Item identity",
+                "Decorative wings are RED",
+                "Elytra-backed functional wings are VERIFIED",
+                "Powered wings require flight AND energy on the same implementation",
+                "Active movement attribute is detected from the real ItemStack component",
+                "ItemStack snapshot includes damage, custom data, attributes, enchantments and energy state",
+                "Placeable BlockItem implementation is detected",
+                "Live catalog discovers brush/stone and rejects TNT",
+                "Empty enchanted book is not accepted as an enchantment modifier"
+        };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
             final boolean passed = checks[i];
@@ -275,6 +334,38 @@ public final class AICraftDebugCommand {
                 .withStyle(totalPassed == checks.length ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         return totalPassed == checks.length ? 1 : 0;
     }
+
+    /**
+     * Runs the item/mechanic and generated-block fixture suites and verifies
+     * that the runtime catalogue is populated. This is a server-side smoke
+     * audit; placement, rendering, persistence and modpack-specific books
+     * still require an actual client/server session.
+     */
+    private static int runFullAudit(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("=== AI Crafting Lab full debug audit ===")
+                .withStyle(ChatFormatting.AQUA), false);
+        int itemResult = runSelfTests(source);
+        int blockResult = runBlockSelfTests(source);
+        int itemCount = RuntimeImplementationCatalog.itemCount();
+        int blockCount = RuntimeImplementationCatalog.blockCount();
+        boolean registryPassed = itemCount > 0 && blockCount > 0
+                && RuntimeImplementationCatalog.findItem("minecraft:brush").isPresent()
+                && RuntimeImplementationCatalog.findBlock("minecraft:stone").isPresent();
+        source.sendSuccess(() -> Component.literal("Runtime safe catalogue: "
+                + itemCount + " items; " + blockCount + " blocks; "
+                + (registryPassed ? "PASS" : "FAIL"))
+                .withStyle(registryPassed ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        source.sendSuccess(() -> Component.literal(
+                "Special turquoise book: hold it and run /aicraft debug specialbook; the exact modpack ID must be added to aicraft:special_book_modifiers.")
+                .withStyle(ChatFormatting.YELLOW), false);
+        boolean passed = itemResult == 1 && blockResult == 1 && registryPassed;
+        source.sendSuccess(() -> Component.literal(passed
+                        ? "DEBUG AUDIT PASSED. Now run client/server integration tests."
+                        : "DEBUG AUDIT FAILED. Review the red checks above.")
+                .withStyle(passed ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        return passed ? 1 : 0;
+    }
+
     private static int inspectHeldBlock(ServerPlayer player) {
         ItemStack stack = player.getMainHandItem();
         String id = AIBlockItem.getGeneratedId(stack);
