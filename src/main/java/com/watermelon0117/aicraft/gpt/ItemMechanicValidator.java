@@ -164,6 +164,15 @@ public final class ItemMechanicValidator {
      * All requested mechanics must be found (logical AND).
      */
     public static IdeaInspection inspectIdea(String concept) {
+        return inspectIdea(concept, null);
+    }
+
+    /**
+     * Finds one registered implementation which proves every requested
+     * capability. When charge is required, the real ingredient stack with
+     * that exact Item identity must be present in the supplied recipe.
+     */
+    public static IdeaInspection inspectIdea(String concept, com.watermelon0117.aicraft.common.ItemStackArray recipe) {
         String normalized = normalizeConcept(concept);
         if (normalized.isBlank()) {
             return new IdeaInspection(false, true, "No mechanic requested.");
@@ -175,65 +184,115 @@ public final class ItemMechanicValidator {
                     "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
         }
 
-        Map<Mechanic, List<String>> evidence = new EnumMap<>(Mechanic.class);
-        Map<Mechanic, Integer> unknownCounts = new EnumMap<>(Mechanic.class);
-        for (Mechanic mechanic : requirements) {
-            evidence.put(mechanic, new ArrayList<>());
-            unknownCounts.put(mechanic, 0);
+        boolean chargeRequired = requirements.contains(Mechanic.ENERGY_CHARGED);
+        if (chargeRequired) {
+            requirements.add(Mechanic.ENERGY_STORAGE);
         }
 
-        // Scan all loaded item implementations. Do not filter by registry ID,
-        // display name, Java class name, or the mod namespace.
+        Set<Mechanic> staticRequirements = new LinkedHashSet<>(requirements);
+        staticRequirements.remove(Mechanic.ENERGY_CHARGED);
+
+        Map<Mechanic, List<String>> partialEvidence = new EnumMap<>(Mechanic.class);
+        for (Mechanic mechanic : requirements) {
+            partialEvidence.put(mechanic, new ArrayList<>());
+        }
+
+        boolean chargeStateUnknown = false;
+        int inspectedCandidates = 0;
         for (Item candidate : BuiltInRegistries.ITEM) {
             if (candidate == null || candidate == net.minecraft.world.item.Items.AIR) {
                 continue;
             }
 
-            String registryId = String.valueOf(BuiltInRegistries.ITEM.getKey(candidate));
+            ItemStack ingredientStack = findIngredientStack(recipe, candidate);
+            ItemStack candidateStack = ingredientStack.isEmpty()
+                    ? new ItemStack(candidate)
+                    : ingredientStack;
             Inspection inspection;
             try {
-                inspection = inspect(new ItemStack(candidate));
+                inspection = inspect(candidateStack);
             } catch (RuntimeException error) {
-                for (Mechanic mechanic : requirements) {
-                    unknownCounts.put(mechanic, unknownCounts.get(mechanic) + 1);
+                continue;
+            }
+            inspectedCandidates++;
+
+            boolean candidateSupportsAllStatic = true;
+            for (Mechanic mechanic : staticRequirements) {
+                if (!supports(mechanic, inspection)) {
+                    candidateSupportsAllStatic = false;
+                } else {
+                    List<String> found = partialEvidence.get(mechanic);
+                    if (found.size() < MAX_EVIDENCE_PER_MECHANIC) {
+                        String value = String.valueOf(BuiltInRegistries.ITEM.getKey(candidate));
+                        if (!found.contains(value)) found.add(value);
+                    }
                 }
+            }
+
+            // Do not combine evidence from different registry entries: all
+            // static mechanics must be proven by this exact Item implementation.
+            if (!candidateSupportsAllStatic) {
                 continue;
             }
 
-            for (Mechanic mechanic : requirements) {
-                if (supports(mechanic, inspection)) {
-                    List<String> found = evidence.get(mechanic);
-                    if (found.size() < MAX_EVIDENCE_PER_MECHANIC) {
-                        found.add(registryId + " [" + evidenceFor(mechanic, inspection) + "]");
+            if (chargeRequired) {
+                if (ingredientStack.isEmpty()) {
+                    chargeStateUnknown = true;
+                    continue;
+                }
+                if (!supports(Mechanic.ENERGY_CHARGED, inspection)) {
+                    if (isUnknown(Mechanic.ENERGY_STORAGE, inspection)
+                            || isUnknown(Mechanic.ENERGY_CHARGED, inspection)) {
+                        chargeStateUnknown = true;
                     }
-                } else if (isUnknown(mechanic, inspection)) {
-                    unknownCounts.put(mechanic, unknownCounts.get(mechanic) + 1);
+                    continue;
                 }
+                String evidence = BuiltInRegistries.ITEM.getKey(candidate)
+                        + " [real recipe stack has stored energy]";
+                return new IdeaInspection(true, true,
+                        "One implementation satisfies every required mechanic: " + evidence + ". "
+                                + String.join(", ", requirements.stream().map(m -> m.label).toList()));
             }
+
+            String evidence = BuiltInRegistries.ITEM.getKey(candidate)
+                    + " [" + String.join("; ", staticRequirements.stream()
+                    .map(m -> evidenceFor(m, inspection)).toList()) + "]";
+            return new IdeaInspection(true, true,
+                    "One implementation satisfies every required mechanic: " + evidence + ".");
         }
 
-        boolean allVerified = true;
-        List<String> results = new ArrayList<>();
+        List<String> details = new ArrayList<>();
         for (Mechanic mechanic : requirements) {
-            List<String> found = evidence.get(mechanic);
+            List<String> found = partialEvidence.get(mechanic);
             if (!found.isEmpty()) {
-                results.add(mechanic.label + ": VERIFIED — " + String.join(", ", found));
+                details.add(mechanic.label + " found on " + String.join(", ", found));
+            } else if (mechanic == Mechanic.ENERGY_CHARGED && chargeStateUnknown) {
+                details.add(mechanic.label + ": UNKNOWN — the matching real ingredient stack was unavailable "
+                        + "or its capability could not be inspected.");
             } else {
-                allVerified = false;
-                int unknown = unknownCounts.get(mechanic);
-                if (unknown > 0) {
-                    results.add(mechanic.label + ": UNKNOWN — no implementation was verified; "
-                            + unknown + " item implementation(s) could not be inspected reliably.");
-                } else {
-                    results.add(mechanic.label + ": MISSING — no registered item exposes the required behavior.");
-                }
+                details.add(mechanic.label + ": MISSING — no single implementation proved this requirement.");
             }
         }
 
-        String summary = allVerified
-                ? "All required mechanics were independently verified."
-                : "One or more required mechanics are missing or unknown. UNKNOWN is not verified.";
-        return new IdeaInspection(true, allVerified, summary + " " + String.join(" | ", results));
+        String summary = chargeRequired && chargeStateUnknown
+                ? "No single implementation was fully verified; charged state is UNKNOWN. "
+                : "No single registered implementation satisfies every required mechanic. ";
+        if (partialEvidence.values().stream().anyMatch(values -> !values.isEmpty())) {
+            summary += "Partial evidence below is not combined across different items. ";
+        }
+        return new IdeaInspection(true, false,
+                summary + String.join(" | ", details) + " Candidates inspected: " + inspectedCandidates + ".");
+    }
+
+    private static ItemStack findIngredientStack(
+            com.watermelon0117.aicraft.common.ItemStackArray recipe, Item item) {
+        if (recipe == null) return ItemStack.EMPTY;
+        for (ItemStack ingredient : recipe.items) {
+            if (ingredient != null && !ingredient.isEmpty() && ingredient.getItem() == item) {
+                return ingredient;
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     /**
@@ -338,6 +397,7 @@ public final class ItemMechanicValidator {
         }
         if (!energyNegated && containsAny(positiveConcept,
                 "charged", "fullycharged", "заряж", "полностьюзаряж")) {
+            requirements.add(Mechanic.ENERGY_STORAGE);
             requirements.add(Mechanic.ENERGY_CHARGED);
         }
 
