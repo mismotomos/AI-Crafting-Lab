@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.blockentities;
 
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.LegacyItemStackSerialization;
 import com.watermelon0117.aicraft.init.BlockEntityInit;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
@@ -52,7 +53,13 @@ public class AICraftingTableBlockEntity extends BlockEntity implements MenuProvi
     protected void loadAdditional(CompoundTag nbt, HolderLookup.Provider registries) {
         super.loadAdditional(nbt, registries);
         var tag = nbt.getCompound(AICraftingTable.MODID);
-        this.inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
+        CompoundTag inventoryTag = tag.getCompound("Inventory");
+        boolean legacyInventory = LegacyItemStackSerialization.hasLegacyItemHandler(inventoryTag);
+        this.inventory.deserializeNBT(registries,
+                LegacyItemStackSerialization.upgradeItemHandler(inventoryTag));
+        if (legacyInventory) {
+            setChanged();
+        }
         this.progress=tag.getInt("Progress");
         ItemStack loadedResult = this.inventory.getStackInSlot(0);
         ItemStackArray loadedRecipe = copyInputGrid();
