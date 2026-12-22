@@ -27,13 +27,19 @@ public class GPTIdeaGenerator {
             "   - Avoid names that are vague, overly magical(except when input item is magical), or poetic.\n" +
             "   - Is simple, direct object names (e.g. “Hamburger,” “Pickaxe,” “Bucket”)." +
             "   - Do not include adjectives" +
-            "   - For practical tool-shaped recipes, include at least one useful non-combat tool idea.\\n" +
-            "   - The head may use three different materials. The two support ingredients may be any stick or rod-like items.\\n" +
+            "   - For practical tool-shaped recipes, include at least one useful non-combat tool idea.\n" +
+            "   - The head may use three different materials. The two support ingredients may be any stick or rod-like items.\n" +
             "Output your analysis step by step before listing item names.\n";
     BaseGPTIdeaGeneratorwParser generator = new BaseGPTIdeaGeneratorwParser("You are a Minecraft crafting recipe solver", "gpt-4.1", 0.0);
 
     private String buildPrompt(ItemStackArray recipe) {
         String[] in = recipe.getDisplayNames();
+        String[] detailed = recipe.getDetailedDescriptions();
+        StringBuilder dataBlock = new StringBuilder(
+                "\nAUTHORITATIVE INGREDIENT DATA (do not use pictures):\n");
+        for (String detail : detailed) {
+            dataBlock.append(detail).append('\n');
+        }
         String prompt = String.format("%s\n" +
                         "Recipe(3x3 grid): \n" +
                         "Top Left: %s\n" +
@@ -47,6 +53,7 @@ public class GPTIdeaGenerator {
                         "Bottom Right: %s\n",
                 inst, in[0], in[1], in[2], in[3], in[4], in[5], in[6], in[7], in[8]
         );
+        prompt += dataBlock;
         var match = RecipeShapeMatcher.match(in);
         if (match != null) {
             prompt += String.format(
