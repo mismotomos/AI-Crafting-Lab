@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -34,6 +35,14 @@ public final class GeneratedItemClassRegistry {
     public static final String BRUSH = "brush";
 
     private static final Map<String, Implementation> IMPLEMENTATIONS = new LinkedHashMap<>();
+    private static final Set<String> DISALLOWED_CLASS_NAMES = Set.of(
+            "sworditem", "bowitem", "crossbowitem", "tridentitem", "maceitem",
+            "shielditem", "fireworkrocketitem", "tntminecart"
+    );
+    private static final String[] DISALLOWED_ID_PARTS = {
+            "_sword", "_bow", "_crossbow", "_trident", "_mace", "_shield",
+            "tnt", "explosive", "dynamite", "grenade", "rocket"
+    };
 
     static {
         register(STANDARD,
@@ -74,6 +83,52 @@ public final class GeneratedItemClassRegistry {
         if (IMPLEMENTATIONS.putIfAbsent(key, implementation) != null) {
             throw new IllegalStateException("Generated item class already registered: " + key);
         }
+    }
+
+
+    /**
+     * Only non-combat implementations may be generated as outputs. The
+     * complete registry is still available to the game, but the AI catalogue
+     * and resolver reject known combat/explosive item classes and IDs.
+     */
+    public static boolean isAllowedItemImplementation(Item item) {
+        if (item == null || item == Items.AIR) return false;
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
+
+        for (Class<?> type = item.getClass(); type != null && type != Item.class;
+             type = type.getSuperclass()) {
+            String simpleName = type.getSimpleName().toLowerCase(Locale.ROOT);
+            if (DISALLOWED_CLASS_NAMES.contains(simpleName)
+                    || simpleName.contains("explosive")
+                    || simpleName.contains("dynamite")
+                    || simpleName.contains("grenade")
+                    || simpleName.contains("bomb")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Rejects known explosive block adapters while retaining ordinary building blocks. */
+    public static boolean isAllowedBlockImplementation(Block block) {
+        if (block == null || block == Blocks.AIR) return false;
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
+        String simpleName = block.getClass().getSimpleName().toLowerCase(Locale.ROOT);
+        return !simpleName.contains("tnt")
+                && !simpleName.contains("explosive")
+                && !simpleName.contains("dynamite")
+                && !simpleName.contains("grenade")
+                && !simpleName.contains("bomb");
+    }
+
+    private static boolean containsDisallowedIdPart(String path) {
+        String normalized = path.toLowerCase(Locale.ROOT);
+        for (String part : DISALLOWED_ID_PARTS) {
+            if (normalized.contains(part)) return true;
+        }
+        return false;
     }
 
     public static synchronized boolean isRegistered(String id) {
@@ -128,6 +183,9 @@ public final class GeneratedItemClassRegistry {
             if (item == null || item == Items.AIR) {
                 throw new IllegalArgumentException("AI selected an unknown item implementation: " + requestedId);
             }
+            if (!isAllowedItemImplementation(item)) {
+                throw new IllegalArgumentException("Selected implementation is outside the safe generation catalogue: " + requestedId);
+            }
             return new ResolvedImplementation("item", id.toString(),
                     new ItemStack(item), item.getClass().getName());
         }
@@ -137,6 +195,9 @@ public final class GeneratedItemClassRegistry {
             Block block = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
             if (block == null || block == Blocks.AIR) {
                 throw new IllegalArgumentException("AI selected an unknown block implementation: " + requestedId);
+            }
+            if (!isAllowedBlockImplementation(block)) {
+                throw new IllegalArgumentException("Selected block is outside the safe generation catalogue: " + requestedId);
             }
             Item blockItem = block.asItem();
             if (!(blockItem instanceof BlockItem) || blockItem == Items.AIR) {
