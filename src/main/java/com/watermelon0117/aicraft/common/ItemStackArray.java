@@ -164,6 +164,24 @@ public class ItemStackArray {
         return hasEnchantedBook && hasTarget;
     }
 
+    /** Returns a copy of the actual enchanted-book modifier, if present. */
+    public ItemStack getEnchantedBookModifier() {
+        for (ItemStack stack : items) {
+            if (stack == null || stack.isEmpty()) continue;
+            String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
+                    .toLowerCase(Locale.ROOT);
+            String displayName = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
+            boolean bookLike = path.contains("book") || displayName.contains("book")
+                    || displayName.contains("книг");
+            ItemEnchantments stored = stack.getOrDefault(
+                    DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+            if (bookLike && !stored.isEmpty()) {
+                return stack.copy();
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
 
     /**
      * Returns the original generated texture ID when a book is modifying
