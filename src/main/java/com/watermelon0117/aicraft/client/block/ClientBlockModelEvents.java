@@ -119,7 +119,7 @@ public final class ClientBlockModelEvents {
         }
     }
 
-    @Mod.EventBusSubscriber(modid = AICraftingTable.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+    @Mod.EventBusSubscriber(modid = AICraftingTable.MODID, bus = Mod.EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
     public static final class ForgeBus {
         private ForgeBus() {
         }
