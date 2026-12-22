@@ -40,7 +40,7 @@ attribution conditions.
 2. REQUIRED VISIBLE ATTRIBUTION
 
 Every public project, repository, release page, or distribution that
-contains a substantial portion of the Covered Contributions must display
+contains any Covered Contributions must display
 this attribution clearly and prominently. It must not be hidden only in
 a commit history, source header, or distant legal page.
 
@@ -60,7 +60,9 @@ The attribution must appear:
   distributed as a compiled mod.
 
 The fork's maintainer must replace the placeholder with their own name
-or project name and briefly identify substantial changes.
+or project name and briefly identify material changes. Any copied file,
+non-trivial code fragment, compiled class, adaptation, or derivative
+containing Covered Contributions triggers this attribution requirement.
 
 3. NO FALSE CLAIMS OF ORIGINAL AUTHORSHIP OR OFFICIAL STATUS
 
@@ -72,7 +74,7 @@ You may publish and distribute your own modified versions. You must not:
 - present copied Covered Contributions as wholly your own work; or
 - imply that mismotomos endorses your fork without written permission.
 
-You may rename your fork and make substantial changes, provided the
+You may rename your fork and make material changes, provided the
 required attribution remains prominent and the fork is clearly labelled
 as unofficial.
 
