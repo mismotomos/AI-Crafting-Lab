@@ -129,25 +129,42 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             }
         }
 
-        boolean flightRequired = isFlightConcept(name, json);
-        boolean energyRequired = isEnergyConcept(name, json);
-        boolean requiresMechanic = flightRequired || energyRequired || requiredToolShape || (json != null && (json.requires_mechanic || json.is_tool
-                || json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods
-                || json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow || json.is_edible));
+        String mechanicConcept = name + " "
+                + (json == null || json.mechanic_description == null ? "" : json.mechanic_description);
+        ItemMechanicValidator.IdeaInspection conceptInspection =
+                ItemMechanicValidator.inspectIdeaOnStack(mechanicConcept, itemStack);
         ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(itemStack);
-        boolean verified = !requiresMechanic || inspection.hasMechanics()
-                && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
-                && (!flightRequired || inspection.features().stream()
-                .anyMatch(feature -> feature.toLowerCase(java.util.Locale.ROOT).contains("flight")))
-                && (!energyRequired || inspection.features().stream()
-                .anyMatch(feature -> feature.startsWith("Has real energy storage")));
 
+        boolean declaredToolMechanic = json != null && (json.is_tool
+                || json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods
+                || json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow);
+        boolean hasToolAction = inspection.features().contains("Can mine with pickaxe rules")
+                || inspection.features().contains("Can mine with axe rules")
+                || inspection.features().contains("Can mine with shovel rules")
+                || inspection.features().contains("Can till hoe-compatible blocks");
+        boolean hasConsumableBehavior = inspection.features().contains("Has real food/consumption behavior")
+                || inspection.features().contains("Can be consumed as generated food/drink");
+
+        boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
+                || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible));
+        boolean verified = (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
+                && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
+                && (!declaredToolMechanic || hasToolAction)
+                && (json == null || !json.is_edible || hasConsumableBehavior)
+                && (json == null || !json.requires_mechanic || inspection.hasMechanics());
+
+        boolean unknown = !verified && conceptInspection.description().contains(": UNKNOWN —");
         tag.putBoolean("mechanicRequired", requiresMechanic);
         tag.putBoolean("mechanicVerified", verified);
-        tag.putString("mechanicStatus", !requiresMechanic ? "not_required" : verified ? "verified" : "missing");
-        tag.putString("mechanicDescription", requiresMechanic && verified ? inspection.description() : "");
+        tag.putString("mechanicStatus", !requiresMechanic ? "not_required"
+                : verified ? "verified" : unknown ? "unknown" : "missing");
+        tag.putString("mechanicDescription", requiresMechanic && verified
+                ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
+                : "");
         tag.putString("mechanicFailureReason", requiresMechanic && !verified
-                ? "The selected implementation has no verifiable gameplay behavior or required item components." : "");
+                ? (conceptInspection.mechanicRequired() ? conceptInspection.description()
+                : "The selected implementation has no verifiable gameplay behavior or required item components.")
+                : "");
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
 
@@ -155,27 +172,6 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (requiresMechanic && !verified) displayName = displayName.copy().withStyle(ChatFormatting.RED);
         itemStack.set(DataComponents.CUSTOM_NAME, displayName);
         return itemStack;
-    }
-
-    private static boolean isFlightConcept(String name, ItemResult result) {
-        String description = result == null ? "" : result.mechanic_description + " " + result.visual_description;
-        String text = (name + " " + description).toLowerCase(java.util.Locale.ROOT);
-        return text.contains("wing") || text.contains("elytra") || text.contains("glider")
-                || text.contains("flight") || text.contains("flying") || text.contains("fly")
-                || text.contains("крыл") || text.contains("полет") || text.contains("полёт")
-                || text.contains("планер") || text.contains("летатель");
-    }
-
-
-    private static boolean isEnergyConcept(String name, ItemResult result) {
-        String description = result == null ? "" : result.mechanic_description + " " + result.visual_description;
-        String text = (name + " " + description).toLowerCase(java.util.Locale.ROOT)
-                .replace(" ", "");
-        return text.contains("battery") || text.contains("batteries")
-                || text.contains("charger") || text.contains("energy")
-                || text.contains("powercell") || text.contains("capacitor")
-                || text.contains("аккумулятор") || text.contains("батар")
-                || text.contains("заряд") || text.contains("энерг");
     }
 
     private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {
