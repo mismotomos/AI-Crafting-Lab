@@ -3,6 +3,9 @@ package com.watermelon0117.aicraft.common;
 import com.watermelon0117.aicraft.client.renderer.MyBlockEntityWithoutLevelRenderer;
 import com.watermelon0117.aicraft.network.CAddTexturePacket;
 import com.watermelon0117.aicraft.network.PacketHandler;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.logging.Logger;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -17,6 +20,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 public class TextureManager {
+    private static final Logger LOGGER = Logger.getLogger("aicraft");
     public static CompletableFuture<Map<String, byte[]>> loadFromFileAsync() {
         return CompletableFuture.supplyAsync(() -> {
             Map<String, byte[]> map = new HashMap<>();
@@ -39,6 +43,23 @@ public class TextureManager {
 
             return map;
         });
+    }
+
+    /**
+     * Sends the texture cache as individual bounded payloads. This avoids
+     * placing the entire generated texture directory into one login packet.
+     */
+    public static void sendToPlayer(ServerPlayer player, Map<String, byte[]> textures) {
+        for (Map.Entry<String, byte[]> entry : textures.entrySet()) {
+            byte[] bytes = entry.getValue();
+            if (bytes == null || bytes.length == 0
+                    || bytes.length > CAddTexturePacket.MAX_TEXTURE_BYTES) {
+                LOGGER.warning("Skipping dynamic texture '" + entry.getKey()
+                        + "': payload size is outside the supported range");
+                continue;
+            }
+            PacketHandler.sendToPlayer(new CAddTexturePacket(entry.getKey(), bytes), player);
+        }
     }
 
     private static String getCurrentDateTime() {
