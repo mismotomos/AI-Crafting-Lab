@@ -5,12 +5,15 @@ import com.watermelon0117.aicraft.blocks.MyCraftingTableBlock;
 import com.watermelon0117.aicraft.commands.AICraftDebugCommand;
 import com.watermelon0117.aicraft.commands.RemoveItemCommand;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
+import com.watermelon0117.aicraft.common.BlockTextureStore;
+import com.watermelon0117.aicraft.common.FileUtil;
 import com.watermelon0117.aicraft.common.RecipeManager;
 import com.watermelon0117.aicraft.common.SpecialItemManager;
 import com.watermelon0117.aicraft.common.TextureManager;
 import com.watermelon0117.aicraft.gpt.opanai.OpenAIChatClient;
 import com.watermelon0117.aicraft.gpt.opanai.OpenAIImageClient;
 import com.watermelon0117.aicraft.network.CSendAllTexturePacket;
+import com.watermelon0117.aicraft.network.CAddBlockTexturePacket;
 import com.watermelon0117.aicraft.network.CSyncRecipesPacket;
 import com.watermelon0117.aicraft.network.CSyncSpecialItemsPacket;
 import com.watermelon0117.aicraft.network.PacketHandler;
@@ -78,8 +81,30 @@ public class EventHandler {
         if (event.getEntity() instanceof ServerPlayer player) {
             PacketHandler.sendToPlayer(new CSyncSpecialItemsPacket(SpecialItemManager.ServerSide.data().data), player);
             PacketHandler.sendToPlayer(new CSyncRecipesPacket(RecipeManager.ServerSide.data().recipes), player);
-            TextureManager.loadFromFileAsync().thenAccept(map ->
-                    PacketHandler.sendToPlayer(new CSendAllTexturePacket(map), player));
+            var server = player.getServer();
+            TextureManager.loadFromFileAsync().thenAccept(map -> {
+                if (server != null) {
+                    server.execute(() -> {
+                        if (!player.isRemoved() && player.getServer() == server) {
+                            PacketHandler.sendToPlayer(new CSendAllTexturePacket(map), player);
+                        }
+                    });
+                }
+            });
+            if (server != null) {
+                BlockTextureStore.loadAllAsync(FileUtil.getBlockTextureFolder()).thenAccept(blocks ->
+                        server.execute(() -> {
+                            if (!player.isRemoved() && player.getServer() == server) {
+                                blocks.forEach((id, faces) -> {
+                                    try {
+                                        PacketHandler.sendToPlayer(new CAddBlockTexturePacket(id, faces), player);
+                                    } catch (IllegalArgumentException oversized) {
+                                        // An oversized legacy face set is skipped rather than disconnecting a joining player.
+                                    }
+                                });
+                            }
+                        }));
+            }
         }
     }
 }
