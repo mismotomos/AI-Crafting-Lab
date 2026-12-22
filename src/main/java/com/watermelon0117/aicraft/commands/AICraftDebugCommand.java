@@ -17,6 +17,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -42,6 +43,11 @@ public final class AICraftDebugCommand {
                         inspectGrid(context.getSource().getPlayerOrException())))
                 .then(literal("registry").executes(context ->
                         showRegistry(context.getSource())))
+                .then(literal("implementation")
+                        .then(argument("id", StringArgumentType.greedyString())
+                                .executes(context -> inspectImplementation(
+                                        context.getSource(),
+                                        StringArgumentType.getString(context, "id")))))
                 .then(literal("selftest").executes(context ->
                         runSelfTests(context.getSource())))
                 .then(literal("blockselftest").executes(context ->
@@ -61,6 +67,45 @@ public final class AICraftDebugCommand {
                 .then(debug));
     }
 
+
+
+    private static int inspectImplementation(CommandSourceStack source, String rawId) {
+        ResourceLocation id = ResourceLocation.tryParse(rawId);
+        if (id == null) {
+            source.sendFailure(Component.literal("Invalid namespaced ID: " + rawId));
+            return 0;
+        }
+
+        ItemStack itemStack = BuiltInRegistries.ITEM.getOptional(id)
+                .map(ItemStack::new).orElse(ItemStack.EMPTY);
+        if (!itemStack.isEmpty()) {
+            Item item = itemStack.getItem();
+            boolean allowed = GeneratedItemClassRegistry.isAllowedItemImplementation(item);
+            ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(itemStack);
+            source.sendSuccess(() -> Component.literal("ITEM " + id + " | safe candidate=" + allowed)
+                    .withStyle(allowed ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+            source.sendSuccess(() -> Component.literal("Class: " + item.getClass().getName()), false);
+            source.sendSuccess(() -> Component.literal("Components: " + itemStack.getComponents()), false);
+            source.sendSuccess(() -> Component.literal("Effective attributes: " + itemStack.getAttributeModifiers()), false);
+            source.sendSuccess(() -> Component.literal("Mechanics: " + inspection.description()), false);
+            return allowed ? 1 : 0;
+        }
+
+        var block = BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
+        if (block != null) {
+            boolean allowed = GeneratedItemClassRegistry.isAllowedBlockImplementation(block);
+            var state = block.defaultBlockState();
+            source.sendSuccess(() -> Component.literal("BLOCK " + id + " | safe candidate=" + allowed)
+                    .withStyle(allowed ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+            source.sendSuccess(() -> Component.literal("Class: " + block.getClass().getName()), false);
+            source.sendSuccess(() -> Component.literal("Properties: " + state.getValues()), false);
+            source.sendSuccess(() -> Component.literal("Placeable: " + (block.asItem() != Items.AIR)), false);
+            return allowed ? 1 : 0;
+        }
+
+        source.sendFailure(Component.literal("No registered item or block with ID: " + id));
+        return 0;
+    }
 
     private static int inspectConcept(CommandSourceStack source, String concept) {
         ItemMechanicValidator.IdeaInspection result = ItemMechanicValidator.inspectIdea(concept);
