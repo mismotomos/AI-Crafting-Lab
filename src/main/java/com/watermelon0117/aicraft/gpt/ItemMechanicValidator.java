@@ -295,23 +295,33 @@ public final class ItemMechanicValidator {
                 "декоратив", "декор", "украш", "орнамент");
         boolean flightNegated = containsAny(concept,
                 "noflight", "withoutflight", "flightless", "nonflying", "notflying", "notfly",
-                "безполет", "безполета", "безполета", "нелетает", "неумеетлетать");
+                "безполет", "безполета", "нелетает", "неумеетлетать");
         boolean energyNegated = containsAny(concept,
                 "noenergy", "withoutenergy", "unpowered", "nopower", "withoutpower",
                 "безэнерг", "беззаряд", "безпитания", "неработаетотэнергии");
-        boolean explicitFunction = containsAny(concept,
-                "functional", "functioning", "powered", "power", "withflight", "canfly",
-                "flight", "flying", "fly", "energy", "charger", "powercell",
-                "storesenergy", "charged", "fullycharged",
-                "функцион", "работающ", "полет", "летать", "летающ",
-                "энерг", "заряд", "аккумулятор", "батар", "источникпитания");
-        if (decorative && !explicitFunction) {
+
+        String positiveConcept = removeNegatedMechanicPhrases(concept);
+        boolean explicitFlightFunction = containsAny(positiveConcept,
+                "flight", "flying", "fly", "canfly", "powered", "functional",
+                "функцион", "работающ", "полет", "летать", "летающ");
+        boolean explicitEnergyFunction = containsAny(positiveConcept,
+                "powered", "power", "energy", "charger", "powercell", "storesenergy",
+                "charged", "charging", "заряж", "энерг", "питает", "функцион", "работающ");
+        boolean explicitOtherFunction = containsAny(positiveConcept,
+                "functional", "functioning", "storage", "container", "inventory",
+                "placeable", "equip", "armor", "armour",
+                "функцион", "работающ", "хранилищ", "контейнер", "инвентар",
+                "размест", "экип", "брон");
+        if (decorative && !explicitFlightFunction && !explicitEnergyFunction && !explicitOtherFunction) {
             return requirements;
         }
 
         boolean flightRequested = !flightNegated && containsAny(concept,
                 "wing", "wings", "elytra", "glider", "flight", "flying", "fly",
                 "крыл", "полет", "летать", "летящ", "летающ", "планер");
+        if (decorative && !explicitFlightFunction) {
+            flightRequested = false;
+        }
         if (flightRequested) {
             requirements.add(Mechanic.FLIGHT);
         }
@@ -320,10 +330,13 @@ public final class ItemMechanicValidator {
                 "battery", "batteries", "charger", "energy", "powercell", "capacitor",
                 "powered", "power", "аккумулятор", "батар", "заряд", "энерг",
                 "электрическ", "энергопитан", "источникпитания");
+        if (decorative && !explicitEnergyFunction) {
+            energyRequested = false;
+        }
         if (energyRequested) {
             requirements.add(Mechanic.ENERGY_STORAGE);
         }
-        if (!energyNegated && containsAny(concept,
+        if (!energyNegated && containsAny(positiveConcept,
                 "charged", "fullycharged", "заряж", "полностьюзаряж")) {
             requirements.add(Mechanic.ENERGY_CHARGED);
         }
@@ -362,6 +375,30 @@ public final class ItemMechanicValidator {
         }
 
         return requirements;
+    }
+
+    private static String removeNegatedMechanicPhrases(String concept) {
+        return concept
+                .replace("withoutflight", "")
+                .replace("noflight", "")
+                .replace("flightless", "")
+                .replace("nonflying", "")
+                .replace("notflying", "")
+                .replace("notfly", "")
+                .replace("безполета", "")
+                .replace("безполет", "")
+                .replace("нелетает", "")
+                .replace("неумеетлетать", "")
+                .replace("withoutenergy", "")
+                .replace("noenergy", "")
+                .replace("unpowered", "")
+                .replace("nopower", "")
+                .replace("withoutpower", "")
+                .replace("безэнергии", "")
+                .replace("безэнерг", "")
+                .replace("беззаряд", "")
+                .replace("безпитания", "")
+                .replace("неработаетотэнергии", "");
     }
 
     private static boolean supports(Mechanic mechanic, Inspection inspection) {
