@@ -48,7 +48,11 @@ public class GPTIdeaGenerator {
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
         RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe.getDisplayNames());
         return generator.generate(buildPrompt(recipe, lang), lang, user)
-                .thenApply(ideas -> ensureRequiredToolIdea(ideas, match, lang));
+                .thenApply(ideas -> {
+                    ItemIdeas result = ensureRequiredToolIdea(ideas, match, lang);
+                    result.analyzeMechanics();
+                    return result;
+                });
     }
 
     private static ItemIdeas ensureRequiredToolIdea(ItemIdeas ideas, RecipeShapeMatcher.Match match, String lang) {
