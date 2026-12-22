@@ -1,6 +1,6 @@
 # AI implementation discovery
 
-The OpenAI item generator scans the live Minecraft registries when building each generation prompt.
+When an OpenAI API key is configured in the mod's common config, the local OpenAI item generator scans the live Minecraft registries when building each generation prompt. Without that key, the legacy remote proxy is used; its server-side prompt is outside this mod's control and cannot be guaranteed to use the live catalogue.
 
 ## Automatic discovery
 
