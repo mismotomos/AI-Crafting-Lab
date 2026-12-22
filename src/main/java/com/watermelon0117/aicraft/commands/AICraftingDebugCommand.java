@@ -32,17 +32,19 @@ public final class AICraftingDebugCommand {
     }
 
     private static int selfTest(CommandSourceStack source) {
+        java.util.List<String> tests = RecipeShapeMatcher.runSelfTests();
         int passed = 0;
-        for (String result : RecipeShapeMatcher.runSelfTests()) {
+        for (String result : tests) {
             boolean ok = result.endsWith("PASS");
             if (ok) passed++;
             source.sendSuccess(() -> Component.literal("[AI Crafting] " + result)
                     .withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         }
-        int total = RecipeShapeMatcher.runSelfTests().size();
-        source.sendSuccess(() -> Component.literal("Recipe-shape self-test: " + passed + "/" + total)
-                .withStyle(passed == total ? ChatFormatting.GREEN : ChatFormatting.RED), false);
-        return passed == total ? 1 : 0;
+        final int passedCount = passed;
+        final int total = tests.size();
+        source.sendSuccess(() -> Component.literal("Recipe-shape self-test: " + passedCount + "/" + total)
+                .withStyle(passedCount == total ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        return passedCount == total ? 1 : 0;
     }
 
     private static int catalogue(CommandSourceStack source) {
