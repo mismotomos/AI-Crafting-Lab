@@ -4,10 +4,13 @@ public class ItemResult {
     public String visual_description;
     public boolean is_shapeless_crafting;
 
-    /**
-     * A registered item implementation chosen by the AI.
-     * Supported values are deliberately allow-listed by GeneratedItemClassRegistry.
-     */
+    /** "item", "block", or "legacy". */
+    public String implementation_type;
+
+    /** Exact namespaced ID from the live ITEM or BLOCK registry (or legacy factory ID). */
+    public String implementation_id;
+
+    /** Kept for compatibility with older generators and proxy responses. */
     public String item_class;
 
     public boolean is_tool;
