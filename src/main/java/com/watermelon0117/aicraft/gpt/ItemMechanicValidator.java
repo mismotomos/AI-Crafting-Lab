@@ -15,9 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Conservative runtime check for real item behavior. AI text is not accepted
- * as proof: a required mechanic must be backed by an actual BlockItem,
- * Minecraft data component, or an overridden behavior method.
+ * Conservative runtime check for real item behavior. A model-provided string
+ * is never considered proof. We look at the item stack's functional data
+ * components and at overriden Minecraft gameplay hooks on the registered
+ * implementation class hierarchy.
  */
 public final class ItemMechanicValidator {
     private ItemMechanicValidator() {}
@@ -31,19 +32,16 @@ public final class ItemMechanicValidator {
         if (item instanceof BlockItem) features.add("Can be placed as a block");
 
         if (hasComponent(stack, "FOOD") || hasComponent(stack, "CONSUMABLE")) {
-            features.add("Has real food/consumption data");
+            features.add("Has real food/consumption behavior");
         }
         if (hasComponent(stack, "TOOL")) features.add("Has Minecraft tool rules");
-        if (hasComponent(stack, "EQUIPPABLE")) features.add("Has equipment/slot behavior");
-        if (hasComponent(stack, "BLOCKS_ATTACKS")) features.add("Has the Minecraft block/guard component");
-        if (hasComponent(stack, "CHARGED_PROJECTILES")) features.add("Contains charged projectile data");
+        if (hasComponent(stack, "EQUIPPABLE")) features.add("Can be equipped");
+        if (hasComponent(stack, "BLOCKS_ATTACKS")) features.add("Has a real blocking/guard component");
+        if (hasComponent(stack, "ATTRIBUTE_MODIFIERS")) features.add("Has gameplay attribute modifiers");
+        if (hasComponent(stack, "CHARGED_PROJECTILES")) features.add("Has charged-projectile data");
         if (hasComponent(stack, "CONTAINER") || hasComponent(stack, "BUNDLE_CONTENTS")) {
             features.add("Stores item contents");
         }
-        if (hasComponent(stack, "ENCHANTMENTS") || hasComponent(stack, "STORED_ENCHANTMENTS")) {
-            features.add("Has enchantment data");
-        }
-        if (stack.getMaxDamage() > 0) features.add("Has durability");
 
         if (MainItem.isMainItem(stack)) {
             CompoundTag data = MainItem.getAICraftData(stack);
@@ -51,33 +49,53 @@ public final class ItemMechanicValidator {
             if (data.getBoolean("isAxe")) features.add("Can use axe block transformations");
             if (data.getBoolean("isShovel")) features.add("Can use shovel block transformations");
             if (data.getBoolean("isHoe")) features.add("Can till hoe-compatible blocks");
-            if (data.getBoolean("isFood") || data.getBoolean("isDrink")) features.add("Has the generated food/drink behavior");
+            if (data.getBoolean("isMelee")) features.add("Has melee attack behavior");
+            if (data.getBoolean("isFood") || data.getBoolean("isDrink")) {
+                features.add("Can be consumed as generated food/drink");
+            }
         }
 
-        // Do not trust the generic MainItem class alone: its interactions are
-        // conditional on metadata flags. Other mod classes are inspected for
-        // real overrides of functional Item hooks.
         if (!(item instanceof MainItem)) {
-            if (overrides(item.getClass(), "useOn", net.minecraft.world.item.context.UseOnContext.class)) {
+            Class<?> type = item.getClass();
+            if (overrides(type, "useOn", net.minecraft.world.item.context.UseOnContext.class)) {
                 features.add("Has a custom block-use interaction");
             }
-            if (overrides(item.getClass(), "use", net.minecraft.world.level.Level.class,
+            if (overrides(type, "use", net.minecraft.world.level.Level.class,
                     net.minecraft.world.entity.player.Player.class, net.minecraft.world.InteractionHand.class)) {
                 features.add("Has a custom use interaction");
             }
-            if (overrides(item.getClass(), "finishUsingItem", ItemStack.class,
+            if (overrides(type, "finishUsingItem", ItemStack.class,
                     net.minecraft.world.level.Level.class, net.minecraft.world.entity.LivingEntity.class)) {
                 features.add("Has a custom use-finish interaction");
             }
-            if (overrides(item.getClass(), "inventoryTick", ItemStack.class,
+            if (overrides(type, "inventoryTick", ItemStack.class,
                     net.minecraft.world.level.Level.class, net.minecraft.world.entity.Entity.class,
                     int.class, boolean.class)) {
                 features.add("Has custom inventory-tick behavior");
             }
-            if (overrides(item.getClass(), "mineBlock", ItemStack.class,
+            if (overrides(type, "mineBlock", ItemStack.class,
                     net.minecraft.world.level.Level.class, net.minecraft.world.level.block.state.BlockState.class,
                     net.minecraft.core.BlockPos.class, net.minecraft.world.entity.LivingEntity.class)) {
                 features.add("Has custom block-mining behavior");
+            }
+            if (overrides(type, "hurtEnemy", ItemStack.class,
+                    net.minecraft.world.entity.LivingEntity.class, net.minecraft.world.entity.LivingEntity.class)) {
+                features.add("Has custom attack behavior");
+            }
+            if (overrides(type, "getDefaultAttributeModifiers", ItemStack.class)) {
+                features.add("Defines item-specific combat/equipment attributes");
+            }
+            if (overrides(type, "releaseUsing", ItemStack.class,
+                    net.minecraft.world.level.Level.class, net.minecraft.world.entity.LivingEntity.class, int.class)) {
+                features.add("Has a release/use-charge interaction");
+            }
+            if (overrides(type, "elytraFlightTick", ItemStack.class,
+                    net.minecraft.world.entity.LivingEntity.class, int.class)) {
+                features.add("Has an elytra-flight tick implementation");
+            }
+            if (overrides(type, "canElytraFly", ItemStack.class,
+                    net.minecraft.world.entity.LivingEntity.class)) {
+                features.add("Can activate elytra flight");
             }
         }
 
@@ -99,8 +117,8 @@ public final class ItemMechanicValidator {
     private static boolean overrides(Class<?> implementation, String methodName, Class<?>... parameters) {
         for (Class<?> type = implementation; type != null && type != Item.class; type = type.getSuperclass()) {
             try {
-                Method method = type.getDeclaredMethod(methodName, parameters);
-                return method.getDeclaringClass() != Item.class;
+                type.getDeclaredMethod(methodName, parameters);
+                return true;
             } catch (NoSuchMethodException ignored) {
                 // Check the next class in the hierarchy.
             } catch (SecurityException ignored) {
