@@ -95,24 +95,8 @@ public class ItemStackArray {
                         .append("; damage=").append(stack.getDamageValue());
             }
 
-            details.append("; components=").append(stack.getComponents())
-                    .append("; raw_attribute_component=")
-                    .append(String.valueOf(stack.get(DataComponents.ATTRIBUTE_MODIFIERS)))
-                    .append("; active_enchantments=")
-                    .append(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY))
-                    .append("; stored_enchantments=")
-                    .append(stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
-            try {
-                details.append("; effective_attributes=").append(stack.getAttributeModifiers());
-            } catch (RuntimeException error) {
-                details.append("; effective_attributes=UNKNOWN(")
-                        .append(error.getClass().getSimpleName()).append(')');
-            }
-            if (stack.getItem() instanceof BlockItem blockItem) {
-                Block block = blockItem.getBlock();
-                details.append("; block_class=").append(block.getClass().getName())
-                        .append("; block_properties=").append(block.defaultBlockState().getProperties());
-            }
+            // Put decision-critical state before verbose arbitrary components so
+            // the bounded prompt snapshot never truncates charge/attribute evidence.
             try {
                 IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
                 if (energy != null) {
@@ -130,13 +114,31 @@ public class ItemStackArray {
                 details.append("; energy_state=UNKNOWN")
                         .append("; energy_error=").append(error.getClass().getSimpleName());
             }
+            try {
+                details.append("; effective_attributes=").append(stack.getAttributeModifiers())
+                        .append("; raw_attribute_component=")
+                        .append(String.valueOf(stack.get(DataComponents.ATTRIBUTE_MODIFIERS)));
+            } catch (RuntimeException error) {
+                details.append("; effective_attributes=UNKNOWN(")
+                        .append(error.getClass().getSimpleName()).append(')');
+            }
+            details.append("; active_enchantments=")
+                    .append(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY))
+                    .append("; stored_enchantments=")
+                    .append(stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
             String customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().toString();
             if (!customData.isBlank() && !customData.equals("{}")) {
                 details.append("; custom_nbt=").append(customData);
             }
+            if (stack.getItem() instanceof BlockItem blockItem) {
+                Block block = blockItem.getBlock();
+                details.append("; block_class=").append(block.getClass().getName())
+                        .append("; block_properties=").append(block.defaultBlockState().getProperties());
+            }
+            details.append("; all_components=").append(stack.getComponents());
 
             String value = details.toString();
-            descriptions[i] = value.length() > 2600 ? value.substring(0, 2600) + "…[truncated]" : value;
+            descriptions[i] = value.length() > 8000 ? value.substring(0, 8000) + "…[verbose components truncated]" : value;
         }
         return descriptions;
     }
