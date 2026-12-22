@@ -201,4 +201,32 @@ SHA-256 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971; 299 ZI
 
 На момент данного обновления: main всё ещё содержит неполный порт 1.2.0 / NeoForge 21.1.241. PR #2 не влит, branch block restore была пустой относительно main, полная parity и игровой прогон не подтверждены. Этот статус должен быть обновлён каждым агентом в отчёте с точными SHA/run IDs; никогда не заменять его формулировкой «почти готово» без evidence.
 
+
+================================================================
+8. АКТУАЛЬНОЕ РАСПРЕДЕЛЕНИЕ ВЛАДЕНИЯ (22.12.2026, Главорём)
+================================================================
+Control Room: https://github.com/mismotomos/AI-Crafting-Lab/issues/5
+
+ITEM-01 — PR #2, feat/idea-mechanic-status-stack-state.
+Владеет: ItemMechanicValidator.java, ItemStackArray.java, GeneratedItem.java, ItemIdeas.java, OptionsComponent.java, RecipeShapeMatcher.java, CraftingDataTransfer/SSelectIdeaPacket integration. Не владеет GPTItemGenerator/GPTIdeaGenerator и GeneratedItemClassRegistry. MASTER PROMPT требуется; parity baseline не нужен на начальном этапе. Задачи: обычная книга не включает modifier mode; найти настоящий turquoise-book marker/ID; state transfer; совместимые enchantments; texture preservation; pickaxe geometry; красная подсветка/tooltip; сохранить все исходные поля и функции (включая ранее удалённые combat/gameplay fields, если они присутствуют в эталоне).
+
+BLOCK-01 — Issue #4, feat/restore-2.0-generated-blocks.
+Владеет: generated block classes, AIBlockEntity, Block models/render/atlas/texture pipeline/resources, block packets/client sync, GenerateCommand, AIToolRepairRecipe. MASTER PROMPT + AICRAFT_2_0_PARITY_BASELINE + original JAR (если его нет в AI-чате, попросить пользователя прикрепить). Upstream reference: https://github.com/AlexLee1235/AICraftingTable/tree/dev. Общие registration файлы — только через Главорём handoff.
+
+QA-01 — Issue #6.
+Владеет только audit matrix/tests/reports; production files не меняет. MASTER PROMPT + AICRAFT_2_0_PARITY_BASELINE + original JAR (если недоступен в чате, запросить у пользователя). Должен сопоставить все 183 исходных класса, 63 assets entries и 28 data entries с реальными эквивалентами/статусами.
+
+CORE-02 — Issue #7, feat/registry-mechanic-descriptors.
+Владеет: GeneratedItemClassRegistry.java и новые registry descriptor/index/adapter classes. MASTER PROMPT + current NeoForge source + shared contract. Parity baseline не обязателен. Создаёт evidence-backed descriptors/adapter API для всех loaded ITEM/BLOCK registrations; не редактирует ITEM-01 runtime validator/GUI/stack files, PROMPT-01 GPT files или BLOCK-01 generated block classes. UNKNOWN != VERIFIED; all requirements cumulative AND.
+
+PROMPT-01 — Issue #8, feat/ai-prompt-policy (base SHA 2bdf331860148894c7b8359d2cc046b32b56f9b4).
+Владеет: GPTItemGenerator.java, GPTIdeaGenerator.java, BaseGPTIdeaGeneratorwParser.java (if needed), prompt/schema docs. MASTER PROMPT + current generator code/docs. Parity baseline не обязателен. Задача: передавать в GPT реальные stack details/catalogue descriptors, обеспечить идею функциональной кирки по точной форме, не смешивать image generation и mechanics validation, распознавать special book по доказанному ID/marker, сохранить pixel art 16x16 guidance, документировать API key/proxy truth. Не редактировать runtime stack/validator/registry.
+
+PLANNER — роль read-only в Control Room #5.
+Владеет только integration dependency graph, safe merge order, test sequence и rollback plan. MASTER PROMPT + shared contract + PR/issues. Не изменяет код и не создаёт production branch.
+
+Каждый агент уже получил индивидуальный comment с перечнем своих файлов, запрещённых зон и нужных вложений в соответствующем issue/PR. Если отдельный AI-чат не имеет доступа к GitHub, пользователь должен передать ему copy-paste задание из issue. Не утверждать, что GitHub comment автоматически отправил сообщение в другую сессию.
+
+КОНЕЦ ДОПОЛНИТЕЛЬНОГО РАСПРЕДЕЛЕНИЯ
+
 КОНЕЦ КОНТРАКТА
