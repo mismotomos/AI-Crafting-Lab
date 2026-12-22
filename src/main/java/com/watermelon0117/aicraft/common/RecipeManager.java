@@ -134,8 +134,9 @@ public final class RecipeManager {
                 stored[i].setCount(1);        // …then force stack-size to 1
             }
         }
-        ItemStack resCopy=result.copy();
-        resCopy.setCount(1);
+        ItemStack resCopy = result.copy();
+        // Keep generated block output_count (and any legitimate stack size)
+        // in SavedData and client sync. Craft input slots remain count=1.
         Recipe replacement = new Recipe(resCopy, stored, shapeless);
         List<Recipe> recipes = backing();
         for (int i = 0; i < recipes.size(); i++) {
