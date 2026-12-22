@@ -86,6 +86,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.putString("implementationType", resolved.type());
         tag.putString("implementationId", resolved.id());
         tag.putString("implementationJavaClass", itemStack.getItem().getClass().getName());
+        tag.remove("textureId");
         if (!preservedTextureId.isBlank()) {
             tag.putString("textureId", preservedTextureId);
         }
