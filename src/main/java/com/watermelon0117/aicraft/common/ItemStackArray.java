@@ -202,7 +202,7 @@ public class ItemStackArray {
         return pair != null && pair.special() ? pair.modifier().copy() : ItemStack.EMPTY;
     }
 
-    /** Returns the exact non-book target whose implementation must be preserved. */
+    /** Returns the exact target whose implementation must be preserved. */
     public ItemStack getBookModifierTarget() {
         BookModifierPair pair = findBookModifierPair();
         return pair == null ? ItemStack.EMPTY : pair.target().copy();
@@ -230,17 +230,15 @@ public class ItemStackArray {
                 continue;
             }
 
-            if (isBookLike(stack)) {
-                // Plain, writable, written and empty enchanted books cannot
-                // become a modifier target or accidentally activate the mode.
-                return null;
-            }
-
             if (!target.isEmpty()) return null;
             target = stack;
         }
 
-        return occupied == 2 && !modifier.isEmpty() && !target.isEmpty()
+        // A special modifier is identified by its exact item ID, so it may
+        // intentionally target another book (for open/seal state). A normal
+        // enchanted book must target a non-book item to avoid book/book ambiguity.
+        boolean validTarget = special || !isBookLike(target);
+        return occupied == 2 && !modifier.isEmpty() && !target.isEmpty() && validTarget
                 ? new BookModifierPair(modifier, target, special)
                 : null;
     }
@@ -277,7 +275,11 @@ public class ItemStackArray {
             if (textureId == null || textureId.isBlank()) {
                 textureId = MainItem.getID(stack);
             }
-            return textureId == null ? "" : textureId;
+            if (textureId == null || !textureId.matches("[a-z0-9_]{1,64}")) {
+                return "";
+            }
+            return FileUtil.getTextureFolder().toPath().resolve(textureId + ".png").toFile().isFile()
+                    ? textureId : "";
         }
         return "";
     }
