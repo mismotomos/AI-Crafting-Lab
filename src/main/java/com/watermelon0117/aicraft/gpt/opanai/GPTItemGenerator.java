@@ -18,7 +18,6 @@ public class GPTItemGenerator {
             + "is_shapeless_crafting (boolean), is_tool (boolean), tier (wooden, stone, iron, diamond, netherite, bedrock, golden), "
             + "is_suitable_for_breaking_stone (boolean), is_suitable_for_breaking_woods (boolean), "
             + "is_suitable_for_breaking_dirt (boolean), is_suitable_to_plow (boolean), "
-            + "is_melee_weapon (boolean), damage (low, normal, high), attack_speed (slow, normal, fast), "
             + "is_edible (boolean), nutrition_value (0 to 20), food_is_solid_or_liquid (solid or liquid).\n"
             + "Make decisions from the real registry ID, Java class, and actual stack components listed below. "
             + "Never analyze or infer mechanics from an image. Stack components and custom data are authoritative for stored state.\n"
