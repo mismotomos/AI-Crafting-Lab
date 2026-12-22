@@ -12,18 +12,25 @@ This repository starts from the public, unofficial NeoForge port of AICraftingTa
 - Mod ID: `aicraft`
 - Imported source baseline: upstream NeoForge port **1.2.0**
 
+## AI implementation discovery
+
+With the OpenAI generation provider enabled, the mod builds a live catalogue from Minecraft's registered item and block registries when generating a result.
+
+- Every registered item from vanilla Minecraft and every currently loaded mod is included automatically.
+- Every registered block that has a real `BlockItem` is included automatically.
+- The catalogue includes the exact namespaced registry ID and Java implementation class.
+- No mod needs to be named in a configuration, prompt, or dependency list for its entries to appear.
+- The AI selects an exact item or block registry ID. The result stack uses that already-registered object, preserving its actual class behavior, components, block placement behavior, and original assets.
+- Blocks are delivered as their real `BlockItem`, so the player can place them normally.
+- The legacy `standard`, `food`, and `brush` factories remain available for dynamic generated items.
+
+This reuses implementations that are actually present in the running game. It does **not** create a brand-new Java class or register a brand-new block at runtime, and it does not fabricate mechanics that the selected implementation does not have. A brand-new mechanic still needs to exist in a loaded mod or in reviewed mod code.
+
+See [Registry discovery and selection](docs/GENERATED_ITEM_CLASSES.md) and [Extending the factory registry](docs/EXTENDING_ITEM_CLASSES.md).
+
 ## Important version distinction
 
-The separately supplied JAR identifies itself as **AICraftingTable 2.0.0** and declares a dependency on NeoForge **21.1.244 or newer**. The imported editable source baseline here is version **1.2.0 / NeoForge 21.1.241**. It is not represented as an exact source reconstruction of the 2.0.0 JAR. We will compare and reconcile that binary separately before claiming source parity.
-
-## AI-selected item classes
-
-The AI item generator now selects a registered implementation through the `item_class` field:
-- `standard` — existing generated item.
-- `food` — existing dynamic food/drink item.
-- `brush` — generated `BrushItem` that preserves vanilla archaeology brushing behavior.
-
-See [Generated item implementation classes](docs/GENERATED_ITEM_CLASSES.md) before adding another type. Model-provided Java class names are not loaded dynamically; new implementations are added as reviewed Java classes and registered in the allow-list.
+The separately supplied JAR identifies itself as **AICraftingTable 2.0.0** and declares a dependency on NeoForge **21.1.244 or newer**. The imported editable source baseline here is version **1.2.0 / NeoForge 21.1.241**. It is not represented as an exact source reconstruction of the 2.0.0 JAR.
 
 ## Build
 
@@ -31,6 +38,8 @@ Requirements: JDK 21.
 
 Windows: `gradlew.bat build`  
 Linux/macOS: `./gradlew build`
+
+GitHub Actions also builds the project and uploads the resulting JAR as a workflow artifact.
 
 ## Project layout
 
@@ -45,4 +54,4 @@ This repository retains both upstream notices:
 - `LICENSE-UPSTREAM` — original AICraftingTable MIT license.
 - `LICENSE` — terms for the NeoForge port's modifications.
 
-Read both license files before redistributing this project. The original authorship and port attribution are preserved.
+Read both licenses before redistributing this project. The original authorship and port attribution are preserved.
