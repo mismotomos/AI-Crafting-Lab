@@ -293,28 +293,37 @@ public final class ItemMechanicValidator {
         boolean decorative = containsAny(concept,
                 "decorative", "decoration", "ornamental", "cosmetic",
                 "декоратив", "декор", "украш", "орнамент");
+        boolean flightNegated = containsAny(concept,
+                "noflight", "withoutflight", "flightless", "nonflying", "notflying", "notfly",
+                "безполет", "безполета", "безполета", "нелетает", "неумеетлетать");
+        boolean energyNegated = containsAny(concept,
+                "noenergy", "withoutenergy", "unpowered", "nopower", "withoutpower",
+                "безэнерг", "беззаряд", "безпитания", "неработаетотэнергии");
         boolean explicitFunction = containsAny(concept,
                 "functional", "functioning", "powered", "power", "withflight", "canfly",
-                "flight", "flying", "fly", "energy", "battery", "storage",
+                "flight", "flying", "fly", "energy", "charger", "powercell",
+                "storesenergy", "charged", "fullycharged",
                 "функцион", "работающ", "полет", "летать", "летающ",
-                "энерг", "заряд", "аккумулятор", "батар");
+                "энерг", "заряд", "аккумулятор", "батар", "источникпитания");
         if (decorative && !explicitFunction) {
             return requirements;
         }
 
-        if (containsAny(concept,
+        boolean flightRequested = !flightNegated && containsAny(concept,
                 "wing", "wings", "elytra", "glider", "flight", "flying", "fly",
-                "крыл", "полет", "летать", "летящ", "летающ", "планер")) {
+                "крыл", "полет", "летать", "летящ", "летающ", "планер");
+        if (flightRequested) {
             requirements.add(Mechanic.FLIGHT);
         }
 
-        if (containsAny(concept,
+        boolean energyRequested = !energyNegated && containsAny(concept,
                 "battery", "batteries", "charger", "energy", "powercell", "capacitor",
                 "powered", "power", "аккумулятор", "батар", "заряд", "энерг",
-                "электрическ", "энергопитан", "источникпитания")) {
+                "электрическ", "энергопитан", "источникпитания");
+        if (energyRequested) {
             requirements.add(Mechanic.ENERGY_STORAGE);
         }
-        if (containsAny(concept,
+        if (!energyNegated && containsAny(concept,
                 "charged", "fullycharged", "заряж", "полностьюзаряж")) {
             requirements.add(Mechanic.ENERGY_CHARGED);
         }
