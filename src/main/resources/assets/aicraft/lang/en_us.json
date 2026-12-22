@@ -2,7 +2,7 @@
 	"itemGroup.aicraft": "AI Crafting Table",
 	"item.aicraft.meta_item": "Meta Item",
 	"block.aicraft.ai_crafting_table": "AI Crafting Table",
-	"item.aicraft.meta_food_item": "Meta Food Item",
+	"item.aicraft.meta_food_item": "Meta Food Item",\n\t"item.aicraft.meta_brush_item": "Generated Brush",
 	"block.aicraft.my_crafting_table": "Crafting Table",
 	"container.aicraft.ai_crafting_table": "AI Crafting Table",
 	"gui.aicraft.ai_crafting_table.generating": "Generating",
