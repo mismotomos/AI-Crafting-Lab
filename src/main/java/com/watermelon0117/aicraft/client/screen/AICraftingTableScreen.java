@@ -8,6 +8,9 @@ import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.network.SGenIdeaPacket;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.BlockFaces;
+import com.watermelon0117.aicraft.common.ShapedBlockRecipe;
+import com.watermelon0117.aicraft.client.block.BlockFaceReader;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import com.watermelon0117.aicraft.network.PacketHandler;
 import com.watermelon0117.aicraft.network.SSelectIdeaPacket;
@@ -162,8 +165,22 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
             String name = itemIdeas.names[i];
             String candidateImplementationId = itemIdeas.candidateImplementationIds[i] == null
                     ? "" : itemIdeas.candidateImplementationIds[i];
+            // A shaped block recipe copies the actual model faces of the selected
+            // full block. Only the client has the baked model/resource view.
+            BlockFaces copiedFaces = null;
+            var shaped = ShapedBlockRecipe.match(currentRecipe.items, id);
+            if (shaped.isPresent() && shaped.get().copiedBlock() != null) {
+                try {
+                    copiedFaces = BlockFaceReader.faces(shaped.get().copiedBlock());
+                } catch (RuntimeException ignored) {
+                    // The server will fall back to normal generation when a model
+                    // cannot be read as three simple 16x16 faces.
+                    copiedFaces = null;
+                }
+            }
             PacketHandler.sendToServer(new SSelectIdeaPacket(
-                    menu.blockEntity.getBlockPos(), id, name, candidateImplementationId, currentRecipe.items, false));
+                    menu.blockEntity.getBlockPos(), id, name, candidateImplementationId,
+                    currentRecipe.items, false, copiedFaces));
             awaitItemGeneration();
         }
     }
