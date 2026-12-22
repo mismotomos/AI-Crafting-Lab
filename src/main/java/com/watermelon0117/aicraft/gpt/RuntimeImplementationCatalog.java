@@ -23,6 +23,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.LinkedHashSet;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Objects;
 
 /**
  * Immutable, lazily-built snapshot of every registered Item and Block.
@@ -33,9 +35,44 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class RuntimeImplementationCatalog {
     private static final AtomicLong SNAPSHOT_GENERATION = new AtomicLong();
+    private static final Map<String, TrustedItemMechanicAdapter> ITEM_ADAPTERS = new ConcurrentHashMap<>();
+    private static final Map<String, TrustedBlockMechanicAdapter> BLOCK_ADAPTERS = new ConcurrentHashMap<>();
     private static volatile Snapshot snapshot;
 
     private RuntimeImplementationCatalog() {
+    }
+
+    /**
+     * Register compiled, trusted mod code that can inspect a non-standard ItemStack mechanic.
+     * Call refresh() after all adapters and registries are registered.
+     */
+    public static boolean registerItemAdapter(TrustedItemMechanicAdapter adapter) {
+        Objects.requireNonNull(adapter, "adapter");
+        String id = validateAdapterId(adapter.id());
+        return ITEM_ADAPTERS.putIfAbsent(id, adapter) == null;
+    }
+
+    /** Register compiled, trusted mod code that can inspect a non-standard BlockState mechanic. */
+    public static boolean registerBlockAdapter(TrustedBlockMechanicAdapter adapter) {
+        Objects.requireNonNull(adapter, "adapter");
+        String id = validateAdapterId(adapter.id());
+        return BLOCK_ADAPTERS.putIfAbsent(id, adapter) == null;
+    }
+
+    private static String validateAdapterId(String rawId) {
+        ResourceLocation id = ResourceLocation.tryParse(rawId);
+        if (id == null || rawId == null || !id.toString().equals(rawId)) {
+            throw new IllegalArgumentException("Trusted mechanic adapter ID must be a namespaced resource ID.");
+        }
+        return rawId;
+    }
+
+    public static int itemAdapterCount() {
+        return ITEM_ADAPTERS.size();
+    }
+
+    public static int blockAdapterCount() {
+        return BLOCK_ADAPTERS.size();
     }
 
     /**
@@ -67,6 +104,10 @@ public final class RuntimeImplementationCatalog {
     }
 
     private static Snapshot buildSnapshot() {
+        List<TrustedItemMechanicAdapter> itemAdapters = ITEM_ADAPTERS.values().stream()
+                .sorted(Comparator.comparing(TrustedItemMechanicAdapter::id)).toList();
+        List<TrustedBlockMechanicAdapter> blockAdapters = BLOCK_ADAPTERS.values().stream()
+                .sorted(Comparator.comparing(TrustedBlockMechanicAdapter::id)).toList();
         List<ItemDescriptor> items = new ArrayList<>();
         Map<String, ItemDescriptor> itemsById = new LinkedHashMap<>();
 
@@ -210,7 +251,7 @@ public final class RuntimeImplementationCatalog {
         List<ImplementationDescriptor> itemImplementations = new ArrayList<>(items.size());
         Map<String, ImplementationDescriptor> itemImplementationsById = new LinkedHashMap<>();
         for (ItemDescriptor item : items) {
-            ImplementationDescriptor implementation = describeItem(item);
+            ImplementationDescriptor implementation = describeItem(item, itemAdapters);
             itemImplementations.add(implementation);
             itemImplementationsById.put(item.registryId(), implementation);
         }
@@ -218,7 +259,7 @@ public final class RuntimeImplementationCatalog {
         List<ImplementationDescriptor> blockImplementations = new ArrayList<>(blocks.size());
         Map<String, ImplementationDescriptor> blockImplementationsById = new LinkedHashMap<>();
         for (BlockDescriptor block : blocks) {
-            ImplementationDescriptor implementation = describeBlock(block);
+            ImplementationDescriptor implementation = describeBlock(block, blockAdapters);
             blockImplementations.add(implementation);
             blockImplementationsById.put(block.registryId(), implementation);
         }
@@ -234,7 +275,8 @@ public final class RuntimeImplementationCatalog {
                 Map.copyOf(itemsById), Map.copyOf(blocksById),
                 List.copyOf(itemImplementations), List.copyOf(blockImplementations),
                 Map.copyOf(itemImplementationsById), Map.copyOf(blockImplementationsById),
-                List.copyOf(all), SNAPSHOT_GENERATION.incrementAndGet());
+                List.copyOf(all), List.copyOf(itemAdapters), List.copyOf(blockAdapters),
+                SNAPSHOT_GENERATION.incrementAndGet());
     }
 
     private static String abbreviate(String value, int maxLength) {
@@ -299,7 +341,8 @@ public final class RuntimeImplementationCatalog {
      */
     public static CandidateAssessment assessItem(
             String fullRegistryId, String concept, ItemStack actualRecipeStack) {
-        ItemDescriptor indexed = snapshot().itemsById.get(fullRegistryId);
+        Snapshot current = snapshot();
+        ItemDescriptor indexed = current.itemsById.get(fullRegistryId);
         if (indexed == null) {
             return new CandidateAssessment(fullRegistryId, false, false,
                     List.of(new MechanicEvidenceDescriptor("registry_identity",
@@ -330,13 +373,48 @@ public final class RuntimeImplementationCatalog {
 
         List<ItemMechanicValidator.MechanicEvidence> checked =
                 ItemMechanicValidator.inspectMechanicsOnStack(concept, actualRecipeStack);
-        List<MechanicEvidenceDescriptor> evidence = checked.stream()
-                .map(result -> new MechanicEvidenceDescriptor(
-                        fullRegistryId, result.mechanic(), result.state(),
+        Set<String> requested = checked.stream().map(ItemMechanicValidator.MechanicEvidence::mechanic)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        List<MechanicAdapterEvidence> adapted = inspectItemAdapters(
+                indexed.item(), actualRecipeStack, requested, current.itemAdapters);
+        List<MechanicEvidenceDescriptor> evidence = new ArrayList<>();
+
+        for (ItemMechanicValidator.MechanicEvidence base : checked) {
+            List<MechanicAdapterEvidence> matching = adapted.stream()
+                    .filter(result -> result.mechanic().equalsIgnoreCase(base.mechanic()))
+                    .toList();
+            MechanicAdapterEvidence verified = matching.stream()
+                    .filter(result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED)
+                    .findFirst().orElse(null);
+            MechanicAdapterEvidence unknown = matching.stream()
+                    .filter(result -> result.state() == ItemMechanicValidator.EvidenceState.UNKNOWN)
+                    .findFirst().orElse(null);
+            MechanicAdapterEvidence missing = matching.stream()
+                    .filter(result -> result.state() == ItemMechanicValidator.EvidenceState.MISSING)
+                    .findFirst().orElse(null);
+
+            if (verified != null) {
+                evidence.add(adapterDescriptor(fullRegistryId, verified,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK));
+            } else if (unknown != null) {
+                evidence.add(adapterDescriptor(fullRegistryId, unknown,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK));
+            } else if (base.state() == ItemMechanicValidator.EvidenceState.VERIFIED) {
+                evidence.add(new MechanicEvidenceDescriptor(
+                        fullRegistryId, base.mechanic(), base.state(),
                         MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
-                        "ItemMechanicValidator.inspectMechanicsOnStack(actual ItemStack)",
-                        result.evidence()))
-                .toList();
+                        "ItemMechanicValidator.inspectMechanicsOnStack(actual ItemStack)", base.evidence()));
+            } else if (missing != null) {
+                evidence.add(adapterDescriptor(fullRegistryId, missing,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK));
+            } else {
+                evidence.add(new MechanicEvidenceDescriptor(
+                        fullRegistryId, base.mechanic(), base.state(),
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
+                        "ItemMechanicValidator.inspectMechanicsOnStack(actual ItemStack)", base.evidence()));
+            }
+        }
+
         boolean required = !evidence.isEmpty();
         boolean allVerified = evidence.stream().allMatch(
                 result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
@@ -350,6 +428,14 @@ public final class RuntimeImplementationCatalog {
      */
     public static CandidateAssessment assessBlock(String fullRegistryId, List<String> requiredFacts) {
         BlockDescriptor block = snapshot().blocksById.get(fullRegistryId);
+        return block == null ? assessBlock(fullRegistryId, requiredFacts, null)
+                : assessBlock(fullRegistryId, requiredFacts, block.block().defaultBlockState());
+    }
+
+    public static CandidateAssessment assessBlock(
+            String fullRegistryId, List<String> requiredFacts, BlockState actualState) {
+        Snapshot current = snapshot();
+        BlockDescriptor block = current.blocksById.get(fullRegistryId);
         if (block == null) {
             return new CandidateAssessment(fullRegistryId, true, false,
                     List.of(new MechanicEvidenceDescriptor("registry_identity",
@@ -414,15 +500,106 @@ public final class RuntimeImplementationCatalog {
                     state = ItemMechanicValidator.EvidenceState.UNKNOWN;
                 }
             }
-            evidence.add(new MechanicEvidenceDescriptor(key, state,
-                    MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE,
-                    "BuiltInRegistries.BLOCK default BlockState / properties / tags", value));
+            List<MechanicAdapterEvidence> adapted = actualState == null ? List.of()
+                    : inspectBlockAdapters(block.block(), actualState, Set.of(key), current.blockAdapters);
+            MechanicAdapterEvidence adapterVerified = adapted.stream()
+                    .filter(result -> result.mechanic().equalsIgnoreCase(key)
+                            && result.state() == ItemMechanicValidator.EvidenceState.VERIFIED)
+                    .findFirst().orElse(null);
+            MechanicAdapterEvidence adapterUnknown = adapted.stream()
+                    .filter(result -> result.mechanic().equalsIgnoreCase(key)
+                            && result.state() == ItemMechanicValidator.EvidenceState.UNKNOWN)
+                    .findFirst().orElse(null);
+            MechanicAdapterEvidence adapterMissing = adapted.stream()
+                    .filter(result -> result.mechanic().equalsIgnoreCase(key)
+                            && result.state() == ItemMechanicValidator.EvidenceState.MISSING)
+                    .findFirst().orElse(null);
+            if (adapterVerified != null) {
+                evidence.add(adapterDescriptor(fullRegistryId, adapterVerified,
+                        MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE));
+            } else if (adapterUnknown != null) {
+                evidence.add(adapterDescriptor(fullRegistryId, adapterUnknown,
+                        MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE));
+            } else if (adapterMissing != null && state != ItemMechanicValidator.EvidenceState.VERIFIED) {
+                evidence.add(adapterDescriptor(fullRegistryId, adapterMissing,
+                        MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE));
+            } else {
+                evidence.add(new MechanicEvidenceDescriptor(fullRegistryId, key, state,
+                        MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE,
+                        "BuiltInRegistries.BLOCK default BlockState / properties / tags", value));
+            }
         }
         boolean allVerified = !evidence.isEmpty() && evidence.stream().allMatch(
                 result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
         return new CandidateAssessment(fullRegistryId, !evidence.isEmpty(), allVerified, evidence);
     }
 
+
+    private static List<MechanicAdapterEvidence> inspectItemAdapters(
+            Item item, ItemStack stack, Set<String> requestedMechanics,
+            List<TrustedItemMechanicAdapter> adapters) {
+        List<MechanicAdapterEvidence> evidence = new ArrayList<>();
+        for (TrustedItemMechanicAdapter adapter : adapters) {
+            try {
+                if (!adapter.supports(item)) continue;
+                List<MechanicAdapterEvidence> supplied = adapter.inspect(stack, requestedMechanics);
+                if (supplied == null) {
+                    evidence.add(new MechanicAdapterEvidence(
+                            "adapter:" + adapter.id(), ItemMechanicValidator.EvidenceState.UNKNOWN,
+                            adapter.id(), "Adapter returned null evidence"));
+                    continue;
+                }
+                supplied.stream().filter(Objects::nonNull).limit(64).forEach(evidence::add);
+            } catch (RuntimeException error) {
+                evidence.add(new MechanicAdapterEvidence(
+                        "adapter:" + safeAdapterId(adapter), ItemMechanicValidator.EvidenceState.UNKNOWN,
+                        safeAdapterId(adapter), "Adapter failed: " + error.getClass().getSimpleName()));
+            }
+        }
+        return List.copyOf(evidence);
+    }
+
+    private static List<MechanicAdapterEvidence> inspectBlockAdapters(
+            Block block, BlockState state, Set<String> requestedFacts,
+            List<TrustedBlockMechanicAdapter> adapters) {
+        List<MechanicAdapterEvidence> evidence = new ArrayList<>();
+        for (TrustedBlockMechanicAdapter adapter : adapters) {
+            try {
+                if (!adapter.supports(block)) continue;
+                List<MechanicAdapterEvidence> supplied = adapter.inspect(state, requestedFacts);
+                if (supplied == null) {
+                    evidence.add(new MechanicAdapterEvidence(
+                            "adapter:" + adapter.id(), ItemMechanicValidator.EvidenceState.UNKNOWN,
+                            adapter.id(), "Adapter returned null evidence"));
+                    continue;
+                }
+                supplied.stream().filter(Objects::nonNull).limit(64).forEach(evidence::add);
+            } catch (RuntimeException error) {
+                evidence.add(new MechanicAdapterEvidence(
+                        "adapter:" + safeAdapterId(adapter), ItemMechanicValidator.EvidenceState.UNKNOWN,
+                        safeAdapterId(adapter), "Adapter failed: " + error.getClass().getSimpleName()));
+            }
+        }
+        return List.copyOf(evidence);
+    }
+
+    private static String safeAdapterId(Object adapter) {
+        try {
+            if (adapter instanceof TrustedItemMechanicAdapter itemAdapter) return itemAdapter.id();
+            if (adapter instanceof TrustedBlockMechanicAdapter blockAdapter) return blockAdapter.id();
+        } catch (RuntimeException ignored) {
+            // Diagnostics must not invoke a broken adapter a second time.
+        }
+        return "unknown-adapter";
+    }
+
+    private static MechanicEvidenceDescriptor adapterDescriptor(
+            String candidateId, MechanicAdapterEvidence evidence,
+            MechanicEvidenceDescriptor.Scope scope) {
+        return new MechanicEvidenceDescriptor(candidateId, evidence.mechanic(), evidence.state(),
+                scope, "trusted-adapter:" + evidence.source(),
+                abbreviate(evidence.value(), 512));
+    }
 
     /** Verifies descriptor coverage, full IDs, hierarchy provenance and cache reuse. */
     public static boolean selfTestDescriptorIndex() {
@@ -517,7 +694,8 @@ public final class RuntimeImplementationCatalog {
                         && result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
     }
 
-    private static ImplementationDescriptor describeItem(ItemDescriptor item) {
+    private static ImplementationDescriptor describeItem(
+            ItemDescriptor item, List<TrustedItemMechanicAdapter> itemAdapters) {
         Map<String, String> properties = new LinkedHashMap<>();
         properties.put("components", item.components());
         properties.put("attributes", item.attributes());
@@ -543,6 +721,10 @@ public final class RuntimeImplementationCatalog {
                     MechanicEvidenceDescriptor.Scope.DEFAULT_ITEM_STACK_PROBE,
                     scopeNote, feature));
         }
+        evidence.addAll(inspectItemAdapters(item.item(), new ItemStack(item.item()),
+                Set.of(), itemAdapters).stream().map(adapter ->
+                adapterDescriptor(item.registryId(), adapter,
+                        MechanicEvidenceDescriptor.Scope.DEFAULT_ITEM_STACK_PROBE)).toList());
         return new ImplementationDescriptor(
                 item.registryId(), namespace(item.registryId()),
                 ImplementationDescriptor.Kind.ITEM, item.javaClass(),
@@ -550,7 +732,8 @@ public final class RuntimeImplementationCatalog {
                 item.generationAllowed(), properties, evidence);
     }
 
-    private static ImplementationDescriptor describeBlock(BlockDescriptor block) {
+    private static ImplementationDescriptor describeBlock(
+            BlockDescriptor block, List<TrustedBlockMechanicAdapter> blockAdapters) {
         Map<String, String> properties = new LinkedHashMap<>();
         properties.put("state", block.properties());
         properties.put("tags", block.tags());
@@ -585,6 +768,10 @@ public final class RuntimeImplementationCatalog {
         addPropertyEvidence(evidence, "light", block.lightEmission() < 0 ? "UNKNOWN"
                 : String.valueOf(block.lightEmission()), "BlockState.getLightEmission");
         addPropertyEvidence(evidence, "occlusion", String.valueOf(block.canOcclude()), "BlockState.canOcclude");
+        BlockState defaultState = block.block().defaultBlockState();
+        evidence.addAll(inspectBlockAdapters(block.block(), defaultState, Set.of(), blockAdapters).stream()
+                .map(adapter -> adapterDescriptor(block.registryId(), adapter,
+                        MechanicEvidenceDescriptor.Scope.BLOCK_DEFAULT_STATE)).toList());
 
         return new ImplementationDescriptor(
                 block.registryId(), namespace(block.registryId()),
@@ -848,6 +1035,8 @@ public final class RuntimeImplementationCatalog {
             Map<String, ImplementationDescriptor> itemImplementationsById,
             Map<String, ImplementationDescriptor> blockImplementationsById,
             List<ImplementationDescriptor> allDescriptors,
+            List<TrustedItemMechanicAdapter> itemAdapters,
+            List<TrustedBlockMechanicAdapter> blockAdapters,
             long generation
     ) {
     }
