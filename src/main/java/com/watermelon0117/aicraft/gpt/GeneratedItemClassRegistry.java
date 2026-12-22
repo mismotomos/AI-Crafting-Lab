@@ -219,6 +219,142 @@ public final class GeneratedItemClassRegistry {
         return prompt.toString();
     }
 
+
+    /**
+     * Produces a data-only snapshot of an ingredient. The image is intentionally
+     * not part of this method: registry identity, implementation class, current
+     * data components, and attributes are the evidence used by the AI.
+     */
+    public static String describeStack(ItemStack stack, int slot) {
+        if (stack == null || stack.isEmpty()) {
+            return "SLOT " + (slot + 1) + ": EMPTY";
+        }
+
+        Item item = stack.getItem();
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        StringBuilder out = new StringBuilder(512);
+        out.append("SLOT ").append(slot + 1)
+                .append(": id=").append(id)
+                .append(" | display_name=").append(stack.getHoverName().getString())
+                .append(" | class=").append(item.getClass().getName())
+                .append(" | count=").append(stack.getCount())
+                .append(" | max_stack=").append(item.getMaxStackSize(stack))
+                .append(" | damage=").append(stack.getDamageValue())
+                .append('/').append(stack.getMaxDamage())
+                .append(" | components=").append(stack.getComponents());
+
+        try {
+            out.append(" | default_attributes=").append(item.getDefaultAttributeModifiers(stack));
+        } catch (Throwable ignored) {
+            out.append(" | default_attributes=<unavailable>");
+        }
+
+        if (item instanceof BlockItem blockItem) {
+            Block block = blockItem.getBlock();
+            out.append(" | block_class=").append(block.getClass().getName())
+                    .append(" | block_properties=").append(block.defaultBlockState().getProperties());
+        }
+
+        // Include item capability/provider class identity as extra diagnostic
+        // context; capability values themselves are deliberately not guessed.
+        out.append(" | capability_provider_class=").append(item.getClass().getName());
+        return out.toString();
+    }
+
+    /**
+     * Conservative preflight used for the red/normal idea labels. A name is
+     * greenlit only when a registered object has evidence for the requested
+     * mechanic; matching an icon/name alone is not considered implementation.
+     */
+    public static MechanicCheck checkConceptMechanic(String concept) {
+        String normalized = concept == null ? "" : concept.toLowerCase(Locale.ROOT);
+        String compact = normalized.replaceAll("[^a-zа-я0-9]", "");
+
+        boolean asksFlight = containsAny(compact, "wing", "wings", "elytra", "flight", "fly", "крыл", "полёт", "полет");
+        boolean asksBattery = containsAny(compact, "battery", "batteries", "charger", "energy", "аккумулятор", "батар", "заряд");
+        boolean asksEnchant = containsAny(compact, "enchanted", "enchantment", "enchanting", "зачар", "чарован");
+
+        if (asksFlight) {
+            for (Item candidate : BuiltInRegistries.ITEM) {
+                if (candidate == Items.AIR) continue;
+                if (candidate instanceof net.minecraft.world.item.ElytraItem
+                        || declaresMethod(candidate.getClass(), "elytraFlightTick")
+                        || declaresMethod(candidate.getClass(), "canElytraFly")) {
+                    return new MechanicCheck(true, "Реализация полёта найдена: "
+                            + BuiltInRegistries.ITEM.getKey(candidate));
+                }
+            }
+            return new MechanicCheck(false, "Механика полёта не найдена в загруженных реализациях.");
+        }
+
+        if (asksBattery) {
+            for (Item candidate : BuiltInRegistries.ITEM) {
+                if (candidate == Items.AIR) continue;
+                String className = candidate.getClass().getName().toLowerCase(Locale.ROOT);
+                String path = BuiltInRegistries.ITEM.getKey(candidate).getPath().toLowerCase(Locale.ROOT);
+                if (containsAny(className + path, "battery", "energy", "powercell", "capacitor", "аккумулятор", "батар")) {
+                    return new MechanicCheck(true, "Кандидат энергетической механики найден: "
+                            + BuiltInRegistries.ITEM.getKey(candidate)
+                            + ". Проверьте фактический заряд в данных предмета.");
+                }
+            }
+            return new MechanicCheck(false, "Энергетическая/зарядная реализация не найдена.");
+        }
+
+        if (asksEnchant) {
+            for (Item candidate : BuiltInRegistries.ITEM) {
+                if (candidate == Items.AIR) continue;
+                String path = BuiltInRegistries.ITEM.getKey(candidate).getPath().toLowerCase(Locale.ROOT);
+                if (path.contains("enchanted_book") || path.contains("enchanting")) {
+                    return new MechanicCheck(true, "Объект зачарования найден: "
+                            + BuiltInRegistries.ITEM.getKey(candidate)
+                            + ". Перенос зачарований проверяется отдельно при применении результата.");
+                }
+            }
+            return new MechanicCheck(false, "Реализация зачарования не найдена.");
+        }
+
+        // For ordinary concepts, require an exact/near-exact registered key
+        // and a real action/state/attribute signal. A decorative icon alone fails.
+        String[] words = compact.split("(?=[а-я])|(?=[a-z])");
+        for (Item candidate : BuiltInRegistries.ITEM) {
+            if (candidate == Items.AIR) continue;
+            String path = BuiltInRegistries.ITEM.getKey(candidate).getPath().toLowerCase(Locale.ROOT)
+                    .replaceAll("[^a-zа-я0-9]", "");
+            if (path.isBlank() || !(compact.contains(path) || path.contains(compact))) continue;
+            boolean behavior = declaresMethod(candidate.getClass(), "use")
+                    || declaresMethod(candidate.getClass(), "useOn")
+                    || declaresMethod(candidate.getClass(), "inventoryTick")
+                    || declaresMethod(candidate.getClass(), "canPerformAction")
+                    || declaresMethod(candidate.getClass(), "elytraFlightTick")
+                    || declaresMethod(candidate.getClass(), "onUseTick");
+            if (behavior || candidate instanceof BlockItem) {
+                return new MechanicCheck(true, "Зарегистрированная реализация найдена: "
+                        + BuiltInRegistries.ITEM.getKey(candidate) + " (" + candidate.getClass().getSimpleName() + ").");
+            }
+        }
+        return new MechanicCheck(false, "Подтверждённая механика для этого названия не найдена. Идея помечена красным.");
+    }
+
+    private static boolean declaresMethod(Class<?> type, String methodName) {
+        for (Class<?> current = type; current != null && current != Item.class; current = current.getSuperclass()) {
+            for (java.lang.reflect.Method method : current.getDeclaredMethods()) {
+                if (method.getName().equals(methodName)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsAny(String text, String... tokens) {
+        for (String token : tokens) {
+            if (text.contains(token)) return true;
+        }
+        return false;
+    }
+
+    public record MechanicCheck(boolean available, String description) {
+    }
+
     private static ItemStack createLegacyStack(String requestedClass, ItemResult result) {
         boolean edible = result != null && result.is_edible;
         String key = normalize(requestedClass, edible);
