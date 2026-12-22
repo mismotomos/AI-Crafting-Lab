@@ -1,7 +1,6 @@
 # Attribution requirements for forks
 
-Any fork or redistributed version containing substantial portions of the
-work covered by `LICENSE-MISMOTOMOS` must show this notice near the top
+Any fork or redistributed version containing any original contribution covered by `LICENSE-MISMOTOMOS` must show this notice near the top
 of its README or project description:
 
 > **Based on AI Crafting Lab by mismotomos**
