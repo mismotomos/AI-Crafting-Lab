@@ -88,6 +88,14 @@ public final class RuntimeImplementationCatalog {
             }
 
             String components = abbreviate(String.valueOf(probe.getComponents()), 220);
+            String itemTags;
+            try {
+                itemTags = probe.getTags().map(tag -> tag.location().toString())
+                        .sorted().collect(java.util.stream.Collectors.joining(","));
+                if (itemTags.isBlank()) itemTags = "none";
+            } catch (RuntimeException error) {
+                itemTags = "UNKNOWN";
+            }
             String attributes;
             try {
                 attributes = abbreviate(
@@ -106,6 +114,7 @@ public final class RuntimeImplementationCatalog {
                     item.getDescriptionId(),
                     components,
                     attributes,
+                    itemTags,
                     blockItem,
                     generationAllowed,
                     inspection
@@ -128,6 +137,7 @@ public final class RuntimeImplementationCatalog {
             BlockState state;
             String properties;
             String tags;
+            String tagIds;
             String destroySpeed;
             String fluid;
             String soundType;
@@ -156,9 +166,13 @@ public final class RuntimeImplementationCatalog {
                 if (state.is(BlockTags.NEEDS_IRON_TOOL)) tagEvidence.add("needs_iron_tool");
                 if (state.is(BlockTags.NEEDS_DIAMOND_TOOL)) tagEvidence.add("needs_diamond_tool");
                 tags = tagEvidence.isEmpty() ? "none" : String.join(",", tagEvidence);
+                tagIds = state.getTags().map(tag -> tag.location().toString())
+                        .sorted().collect(java.util.stream.Collectors.joining(","));
+                if (tagIds.isBlank()) tagIds = "none";
             } catch (RuntimeException error) {
                 properties = "UNKNOWN";
                 tags = "UNKNOWN";
+                tagIds = "UNKNOWN";
                 destroySpeed = "UNKNOWN";
                 fluid = "UNKNOWN";
                 soundType = "UNKNOWN";
@@ -176,6 +190,7 @@ public final class RuntimeImplementationCatalog {
                     block.getDescriptionId(),
                     properties,
                     tags,
+                    tagIds,
                     destroySpeed,
                     fluid,
                     soundType,
@@ -431,6 +446,7 @@ public final class RuntimeImplementationCatalog {
         Map<String, String> properties = new LinkedHashMap<>();
         properties.put("components", item.components());
         properties.put("attributes", item.attributes());
+        properties.put("item_tags", item.tags());
         properties.put("block_item", String.valueOf(item.blockItem()));
         List<MechanicEvidenceDescriptor> evidence = new ArrayList<>();
         for (String feature : item.inspection().features()) {
@@ -455,6 +471,7 @@ public final class RuntimeImplementationCatalog {
         Map<String, String> properties = new LinkedHashMap<>();
         properties.put("state", block.properties());
         properties.put("tags", block.tags());
+        properties.put("tag_ids", block.tagIds());
         properties.put("destroy_speed", block.destroySpeed());
         properties.put("fluid", block.fluid());
         properties.put("sound", block.soundType());
@@ -574,6 +591,42 @@ public final class RuntimeImplementationCatalog {
         return "ItemStack component or runtime Item implementation";
     }
 
+
+    private static String formatEvidence(List<MechanicEvidenceDescriptor> evidence) {
+        if (evidence == null || evidence.isEmpty()) return "none";
+        StringBuilder text = new StringBuilder();
+        for (MechanicEvidenceDescriptor item : evidence) {
+            if (text.length() > 0) text.append(";");
+            text.append(item.mechanic()).append("=")
+                    .append(item.state()).append("@").append(item.scope())
+                    .append("(").append(item.source()).append(": ")
+                    .append(item.value()).append(")");
+            if (text.length() >= 900) {
+                text.append("…");
+                break;
+            }
+        }
+        return text.toString();
+    }
+
+    /**
+     * Finds static candidates with implementation-level evidence. A charged
+     * stack is deliberately not discoverable from default-stack probes.
+     */
+    public static List<ImplementationDescriptor> candidatesWithStaticMechanic(
+            ImplementationDescriptor.Kind kind, String mechanic, int maxResults) {
+        if (maxResults <= 0) return List.of();
+        String key = mechanic == null ? "" : mechanic.trim().toLowerCase(java.util.Locale.ROOT);
+        if (key.isBlank() || key.equals("energy_charged")) return List.of();
+        List<ImplementationDescriptor> source = kind == ImplementationDescriptor.Kind.ITEM
+                ? snapshot().itemImplementations : snapshot().blockImplementations;
+        return source.stream()
+                .filter(ImplementationDescriptor::generationAllowed)
+                .filter(descriptor -> descriptor.hasVerifiedStaticEvidence(key))
+                .limit(Math.min(maxResults, 256))
+                .toList();
+    }
+
     public record CandidateAssessment(
             String registryId,
             boolean mechanicRequired,
@@ -605,8 +658,14 @@ public final class RuntimeImplementationCatalog {
             }
             prompt.append(item.registryId)
                     .append("|class=").append(item.javaClass)
+                    .append("|modid=").append(current.itemImplementationsById.get(item.registryId).modId())
+                    .append("|class_hierarchy=").append(String.join(">", current.itemImplementationsById.get(item.registryId).classHierarchy()))
                     .append("|components=").append(item.components)
+                    .append("|item_tags=").append(item.tags)
                     .append("|attributes=").append(item.attributes)
+                    .append("|static_evidence=").append(formatEvidence(current.itemImplementationsById.get(item.registryId).staticEvidence()))
+                    .append("|default_stack_probe=")
+                    .append("not the actual crafting stack; charge must be read from the real recipe ItemStack")
                     .append("|evidence=").append(item.inspection.features().isEmpty()
                             ? "none detected"
                             : String.join(",", item.inspection.features()));
@@ -621,10 +680,15 @@ public final class RuntimeImplementationCatalog {
             if (!block.generationAllowed()) {
                 continue;
             }
+            ImplementationDescriptor blockImplementation = current.blockImplementationsById.get(block.registryId);
             prompt.append(block.registryId)
+                    .append("|modid=").append(blockImplementation.modId())
                     .append("|class=").append(block.javaClass)
+                    .append("|class_hierarchy=").append(String.join(">", blockImplementation.classHierarchy()))
                     .append("|state=").append(block.properties)
                     .append("|tags=").append(block.tags)
+                    .append("|all_tag_ids=").append(block.tagIds)
+                    .append("|static_evidence=").append(formatEvidence(blockImplementation.staticEvidence()))
                     .append("|destroy_speed=").append(block.destroySpeed)
                     .append("|fluid=").append(block.fluid)
                     .append("|sound_type=").append(block.soundType)
@@ -662,6 +726,7 @@ public final class RuntimeImplementationCatalog {
             String descriptionKey,
             String components,
             String attributes,
+            String tags,
             boolean blockItem,
             boolean generationAllowed,
             ItemMechanicValidator.Inspection inspection
@@ -675,6 +740,7 @@ public final class RuntimeImplementationCatalog {
             String descriptionKey,
             String properties,
             String tags,
+            String tagIds,
             String destroySpeed,
             String fluid,
             String soundType,
