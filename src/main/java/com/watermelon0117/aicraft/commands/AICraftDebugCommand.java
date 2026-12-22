@@ -77,8 +77,9 @@ public final class AICraftDebugCommand {
         for (var block : BuiltInRegistries.BLOCK) {
             if (block.asItem() != Items.AIR) blockCount++;
         }
+        final int placeableBlockCount = blockCount;
         source.sendSuccess(() -> Component.literal("Live registry: " + itemCount
-                + " items; " + blockCount + " placeable blocks; "
+                + " items; " + placeableBlockCount + " placeable blocks; "
                 + GeneratedItemClassRegistry.getImplementations().size() + " legacy factories."), false);
         return 1;
     }
