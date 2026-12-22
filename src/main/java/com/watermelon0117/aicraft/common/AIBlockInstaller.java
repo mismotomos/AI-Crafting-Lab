@@ -14,6 +14,7 @@ import java.io.IOException;
 
 /** Saves and installs one generated block item on the server thread. */
 public final class AIBlockInstaller {
+    private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_]{1,64}");
     private AIBlockInstaller() {
     }
 
