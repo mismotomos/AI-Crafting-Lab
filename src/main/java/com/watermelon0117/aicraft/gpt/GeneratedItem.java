@@ -50,9 +50,17 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         GeneratedItemClassRegistry.ResolvedImplementation resolved = GeneratedItemClassRegistry.resolve(json);
         ItemStack itemStack = resolved.stack();
 
-        boolean pickaxeShape = ingredients != null
-                && RecipeShapeMatcher.match(ingredients.getDisplayNames()) != null
-                && "Pickaxe".equals(RecipeShapeMatcher.match(ingredients.getDisplayNames()).shapeName());
+        RecipeShapeMatcher.Match recipeShape = ingredients == null
+                ? null : RecipeShapeMatcher.match(ingredients.getDisplayNames());
+        String requiredToolFeature = recipeShape == null ? null : switch (recipeShape.shapeName()) {
+            case "Pickaxe" -> "Can mine with pickaxe rules";
+            case "Axe" -> "Can mine with axe rules";
+            case "Shovel" -> "Can mine with shovel rules";
+            case "Hoe" -> "Can mine with hoe rules";
+            default -> null;
+        };
+        boolean pickaxeShape = recipeShape != null && "Pickaxe".equals(recipeShape.shapeName());
+        boolean requiredToolShape = requiredToolFeature != null;
 
         // Reusing the exact registered item instance keeps all of its actual
         // components and mod-specific state (charge, battery data, durability,
@@ -116,11 +124,12 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         }
 
         boolean flightRequired = isFlightConcept(name, json);
-        boolean requiresMechanic = flightRequired || pickaxeShape || (json != null && (json.requires_mechanic || json.is_tool
+        boolean requiresMechanic = flightRequired || requiredToolShape || (json != null && (json.requires_mechanic || json.is_tool
                 || json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods
                 || json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow || json.is_edible));
         ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(itemStack);
         boolean verified = !requiresMechanic || inspection.hasMechanics()
+                && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
                 && (!flightRequired || inspection.features().stream()
                 .anyMatch(feature -> feature.toLowerCase(java.util.Locale.ROOT).contains("flight")));
 
