@@ -100,27 +100,27 @@ public interface AIPlacedBlock extends EntityBlock, IBlockExtension {
 
     @Nullable
     private static String idAt(BlockGetter level, BlockPos pos) {
-        return level.getExistingBlockEntity(pos) instanceof AIBlockEntity entity
+        return level.getBlockEntity(pos) instanceof AIBlockEntity entity
                 ? entity.getTextureId() : null;
     }
 
     private static AIBlockTool toolAt(BlockGetter level, BlockPos pos) {
-        return level.getExistingBlockEntity(pos) instanceof AIBlockEntity entity
+        return level.getBlockEntity(pos) instanceof AIBlockEntity entity
                 ? entity.tool() : AIBlockTool.PICKAXE;
     }
 
     private static AIBlockHardness hardnessAt(BlockGetter level, BlockPos pos) {
-        return level.getExistingBlockEntity(pos) instanceof AIBlockEntity entity
+        return level.getBlockEntity(pos) instanceof AIBlockEntity entity
                 ? entity.hardness() : AIBlockHardness.NORMAL;
     }
 
     private static SoundType soundAt(BlockGetter level, BlockPos pos) {
-        return level.getExistingBlockEntity(pos) instanceof AIBlockEntity entity
+        return level.getBlockEntity(pos) instanceof AIBlockEntity entity
                 ? entity.soundType() : AIBlockSound.STONE.soundType();
     }
 
     private static boolean burnsAt(BlockGetter level, BlockPos pos) {
-        return level.getExistingBlockEntity(pos) instanceof AIBlockEntity entity
+        return level.getBlockEntity(pos) instanceof AIBlockEntity entity
                 && entity.flammable() && entity.hardness() != AIBlockHardness.UNBREAKABLE;
     }
 
@@ -139,10 +139,10 @@ public interface AIPlacedBlock extends EntityBlock, IBlockExtension {
     }
 
     @Override
-    default ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter level,
+    default ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level,
                                         BlockPos pos, Player player) {
         ItemStack stack = IBlockExtension.super.getCloneItemStack(state, target, level, pos, player);
-        if (level.getExistingBlockEntity(pos) instanceof AIBlockEntity entity) {
+        if (level.getBlockEntity(pos) instanceof AIBlockEntity entity) {
             CompoundTag data = entity.getAicraftTag();
             if (!data.isEmpty()) {
                 CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
