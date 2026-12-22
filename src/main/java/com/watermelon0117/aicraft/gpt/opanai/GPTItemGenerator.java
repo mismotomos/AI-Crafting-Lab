@@ -168,6 +168,15 @@ public class GPTItemGenerator {
         return requestValidatedItem(prompt, user, 1).thenCompose(response -> {
             ItemResult json = response.itemResult();
 
+            String bookOperation = json.special_book_operation == null
+                    ? "none" : json.special_book_operation.trim().toLowerCase(java.util.Locale.ROOT);
+            if (("open_book".equals(bookOperation) || "seal_book".equals(bookOperation))
+                    && (bookModifier == null || !bookModifier.special()
+                    || !bookModifier.bookStateVariantSupported())) {
+                return CompletableFuture.failedFuture(new IllegalStateException(
+                        "Open/seal is only available for a registered special book and a book target with a saved texture."));
+            }
+
             // A modifier book changes the selected target; it may never silently
             // substitute another item class or registry entry.
             if (bookModifier != null && recipe != null) {
