@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.enchantment.EnchantedBookItem;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.Arrays;
@@ -138,36 +139,23 @@ public class ItemStackArray {
      * Book-only recipes are intentionally not classified as item modification.
      */
     /**
-     * Enchanted-book modifier mode is enabled only by a real stored-enchantment
-     * component. Ordinary and writable books are ingredients, not modifiers.
+     * Modifier mode is accepted only for exactly one real enchanted book and
+     * exactly one non-book target. Ordinary and writable books cannot act as
+     * targets or modifiers merely because their names contain "book".
      */
     public boolean hasBookModifierWithTarget() {
-        boolean hasEnchantedBook = false;
-        boolean hasTarget = false;
-        for (ItemStack stack : items) {
-            if (stack == null || stack.isEmpty()) continue;
-
-            String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
-                    .toLowerCase(Locale.ROOT);
-            String displayName = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
-            boolean bookLike = path.contains("book") || displayName.contains("book")
-                    || displayName.contains("книг");
-            ItemEnchantments stored = stack.getOrDefault(
-                    DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-
-            if (bookLike && !stored.isEmpty()) {
-                hasEnchantedBook = true;
-            } else if (!bookLike) {
-                hasTarget = true;
-            }
-        }
-        return hasEnchantedBook && hasTarget;
+        return !getEnchantedBookModifier().isEmpty() && !getBookModifierTarget().isEmpty();
     }
 
-    /** Returns a copy of the actual enchanted-book modifier, if present. */
+    /** Returns the actual enchanted-book modifier only for an unambiguous recipe. */
     public ItemStack getEnchantedBookModifier() {
+        ItemStack book = ItemStack.EMPTY;
+        ItemStack target = ItemStack.EMPTY;
+        int occupied = 0;
         for (ItemStack stack : items) {
             if (stack == null || stack.isEmpty()) continue;
+            occupied++;
+
             String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
                     .toLowerCase(Locale.ROOT);
             String displayName = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
@@ -175,13 +163,56 @@ public class ItemStackArray {
                     || displayName.contains("книг");
             ItemEnchantments stored = stack.getOrDefault(
                     DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-            if (bookLike && !stored.isEmpty()) {
-                return stack.copy();
+            boolean enchantedBook = stack.getItem() instanceof EnchantedBookItem && !stored.isEmpty();
+
+            if (enchantedBook) {
+                if (!book.isEmpty()) return ItemStack.EMPTY;
+                book = stack;
+            } else if (bookLike) {
+                // A normal/writable/empty enchanted book is not a valid target.
+                return ItemStack.EMPTY;
+            } else {
+                if (!target.isEmpty()) return ItemStack.EMPTY;
+                target = stack;
             }
         }
-        return ItemStack.EMPTY;
+        return occupied == 2 && !book.isEmpty() && !target.isEmpty()
+                ? book.copy()
+                : ItemStack.EMPTY;
     }
 
+    /** Returns the exact non-book ingredient whose implementation must remain the output base. */
+    public ItemStack getBookModifierTarget() {
+        ItemStack book = ItemStack.EMPTY;
+        ItemStack target = ItemStack.EMPTY;
+        int occupied = 0;
+        for (ItemStack stack : items) {
+            if (stack == null || stack.isEmpty()) continue;
+            occupied++;
+
+            String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
+                    .toLowerCase(Locale.ROOT);
+            String displayName = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
+            boolean bookLike = path.contains("book") || displayName.contains("book")
+                    || displayName.contains("книг");
+            ItemEnchantments stored = stack.getOrDefault(
+                    DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+            boolean enchantedBook = stack.getItem() instanceof EnchantedBookItem && !stored.isEmpty();
+
+            if (enchantedBook) {
+                if (!book.isEmpty()) return ItemStack.EMPTY;
+                book = stack;
+            } else if (bookLike) {
+                return ItemStack.EMPTY;
+            } else {
+                if (!target.isEmpty()) return ItemStack.EMPTY;
+                target = stack;
+            }
+        }
+        return occupied == 2 && !book.isEmpty() && !target.isEmpty()
+                ? target.copy()
+                : ItemStack.EMPTY;
+    }
 
     /**
      * Returns the original generated texture ID when a book is modifying
