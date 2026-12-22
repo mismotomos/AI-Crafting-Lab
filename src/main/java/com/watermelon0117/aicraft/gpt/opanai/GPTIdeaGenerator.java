@@ -32,7 +32,7 @@ public class GPTIdeaGenerator {
                     .append("  Real stack data: ").append(details[i]).append("\n");
         }
 
-        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(names);
+        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);
         if (match != null) {
             prompt.append("Detected vanilla-like shape: ").append(match.shapeName())
                     .append("; materials: ").append(match.material()).append(".\n");
@@ -46,11 +46,11 @@ public class GPTIdeaGenerator {
     }
 
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
-        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe.getDisplayNames());
+        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);
         return generator.generate(buildPrompt(recipe, lang), lang, user)
                 .thenApply(ideas -> {
                     ItemIdeas result = ensureRequiredToolIdea(ideas, match, lang);
-                    result.analyzeMechanics();
+                    result.analyzeMechanics(recipe);
                     return result;
                 });
     }
