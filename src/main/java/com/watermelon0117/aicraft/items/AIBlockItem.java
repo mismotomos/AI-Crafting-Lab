@@ -85,7 +85,12 @@ public class AIBlockItem extends BlockItem {
         CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
                 .copyTag().getCompound(AIBlockEntity.DATA_KEY);
         String name = data.getString("name");
-        return name.isBlank() ? super.getName(stack) : Component.literal(name);
+        if (name.isBlank()) return super.getName(stack);
+        Component displayName = Component.literal(name);
+        if (data.getBoolean("mechanicRequired") && !data.getBoolean("mechanicVerified")) {
+            displayName = displayName.copy().withStyle(ChatFormatting.RED);
+        }
+        return displayName;
     }
 
     @Override
