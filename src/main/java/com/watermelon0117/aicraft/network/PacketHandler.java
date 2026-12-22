@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class PacketHandler {
-    private static final String PROTOCOL_VERSION = "3";
+    private static final String PROTOCOL_VERSION = "4";
     private static final int SYNC_ENTRIES_PER_PACKET = 8;
 
     private PacketHandler() {}
