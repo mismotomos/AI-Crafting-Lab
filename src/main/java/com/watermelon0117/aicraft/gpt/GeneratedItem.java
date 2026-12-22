@@ -90,9 +90,11 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 throw new IllegalArgumentException(
                         "Special book operation must be preserve, open_book, or seal_book.");
             }
-            if (!specialBookOperation.equals("preserve") && !ItemStackArray.isBookLike(target)) {
+            if (!specialBookOperation.equals("preserve")
+                    && (!ItemStackArray.isBookLike(target)
+                    || ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem()).isBlank())) {
                 throw new IllegalArgumentException(
-                        "Open/seal operations require an actual book target; use preserve for other items.");
+                        "Open/seal requires a book target with an existing generated texture; otherwise use preserve.");
             }
         } else if (!specialBookOperation.equals("none") && !specialBookOperation.equals("preserve")) {
             throw new IllegalArgumentException(
@@ -108,7 +110,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 ItemStack baseItem = ingredients.getBookModifierTarget();
                 if (baseItem.isEmpty() || baseItem.getItem() != itemStack.getItem()) {
                     throw new IllegalArgumentException(
-                            "Enchanted-book modifier must preserve the exact non-book target implementation.");
+                            "Book modifier must preserve the exact target Item implementation.");
                 }
             }
             preservedTextureId = ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem());
