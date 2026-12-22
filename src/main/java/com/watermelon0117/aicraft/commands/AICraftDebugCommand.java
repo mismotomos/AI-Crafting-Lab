@@ -24,6 +24,7 @@ import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
+import com.watermelon0117.aicraft.gpt.ImplementationDescriptor;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.ChatFormatting;
@@ -91,6 +92,13 @@ public final class AICraftDebugCommand {
                                 .executes(context -> inspectImplementation(
                                         context.getSource(),
                                         StringArgumentType.getString(context, "id")))))
+                .then(literal("descriptors").executes(context ->
+                        listImplementationDescriptors(context.getSource())))
+                .then(literal("stackmechanic")
+                        .then(argument("concept", StringArgumentType.greedyString())
+                                .executes(context -> inspectHeldMechanic(
+                                        context.getSource().getPlayerOrException(),
+                                        StringArgumentType.getString(context, "concept")))))
                 .then(literal("selftest").executes(context ->
                         runSelfTests(context.getSource())))
                 .then(literal("audit").executes(context ->
@@ -609,6 +617,8 @@ public final class AICraftDebugCommand {
                 && hasOpaquePixel(pixelizedFixture)
                 && LegacyModEncoder.encode(pixelizedFixture).isPresent();
         boolean spritePipelinePassed = SpritePipeline.selfTest();
+        boolean sameCandidateAndPassed = RuntimeImplementationCatalog.selfTestSameCandidateAnd();
+        boolean descriptorIndexPassed = RuntimeImplementationCatalog.selfTestDescriptorIndex();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
@@ -618,7 +628,8 @@ public final class AICraftDebugCommand {
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
-                bookStateVisualPassed, pixelizerPassed, spritePipelinePassed
+                bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
+                sameCandidateAndPassed, descriptorIndexPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -643,7 +654,9 @@ public final class AICraftDebugCommand {
                 "Verified Elytra flight capability is described in item Lore",
                 "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly",
-                "SpritePipeline records normal, fallback and unreadable image routes"
+                "SpritePipeline records normal, fallback and unreadable image routes",
+                "Multiple mechanics require VERIFIED evidence from one exact candidate",
+                "Registry descriptors cover every Item/Block, preserve full IDs and reuse cached immutable index"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
@@ -773,7 +786,8 @@ public final class AICraftDebugCommand {
         int blockCount = RuntimeImplementationCatalog.blockCount();
         boolean registryPassed = itemCount > 0 && blockCount > 0
                 && RuntimeImplementationCatalog.findItem("minecraft:brush").isPresent()
-                && RuntimeImplementationCatalog.findBlock("minecraft:stone").isPresent();
+                && RuntimeImplementationCatalog.findBlock("minecraft:stone").isPresent()
+                && RuntimeImplementationCatalog.selfTestDescriptorIndex();
         source.sendSuccess(() -> Component.literal("Runtime safe catalogue: "
                 + itemCount + " items; " + blockCount + " blocks; "
                 + (registryPassed ? "PASS" : "FAIL"))
