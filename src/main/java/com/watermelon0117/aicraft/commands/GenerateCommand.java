@@ -16,7 +16,6 @@ import com.watermelon0117.aicraft.gpt.GenerationException;
 import com.watermelon0117.aicraft.gpt.ItemIdSanitizer;
 import com.watermelon0117.aicraft.gpt.delegate.ItemGenerator;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -77,14 +76,14 @@ public final class GenerateCommand {
                 .thenApply(GenerateCommand::requireItem);
     }
 
-    private static GeneratedBlock requireBlock(GeneratedItem generated) {
+    private static GeneratedResult requireBlock(GeneratedItem generated) {
         if (generated == null || generated.generatedBlock() == null) {
             throw new GenerationException(Component.translatable("error.aicraft.came_out_item"));
         }
         return generated.generatedBlock();
     }
 
-    private static GeneratedItem requireItem(GeneratedItem generated) {
+    private static GeneratedResult requireItem(GeneratedItem generated) {
         if (generated == null || generated.itemStack() == null || generated.itemStack().isEmpty()
                 || generated.generatedBlock() != null) {
             throw new GenerationException(Component.literal(
