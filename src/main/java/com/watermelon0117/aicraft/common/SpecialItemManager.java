@@ -5,19 +5,26 @@ import com.watermelon0117.aicraft.network.CSyncSpecialItemsPacket;
 import com.watermelon0117.aicraft.network.PacketHandler;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Side-agnostic read/write API.  Mod code should depend on this only.
- *
- * Use SpecialItemManager.get(level) to obtain the correct impl for the current side.
+ * Side-agnostic read/write API. Both sides keep items oldest-first internally;
+ * list() exposes them newest-first for the creative tab.
  */
 public final class SpecialItemManager {
     private final boolean isServer;
@@ -26,18 +33,15 @@ public final class SpecialItemManager {
         this.isServer = isServer;
     }
 
-    /* -----------------------------------------------------------
-     *  1.  Public, side-agnostic API
-     * ----------------------------------------------------------- */
     public static SpecialItemManager get(Level level) {
-        if (level.isClientSide)
-            return ClientSide.INSTANCE;          // client singleton
-        return ServerSide.INSTANCE;              // server singleton (initialised in FMLServerStartingEvent)
+        return level.isClientSide ? ClientSide.INSTANCE : ServerSide.INSTANCE;
     }
 
     public ItemStack getItem(String id) {
         ItemStack stack = backing().get(id);
-        if (stack == null) throw new RuntimeException("SpecialItemManager: get non-exist item");
+        if (stack == null) {
+            throw new IllegalArgumentException("SpecialItemManager: no generated item with ID " + id);
+        }
         return stack.copy();
     }
 
@@ -45,32 +49,43 @@ public final class SpecialItemManager {
         return backing().containsKey(id);
     }
 
+    /** Every generated item, newest first. */
     public List<ItemStack> list() {
-        return backing().values().stream().map(ItemStack::copy).toList();
+        return newestFirst(backing());
     }
 
+    /** A new ID is appended as newest; replacing an existing ID keeps its position. */
     public void put(ItemStack stack) {
         checkServer();
+        if (stack == null || stack.isEmpty()) {
+            throw new IllegalArgumentException("Cannot save an empty generated item.");
+        }
         String id = MainItem.getID(stack);
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("Generated item has no stable ID.");
+        }
         backing().put(id, stack.copy());
         dirtyAndSync();
     }
 
     public void remove(String id) {
         checkServer();
-        if (!backing().containsKey(id)) throw new RuntimeException("SpecialItemManager: remove non-exist item");
+        if (!backing().containsKey(id)) {
+            throw new IllegalArgumentException("SpecialItemManager: no generated item with ID " + id);
+        }
         backing().remove(id);
         dirtyAndSync();
     }
 
-    /* -----------------------------------------------------------
-     *  2.  Internal helpers
-     * ----------------------------------------------------------- */
-
     private Map<String, ItemStack> backing() {
-        return !isServer
-                ? ClientSide.CACHE
-                : ServerSide.data().data;
+        return isServer ? ServerSide.data().data : ClientSide.CACHE;
+    }
+
+    private static List<ItemStack> newestFirst(Map<String, ItemStack> oldestFirst) {
+        List<ItemStack> stacks = new ArrayList<>(oldestFirst.size());
+        oldestFirst.values().forEach(stack -> stacks.add(stack.copy()));
+        Collections.reverse(stacks);
+        return Collections.unmodifiableList(stacks);
     }
 
     private void dirtyAndSync() {
@@ -81,26 +96,35 @@ public final class SpecialItemManager {
     }
 
     private void checkServer() {
-        if (!isServer)
+        if (!isServer) {
             throw new UnsupportedOperationException("Cannot mutate SpecialItemManager on the client");
+        }
     }
 
     public static final class ClientSide {
         private static final SpecialItemManager INSTANCE = new SpecialItemManager(false);
-        private static final Map<String, ItemStack> CACHE = new ConcurrentHashMap<>();
+        /** Atomic immutable snapshot; LinkedHashMap preserves the server's saved order. */
+        private static volatile Map<String, ItemStack> CACHE = Map.of();
 
-        /* Packet handler fills the cache */
+        private ClientSide() {
+        }
+
         public static void refill(Map<String, ItemStack> fresh) {
             applySync(fresh, true);
         }
 
         public static void applySync(Map<String, ItemStack> fresh, boolean replace) {
-            if (replace) CACHE.clear();
-            fresh.forEach((id, stack) -> CACHE.put(id, stack.copy()));
+            Map<String, ItemStack> next = replace ? new LinkedHashMap<>() : new LinkedHashMap<>(CACHE);
+            fresh.forEach((id, stack) -> {
+                if (id != null && !id.isBlank() && stack != null && !stack.isEmpty()) {
+                    next.put(id, stack.copy());
+                }
+            });
+            CACHE = Collections.unmodifiableMap(next);
         }
 
         public static List<ItemStack> list() {
-            return CACHE.values().stream().map(ItemStack::copy).toList();
+            return newestFirst(CACHE);
         }
     }
 
@@ -108,49 +132,82 @@ public final class SpecialItemManager {
         private static SpecialItemManager INSTANCE;
         private static MinecraftServer SERVER;
 
-        public static void init(MinecraftServer srv) {
-            SERVER = srv;
+        private ServerSide() {
+        }
+
+        public static void init(MinecraftServer server) {
+            SERVER = server;
             INSTANCE = new SpecialItemManager(true);
         }
 
         public static GlobalData data() {
+            if (SERVER == null) {
+                throw new IllegalStateException("SpecialItemManager has not been initialized by the server.");
+            }
             return GlobalData.get(SERVER);
         }
     }
 
-    /* SavedData that lives in $WORLD/data/aicraft_special_items.dat */
+    /** SavedData stored in the world data folder. */
     public static final class GlobalData extends SavedData {
         private static final String FILE_ID = "aicraft_special_items";
         private static final String TAG_KEY = "items";
+        private static final String ORDER_KEY = "order";
 
-        public final Map<String, ItemStack> data = new ConcurrentHashMap<>();
+        /** Server-thread-only insertion-ordered map, oldest first. */
+        public final Map<String, ItemStack> data = new LinkedHashMap<>();
 
-        static GlobalData get(MinecraftServer srv) {
-            ServerLevel overworld = srv.overworld();
+        private GlobalData() {
+        }
+
+        static GlobalData get(MinecraftServer server) {
+            ServerLevel overworld = server.overworld();
+            Path aicraftFolder = server.getWorldPath(LevelResource.ROOT).resolve("aicraft");
             return overworld.getDataStorage().computeIfAbsent(
-                    new SavedData.Factory<>(GlobalData::new, GlobalData::load),
+                    new SavedData.Factory<>(
+                            GlobalData::new,
+                            (tag, registries) -> GlobalData.load(tag, registries, aicraftFolder)),
                     FILE_ID);
         }
 
-        /* ----- SavedData (serialize) ----- */
         @Override
         public CompoundTag save(CompoundTag nbt, HolderLookup.Provider registries) {
             CompoundTag all = new CompoundTag();
-            data.forEach((id, stack) -> all.put(id, stack.saveOptional(registries)));
+            ListTag order = new ListTag();
+            data.forEach((id, stack) -> {
+                all.put(id, stack.saveOptional(registries));
+                order.add(StringTag.valueOf(id));
+            });
             nbt.put(TAG_KEY, all);
+            nbt.put(ORDER_KEY, order);
             return nbt;
         }
 
-        static GlobalData load(CompoundTag nbt, HolderLookup.Provider registries) {
-            GlobalData d = new GlobalData();
+        static GlobalData load(CompoundTag nbt, HolderLookup.Provider registries, Path aicraftFolder) {
+            GlobalData loaded = new GlobalData();
             CompoundTag all = nbt.getCompound(TAG_KEY);
-            all.getAllKeys().forEach(id -> {
+            ListTag order = nbt.getList(ORDER_KEY, Tag.TAG_STRING);
+            List<String> savedOrder = new ArrayList<>(order.size());
+            for (int i = 0; i < order.size(); i++) {
+                savedOrder.add(order.getString(i));
+            }
+
+            List<String> ids = CreationOrder.oldestFirst(
+                    all.getAllKeys(), savedOrder,
+                    id -> CreationOrder.firstFileTime(aicraftFolder, id));
+            for (String id : ids) {
                 ItemStack stack = ItemStack.parseOptional(registries, all.getCompound(id));
                 if (!stack.isEmpty()) {
-                    d.data.put(id, stack);
+                    loaded.data.put(id, stack);
                 }
-            });
-            return d;
+            }
+
+            // Persist an inferred order immediately so later file changes do not
+            // change an old world's creative-tab order.
+            if (!savedOrder.containsAll(all.getAllKeys())) {
+                loaded.setDirty();
+            }
+            return loaded;
         }
     }
 }
