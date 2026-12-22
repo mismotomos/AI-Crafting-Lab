@@ -201,7 +201,7 @@ public final class RecipeManager {
     private void dirtyAndSync() {
         if (isServer()) {
             ServerSide.data().setDirty();
-            PacketHandler.sendToAllClients(new CSyncRecipesPacket(ServerSide.data().recipes));
+            PacketHandler.sendRecipesToAllClients(ServerSide.data().recipes);
         }
     }
 
