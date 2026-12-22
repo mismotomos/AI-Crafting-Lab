@@ -26,7 +26,11 @@ public class GPTIdeaGenerator {
             "For a detected mixed-material pickaxe pattern, at least one idea must be a pickaxe. The " +
             "geometry is exact: top-left/top-middle/top-right are three distinct material items; " +
             "center and bottom-center are two handle items, which may be any registered stick/rod/shaft/" +
-            "handle implementation. Do not replace this with a decorative prop.\n" +
+            "handle implementation. The three top materials are distinct by full registry identity, " +
+            "including namespace and path. Do not replace this with a decorative prop.\n" +
+            "All mechanics required by one candidate must be supported by the SAME eventual output " +
+            "implementation. Do not combine flight from one registry item with energy storage from a " +
+            "different item. The final implementation and evidence are checked by the server.\n" +
             "Return one JSON object with exactly three original names in 'items', three translations " +
             "in 'translated' using the requested target language, and 'error': false. Use short names, " +
             "no descriptions, no numbering and no markdown. The server will classify each idea as " +
@@ -36,7 +40,7 @@ public class GPTIdeaGenerator {
     private final BaseGPTIdeaGeneratorwParser generator =
             new BaseGPTIdeaGeneratorwParser(SYSTEM_INSTRUCTIONS, "gpt-4.1", 0.0);
 
-    private String buildPrompt(ItemStackArray recipe, String lang) {
+    private String buildPrompt(ItemStackArray recipe, String lang, RecipeShapeMatcher.Match match) {
         String[] names = recipe.getDisplayNames();
         String[] details = recipe.getDetailedDescriptions();
 
@@ -63,7 +67,6 @@ public class GPTIdeaGenerator {
         }
         payload.add("crafting_grid", slots);
 
-        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(names);
         if (match != null) {
             JsonObject shape = new JsonObject();
             shape.addProperty("shape_name", match.shapeName());
@@ -80,6 +83,7 @@ public class GPTIdeaGenerator {
                 shape.addProperty("required_idea_type", "pickaxe");
                 shape.add("head_material_slots", headSlots);
                 shape.addProperty("head_materials_must_be_distinct", true);
+                shape.addProperty("material_identity", "full namespaced registry ID and registered Item identity");
                 shape.add("handle_slots", handleSlots);
                 shape.addProperty("accepted_handle_roles", "stick, rod, shaft, handle");
                 shape.addProperty("functional_behavior_required", "actual pickaxe mining behavior");
@@ -92,8 +96,10 @@ public class GPTIdeaGenerator {
     }
 
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
-        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe.getDisplayNames());
-        return generator.generate(buildPrompt(recipe, lang), lang, user)
+        // Use the live ItemStack-aware matcher so materials are distinguished
+        // by registered Item identity, not display name or path alone.
+        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);
+        return generator.generate(buildPrompt(recipe, lang, match), lang, user)
                 .thenApply(ideas -> {
                     ItemIdeas result = ensureRequiredToolIdea(ideas, match, lang);
                     result.analyzeMechanics();
