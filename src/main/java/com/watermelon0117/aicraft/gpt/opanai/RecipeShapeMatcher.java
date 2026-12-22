@@ -139,6 +139,10 @@ public final class RecipeShapeMatcher {
         return firstLabel;
     }
 
+    private static boolean isEmpty(ItemStack stack) {
+        return stack == null || stack.isEmpty();
+    }
+
     private static String materialLabel(ItemStack stack) {
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
@@ -163,7 +167,7 @@ public final class RecipeShapeMatcher {
         // If a mod does not publish common tags, accept material-like IDs only
         // when the stack itself is not a tool, food, wearable or storage item.
         if (stack.getMaxDamage() > 0 || stack.has(DataComponents.TOOL)
-                || stack.has(DataComponents.FOOD) || stack.has(DataComponents.EQUIPPABLE)
+                || stack.has(DataComponents.FOOD)
                 || stack.has(DataComponents.CONTAINER) || stack.has(DataComponents.BUNDLE_CONTENTS)
                 || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
                 || stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
