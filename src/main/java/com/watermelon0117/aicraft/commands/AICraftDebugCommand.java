@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.commands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.common.BlockTextureStore;
@@ -314,7 +315,8 @@ public final class AICraftDebugCommand {
         boolean pixelizerPassed = pixelizedFixture.getWidth() == pixelizedFixture.getHeight()
                 && pixelizedFixture.getWidth() >= 16
                 && pixelizedFixture.getWidth() <= SpritePixelizer.MAX_SIDE
-                && hasOpaquePixel(pixelizedFixture);
+                && hasOpaquePixel(pixelizedFixture)
+                && LegacyModEncoder.encode(pixelizedFixture).isPresent();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed,
@@ -334,7 +336,7 @@ public final class AICraftDebugCommand {
                 "Placeable BlockItem implementation is detected",
                 "Live catalog discovers brush/stone and rejects TNT",
                 "Empty enchanted book is not accepted as an enchantment modifier",
-                "Item pixelizer outputs a square 16-32px sprite"
+                "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
