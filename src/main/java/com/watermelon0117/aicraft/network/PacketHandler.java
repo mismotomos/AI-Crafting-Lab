@@ -1,6 +1,7 @@
 package com.watermelon0117.aicraft.network;
 
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import com.watermelon0117.aicraft.network.CAddBlockTexturePacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -25,6 +26,7 @@ public final class PacketHandler {
                 .playToClient(CSyncSpecialItemsPacket.TYPE, CSyncSpecialItemsPacket.STREAM_CODEC, CSyncSpecialItemsPacket::handle)
                 .playToClient(CSendAllTexturePacket.TYPE, CSendAllTexturePacket.STREAM_CODEC, CSendAllTexturePacket::handle)
                 .playToClient(CAddTexturePacket.TYPE, CAddTexturePacket.STREAM_CODEC, CAddTexturePacket::handle)
+                .playToClient(CAddBlockTexturePacket.TYPE, CAddBlockTexturePacket.STREAM_CODEC, CAddBlockTexturePacket::handle)
                 .playToClient(CSyncRecipesPacket.TYPE, CSyncRecipesPacket.STREAM_CODEC, CSyncRecipesPacket::handle);
     }
 
