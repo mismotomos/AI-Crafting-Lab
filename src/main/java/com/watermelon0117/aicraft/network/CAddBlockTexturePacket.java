@@ -66,6 +66,7 @@ public final class CAddBlockTexturePacket implements CustomPacketPayload {
                 || faces.byteSize() > MAX_PACKET_BYTES) {
             throw new IllegalArgumentException("Generated block texture faces exceed the packet limits.");
         }
+        faces.validatedForTransport();
     }
 
     public void handle(IPayloadContext context) {
