@@ -200,13 +200,20 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
                 || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible));
-        boolean verified = (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
+        // A generic custom use/tick hook proves only that some custom behavior
+        // exists. It cannot prove an unrecognized capability such as teleport,
+        // storage semantics or an arbitrary mod-specific action.
+        boolean unknownMechanicRequest = json != null && json.requires_mechanic
+                && !conceptInspection.mechanicRequired();
+        boolean verified = !unknownMechanicRequest
+                && (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
                 && (!declaredToolMechanic || hasToolAction)
                 && (json == null || !json.is_edible || hasConsumableBehavior)
                 && (json == null || !json.requires_mechanic || inspection.hasMechanics());
 
-        boolean unknown = !verified && conceptInspection.description().contains(": UNKNOWN —");
+        boolean unknown = unknownMechanicRequest
+                || (!verified && conceptInspection.description().contains(": UNKNOWN —"));
         tag.putBoolean("mechanicRequired", requiresMechanic);
         tag.putBoolean("mechanicVerified", verified);
         tag.putString("mechanicStatus", !requiresMechanic ? "not_required"
@@ -215,8 +222,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
                 : "");
         tag.putString("mechanicFailureReason", requiresMechanic && !verified
-                ? (conceptInspection.mechanicRequired() ? conceptInspection.description()
-                : "The selected implementation has no verifiable gameplay behavior or required item components.")
+                ? (unknownMechanicRequest
+                    ? "UNKNOWN — this capability is not covered by the runtime mechanic validators; a generic class hook is not proof."
+                    : conceptInspection.mechanicRequired() ? conceptInspection.description()
+                    : "The selected implementation has no verifiable gameplay behavior or required item components.")
                 : "");
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
@@ -242,8 +251,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     : unknown ? "AICraft: UNKNOWN - " : "AICraft: MISSING - ";
             String detail = verified
                     ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
-                    : (conceptInspection.mechanicRequired() ? conceptInspection.description()
-                    : "The selected implementation has no verifiable gameplay behavior.");
+                    : unknownMechanicRequest
+                        ? "UNKNOWN — this capability is not covered by the runtime mechanic validators; a generic class hook is not proof."
+                        : (conceptInspection.mechanicRequired() ? conceptInspection.description()
+                        : "The selected implementation has no verifiable gameplay behavior.");
             ChatFormatting color = verified ? ChatFormatting.GREEN
                     : unknown ? ChatFormatting.YELLOW : ChatFormatting.RED;
             lore = lore.withLineAdded(Component.literal(prefix + trimLore(detail)).withStyle(color));
