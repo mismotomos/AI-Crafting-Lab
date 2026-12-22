@@ -148,7 +148,7 @@ public record ShapedBlockRecipe(AIBlockShape shape, ItemStack material) {
     public static boolean selfTestLayouts() {
         return layoutOf("III      ").orElse(null) == AIBlockShape.SLAB
                 && layoutOf("I  II III").orElse(null) == AIBlockShape.STAIRS
-                && layoutOf("  I II III").orElse(null) == AIBlockShape.STAIRS
+                && layoutOf("  I IIIII").orElse(null) == AIBlockShape.STAIRS
                 && layoutOf("IIIIII   ").orElse(null) == AIBlockShape.WALL
                 && layoutOf("ISIISI   ").orElse(null) == AIBlockShape.FENCE
                 && layoutOf("I  I  I  ").isEmpty()
