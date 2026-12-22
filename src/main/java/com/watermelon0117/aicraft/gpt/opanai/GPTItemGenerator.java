@@ -33,7 +33,7 @@ public class GPTItemGenerator {
             ingredients.append(description).append('\n');
         }
 
-        boolean bookModifier = recipe.containsBookLikeItem();
+        boolean bookModifier = recipe.hasBookModifierWithTarget();
         String rules = bookModifier
                 ? "\nBOOK MODIFIER MODE: the non-book item is the result's visual and implementation base. " +
                   "Keep that item's exact registry ID, class, components and original texture. " +
@@ -62,7 +62,7 @@ public class GPTItemGenerator {
 
             // Existing item + book must retain the base item's exact texture.
             CompletableFuture<String> texture = GeneratedItemClassRegistry.usesGeneratedTexture(json)
-                    && !recipe.containsBookLikeItem()
+                    && !recipe.hasBookModifierWithTarget()
                     ? imgClient.generateItem(id, json.visual_description)
                     : CompletableFuture.completedFuture(null);
 
