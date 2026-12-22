@@ -15,9 +15,14 @@ public class ItemGenerator {
 
     public CompletableFuture<GeneratedItem> generate(String id, String name, ItemStackArray recipe, String user) {
         if (AICraftingTableCommonConfigs.useOpenAI) {
-            return gptItemGenerator.generate(id, recipe.getDisplayNames(), user).thenApply(res ->
-                    GeneratedItem.fromJson(res.json(), id, name, Base64.getDecoder().decode(res.b64Tex())));
-        } else
+            return gptItemGenerator.generate(id, recipe.getDisplayNames(), user).thenApply(res -> {
+                byte[] texture = res.b64Tex() == null || res.b64Tex().isBlank()
+                        ? null
+                        : Base64.getDecoder().decode(res.b64Tex());
+                return GeneratedItem.fromJson(res.json(), id, name, texture);
+            });
+        } else {
             return proxyItemGenerator.generate(id, name, recipe, user);
+        }
     }
 }
