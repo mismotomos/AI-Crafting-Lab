@@ -39,12 +39,14 @@ public final class GeneratedItemClassRegistry {
     private static final Set<String> DISALLOWED_CLASS_NAMES = Set.of(
             "sworditem", "bowitem", "crossbowitem", "tridentitem", "maceitem",
             "shielditem", "fireworkrocketitem", "tntminecart", "projectileweaponitem",
-            "rangedweaponitem", "gunitem", "rifleitem", "pistolitem", "ammoitem"
+            "rangedweaponitem", "gunitem", "rifleitem", "pistolitem", "ammoitem",
+            "nuclearbombitem", "nukeitem", "warheaditem", "missileitem", "launcheritem"
     );
     private static final String[] DISALLOWED_ID_PARTS = {
             "_sword", "_bow", "_crossbow", "_trident", "_mace", "_shield",
             "_gun", "_rifle", "_pistol", "_ammo", "_bullet", "_projectile",
-            "weapon", "tnt", "explosive", "dynamite", "grenade", "rocket"
+            "weapon", "tnt", "explosive", "dynamite", "grenade", "rocket",
+            "nuclear", "nuke", "warhead", "missile", "launcher"
     };
 
     static {
