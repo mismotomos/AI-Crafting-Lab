@@ -346,7 +346,7 @@ public final class AICraftDebugCommand {
         unknownMechanicResult.implementation_type = "item";
         unknownMechanicResult.implementation_id = "minecraft:brush";
         unknownMechanicResult.item_class = "minecraft:brush";
-        unknownMechanicResult.requires_mechanic = true;
+        unknownMechanicResult.requires_mechanic = false;
         unknownMechanicResult.mechanic_description = "teleportation";
         unknownMechanicResult.special_book_operation = "none";
         ItemStack unknownMechanicOutput = GeneratedItem.makeItem(
