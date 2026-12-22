@@ -184,6 +184,17 @@ public final class ItemMechanicValidator {
                     "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
         }
 
+        // A suggestion explicitly labelled as decorative wings is not a
+        // functional flight candidate. Keep it RED even if an unrelated
+        // registered Elytra exists elsewhere in the registry.
+        if (requirements.contains(Mechanic.FLIGHT)
+                && containsAny(normalized, "decorative", "decoration", "ornamental", "cosmetic",
+                "декоратив", "декор", "украш", "орнамент")) {
+            return new IdeaInspection(true, false,
+                    "MISSING — decorative wings are not accepted as a flight implementation; "
+                            + "the selected wing implementation must expose real canElytraFly behavior.");
+        }
+
         boolean chargeRequired = requirements.contains(Mechanic.ENERGY_CHARGED);
         if (chargeRequired) {
             requirements.add(Mechanic.ENERGY_STORAGE);
@@ -366,27 +377,17 @@ public final class ItemMechanicValidator {
                 "безэнерг", "беззаряд", "безпитания", "неработаетотэнергии");
 
         String positiveConcept = removeNegatedMechanicPhrases(concept);
-        boolean explicitFlightFunction = containsAny(positiveConcept,
-                "flight", "flying", "fly", "canfly", "powered", "functional",
-                "функцион", "работающ", "полет", "летать", "летающ");
         boolean explicitEnergyFunction = containsAny(positiveConcept,
                 "powered", "power", "energy", "charger", "powercell", "storesenergy",
                 "charged", "charging", "заряж", "энерг", "питает", "функцион", "работающ");
-        boolean explicitOtherFunction = containsAny(positiveConcept,
-                "functional", "functioning", "storage", "container", "inventory",
-                "placeable", "equip", "armor", "armour",
-                "функцион", "работающ", "хранилищ", "контейнер", "инвентар",
-                "размест", "экип", "брон");
-        if (decorative && !explicitFlightFunction && !explicitEnergyFunction && !explicitOtherFunction) {
-            return requirements;
-        }
 
-        boolean flightRequested = !flightNegated && containsAny(concept,
-                "wing", "wings", "elytra", "glider", "flight", "flying", "fly",
-                "крыл", "полет", "летать", "летящ", "летающ", "планер");
-        if (decorative && !explicitFlightFunction) {
-            flightRequested = false;
-        }
+        // A wings/wing concept always asks for real flight behavior. Words
+        // such as "decorative" or "non-flying" describe an unsupported result;
+        // they must not silently disable the capability check and turn it green.
+        boolean wingsRequested = containsAny(concept, "wing", "wings", "крыл");
+        boolean flightRequested = wingsRequested || (!flightNegated && containsAny(concept,
+                "elytra", "glider", "flight", "flying", "fly",
+                "полет", "летать", "летящ", "летающ", "планер"));
         if (flightRequested) {
             requirements.add(Mechanic.FLIGHT);
         }
