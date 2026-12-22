@@ -395,13 +395,24 @@ public final class AICraftDebugCommand {
         boolean emptyBookRejected = !emptyBookGrid.hasBookModifierWithTarget();
 
         ItemStack enchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
-        var efficiencyHolder = source.getLevel().registryAccess()
-                .lookupOrThrow(Registries.ENCHANTMENT).get(Enchantments.EFFICIENCY).orElseThrow();
+        var enchantmentRegistry = source.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var efficiencyHolder = enchantmentRegistry.get(Enchantments.EFFICIENCY).orElseThrow();
+        var unbreakingHolder = enchantmentRegistry.get(Enchantments.UNBREAKING).orElseThrow();
+        var mendingHolder = enchantmentRegistry.get(Enchantments.MENDING).orElseThrow();
+
+        ItemEnchantments.Mutable existingEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        existingEnchantments.upgrade(efficiencyHolder, 1);
+        existingEnchantments.upgrade(unbreakingHolder, 1);
+        existingEnchantments.upgrade(mendingHolder, 1);
+        ItemStack enchantTarget = new ItemStack(Items.DIAMOND_PICKAXE);
+        enchantTarget.set(DataComponents.ENCHANTMENTS, existingEnchantments.toImmutable());
+
         ItemEnchantments.Mutable incomingEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         incomingEnchantments.upgrade(efficiencyHolder, 3);
+        incomingEnchantments.upgrade(unbreakingHolder, 2);
         enchantedBook.set(DataComponents.STORED_ENCHANTMENTS, incomingEnchantments.toImmutable());
         ItemStackArray enchantedBookGrid = new ItemStackArray(new ItemStack[]{
-                enchantedBook, new ItemStack(Items.DIAMOND_PICKAXE), ItemStack.EMPTY,
+                enchantedBook, enchantTarget, ItemStack.EMPTY,
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
         });
@@ -414,9 +425,13 @@ public final class AICraftDebugCommand {
         enchantResult.special_book_operation = "none";
         ItemStack enchantedOutput = GeneratedItem.makeItem(
                 enchantResult, "debug_enchanted_pick", "Debug Enchanted Pickaxe", enchantedBookGrid);
-        int transferredEfficiency = enchantedOutput.getOrDefault(
-                DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(efficiencyHolder);
-        boolean enchantTransferPassed = transferredEfficiency == 3;
+        ItemEnchantments transferred = enchantedOutput.getOrDefault(
+                DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        int transferredEfficiency = transferred.getLevel(efficiencyHolder);
+        int transferredUnbreaking = transferred.getLevel(unbreakingHolder);
+        int preservedMending = transferred.getLevel(mendingHolder);
+        boolean enchantTransferPassed = transferredEfficiency == 3
+                && transferredUnbreaking == 2 && preservedMending == 1;
 
         ItemResult unknownMechanicResult = new ItemResult();
         unknownMechanicResult.implementation_type = "item";
