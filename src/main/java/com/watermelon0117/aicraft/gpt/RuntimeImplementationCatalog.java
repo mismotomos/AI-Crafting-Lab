@@ -709,7 +709,8 @@ public final class RuntimeImplementationCatalog {
             List<MechanicEvidenceDescriptor> evidence
     ) {
         public CandidateAssessment {
-            evidence = List.copyOf(evidence == null ? List.of() : evidence);
+            evidence = (evidence == null ? List.<MechanicEvidenceDescriptor>of() : evidence)
+                    .stream().map(result -> result.withCandidateRegistryId(registryId)).toList();
         }
     }
 
