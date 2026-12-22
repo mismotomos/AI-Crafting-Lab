@@ -4,7 +4,7 @@ import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIBlockTransparency;
 import com.watermelon0117.aicraft.blocks.AICrossBlock;
 import com.watermelon0117.aicraft.blocks.PlantBounds;
-import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.items.AIBlockItem;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -151,7 +151,7 @@ public final class AIShapedBlockModel implements IDynamicBakedModel {
         @Nullable
         @Override
         public BakedModel resolve(BakedModel model, ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity, int seed) {
-            String stackId = MainItem.getID(stack);
+            String stackId = AIBlockItem.getGeneratedId(stack);
             if (stackId == null) {
                 return model;
             }
