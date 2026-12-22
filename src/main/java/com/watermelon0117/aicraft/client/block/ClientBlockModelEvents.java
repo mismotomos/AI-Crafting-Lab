@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -21,16 +22,16 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.ChunkRenderTypeSet;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.event.TextureStitchEvent;
+import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.registries.ForgeRegistries;
+import net.neoforged.fml.common.EventBusSubscriber;
+ 
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
-@Mod.EventBusSubscriber(modid = AICraftingTable.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = AICraftingTable.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientBlockModelEvents {
     private static final ChunkRenderTypeSet SOLID = ChunkRenderTypeSet.of(RenderType.solid());
     private static final ChunkRenderTypeSet CUTOUT = ChunkRenderTypeSet.of(RenderType.cutout());
@@ -42,8 +43,8 @@ public final class ClientBlockModelEvents {
     /** Runs on a worker thread, before the new atlas exists, so the models must not look up any sprite yet. */
     @SubscribeEvent
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
-        Map<ResourceLocation, BakedModel> models = event.getModels();
-        ItemTransforms furnaceTransforms = transformsOf(models.get(new ModelResourceLocation(ForgeRegistries.ITEMS.getKey(Items.FURNACE), "inventory")));
+        Map<ModelResourceLocation, BakedModel> models = event.getModels();
+        ItemTransforms furnaceTransforms = transformsOf(models.get(new ModelResourceLocation(BuiltInRegistries.ITEM.getKey(Items.FURNACE), "inventory")));
         for (BlockState state : BlockInit.AI_BLOCK.get().getStateDefinition().getPossibleStates()) {
             ResourceLocation key = BlockModelShaper.stateToModelLocation(state);
             models.put(key, AIBlockModel.forState(state.getValue(AIBlock.FACING), layerOf(state), transformsOf(models.get(key))));
@@ -72,7 +73,7 @@ public final class ClientBlockModelEvents {
      * Gives an AI block the look of a vanilla one, state for state. The models read their quads now, and a sprite's numbers are already settled here.
      * The item is solid: it has no state, and {@link SeeThroughItems} picks its sheet from its tag.
      */
-    private static void shapeLike(Map<ResourceLocation, BakedModel> models, Block block, Block vanilla, Function<BlockState, ChunkRenderTypeSet> layers) {
+    private static void shapeLike(Map<ModelResourceLocation, BakedModel> models, Block block, Block vanilla, Function<BlockState, ChunkRenderTypeSet> layers) {
         Map<BlockState, ShapeTemplate> templates = new HashMap<>();
         Map<BlockState, ShapeTemplate> seeThroughTemplates = new HashMap<>();
         for (BlockState state : block.getStateDefinition().getPossibleStates()) {
@@ -104,7 +105,7 @@ public final class ClientBlockModelEvents {
         return to.setValue(property, from.getValue(property));
     }
 
-    private static ResourceLocation itemModelKey(Block block) {
+    private static ModelResourceLocation itemModelKey(Block block) {
         return new ModelResourceLocation(ForgeRegistries.ITEMS.getKey(block.asItem()), "inventory");
     }
 
@@ -113,13 +114,13 @@ public final class ClientBlockModelEvents {
     }
 
     @SubscribeEvent
-    public static void onTextureStitched(TextureStitchEvent.Post event) {
+    public static void onTextureStitched(TextureAtlasStitchedEvent event) {
         if (event.getAtlas().location().equals(InventoryMenu.BLOCK_ATLAS)) {
             BlockTileAtlas.onStitched(event.getAtlas());
         }
     }
 
-    @Mod.EventBusSubscriber(modid = AICraftingTable.MODID, bus = Mod.EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+    @EventBusSubscriber(modid = AICraftingTable.MODID, value = Dist.CLIENT)
     public static final class ForgeBus {
         private ForgeBus() {
         }
