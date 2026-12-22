@@ -70,7 +70,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             tag.putBoolean(drink ? "isDrink" : "isFood", true);
         }
 
-        CompoundTag customData = new CompoundTag();
+        CompoundTag customData = itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
 
