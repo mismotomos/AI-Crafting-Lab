@@ -144,7 +144,10 @@ public final class RecipeShapeMatcher {
     }
 
     private static String materialLabel(ItemStack stack) {
-        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        // Production stacks are registered; the class fallback also lets the
+        // debug suite exercise arbitrary untagged Item implementations.
+        return id == null ? stack.getItem().getClass().getName() : id.toString();
     }
 
     private static boolean isMaterialCandidate(ItemStack stack) {
