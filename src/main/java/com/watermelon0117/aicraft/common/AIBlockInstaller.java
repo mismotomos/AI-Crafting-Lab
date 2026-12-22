@@ -159,7 +159,7 @@ public final class AIBlockInstaller {
 
     private static String trimLore(String value) {
         if (value == null || value.isBlank()) return "No block mechanics available.";
-        String compact = value.replace('\\n', ' ').trim();
+        String compact = value.replace('\n', ' ').trim();
         return compact.length() > 220 ? compact.substring(0, 217) + "..." : compact;
     }
 }
