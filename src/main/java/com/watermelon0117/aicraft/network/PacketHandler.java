@@ -15,7 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 public final class PacketHandler {
-    private static final String PROTOCOL_VERSION = "4";
+    // v5 adds bounded source-block face snapshots to the idea-selection payload.
+    private static final String PROTOCOL_VERSION = "5";
     private static final int SYNC_ENTRIES_PER_PACKET = 8;
 
     private PacketHandler() {}
