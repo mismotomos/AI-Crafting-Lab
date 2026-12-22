@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.google.gson.JsonParser;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
@@ -62,8 +63,14 @@ public final class AICraftDebugCommand {
         var debug = literal("debug")
                 .then(literal("held").executes(context ->
                         inspectHeld(context.getSource().getPlayerOrException())))
-                .then(literal("specialbook").executes(context ->
-                        inspectSpecialBook(context.getSource().getPlayerOrException())))
+                .then(literal("specialbook")
+                        .executes(context -> inspectSpecialBook(context.getSource().getPlayerOrException()))
+                        .then(literal("register").executes(context ->
+                                registerSpecialBook(context.getSource().getPlayerOrException())))
+                        .then(literal("unregister").executes(context ->
+                                unregisterSpecialBook(context.getSource().getPlayerOrException())))
+                        .then(literal("list").executes(context ->
+                                listSpecialBooks(context.getSource())))
                 .then(literal("grid").executes(context ->
                         inspectGrid(context.getSource().getPlayerOrException())))
                 .then(literal("registry").executes(context ->
@@ -201,15 +208,77 @@ public final class AICraftDebugCommand {
         }
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         boolean tagged = stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS);
+        boolean configured = SpecialBookRegistry.isModifier(stack);
         player.sendSystemMessage(Component.literal("Held registry ID: " + id));
-        player.sendSystemMessage(Component.literal("Special-book marker: " + (tagged ? "REGISTERED" : "NOT REGISTERED"))
-                .withStyle(tagged ? ChatFormatting.GREEN : ChatFormatting.RED));
-        if (!tagged) {
+        player.sendSystemMessage(Component.literal("Special-book marker: "
+                + (tagged || configured ? "REGISTERED" : "NOT REGISTERED"))
+                .withStyle(tagged || configured ? ChatFormatting.GREEN : ChatFormatting.RED));
+        if (!tagged && !configured) {
             player.sendSystemMessage(Component.literal(
-                    "Add \"" + id + "\" to data/aicraft/tags/item/special_book_modifiers.json in a datapack/modpack, then reload tags.")
+                    "Use /aicraft debug specialbook register to add this exact item ID to the local config.")
                     .withStyle(ChatFormatting.YELLOW));
         }
-        return tagged ? 1 : 0;
+        return tagged || configured ? 1 : 0;
+    }
+
+    private static int registerSpecialBook(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Hold the special modifier book first.")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        try {
+            if (SpecialBookRegistry.register(stack)) {
+                player.sendSystemMessage(Component.literal("Registered exact special-book ID: " + id)
+                        .withStyle(ChatFormatting.GREEN));
+                player.sendSystemMessage(Component.literal("Saved in config/aicraft-special-books.json"));
+                return 1;
+            }
+            player.sendSystemMessage(Component.literal("Already registered or registry ID unavailable: " + id)
+                    .withStyle(ChatFormatting.YELLOW));
+            return 0;
+        } catch (IOException error) {
+            player.sendSystemMessage(Component.literal("Could not save special-book config: " + error.getMessage())
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int unregisterSpecialBook(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Hold the special modifier book to unregister it.")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        try {
+            if (SpecialBookRegistry.unregister(stack)) {
+                player.sendSystemMessage(Component.literal("Unregistered special-book ID: " + id)
+                        .withStyle(ChatFormatting.GREEN));
+                return 1;
+            }
+            player.sendSystemMessage(Component.literal("That ID was not in the local special-book config: " + id)
+                    .withStyle(ChatFormatting.YELLOW));
+            return 0;
+        } catch (IOException error) {
+            player.sendSystemMessage(Component.literal("Could not update special-book config: " + error.getMessage())
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int listSpecialBooks(CommandSourceStack source) {
+        var ids = SpecialBookRegistry.registeredIds();
+        if (ids.isEmpty()) {
+            source.sendSuccess(() -> Component.literal("No local special-book IDs are registered."), false);
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("Registered special-book IDs: " + String.join(", ", ids))
+                .withStyle(ChatFormatting.AQUA), false);
+        return ids.size();
     }
 
     private static int inspectGrid(ServerPlayer player) {
