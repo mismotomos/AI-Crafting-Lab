@@ -27,7 +27,8 @@ public class GPTIdeaGenerator {
             "   - Avoid names that are vague, overly magical(except when input item is magical), or poetic.\n" +
             "   - Is simple, direct object names (e.g. “Hamburger,” “Pickaxe,” “Bucket”)." +
             "   - Do not include adjectives" +
-            "   - If answer is tool or weapon, follow Minecraft naming style(e.g. Iron Hammer)\n" +
+            "   - For practical tool-shaped recipes, include at least one useful non-combat tool idea.\\n" +
+            "   - The head may use three different materials. The two support ingredients may be any stick or rod-like items.\\n" +
             "Output your analysis step by step before listing item names.\n";
     BaseGPTIdeaGeneratorwParser generator = new BaseGPTIdeaGeneratorwParser("You are a Minecraft crafting recipe solver", "gpt-4.1", 0.0);
 
