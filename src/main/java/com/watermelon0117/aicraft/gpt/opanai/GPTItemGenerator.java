@@ -32,7 +32,8 @@ public class GPTItemGenerator {
             "Return one JSON object with all of these fields: implementation_type (item, block, legacy), " +
             "implementation_id (exact catalogue ID or legacy factory ID), item_class (legacy compatibility " +
             "field; use the selected legacy ID when applicable), visual_description, requires_mechanic, " +
-            "mechanic_description, is_shapeless_crafting, is_tool, tier (wooden, stone, iron, diamond, " +
+            "mechanic_description, special_book_operation (none, preserve, open_book, seal_book), " +
+            "is_shapeless_crafting, is_tool, tier (wooden, stone, iron, diamond, "
             "netherite, bedrock, golden), is_suitable_for_breaking_stone, is_suitable_for_breaking_woods, " +
             "is_suitable_for_breaking_dirt, is_suitable_to_plow, is_edible, nutrition_value (0 to 20), " +
             "food_is_solid_or_liquid (solid or liquid). Include every field; use empty strings or false/0 " +
@@ -52,8 +53,13 @@ public class GPTItemGenerator {
             "For a confirmed book_modifier object in the JSON payload, keep the target item as the exact " +
             "result base and select that same registered implementation. Preserve its appearance and stored " +
             "state; the book is a modifier, not the output subject. Only compatible stored enchantments may " +
-            "be applied. If book_modifier is absent/none, books are ordinary ingredients. Never infer a " +
+            "be applied. If book_modifier is absent/none, special_book_operation must be none. Never infer a " +
             "special turquoise-book operation from colour or a name; it requires a confirmed runtime marker.\n" +
+            "When the payload confirms tagged_special_turquoise_book, choose special_book_operation as " +
+            "preserve, open_book, or seal_book. Choose open_book or seal_book only when the exact target " +
+            "stack is itself a book; otherwise choose preserve. This operation is stored as an explicit " +
+            "serialized item state and tooltip marker. The exact target Item implementation and existing " +
+            "texture ID must remain unchanged; do not request a new image or redesign the texture for this modifier.\n" +
             "The image generator is a separate visual-only stage. visual_description may describe appearance, " +
             "but an image must never establish or change mechanics. Do not design combat weapons or combat-use functionality.";
 
@@ -111,6 +117,10 @@ public class GPTItemGenerator {
                     : "enchanted_book_with_stored_enchantments");
             modifier.addProperty("book_slot", bookModifier.bookSlot());
             modifier.addProperty("target_slot", bookModifier.targetSlot());
+            modifier.addProperty("allowed_special_operations", bookModifier.special()
+                    ? "preserve, open_book, seal_book" : "none");
+            modifier.addProperty("preserve_exact_target_implementation", true);
+            modifier.addProperty("preserve_existing_texture_id", true);
             payload.add("book_modifier", modifier);
         } else {
             payload.addProperty("book_modifier", "none_confirmed");
@@ -210,6 +220,7 @@ public class GPTItemGenerator {
         requireString(object, "item_class");
         requireString(object, "visual_description");
         requireString(object, "mechanic_description");
+        requireString(object, "special_book_operation");
         requireString(object, "tier");
         requireString(object, "food_is_solid_or_liquid");
         requireBoolean(object, "requires_mechanic");
@@ -236,6 +247,11 @@ public class GPTItemGenerator {
         if (object.get("requires_mechanic").getAsBoolean()
                 && object.get("mechanic_description").getAsString().isBlank()) {
             throw new IllegalArgumentException("A required mechanic must include its intended description.");
+        }
+        String specialOperation = object.get("special_book_operation").getAsString();
+        if (!specialOperation.equals("none") && !specialOperation.equals("preserve")
+                && !specialOperation.equals("open_book") && !specialOperation.equals("seal_book")) {
+            throw new IllegalArgumentException("special_book_operation must be none, preserve, open_book, or seal_book.");
         }
     }
 
