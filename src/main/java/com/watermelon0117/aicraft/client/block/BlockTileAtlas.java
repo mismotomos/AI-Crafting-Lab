@@ -16,7 +16,7 @@ import net.minecraft.client.renderer.block.model.ItemModelGenerator;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection;
+import net.minecraft.server.packs.resources.ResourceMetadata;
 import net.minecraft.client.resources.metadata.animation.FrameSize;
 import net.minecraft.client.resources.model.BlockModelRotation;
 import net.minecraft.core.Direction;
@@ -247,7 +247,7 @@ public final class BlockTileAtlas {
         }
 
         private static SpriteContents sizeOnly(int side) {
-            return new SpriteContents(TILE_ID, new FrameSize(side, side), new NativeImage(side, side, false), AnimationMetadataSection.EMPTY, null);
+            return new SpriteContents(TILE_ID, new FrameSize(side, side), new NativeImage(side, side, false), ResourceMetadata.EMPTY);
         }
 
         void close() {
@@ -317,12 +317,12 @@ public final class BlockTileAtlas {
             int side = image.getWidth();
             TextureAtlasSprite sprite = faces == null ? tileSprite(TileAllocator.FALLBACK_TILE)
                     : needsCell(side) ? cellSprite(id, side) : sprite(id, TOP_FACE);
-            SpriteContents contents = new SpriteContents(TILE_ID, new FrameSize(side, side), image, AnimationMetadataSection.EMPTY, null);
+            SpriteContents contents = new SpriteContents(TILE_ID, new FrameSize(side, side), image, ResourceMetadata.EMPTY);
             try {
                 List<BakedQuad> quads = new ArrayList<>();
                 for (BlockElement element : ITEM_MODELS.processFrames(BlockElementFace.NO_TINT, ITEM_LAYER, contents)) {
                     element.faces.forEach((direction, face) ->
-                            quads.add(BlockModel.bakeFace(element, face, sprite, direction, BlockModelRotation.X0_Y0, TILE_ID)));
+                            quads.add(BlockModel.bakeFace(element, face, sprite, direction, BlockModelRotation.X0_Y0)));
                 }
                 return List.copyOf(quads);
             } finally {
@@ -356,7 +356,7 @@ public final class BlockTileAtlas {
                 BlockElementFace face = new BlockElementFace(modelSide, BlockElementFace.NO_TINT, NO_ID,
                         new BlockFaceUV(new float[]{0, 0, TILE_SIZE, TILE_SIZE}, 0));
                 BakedQuad quad = BAKERY.bakeQuad(new Vector3f(0, 0, 0), new Vector3f(TILE_SIZE, TILE_SIZE, TILE_SIZE),
-                        face, sprite, modelSide, rotation, null, true, TILE_ID);
+                        face, sprite, modelSide, rotation, null, true);
                 bySide.set(quad.getDirection().ordinal(), List.of(quad));
             }
             return List.copyOf(bySide);
@@ -509,7 +509,7 @@ public final class BlockTileAtlas {
                 image.close();
                 return;
             }
-            SpriteContents contents = new SpriteContents(TILE_ID, new FrameSize(size, size), image, AnimationMetadataSection.EMPTY, null);
+            SpriteContents contents = new SpriteContents(TILE_ID, new FrameSize(size, size), image, ResourceMetadata.EMPTY);
             try {
                 contents.increaseMipLevel(mipLevel);
                 atlas.bind();
