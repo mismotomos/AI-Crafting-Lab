@@ -76,7 +76,7 @@ public final class SpecialItemManager {
     private void dirtyAndSync() {
         if (isServer) {
             ServerSide.data().setDirty();
-            PacketHandler.sendToAllClients(new CSyncSpecialItemsPacket(ServerSide.data().data));
+            PacketHandler.sendSpecialItemsToAllClients(ServerSide.data().data);
         }
     }
 
