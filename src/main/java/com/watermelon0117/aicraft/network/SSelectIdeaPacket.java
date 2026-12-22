@@ -191,7 +191,10 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 CompoundTag currentData = MainItem.getAICraftData(itemStack);
                 String bookState = currentData.getString("bookState");
                 if (bookState.equals("OPEN") || bookState.equals("SEALED")) {
-                    String sourceTextureId = currentData.getString("textureId");
+                    String sourceTextureId = currentData.getString("baseTextureId");
+                    if (sourceTextureId == null || sourceTextureId.isBlank()) {
+                        sourceTextureId = currentData.getString("textureId");
+                    }
                     if (sourceTextureId == null || sourceTextureId.isBlank()) {
                         sourceTextureId = MainItem.getID(itemStack);
                     }
@@ -202,6 +205,10 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                     CompoundTag root = itemStack.getOrDefault(
                             DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
                     CompoundTag aicraftData = root.getCompound("aicraft");
+                    if (!aicraftData.contains("baseTextureId")
+                            || aicraftData.getString("baseTextureId").isBlank()) {
+                        aicraftData.putString("baseTextureId", sourceTextureId);
+                    }
                     aicraftData.putString("textureId", processedTextureId);
                     root.put("aicraft", aicraftData);
                     itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
