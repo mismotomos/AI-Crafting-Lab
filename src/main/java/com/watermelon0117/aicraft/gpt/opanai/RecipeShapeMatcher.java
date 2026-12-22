@@ -42,7 +42,10 @@ public final class RecipeShapeMatcher {
     }
 
     private static Match matchMixedMaterialPickaxe(String[] grid) {
-        if (!isMaterialLike(grid[0]) || !isMaterialLike(grid[1]) || !isMaterialLike(grid[2])) return null;
+        if (!isMaterialCandidate(grid[0]) || !isMaterialCandidate(grid[1]) || !isMaterialCandidate(grid[2])) return null;
+        if (normalize(grid[0]).equals(normalize(grid[1]))
+                || normalize(grid[0]).equals(normalize(grid[2]))
+                || normalize(grid[1]).equals(normalize(grid[2]))) return null;
         if (!isEmpty(grid[3]) || !isStickLike(grid[4]) || !isEmpty(grid[5])
                 || !isEmpty(grid[6]) || !isStickLike(grid[7]) || !isEmpty(grid[8])) {
             return null;
@@ -78,6 +81,16 @@ public final class RecipeShapeMatcher {
                 || normalized.contains("shaft") || normalized.contains("handle")
                 || normalized.contains("staff") || normalized.contains("pole")
                 || normalized.contains("haft");
+    }
+
+
+    /**
+     * Modded materials have arbitrary names. The exact pickaxe silhouette is
+     * strong enough evidence to accept any three different non-handle items.
+     * Known material names remain supported, but are no longer a whitelist.
+     */
+    private static boolean isMaterialCandidate(String value) {
+        return !isEmpty(value) && !isStickLike(value);
     }
 
     public static boolean isMaterialLike(String value) {
