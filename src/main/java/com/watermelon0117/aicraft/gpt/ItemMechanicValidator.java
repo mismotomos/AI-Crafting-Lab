@@ -36,9 +36,7 @@ public final class ItemMechanicValidator {
         }
         if (hasComponent(stack, "TOOL")) features.add("Has Minecraft tool rules");
         if (hasComponent(stack, "EQUIPPABLE")) features.add("Can be equipped");
-        if (hasComponent(stack, "BLOCKS_ATTACKS")) features.add("Has a real blocking/guard component");
         if (hasComponent(stack, "ATTRIBUTE_MODIFIERS")) features.add("Has gameplay attribute modifiers");
-        if (hasComponent(stack, "CHARGED_PROJECTILES")) features.add("Has charged-projectile data");
         if (hasComponent(stack, "CONTAINER") || hasComponent(stack, "BUNDLE_CONTENTS")) {
             features.add("Stores item contents");
         }
@@ -49,7 +47,6 @@ public final class ItemMechanicValidator {
             if (data.getBoolean("isAxe")) features.add("Can use axe block transformations");
             if (data.getBoolean("isShovel")) features.add("Can use shovel block transformations");
             if (data.getBoolean("isHoe")) features.add("Can till hoe-compatible blocks");
-            if (data.getBoolean("isMelee")) features.add("Has melee attack behavior");
             if (data.getBoolean("isFood") || data.getBoolean("isDrink")) {
                 features.add("Can be consumed as generated food/drink");
             }
@@ -77,17 +74,6 @@ public final class ItemMechanicValidator {
                     net.minecraft.world.level.Level.class, net.minecraft.world.level.block.state.BlockState.class,
                     net.minecraft.core.BlockPos.class, net.minecraft.world.entity.LivingEntity.class)) {
                 features.add("Has custom block-mining behavior");
-            }
-            if (overrides(type, "hurtEnemy", ItemStack.class,
-                    net.minecraft.world.entity.LivingEntity.class, net.minecraft.world.entity.LivingEntity.class)) {
-                features.add("Has custom attack behavior");
-            }
-            if (overrides(type, "getDefaultAttributeModifiers", ItemStack.class)) {
-                features.add("Defines item-specific combat/equipment attributes");
-            }
-            if (overrides(type, "releaseUsing", ItemStack.class,
-                    net.minecraft.world.level.Level.class, net.minecraft.world.entity.LivingEntity.class, int.class)) {
-                features.add("Has a release/use-charge interaction");
             }
             if (overrides(type, "elytraFlightTick", ItemStack.class,
                     net.minecraft.world.entity.LivingEntity.class, int.class)) {
