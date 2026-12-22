@@ -82,7 +82,7 @@ public final class ItemMechanicValidator {
             ItemAttributeModifiers effectiveAttributes = stack.getAttributeModifiers();
             if (effectiveAttributes != null && !effectiveAttributes.modifiers().isEmpty()) {
                 features.add("Has active gameplay attribute modifiers ("
-                        + effectiveAttributes.modifiers().size() + " entries)");
+                        + effectiveAttributes.modifiers().size() + " entries): " + effectiveAttributes);
             }
         } catch (RuntimeException error) {
             features.add("Active attribute modifiers are UNKNOWN in this context");
@@ -453,6 +453,13 @@ public final class ItemMechanicValidator {
             requirements.add(Mechanic.EQUIPMENT);
         }
         if (containsAny(concept,
+                "attribute", "attributes", "stat", "stats", "health", "maxhealth",
+                "movement", "speed", "strength", "attackdamage", "attackspeed",
+                "knockback", "armorbonus", "armourbonus",
+                "атрибут", "характеристик", "здоров", "скорост", "сил", "урон", "брон")) {
+            requirements.add(Mechanic.ATTRIBUTE_MODIFIERS);
+        }
+        if (containsAny(concept,
                 "placeable", "placeblock", "place", "block", "structure",
                 "ставить", "размест", "блок")) {
             requirements.add(Mechanic.PLACEABLE);
@@ -502,6 +509,8 @@ public final class ItemMechanicValidator {
                     .anyMatch(feature -> feature.startsWith("Has real food/consumption behavior")
                             || feature.startsWith("Can be consumed as generated food/drink"));
             case EQUIPMENT -> features.contains("Can be equipped");
+            case ATTRIBUTE_MODIFIERS -> features.stream()
+                    .anyMatch(feature -> feature.startsWith("Has active gameplay attribute modifiers ("));
             case PLACEABLE -> features.contains("Can be placed as a block");
         };
     }
@@ -599,6 +608,7 @@ public final class ItemMechanicValidator {
         STORAGE("Storage"),
         CONSUMABLE("Consumption"),
         EQUIPMENT("Equipment"),
+        ATTRIBUTE_MODIFIERS("Active attribute modifiers"),
         PLACEABLE("Block placement");
 
         private final String label;
