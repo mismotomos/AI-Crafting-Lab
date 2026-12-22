@@ -218,16 +218,25 @@ public final class AICraftDebugCommand {
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         boolean tagged = stack.is(ItemStackArray.SPECIAL_BOOK_MODIFIERS);
         boolean configured = SpecialBookRegistry.isModifier(stack);
+        boolean target = stack.is(ItemStackArray.SPECIAL_BOOK_TARGETS) || SpecialBookRegistry.isTarget(stack);
         player.sendSystemMessage(Component.literal("Held registry ID: " + id));
-        player.sendSystemMessage(Component.literal("Special-book marker: "
-                + (tagged || configured ? "REGISTERED" : "NOT REGISTERED"))
+        player.sendSystemMessage(Component.literal("Special-book modifier: "
+                + (tagged || configured ? "REGISTERED" : "not registered"))
                 .withStyle(tagged || configured ? ChatFormatting.GREEN : ChatFormatting.RED));
+        player.sendSystemMessage(Component.literal("Book target: "
+                + (target ? "REGISTERED" : "not registered"))
+                .withStyle(target ? ChatFormatting.AQUA : ChatFormatting.GRAY));
         if (!tagged && !configured) {
             player.sendSystemMessage(Component.literal(
-                    "Use /aicraft debug specialbook register to add this exact item ID to the local config.")
+                    "Use /aicraft debug specialbook register to register this exact item as the modifier.")
                     .withStyle(ChatFormatting.YELLOW));
         }
-        return tagged || configured ? 1 : 0;
+        if (!target) {
+            player.sendSystemMessage(Component.literal(
+                    "Use /aicraft debug specialbook target-register when holding a book item you want to open/seal.")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
+        return tagged || configured || target ? 1 : 0;
     }
 
     private static int registerSpecialBook(ServerPlayer player) {
@@ -279,15 +288,75 @@ public final class AICraftDebugCommand {
         }
     }
 
-    private static int listSpecialBooks(CommandSourceStack source) {
-        var ids = SpecialBookRegistry.registeredIds();
-        if (ids.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("No local special-book IDs are registered."), false);
+    private static int registerSpecialBookTarget(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Hold the exact book target item first.")
+                    .withStyle(ChatFormatting.RED));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Registered special-book IDs: " + String.join(", ", ids))
-                .withStyle(ChatFormatting.AQUA), false);
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        try {
+            if (SpecialBookRegistry.registerTarget(stack)) {
+                player.sendSystemMessage(Component.literal("Registered exact book-target ID: " + id)
+                        .withStyle(ChatFormatting.GREEN));
+                player.sendSystemMessage(Component.literal(
+                        "Open/seal visual states also require a MainItem target with a saved texture."));
+                return 1;
+            }
+            player.sendSystemMessage(Component.literal("Already registered or registry ID unavailable: " + id)
+                    .withStyle(ChatFormatting.YELLOW));
+            return 0;
+        } catch (IOException error) {
+            player.sendSystemMessage(Component.literal("Could not save book-target config: " + error.getMessage())
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int unregisterSpecialBookTarget(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Hold the book target item to unregister it.")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        try {
+            if (SpecialBookRegistry.unregisterTarget(stack)) {
+                player.sendSystemMessage(Component.literal("Unregistered book-target ID: " + id)
+                        .withStyle(ChatFormatting.GREEN));
+                return 1;
+            }
+            player.sendSystemMessage(Component.literal("That ID was not in the local book-target config: " + id)
+                    .withStyle(ChatFormatting.YELLOW));
+            return 0;
+        } catch (IOException error) {
+            player.sendSystemMessage(Component.literal("Could not update book-target config: " + error.getMessage())
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int listSpecialBookTargets(CommandSourceStack source) {
+        var ids = SpecialBookRegistry.registeredTargetIds();
+        if (ids.isEmpty()) {
+            source.sendSuccess(() -> Component.literal("No local special-book target IDs are registered."), false);
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("Registered special-book target IDs: "
+                + String.join(", ", ids)).withStyle(ChatFormatting.AQUA), false);
         return ids.size();
+    }
+
+    private static int listSpecialBooks(CommandSourceStack source) {
+        var modifierIds = SpecialBookRegistry.registeredIds();
+        var targetIds = SpecialBookRegistry.registeredTargetIds();
+        source.sendSuccess(() -> Component.literal("Special-book modifiers: "
+                + (modifierIds.isEmpty() ? "none" : String.join(", ", modifierIds))), false);
+        source.sendSuccess(() -> Component.literal("Special-book targets: "
+                + (targetIds.isEmpty() ? "none" : String.join(", ", targetIds))), false);
+        return modifierIds.size() + targetIds.size();
     }
 
     private static int inspectGrid(ServerPlayer player) {
