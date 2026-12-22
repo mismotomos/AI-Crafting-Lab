@@ -17,6 +17,10 @@ public interface TrustedBlockMechanicAdapter {
     /** Return true only for the Block implementations this adapter understands. */
     boolean supports(Block block);
 
-    /** Inspect the exact supplied state; do not infer mechanics from model names/textures. */
+    /**
+     * Inspect the exact supplied state. requestedFacts uses the catalog's
+     * fact keys (for example "mineable_pickaxe", "block_entity" or "fluid").
+     * Do not infer mechanics from model names or textures.
+     */
     List<MechanicAdapterEvidence> inspect(BlockState state, Set<String> requestedFacts);
 }
