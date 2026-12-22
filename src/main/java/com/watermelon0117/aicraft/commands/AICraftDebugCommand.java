@@ -13,6 +13,7 @@ import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.common.TextureManager;
 import com.watermelon0117.aicraft.common.BlockFaces;
+import com.watermelon0117.aicraft.common.ShapedBlockRecipe;
 import com.watermelon0117.aicraft.common.AIBlockInstaller;
 import com.watermelon0117.aicraft.common.BlockTextureStore;
 import com.watermelon0117.aicraft.common.FileUtil;
@@ -860,12 +861,14 @@ public final class AICraftDebugCommand {
         }
 
         boolean mechanicStatusPassed = AIBlockInstaller.selfTestMechanicStatus();
+        boolean shapedLayoutPassed = ShapedBlockRecipe.selfTestLayouts();
         boolean[] checks = {pngPassed, facePassed, crossPassed, batchPassed, variantsPassed,
-                mechanicStatusPassed};
+                mechanicStatusPassed, shapedLayoutPassed};
         String[] labels = {"PNG fixture encoding", "Three 16x16 faces validate as opaque block",
                 "Cross sprite and plant bounds validate", "Texture batching keeps one oversized first entry",
                 "Cube/slab/stairs/fence/wall/cross items are registered",
-                "Generated block properties verify correctly; unsupported storage/energy/flight stay red"};
+                "Generated block properties verify correctly; unsupported storage/energy/flight stay red",
+                "Original slab/stairs/wall/fence layouts and localized/sanitized names match"};
         int passed = 0;
         for (int i = 0; i < checks.length; i++) {
             boolean ok = checks[i];
