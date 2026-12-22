@@ -10,7 +10,6 @@ import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -77,7 +76,7 @@ public final class ClientBlockModelEvents {
         Map<BlockState, ShapeTemplate> templates = new HashMap<>();
         Map<BlockState, ShapeTemplate> seeThroughTemplates = new HashMap<>();
         for (BlockState state : block.getStateDefinition().getPossibleStates()) {
-            ResourceLocation key = BlockModelShaper.stateToModelLocation(state);
+            ModelResourceLocation key = BlockModelShaper.stateToModelLocation(state);
             ShapeTemplate opaque = templates.computeIfAbsent(vanillaStateOf(state, vanilla),
                     vanillaState -> ShapeTemplate.of(models.get(BlockModelShaper.stateToModelLocation(vanillaState)), vanillaState));
             ShapeTemplate template = AIPlacedBlock.seeThrough(state)
