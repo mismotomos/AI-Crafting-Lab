@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.commands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.common.BlockTextureStore;
 import com.watermelon0117.aicraft.common.FileUtil;
@@ -302,11 +303,24 @@ public final class AICraftDebugCommand {
         });
         boolean emptyBookRejected = !emptyBookGrid.hasBookModifierWithTarget();
 
+        BufferedImage spriteFixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 24; y < 104; y++) {
+            for (int x = 24; x < 104; x++) {
+                int rgb = ((x / 8) + (y / 8)) % 2 == 0 ? 0xFF2F8F5B : 0xFFB77A42;
+                spriteFixture.setRGB(x, y, rgb);
+            }
+        }
+        BufferedImage pixelizedFixture = SpritePixelizer.pixelizeGuaranteed(spriteFixture);
+        boolean pixelizerPassed = pixelizedFixture.getWidth() == pixelizedFixture.getHeight()
+                && pixelizedFixture.getWidth() >= 16
+                && pixelizedFixture.getWidth() <= SpritePixelizer.MAX_SIDE
+                && hasOpaquePixel(pixelizedFixture);
+
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed,
                 decorativePassed, functionalPassed, combinedMechanicsPassed,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
-                catalogPassed, emptyBookRejected
+                catalogPassed, emptyBookRejected, pixelizerPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -319,7 +333,8 @@ public final class AICraftDebugCommand {
                 "ItemStack snapshot includes damage, custom data, attributes, enchantments and energy state",
                 "Placeable BlockItem implementation is detected",
                 "Live catalog discovers brush/stone and rejects TNT",
-                "Empty enchanted book is not accepted as an enchantment modifier"
+                "Empty enchanted book is not accepted as an enchantment modifier",
+                "Item pixelizer outputs a square 16-32px sprite"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
@@ -333,6 +348,15 @@ public final class AICraftDebugCommand {
         source.sendSuccess(() -> Component.literal("Self-test result: " + totalPassed + "/" + checks.length + " PASS")
                 .withStyle(totalPassed == checks.length ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         return totalPassed == checks.length ? 1 : 0;
+    }
+
+    private static boolean hasOpaquePixel(BufferedImage image) {
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getRGB(x, y) >>> 24) > 0) return true;
+            }
+        }
+        return false;
     }
 
     /**
