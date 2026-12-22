@@ -26,13 +26,19 @@ public class ItemGenerator {
     private final GPTBlockGenerator gptBlockGenerator = new GPTBlockGenerator();
 
     public CompletableFuture<GeneratedItem> generate(String id, String name, ItemStackArray recipe, String user) {
+        return generate(id, name, recipe, user, "");
+    }
+
+    public CompletableFuture<GeneratedItem> generate(
+            String id, String name, ItemStackArray recipe, String user,
+            String requiredImplementationId) {
         // A remote legacy proxy does not receive live registry and stack evidence.
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "Verified item generation requires a local OpenAI API key. Set it in the aicraft common config."));
         }
 
-        return gptItemGenerator.generate(id, recipe, user).thenCompose(response -> {
+        return gptItemGenerator.generate(id, recipe, user, requiredImplementationId).thenCompose(response -> {
             if (GeneratedItemClassRegistry.isGeneratedBlockAdapter(response.json())) {
                 // Keep planning and image generation separate from world mutation.
                 // SSelectIdeaPacket installs the resulting block on the server thread.
