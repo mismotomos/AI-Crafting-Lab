@@ -342,6 +342,22 @@ public final class AICraftDebugCommand {
                 DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(efficiencyHolder);
         boolean enchantTransferPassed = transferredEfficiency == 3;
 
+        ItemResult unknownMechanicResult = new ItemResult();
+        unknownMechanicResult.implementation_type = "item";
+        unknownMechanicResult.implementation_id = "minecraft:brush";
+        unknownMechanicResult.item_class = "minecraft:brush";
+        unknownMechanicResult.requires_mechanic = true;
+        unknownMechanicResult.mechanic_description = "teleportation";
+        unknownMechanicResult.special_book_operation = "none";
+        ItemStack unknownMechanicOutput = GeneratedItem.makeItem(
+                unknownMechanicResult, "debug_unknown_mechanic", "Debug Unknown Mechanic Brush", null);
+        CompoundTag unknownMechanicData = unknownMechanicOutput
+                .getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                .copyTag().getCompound("aicraft");
+        boolean unknownMechanicNotGreen = unknownMechanicData.getBoolean("mechanicRequired")
+                && !unknownMechanicData.getBoolean("mechanicVerified")
+                && "unknown".equals(unknownMechanicData.getString("mechanicStatus"));
+
         BufferedImage spriteFixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
         for (int y = 24; y < 104; y++) {
             for (int x = 24; x < 104; x++) {
@@ -360,7 +376,8 @@ public final class AICraftDebugCommand {
                 mixedPassed, wrongPassed, distinctPassed,
                 decorativePassed, functionalPassed, combinedMechanicsPassed,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
-                catalogPassed, emptyBookRejected, enchantTransferPassed, pixelizerPassed
+                catalogPassed, emptyBookRejected, enchantTransferPassed,
+                unknownMechanicNotGreen, pixelizerPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -375,6 +392,7 @@ public final class AICraftDebugCommand {
                 "Live catalog discovers brush/stone and rejects TNT",
                 "Empty enchanted book is not accepted as an enchantment modifier",
                 "Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe",
+                "Unrecognized requested mechanics remain UNKNOWN instead of being marked verified by a generic hook",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly"
         };
         int passedCount = 0;
