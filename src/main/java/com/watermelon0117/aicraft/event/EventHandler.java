@@ -13,6 +13,7 @@ import com.watermelon0117.aicraft.common.SpecialItemManager;
 import com.watermelon0117.aicraft.common.TextureManager;
 import com.watermelon0117.aicraft.gpt.opanai.OpenAIChatClient;
 import com.watermelon0117.aicraft.gpt.opanai.OpenAIImageClient;
+import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.network.CAddBlockTexturePacket;
 import com.watermelon0117.aicraft.network.CSyncRecipesPacket;
 import com.watermelon0117.aicraft.network.CSyncSpecialItemsPacket;
@@ -69,6 +70,8 @@ public class EventHandler {
     public static void onServerStart(ServerAboutToStartEvent event) {
         SpecialItemManager.ServerSide.init(event.getServer());
         RecipeManager.ServerSide.init(event.getServer());
+        // Build the immutable all-mod Item/Block descriptor index after registration.
+        RuntimeImplementationCatalog.refresh();
         String key = AICraftingTableCommonConfigs.OPENAI_API_KEY.get();
         AICraftingTableCommonConfigs.useOpenAI = key != null && !key.isBlank();
         if (AICraftingTableCommonConfigs.useOpenAI) {
