@@ -191,8 +191,9 @@ public final class RecipeShapeMatcher {
                 || hasAnyItemTag(stack, "c:rods", "forge:rods", "c:wooden_rods", "forge:wooden_rods")) {
             return true;
         }
-        String identity = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
-                + " " + stack.getHoverName().getString();
+        // Use registry identity and tags only. A custom display name must never
+        // turn an unrelated item into a crafting handle.
+        String identity = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         String normalized = normalize(identity);
         return containsAny(normalized, "stick", "rod", "shaft", "handle",
                 "staff", "pole", "haft", "stave",
