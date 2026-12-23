@@ -55,9 +55,6 @@ public class MainFoodItem extends MainItem {
 
     @Override
     public void onUseTick(Level level, LivingEntity player, ItemStack stack, int count) {
-        if (TemplateItemRuntime.template(stack) != null) {
-            TemplateItemRuntime.onUseTick(level, player, stack, count);
-        }
         CompoundTag tag = getAICraftData(stack);
         if(tag.getBoolean("isFood")) {
             int fullDuration = stack.getUseDuration(player);
