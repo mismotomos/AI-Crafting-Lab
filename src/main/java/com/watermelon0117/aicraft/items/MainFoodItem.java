@@ -37,6 +37,8 @@ public class MainFoodItem extends MainItem {
     }
     @Override
     public UseAnim getUseAnimation(ItemStack p_41358_) {
+        UseAnim delegated = TemplateItemRuntime.useAnimation(p_41358_);
+        if (delegated != null) return delegated;
         CompoundTag tag = getAICraftData(p_41358_);
         if(tag.getBoolean("isFood"))
             return UseAnim.EAT;
@@ -46,7 +48,16 @@ public class MainFoodItem extends MainItem {
     }
 
     @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        Integer delegated = TemplateItemRuntime.useDuration(stack, entity);
+        return delegated == null ? super.getUseDuration(stack, entity) : delegated;
+    }
+
+    @Override
     public void onUseTick(Level level, LivingEntity player, ItemStack stack, int count) {
+        if (TemplateItemRuntime.template(stack) != null) {
+            TemplateItemRuntime.onUseTick(level, player, stack, count);
+        }
         CompoundTag tag = getAICraftData(stack);
         if(tag.getBoolean("isFood")) {
             int fullDuration = stack.getUseDuration(player);
