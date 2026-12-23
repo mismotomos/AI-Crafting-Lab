@@ -7,6 +7,9 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.items.MainFoodItem;
+import com.watermelon0117.aicraft.items.MainBrushItem;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
@@ -78,11 +81,15 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean specialBookModifier = ingredients != null && ingredients.hasSpecialBookModifierWithTarget();
         String specialBookOperation = json == null || json.special_book_operation == null
                 ? "none" : json.special_book_operation.trim().toLowerCase(java.util.Locale.ROOT);
+        String templateId = "template".equals(resolved.type()) ? resolved.id() : "";
         if (specialBookModifier) {
             ItemStack target = ingredients.getBookModifierTarget();
-            if (target.isEmpty() || target.getItem() != itemStack.getItem()) {
+            if (target.isEmpty()
+                    || (!templateId.isBlank()
+                        && !templateId.equals(sourceTemplateId(target)))
+                    || (templateId.isBlank() && target.getItem() != itemStack.getItem())) {
                 throw new IllegalArgumentException(
-                        "Special book modifier must preserve the exact target Item implementation.");
+                        "Special book modifier must preserve the exact target behavior template.");
             }
             if (!specialBookOperation.equals("preserve")
                     && !specialBookOperation.equals("open_book")
@@ -106,19 +113,27 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // custom model data, and existing enchantments).
         String preservedTextureId = "";
         if (ingredients != null) {
+            ItemStack baseIngredient = ItemStack.EMPTY;
             if (ingredients.hasBookModifierWithTarget()) {
-                ItemStack baseItem = ingredients.getBookModifierTarget();
-                if (baseItem.isEmpty() || baseItem.getItem() != itemStack.getItem()) {
+                baseIngredient = ingredients.getBookModifierTarget();
+                if (!templateId.isBlank() && !templateId.equals(sourceTemplateId(baseIngredient))) {
                     throw new IllegalArgumentException(
-                            "Book modifier must preserve the exact target Item implementation.");
+                            "Book modifier must use the exact target behavior template.");
                 }
+            } else if (!templateId.isBlank()) {
+                baseIngredient = findTemplateIngredient(ingredients, templateId);
+            } else {
+                baseIngredient = findMatchingIngredient(ingredients, itemStack.getItem());
             }
-            preservedTextureId = ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem());
-            ItemStack baseIngredient = findMatchingIngredient(ingredients, itemStack.getItem());
-            if (!baseIngredient.isEmpty()) {
-                itemStack = copyWithVerifiedEnergy(baseIngredient);
+
+            preservedTextureId = baseIngredient.isEmpty() ? ""
+                    : ingredients.getTextureSourceIdForBookModifiedResult(baseIngredient.getItem());
+            if (!baseIngredient.isEmpty() && !templateId.isBlank()) {
+                copyTemplateState(baseIngredient, itemStack);
+            } else if (!baseIngredient.isEmpty() && baseIngredient.getItem() == itemStack.getItem()) {
+                copyCompatibleComponents(baseIngredient, itemStack);
             }
-            transferEnchantments(itemStack, ingredients);
+            transferEnchantments(itemStack, ingredients, baseIngredient);
         }
 
         CompoundTag customData = itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
@@ -130,6 +145,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.putString("implementationType", resolved.type());
         tag.putString("implementationId", resolved.id());
         tag.putString("implementationJavaClass", itemStack.getItem().getClass().getName());
+        if (!templateId.isBlank()) {
+            tag.putString("templateId", templateId);
+            tag.putString("templateJavaClass", resolved.javaClass());
+        }
         tag.remove("textureId");
         if (!preservedTextureId.isBlank()) {
             tag.putString("textureId", preservedTextureId);
@@ -146,7 +165,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             }
         }
 
-        boolean brush = itemStack.getItem() instanceof BrushItem;
+        boolean brush = itemStack.getItem() instanceof BrushItem
+                || itemStack.getItem() instanceof MainBrushItem;
         boolean dynamicItem = itemStack.getItem() instanceof MainItem;
         boolean food = itemStack.getItem() instanceof MainFoodItem;
 
@@ -176,7 +196,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         if (functionalTool) {
             itemStack.set(DataComponents.MAX_STACK_SIZE, 1);
-            if (json.tier == null || !json.tier.equals("bedrock")) {
+            if (!itemStack.has(DataComponents.MAX_DAMAGE)
+                    && (json.tier == null || !json.tier.equals("bedrock"))) {
                 int tierIndex = Byte.toUnsignedInt(getTier(json));
                 Tier tier = Tiers.values()[Math.min(tierIndex, Tiers.values().length - 1)];
                 itemStack.set(DataComponents.MAX_DAMAGE, tier.getUses());
@@ -292,18 +313,15 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
     }
 
     /**
-     * Copies state only from the exact same registered Item implementation.
-     * If multiple matching stacks are present, prefer the one with the most
-     * energy so the crafted result does not lose available charge needlessly.
+     * Locate the source stack whose registered Item ID matches the selected
+     * template. Generated AICraft items are matched by their persisted templateId.
+     * Prefer a pre-charged stack when several equivalent template stacks exist.
      */
-    private static ItemStack findMatchingIngredient(ItemStackArray ingredients, net.minecraft.world.item.Item outputItem) {
+    private static ItemStack findTemplateIngredient(ItemStackArray ingredients, String templateId) {
         ItemStack best = ItemStack.EMPTY;
         int bestEnergy = -1;
         for (ItemStack stack : ingredients.items) {
-            if (stack == null || stack.isEmpty() || stack.getItem() != outputItem) continue;
-
-            // A thrown capability read is UNKNOWN, not zero charge. Fail closed
-            // rather than ranking an unreadable stack as an empty battery.
+            if (stack == null || stack.isEmpty() || !templateId.equals(sourceTemplateId(stack))) continue;
             EnergySnapshot state = readEnergyState(stack);
             int energyAmount = state.present() ? state.stored() : 0;
             if (best.isEmpty() || energyAmount > bestEnergy) {
@@ -314,21 +332,67 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         return best;
     }
 
-    /**
-     * ItemStack.copyWithCount must preserve the observable EnergyStorage state.
-     * We do not mutate a foreign capability to try to repair a bad copy: if a
-     * mod's capability is not copied/serialized, crafting fails instead of
-     * silently dropping charge.
-     */
-    private static ItemStack copyWithVerifiedEnergy(ItemStack source) {
-        EnergySnapshot original = readEnergyState(source);
-        ItemStack copy = source.copyWithCount(1);
-        EnergySnapshot copied = readEnergyState(copy);
-        if (!original.equals(copied)) {
-            throw new IllegalStateException(
-                    "The matching item stack could not preserve its energy capability state during copying.");
+    private static String sourceTemplateId(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return "";
+        String saved = GeneratedItemClassRegistry.getTemplateId(stack);
+        if (!saved.isBlank()) return saved;
+        var key = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return key == null ? "" : key.toString();
+    }
+
+    /** Copies only data components which describe item state, never identity or AICraft naming. */
+    private static void copyTemplateState(ItemStack source, ItemStack output) {
+        copyCompatibleComponents(source, output);
+        EnergySnapshot energy = readEnergyState(source);
+        CompoundTag root = output.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft").copy();
+        if (energy.present()) {
+            aicraft.putBoolean("energyCapability", true);
+            aicraft.putInt("energyStored", Math.max(0, energy.stored()));
+            aicraft.putInt("energyCapacity", Math.max(0, energy.capacity()));
+            aicraft.putBoolean("energyCanReceive", energy.canReceive());
+            aicraft.putBoolean("energyCanExtract", energy.canExtract());
         }
-        return copy;
+        aicraft.putInt("templateMaxDamage", source.getMaxDamage());
+        aicraft.putInt("templateMaxStackSize", source.getMaxStackSize());
+        aicraft.putBoolean("templateDamageable", source.isDamageableItem());
+        aicraft.putBoolean("templateHasCustomName", source.has(DataComponents.CUSTOM_NAME));
+        root.put("aicraft", aicraft);
+        output.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
+    private static void copyCompatibleComponents(ItemStack source, ItemStack output) {
+        copyComponent(source, output, DataComponents.ENCHANTMENTS);
+        copyComponent(source, output, DataComponents.STORED_ENCHANTMENTS);
+        copyComponent(source, output, DataComponents.ATTRIBUTE_MODIFIERS);
+        copyComponent(source, output, DataComponents.DAMAGE);
+        copyComponent(source, output, DataComponents.MAX_DAMAGE);
+        copyComponent(source, output, DataComponents.MAX_STACK_SIZE);
+        copyComponent(source, output, DataComponents.EQUIPPABLE);
+        copyComponent(source, output, DataComponents.TOOL);
+        copyComponent(source, output, DataComponents.FOOD);
+        copyComponent(source, output, DataComponents.CONTAINER);
+        copyComponent(source, output, DataComponents.BUNDLE_CONTENTS);
+        copyComponent(source, output, DataComponents.DYED_COLOR);
+        copyComponent(source, output, DataComponents.UNBREAKABLE);
+        copyComponent(source, output, DataComponents.CUSTOM_MODEL_DATA);
+        copyComponent(source, output, DataComponents.LORE);
+        CompoundTag sourceRoot = source.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (!sourceRoot.isEmpty()) {
+            CompoundTag outputRoot = output.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+            for (String key : sourceRoot.getAllKeys()) {
+                if (!"aicraft".equals(key)) outputRoot.put(key, sourceRoot.get(key).copy());
+            }
+            output.set(DataComponents.CUSTOM_DATA, CustomData.of(outputRoot));
+        }
+    }
+
+    private static <T> void copyComponent(
+            ItemStack source, ItemStack output, DataComponentType<T> component) {
+        if (source.has(component)) {
+            T value = source.get(component);
+            if (value != null) output.set(component, value);
+        }
     }
 
     private static EnergySnapshot readEnergyState(ItemStack stack) {
@@ -357,8 +421,11 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
     ) {
     }
 
-    private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {
-        if (!EnchantmentHelper.canStoreEnchantments(target)
+    private static void transferEnchantments(
+            ItemStack target, ItemStackArray ingredients, ItemStack sourceTemplateStack) {
+        ItemStack compatibilityTarget = sourceTemplateStack == null || sourceTemplateStack.isEmpty()
+                ? target : sourceTemplateStack;
+        if (!EnchantmentHelper.canStoreEnchantments(compatibilityTarget)
                 || !ingredients.hasBookModifierWithTarget()) {
             return;
         }
@@ -375,7 +442,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         for (Holder<Enchantment> enchantment : incoming.keySet()) {
             int level = incoming.getLevel(enchantment);
             if (level > 0
-                    && target.supportsEnchantment(enchantment)
+                    && compatibilityTarget.supportsEnchantment(enchantment)
                     && EnchantmentHelper.isEnchantmentCompatible(merged.keySet(), enchantment)) {
                 merged.upgrade(enchantment, level);
                 changed = true;
