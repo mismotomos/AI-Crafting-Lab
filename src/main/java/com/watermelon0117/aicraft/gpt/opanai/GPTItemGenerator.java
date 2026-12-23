@@ -10,6 +10,8 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
+import com.watermelon0117.aicraft.items.MainFoodItem;
+import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.component.DataComponents;
