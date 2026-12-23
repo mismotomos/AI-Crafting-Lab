@@ -231,8 +231,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // exists. It cannot prove an unrecognized capability such as teleport,
         // storage semantics or an arbitrary mod-specific action. A non-empty
         // mechanic description is itself a requested capability declaration.
-        boolean unknownMechanicRequest = hasDeclaredMechanicDescription
-                && !conceptInspection.mechanicRequired();
+        boolean unknownMechanicRequest = mechanicDescription != null && !mechanicDescription.isBlank()
+                && !mechanicConcept.equals(name) && !conceptInspection.mechanicRequired();
         boolean verified = !unknownMechanicRequest
                 && (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
