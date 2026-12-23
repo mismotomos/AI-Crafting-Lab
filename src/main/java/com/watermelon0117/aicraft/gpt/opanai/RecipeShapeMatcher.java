@@ -28,6 +28,7 @@ public final class RecipeShapeMatcher {
     };
 
     private static final List<Map.Entry<String, String>> PATTERNS = List.of(
+            // Held mining tools and armor remain separate categories.
             Map.entry("Pickaxe", "III S  S "),
             Map.entry("Axe", "II IS  S "),
             Map.entry("Axe", " II SI S "),
@@ -37,7 +38,21 @@ public final class RecipeShapeMatcher {
             Map.entry("Helmet", "IIII I   "),
             Map.entry("Chestplate", "I IIIIIII"),
             Map.entry("Leggings", "IIII II I"),
-            Map.entry("Boots", "I II I   ")
+            Map.entry("Boots", "I II I   "),
+
+            // Common non-combat construction recipes, read from real ItemStacks.
+            Map.entry("Door", "WW WW WW "),
+            Map.entry("Door", "II II II "),
+            Map.entry("Trapdoor", "WWW WWW  "),
+            Map.entry("Fence", "WSW WSW  "),
+            Map.entry("FenceGate", "SWS SWS  "),
+            Map.entry("Chest", "WWWW WWW"),
+            Map.entry("Slab", "III      "),
+            Map.entry("Stairs", "I  II III"),
+            Map.entry("Stairs", "  I II III"),
+            Map.entry("Sign", "WWWWWW S "),
+            Map.entry("Ladder", "S SSSSS S"),
+            Map.entry("Block", "IIIIIIIII")
     );
 
     public record Match(String shapeName, String material) {}
@@ -125,6 +140,15 @@ public final class RecipeShapeMatcher {
                 case 'S' -> {
                     if (!isStickLike(actual)) return "";
                 }
+                case 'W' -> {
+                    if (!isWoodMaterialCandidate(actual)) return "";
+                    if (firstMaterial == null) {
+                        firstMaterial = actual.getItem();
+                        firstLabel = materialLabel(actual);
+                    } else if (actual.getItem() != firstMaterial) {
+                        return "";
+                    }
+                }
                 case 'I' -> {
                     if (!isMaterialCandidate(actual)) return "";
                     if (firstMaterial == null) {
@@ -175,6 +199,22 @@ public final class RecipeShapeMatcher {
         // The real 3x3 silhouette is strong enough evidence to accept
         // untagged materials from mods with arbitrary registry names.
         return true;
+    }
+
+    private static boolean isWoodMaterialCandidate(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || isExcludedMaterialStack(stack)) return false;
+        if (hasAnyItemTag(stack, "c:planks", "forge:planks", "minecraft:planks",
+                "c:wooden_rods", "forge:wooden_rods")) return true;
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (id == null) return false;
+        String path = normalize(id.getPath());
+        if (containsAny(path, "plank", "planks", "wood", "log", "bamboo_block")) return true;
+        if (stack.getItem() instanceof BlockItem blockItem) {
+            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock());
+            if (blockId != null && containsAny(normalize(blockId.getPath()),
+                    "plank", "planks", "wood", "log", "bamboo_block")) return true;
+        }
+        return false;
     }
 
     private static boolean isExcludedMaterialStack(ItemStack stack) {
