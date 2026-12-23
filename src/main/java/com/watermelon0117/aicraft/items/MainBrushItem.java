@@ -141,13 +141,11 @@ public class MainBrushItem extends BrushItem {
 
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        if (MainItem.renderer == null) {
-            MainItem.renderer = new MyBlockEntityWithoutLevelRenderer();
-        }
+        MyBlockEntityWithoutLevelRenderer dynamicRenderer = MainItem.getRenderer();
         consumer.accept(new IClientItemExtensions() {
             @Override
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                return MainItem.renderer;
+                return dynamicRenderer;
             }
         });
     }
