@@ -93,7 +93,10 @@ public final class RuntimeImplementationCatalog {
         } catch (ServiceConfigurationError | LinkageError error) {
             System.err.println("[AICraft] Trusted block adapter discovery stopped: " + error.getClass().getSimpleName());
         }
-        refresh();
+        // Registry scanning is intentionally lazy. This discovery callback runs during
+        // early common setup, before some third-party APIs (for example Moonlight's
+        // color-set registry) have finished initialization. Building the snapshot
+        // here can invoke their overridden description methods too early.
     }
     public static int itemAdapterCount() {
         return ITEM_ADAPTERS.size();
@@ -180,7 +183,7 @@ public final class RuntimeImplementationCatalog {
                     key.toString(),
                     item,
                     item.getClass().getName(),
-                    item.getDescriptionId(),
+                    safeDescriptionKey("item", key),
                     components,
                     attributes,
                     itemTags,
@@ -256,7 +259,7 @@ public final class RuntimeImplementationCatalog {
                     key.toString(),
                     block,
                     block.getClass().getName(),
-                    block.getDescriptionId(),
+                    safeDescriptionKey("block", key),
                     properties,
                     tags,
                     tagIds,
@@ -305,6 +308,14 @@ public final class RuntimeImplementationCatalog {
                 Map.copyOf(itemImplementationsById), Map.copyOf(blockImplementationsById),
                 List.copyOf(all), List.copyOf(itemAdapters), List.copyOf(blockAdapters),
                 SNAPSHOT_GENERATION.incrementAndGet());
+    }
+
+    /**
+     * Build the conventional translation key from registry identity without invoking
+     * an overridable method on a third-party Item or Block during catalogue creation.
+     */
+    private static String safeDescriptionKey(String type, ResourceLocation key) {
+        return type + "." + key.getNamespace() + "." + key.getPath().replace('/', '.');
     }
 
     private static String abbreviate(String value, int maxLength) {
@@ -398,7 +409,6 @@ public final class RuntimeImplementationCatalog {
                             "The supplied stack is " + BuiltInRegistries.ITEM.getKey(actualRecipeStack.getItem())
                                     + ", not " + fullRegistryId)));
         }
-
         List<ItemMechanicValidator.MechanicEvidence> checked =
                 ItemMechanicValidator.inspectMechanicsOnStack(concept, actualRecipeStack);
         Set<String> requested = checked.stream().map(ItemMechanicValidator.MechanicEvidence::mechanic)
@@ -797,8 +807,7 @@ public final class RuntimeImplementationCatalog {
                 && copperA.registryId().substring(copperA.registryId().indexOf(':') + 1)
                         .equals(copperB.registryId().substring(copperB.registryId().indexOf(':') + 1))
                 && !copperA.modId().equals(copperB.modId())
-                && copperA.classHierarchy().contains(Item.class.getName())
-                && copperA.staticEvidence().get(0).scope()
+                && copperA.classHierarchy().contains(Item.class.getName())                && copperA.staticEvidence().get(0).scope()
                         == MechanicEvidenceDescriptor.Scope.IMPLEMENTATION;
     }
 
