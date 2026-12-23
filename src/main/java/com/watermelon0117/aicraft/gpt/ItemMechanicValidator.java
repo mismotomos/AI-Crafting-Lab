@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.gpt;
 
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.gpt.TemplateItemRuntime;
+import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
