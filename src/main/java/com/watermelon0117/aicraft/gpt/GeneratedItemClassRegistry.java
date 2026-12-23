@@ -3,6 +3,9 @@ package com.watermelon0117.aicraft.gpt;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.items.MainFoodItem;
+import com.watermelon0117.aicraft.items.MainBrushItem;
+import net.minecraft.world.item.BrushItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
@@ -206,20 +209,39 @@ public final class GeneratedItemClassRegistry {
         String requestedType = normalizeKey(result.implementation_type);
         String requestedId = result.implementation_id == null ? "" : result.implementation_id.trim();
 
+        if ("template".equals(requestedType)) {
+            ResourceLocation templateId = ResourceLocation.tryParse(requestedId);
+            Item template = templateId == null
+                    ? null : BuiltInRegistries.ITEM.getOptional(templateId).orElse(null);
+            if (template == null || template == Items.AIR) {
+                throw new IllegalArgumentException("AI selected an unknown item template: " + requestedId);
+            }
+            if (!isAllowedItemImplementation(template) || template instanceof MainItem
+                    || "aicraft".equals(templateId.getNamespace())) {
+                throw new IllegalArgumentException("Selected item template is not an allowed external implementation: " + requestedId);
+            }
+
+            // Always create a new AICraft item stack. The registered template is
+            // stored only as a behavior reference; its ItemStack is never output.
+            Item generatedBase = result.is_edible
+                    ? ItemInit.MAIN_FOOD_ITEM.get()
+                    : template instanceof BrushItem
+                        ? ItemInit.MAIN_BRUSH_ITEM.get()
+                        : ItemInit.MAIN_ITEM.get();
+            return new ResolvedImplementation("template", templateId.toString(),
+                    new ItemStack(generatedBase), template.getClass().getName());
+        }
+
         if ("item".equals(requestedType)) {
-            ResourceLocation id = ResourceLocation.tryParse(requestedId);
-            Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-            if (item == null || item == Items.AIR) {
-                throw new IllegalArgumentException("AI selected an unknown item implementation: " + requestedId);
-            }
-            if (!isAllowedItemImplementation(item)) {
-                throw new IllegalArgumentException("Selected implementation is outside the safe generation catalogue: " + requestedId);
-            }
-            return new ResolvedImplementation("item", id.toString(),
-                    new ItemStack(item), item.getClass().getName());
+            throw new IllegalArgumentException(
+                    "Direct existing-item output is disabled. Select implementation_type=template so AICraft creates a new item.");
         }
 
         if ("block".equals(requestedType)) {
+            if (!"aicraft:ai_block".equals(requestedId)) {
+                throw new IllegalArgumentException(
+                        "Existing blocks are templates only. Generated block output must use aicraft:ai_block.");
+            }
             ResourceLocation id = ResourceLocation.tryParse(requestedId);
             Block block = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
             if (block == null || block == Blocks.AIR) {
@@ -266,6 +288,30 @@ public final class GeneratedItemClassRegistry {
         if (result == null || !"block".equalsIgnoreCase(result.implementation_type)) return false;
         String id = result.implementation_id == null ? "" : result.implementation_id.trim();
         return "aicraft:ai_block".equals(id);
+    }
+
+    /** Resolve a source item class used only as a runtime behavior template. */
+    public static Item getTemplateItem(String fullRegistryId) {
+        ResourceLocation id = ResourceLocation.tryParse(fullRegistryId == null ? "" : fullRegistryId.trim());
+        if (id == null) return null;
+        Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+        if (item == null || item == Items.AIR || item instanceof MainItem
+                || "aicraft".equals(id.getNamespace()) || !isAllowedItemImplementation(item)) {
+            return null;
+        }
+        return item;
+    }
+
+    /** Resolve the behavior template stored on an already-generated stack. */
+    public static String getTemplateId(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return "";
+        String id = MainItem.getAICraftData(stack).getString("templateId");
+        if (id.isBlank()) {
+            // Compatibility with early generated stacks created before templateId existed.
+            CompoundTag data = MainItem.getAICraftData(stack);
+            if ("item".equals(data.getString("implementationType"))) id = data.getString("implementationId");
+        }
+        return getTemplateItem(id) == null ? "" : id;
     }
 
     public static boolean usesGeneratedTexture(ItemResult result) {
