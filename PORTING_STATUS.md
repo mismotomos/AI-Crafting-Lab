@@ -1,6 +1,6 @@
 # AI Crafting Lab — Porting Status
 
-Updated: 2026-12-22  
+Updated: 2026-12-23  
 Target: Minecraft 1.21.1 · NeoForge >= 21.1.244 · Java 21 · mod version 2.0.0  
 Integration branch: `chief/generated-blocks-neoforge`  
 Integration PR: https://github.com/mismotomos/AI-Crafting-Lab/pull/11  
@@ -94,7 +94,7 @@ The feature branch is no longer a rule-based-only planner. Its current implement
 - A separate Windows x64 package containing the mod JAR, Qwen3 model, llama.cpp CPU/CUDA runtimes, licenses and first-start instructions. CUDA is attempted first, with CPU fallback.
 - Qwen3-generated crafting ideas and structured item/block implementation plans. The server independently resolves exact registry IDs and validates requested mechanics; neural output is not mechanic proof.
 - A local pixel-art renderer for item/block sprites. Qwen3-4B is text-only; it does not generate the sprites.
-- A complete server-side index of registered items/blocks from all loaded mods. To keep prompts bounded, each model request receives a relevance-ranked subset (currently at most 88 items and 56 blocks), not the entire registry dump.
+- The complete server-side index includes every registered item/block from all loaded mods. Each model prompt receives a bounded relevance-ranked subset (currently up to 32 item templates and 6 block templates) to fit the local model context; this is prompt-context management, not an item-generation allowlist or quota.
 - Generic NeoForge ItemHandler and FluidHandler inspection, trusted compiled ServiceLoader adapters, the special-book modifier flow, bounded preference learning, and `/aicraft debug localai`.
 
 **Important limits:** the bundled model is a pretrained general-purpose model, not fine-tuned on this mod. The first packaged runtime targets Windows x64. A successful CI build/package does not establish live in-game inference or modpack compatibility. Private or undocumented mechanics still require a trusted adapter; no actual third-party adapter or target-modpack session has yet been verified.
@@ -117,7 +117,7 @@ Important unresolved validation:
 2. Energy state and serialized components are preserved at source level, but fluid/item-handler capability transfer must be separately implemented/tested before claiming full capability cloning.
 3. No live Minecraft client/server session or actual target-modpack test has been recorded. Validate real template classes, tool actions, armor equipment, brushing/staff interaction, red/green names, books, save/reload and texture sync.
 4. Qwen is not fine-tuned on a million crafting examples. The bounded adaptive memory stores successful template preferences only; it does not train neural weights.
-5. Keep weapon/explosive safety filtering intact.
+5. Allow abstract Minecraft item categories; do not add real-world weapon/explosive construction or operational guidance.
 
 ## Corrective item-generation work — Build 746
 
@@ -144,3 +144,15 @@ Generated-item mechanic validation now distinguishes the player's requested func
 Existing mod items remain implementation templates; crafted results remain newly generated AICraft stacks. Added debug mask output and regressions for the five-log layout, the Oak Shovel energy-description false positive, red status in the idea list, and red status on the final generated AICraft stack for an unsupported tool layout.
 
 No neural weights were trained on millions of crafting examples. RecipeManager retrieval and adaptive preference memory are not model fine-tuning; true fine-tuning remains a separate dataset/training/release task.
+
+## Owner-requested prompt GUI, unlimited generation, and agent guard — 2026-12-23
+
+- Removed effective player idea/craft quotas: the legacy RateLimitManager facade now returns unlimited capacity; server config compatibility defaults use -1. The table still serializes one in-flight idea request per player to protect model memory, but it does not cap total generated ideas or crafts.
+- Fixed click priority for the three generated idea choices: the custom OptionsComponent receives clicks before the recipe-book component. Added an optional 512-character EditBox prompt to the AICraftingTable screen.
+- The prompt is carried by both network payloads: it reaches idea-name generation, then selected item/block design generation. It is a creative preference, not trusted system policy, and cannot override real ingredient positions/data or mechanic/template validation.
+- BUILTIN text planning remains the bundled Qwen3 provider. Block planning no longer takes the deterministic BuiltInCraftingAI shortcut; it uses the configured neural chat planner and only draws pixel-art textures locally.
+- Added /aicraft debug ai for an actual configured-provider smoke test and /aicraft debug unlimited for a quota status check.
+- Removed registry-name/class/sword-action filters that excluded registered item/block templates. Every registered external non-AICraft item/block can be evaluated as an in-game behavior/property template; AICraft still creates the result identity. Game combat/defense categories are allowed only as abstract Minecraft mechanics, not real-world guidance.
+- Added AGENT_PROMPT.md, AGENT_TASKS.md, scripts/agent_tasks.py, .github/CODEOWNERS and .github/workflows/agent-policy.yml. The prompt hash guard fails CI if the protected prompt is changed without an owner-approved hash update.
+- Runtime verification still required: actual clicking/selecting all three options, editing the prompt and seeing it affect both model stages, running /aicraft debug ai with the bundled Qwen3 package, repeated crafts without quota messages, block/item generation, and save/reload on the target modpack. CI alone is not a live game test.
+- Fine-tuning caveat: no million-recipe training run was performed. Live crafting-recipe retrieval and bounded preference memory are not fine-tuning.

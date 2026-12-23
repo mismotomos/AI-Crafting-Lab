@@ -1,0 +1,5 @@
+# The project owner must review changes to the agent contract and its enforcement.
+/AGENT_PROMPT.md @mismotomos
+/scripts/agent_tasks.py @mismotomos
+/.github/CODEOWNERS @mismotomos
+/.github/workflows/agent-policy.yml @mismotomos

@@ -6,7 +6,6 @@ import com.watermelon0117.aicraft.common.BlockSheet;
 import com.watermelon0117.aicraft.common.CrossTexture;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
-import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
 import com.watermelon0117.aicraft.gpt.GeneratedResult;
 import org.slf4j.Logger;
 
@@ -28,21 +27,21 @@ public final class GPTBlockGenerator {
 
     public CompletableFuture<Optional<GeneratedBlock>> generate(
             String name, ItemStackArray recipe, String user, String liveRecipeKnowledge) {
-        if (AICraftingTableCommonConfigs.usesBuiltInAI()) {
-            try {
-                return CompletableFuture.completedFuture(Optional.of(
-                        BuiltInCraftingAI.generateBlockForNeural(name, recipe)));
-            } catch (RuntimeException error) {
-                return CompletableFuture.failedFuture(error);
-            }
-        }
+        return generate(name, recipe, user, liveRecipeKnowledge, "");
+    }
+
+    public CompletableFuture<Optional<GeneratedBlock>> generate(
+            String name, ItemStackArray recipe, String user,
+            String liveRecipeKnowledge, String customPrompt) {
+        // BUILTIN uses the same OpenAI-compatible chat client configured for Qwen3.
+        // Keep only texture drawing local; the block plan itself must come from the model.
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Generated block creation requires a local OpenAI API key in the aicraft common config."));
+                    "Generated block creation requires the bundled neural AI package or a configured remote provider."));
         }
         String[] names = recipe == null ? new String[9] : recipe.getDisplayNames();
         String[] details = recipe == null ? new String[9] : recipe.getPromptDescriptions();
-        String prompt = BlockJudge.buildPrompt(name, names, details, liveRecipeKnowledge);
+        String prompt = BlockJudge.buildPrompt(name, names, details, liveRecipeKnowledge, customPrompt);
 
         return judge.chat(prompt, "block", user).thenCompose(raw -> {
             BlockJudge.Plan plan = BlockJudge.parse(raw);

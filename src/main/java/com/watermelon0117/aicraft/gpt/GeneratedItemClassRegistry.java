@@ -103,60 +103,24 @@ public final class GeneratedItemClassRegistry {
      * complete registry is still available to the game, but the AI catalogue
      * and resolver reject known combat/explosive item classes and IDs.
      */
+    /**
+     * Every registered non-AICraft item is eligible as a behavior template.
+     * The final crafted output is still a new AICraft stack; this does not
+     * permit handing the source item to the player.
+     */
     public static boolean isAllowedItemImplementation(Item item) {
-        if (item == null || item == Items.AIR) return false;
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
-        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
-        try {
-            if (new ItemStack(item).canPerformAction(ItemAbilities.SWORD_SWEEP)) return false;
-        } catch (RuntimeException ignored) {
-            // Unknown action state is not admitted as a generation candidate.
+        if (item == null || item == Items.AIR || item instanceof MainItem || item instanceof BlockItem) {
             return false;
         }
-
-        for (Class<?> type = item.getClass(); type != null && type != Item.class;
-             type = type.getSuperclass()) {
-            String simpleName = type.getSimpleName().toLowerCase(Locale.ROOT);
-            if (DISALLOWED_CLASS_NAMES.contains(simpleName)
-                    || simpleName.contains("explosive")
-                    || simpleName.contains("dynamite")
-                    || simpleName.contains("grenade")
-                    || simpleName.contains("bomb")
-                    || simpleName.contains("weapon")
-                    || simpleName.contains("projectile")
-                    || simpleName.contains("firearm")
-                    || simpleName.contains("gun")
-                    || simpleName.contains("rifle")
-                    || simpleName.contains("pistol")
-                    || simpleName.contains("ammo")
-                    || simpleName.contains("bullet")
-                    || simpleName.contains("nuke")
-                    || simpleName.contains("warhead")
-                    || simpleName.contains("missile")
-                    || simpleName.contains("launcher")) {
-                return false;
-            }
-        }
-        return true;
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        return id != null && !"aicraft".equals(id.getNamespace());
     }
 
-    /** Rejects known explosive block adapters while retaining ordinary building blocks. */
+    /** Every registered non-AICraft block may be used as a property/behavior template. */
     public static boolean isAllowedBlockImplementation(Block block) {
         if (block == null || block == Blocks.AIR) return false;
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
-        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
-        String simpleName = block.getClass().getSimpleName().toLowerCase(Locale.ROOT);
-        return !simpleName.contains("tnt")
-                && !simpleName.contains("explosive")
-                && !simpleName.contains("dynamite")
-                && !simpleName.contains("grenade")
-                && !simpleName.contains("bomb")
-                && !simpleName.contains("weapon")
-                && !simpleName.contains("projectile")
-                && !simpleName.contains("nuke")
-                && !simpleName.contains("warhead")
-                && !simpleName.contains("missile")
-                && !simpleName.contains("launcher");
+        return id != null && !"aicraft".equals(id.getNamespace());
     }
 
     private static boolean containsDisallowedIdPart(String path) {

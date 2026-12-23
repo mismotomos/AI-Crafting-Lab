@@ -9,7 +9,6 @@ import com.watermelon0117.aicraft.common.ShapedBlockRecipe;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GenerationException;
 import com.watermelon0117.aicraft.common.AIBlockInstaller;
-import com.watermelon0117.aicraft.common.RateLimitManager;
 import com.watermelon0117.aicraft.common.RecipeManager;
 import com.watermelon0117.aicraft.common.SpecialItemManager;
 import com.watermelon0117.aicraft.common.TextureManager;
@@ -48,7 +47,9 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
     private final ItemStack[] recipe;
     private final boolean override;
     private final BlockFaces copiedFaces;
+    private final String customPrompt;
     private static final int MAX_FACE_BYTES = 16_384;
+    private static final int MAX_PROMPT_LENGTH = 512;
 
     public SSelectIdeaPacket(BlockPos pos, String id, String name, ItemStack[] recipe, boolean override) {
         this(pos, id, name, "", recipe, override, null);
@@ -63,6 +64,12 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
     public SSelectIdeaPacket(
             BlockPos pos, String id, String name, String candidateImplementationId,
             ItemStack[] recipe, boolean override, BlockFaces copiedFaces) {
+        this(pos, id, name, candidateImplementationId, recipe, override, copiedFaces, "");
+    }
+
+    public SSelectIdeaPacket(
+            BlockPos pos, String id, String name, String candidateImplementationId,
+            ItemStack[] recipe, boolean override, BlockFaces copiedFaces, String customPrompt) {
         this.pos = pos;
         this.id = id == null ? "" : id;
         this.name = name == null ? "" : name;
@@ -70,6 +77,13 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         this.recipe = new ItemStackArray(recipe).items;
         this.override = override;
         this.copiedFaces = copyAndBound(copiedFaces);
+        this.customPrompt = sanitizePrompt(customPrompt);
+    }
+
+    private static String sanitizePrompt(String prompt) {
+        if (prompt == null) return "";
+        String value = prompt.trim();
+        return value.length() > MAX_PROMPT_LENGTH ? value.substring(0, MAX_PROMPT_LENGTH) : value;
     }
 
     private static BlockFaces copyAndBound(BlockFaces faces) {
@@ -104,6 +118,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         this.recipe = recipe;
         this.override = buf.readBoolean();
         this.copiedFaces = buf.readBoolean() ? readFaces(buf) : null;
+        this.customPrompt = sanitizePrompt(buf.readUtf(MAX_PROMPT_LENGTH));
     }
 
     private void encode(RegistryFriendlyByteBuf buf) {
@@ -121,6 +136,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             buf.writeByteArray(bounded.front());
             buf.writeByteArray(bounded.side());
         }
+        buf.writeUtf(customPrompt, MAX_PROMPT_LENGTH);
     }
 
     public void handle(IPayloadContext context) {
@@ -132,12 +148,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
 
             AICraftingTableBlockEntity be = menu.blockEntity;
             ItemStackArray serverRecipe = menu.copyInputGrid();
-            var craftLimit = RateLimitManager.checkCraft(player);
-            if (!craftLimit.allowed()) {
-                PacketHandler.sendToPlayer(CGenIdeaPacket.craftRateLimit(
-                        pos, serverRecipe.items, craftLimit.retryAfterMillis()), player);
-                return;
-            }
+            // Generated item crafts have no per-player quota or cooldown.
             String selectedID;
             String selectedName;
             String selectedCandidateImplementationId = "";
@@ -196,7 +207,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             // Restore the original direct full-block -> slab/stairs/wall/fence
             // path. The server independently re-matches the authoritative grid;
             // it never trusts the client's claimed recipe shape.
-            if (!override && selectedCandidateImplementationId.isBlank()) {
+            if (!override && customPrompt.isBlank() && selectedCandidateImplementationId.isBlank()) {
                 var shaped = ShapedBlockRecipe.match(serverRecipe.items, selectedID)
                         .filter(found -> found.copiedBlock() == null || copiedFaces != null);
                 if (shaped.isPresent()) {
@@ -221,7 +232,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             String resultID = selectedID;
             new ItemGenerator().generate(
                     resultID, selectedName, recipeSnapshot, player.getStringUUID(),
-                    selectedCandidateImplementationId, level)
+                    selectedCandidateImplementationId, level, customPrompt)
                     .whenComplete((generatedItem, error) -> server.execute(() -> {
                         if (error != null) {
                             applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, error);

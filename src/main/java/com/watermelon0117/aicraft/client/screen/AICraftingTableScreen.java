@@ -17,6 +17,7 @@ import com.watermelon0117.aicraft.network.SSelectIdeaPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -46,6 +47,9 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
 
     private Button mainBtn, reBtn;
     private ImageButton bookBtn;
+    private EditBox promptInput;
+    private String customPrompt = "";
+    private static final int MAX_CUSTOM_PROMPT_LENGTH = 512;
     private OptionsComponent options;
     public final CustomRecipeBookComponent recipeBookComponent = new CustomRecipeBookComponent();
 
@@ -63,6 +67,13 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         recipeBookComponent.init(width, height, minecraft, menu);
         options = addRenderableWidget(new OptionsComponent());
         options.init(leftPos, topPos, this::optBtnPress);
+
+        promptInput = addRenderableWidget(new EditBox(
+                font, leftPos + 98, topPos + 70, 69, 13, Component.literal("AI prompt")));
+        promptInput.setMaxLength(MAX_CUSTOM_PROMPT_LENGTH);
+        promptInput.setHint(Component.literal("Prompt..."));
+        promptInput.setValue(customPrompt);
+        promptInput.setResponder(value -> customPrompt = value);
 
         bookBtn = addRenderableWidget(new ImageButton(leftPos + 70, topPos + 56, 20, 18, RecipeBookComponent.RECIPE_BUTTON_SPRITES, btn -> {
             recipeBookComponent.toggleVisibility();
@@ -89,6 +100,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         options.updateWidgetPos(leftPos, topPos);
         mainBtn.setPosition(leftPos + 67, topPos + 34);
         reBtn.setPosition(leftPos + 155, topPos + 49);
+        if (promptInput != null) promptInput.setPosition(leftPos + 98, topPos + 70);
     }
 
     private void setInitial() {
@@ -98,6 +110,10 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         mainBtn.visible = true;
         setRegenerateButtonAvailable(false);
         options.visible = false;
+        if (promptInput != null) {
+            promptInput.visible = true;
+            promptInput.active = true;
+        }
         state = State.INITIAL;
     }
 
@@ -105,6 +121,10 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         mainBtn.visible = false;
         setRegenerateButtonAvailable(hasReadyGeneratedResult());
         options.visible = false;
+        if (promptInput != null) {
+            promptInput.visible = false;
+            promptInput.active = false;
+        }
         state = State.PROGRESS;
     }
 
@@ -113,6 +133,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
             throw new IllegalStateException();
         setRegenerateButtonAvailable(false);
         options.visible = false;
+        if (promptInput != null) promptInput.active = false;
         error = false;
         state = State.GENERATING;
     }
@@ -123,6 +144,10 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         setRegenerateButtonAvailable(false);
         options.setMessage(idea);
         this.itemIdeas = idea;
+        if (promptInput != null) {
+            promptInput.visible = true;
+            promptInput.active = true;
+        }
         state = State.GENERATED;
     }
 
@@ -152,7 +177,9 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         if (MainItem.isMainItem(itemStack)) {
             String id = MainItem.getID(itemStack);
             String name = ItemInit.MAIN_ITEM.get().getName(itemStack).getString();
-            PacketHandler.sendToServer(new SSelectIdeaPacket(menu.blockEntity.getBlockPos(), id, name, currentRecipe.items, true));
+            PacketHandler.sendToServer(new SSelectIdeaPacket(
+                    menu.blockEntity.getBlockPos(), id, name, "", currentRecipe.items, true, null,
+                    currentPromptValue()));
             awaitItemGeneration();
             // send feedback
         } else
@@ -180,7 +207,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
             }
             PacketHandler.sendToServer(new SSelectIdeaPacket(
                     menu.blockEntity.getBlockPos(), id, name, candidateImplementationId,
-                    currentRecipe.items, false, copiedFaces));
+                    currentRecipe.items, false, copiedFaces, currentPromptValue()));
             awaitItemGeneration();
         }
     }
@@ -189,7 +216,8 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         if (state == State.INITIAL || state == State.GENERATED) {
             if (currentRecipe.isEmpty()) return;
             setGenerating();
-            PacketHandler.sendToServer(new SGenIdeaPacket(menu.blockEntity.getBlockPos(), currentRecipe, getLanguage()));
+            PacketHandler.sendToServer(new SGenIdeaPacket(
+                    menu.blockEntity.getBlockPos(), currentRecipe, getLanguage(), currentPromptValue()));
         }
     }
 
@@ -323,8 +351,27 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
             guiGraphics.blit(texture, i + 67, j + 34, 0, 203, 27, 18);
     }
 
+    private String currentPromptValue() {
+        String value = promptInput == null ? customPrompt : promptInput.getValue();
+        if (value == null) return "";
+        value = value.trim();
+        return value.length() > MAX_CUSTOM_PROMPT_LENGTH
+                ? value.substring(0, MAX_CUSTOM_PROMPT_LENGTH) : value;
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // The recipe book can consume clicks over the result list. Let the
+        // three custom idea buttons receive their click before the book widget.
+        if (options != null && options.visible && options.mouseClicked(mouseX, mouseY, button)) {
+            setFocused(options);
+            return true;
+        }
+        if (promptInput != null && promptInput.visible
+                && promptInput.mouseClicked(mouseX, mouseY, button)) {
+            setFocused(promptInput);
+            return true;
+        }
         if (recipeBookComponent.mouseClicked(mouseX, mouseY, button)) {
             setFocused(recipeBookComponent);
             return true;

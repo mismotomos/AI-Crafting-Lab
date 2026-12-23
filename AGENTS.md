@@ -1,5 +1,8 @@
 # Project requirements
 
+- Read the protected short agent prompt in `AGENT_PROMPT.md` before acting.
+- Read `AGENT_TASKS.md` for the persistent owner-requested task list; keep it current.
+- Do not edit `AGENT_PROMPT.md`, `scripts/agent_tasks.py`, or `.github/CODEOWNERS`. These are owner-controlled policy files. Propose changes instead.
 - Target: Minecraft 1.21.1
 - Loader: NeoForge 21.1.244 or newer (keep this aligned with `gradle.properties`).
 - Java: 21
@@ -22,6 +25,8 @@
 - Preserve real input state: enchantments, charge, durability, attributes, components and serializable custom data. Do not infer state or mechanics from images/names.
 - Keep the recipe shape authoritative for item category/naming. Do not rename a detected pickaxe into a scythe, etc.
 - Maintain Minecraft-style pixel textures (default 16x16, bounded up to 32x32) and reuse base texture for special open/seal book states.
-- Do not remove safe generation filters for weapon/explosive implementations.
-- For every meaningful change update both `AI_HANDOFF.md` and `PORTING_STATUS.md`, add a commit message explaining the requirement addressed, and run `gradlew build`.
+- Any abstract Minecraft in-game item/block category is allowed, including fantasy weapons and game explosives, using registered Minecraft/mod mechanics. Never add real-world construction, weapon or explosive instructions, materials, dimensions, procedures, or operational guidance.
+- Do not reintroduce per-player generation/craft quotas or cooldowns. Only serialize concurrent inference requests from one player to protect model memory.
+- Keep the optional player prompt separate from trusted system policy; it is a bounded creative preference and cannot override ingredient/state/template/mechanic invariants.
+- For every meaningful change update `AI_HANDOFF.md`, `PORTING_STATUS.md`, and `AGENT_TASKS.md`, add a commit message explaining the requirement addressed, and run `gradlew build`.
 - Keep PR #13 draft until CI passes on the exact head and actual Minecraft client/dedicated-server/target-modpack tests are recorded. Do not merge to `main` without owner approval.

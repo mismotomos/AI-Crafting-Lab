@@ -8,6 +8,7 @@ import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
+import com.watermelon0117.aicraft.gpt.delegate.IdeaGenerator;
 import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
 import com.watermelon0117.aicraft.gpt.BundledNeuralAI;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
@@ -82,6 +83,9 @@ public final class AICraftDebugCommand {
                 .then(literal("held").executes(context ->
                         inspectHeld(context.getSource().getPlayerOrException())))
                 .then(literal("localai").executes(context -> inspectLocalAI(context.getSource())))
+                .then(literal("ai").executes(context ->
+                        testConfiguredAI(context.getSource().getPlayerOrException())))
+                .then(literal("unlimited").executes(context -> inspectUnlimitedGeneration(context.getSource())))
                 .then(literal("specialbook")
                         .executes(context -> inspectSpecialBook(context.getSource().getPlayerOrException()))
                         .then(literal("register").executes(context ->
@@ -182,8 +186,161 @@ public final class AICraftDebugCommand {
                         + " item / " + RuntimeImplementationCatalog.blockAdapterCount()
                         + " block | registry scanning covers " + RuntimeImplementationCatalog.items().size()
                         + " items / " + RuntimeImplementationCatalog.blocks().size() + " blocks"), false);
-        return bundled && !"READY".equals(neuralStatus) ? 0 : 1;
+        return localSelfTest && (!bundled || "READY".equals(neuralStatus)) ? 1 : 0;
     }
+
+    /**
+     * Runs a real end-to-end idea-generation request through the configured
+     * provider (the bundled Qwen3 model when AI Provider=BUILTIN).
+     * This is a smoke test of actual model inference, not the deterministic self-test.
+     */
+    private static int testConfiguredAI(ServerPlayer player) {
+        ItemStackArray recipe = new ItemStackArray(new ItemStack[]{
+                new ItemStack(Items.COPPER_INGOT),
+                new ItemStack(Items.IRON_INGOT),
+                new ItemStack(Items.GOLD_INGOT),
+                ItemStack.EMPTY,
+                new ItemStack(Items.STICK),
+                ItemStack.EMPTY,
+                ItemStack.EMPTY,
+                new ItemStack(Items.STICK),
+                ItemStack.EMPTY
+        });
+        String provider = com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.provider();
+        player.sendSystemMessage(Component.literal(
+                "AI smoke test started using provider " + provider
+                        + ". The test asks the configured model for three mixed-material pickaxe ideas.")
+                .withStyle(ChatFormatting.AQUA));
+
+        var server = player.getServer();
+        if (server == null) {
+            player.sendSystemMessage(Component.literal("No active server is available.")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+
+        new IdeaGenerator().generate(recipe, "en_us", player.getStringUUID(), player.serverLevel(),
+                "Generate three distinct Minecraft pickaxe variations. Preserve the top-row materials and the two-stick handle.")
+                .whenComplete((ideas, error) -> {
+                    try {
+                        server.execute(() -> {
+                            if (error != null) {
+                                player.sendSystemMessage(Component.literal(
+                                        "AI smoke test FAILED: " + errorMessage(error))
+                                        .withStyle(ChatFormatting.RED));
+                                return;
+                            }
+                            if (ideas == null || ideas.names == null || ideas.names.length != 3
+                                    || ideas.id == null || ideas.id.length != 3) {
+                                player.sendSystemMessage(Component.literal(
+                                        "AI smoke test FAILED: the model did not return three complete ideas.")
+                                        .withStyle(ChatFormatting.RED));
+                                return;
+                            }
+                            player.sendSystemMessage(Component.literal("AI idea stage PASSED. Model ideas:")
+                                    .withStyle(ChatFormatting.GREEN));
+                            for (int i = 0; i < 3; i++) {
+                                boolean required = ideas.mechanicRequired[i];
+                                boolean verified = ideas.mechanicVerified[i];
+                                ChatFormatting color = !required ? ChatFormatting.WHITE
+                                        : verified ? ChatFormatting.GREEN : ChatFormatting.RED;
+                                String status = !required ? "BASIC"
+                                        : verified ? "VERIFIED" : "MISSING/UNKNOWN";
+                                player.sendSystemMessage(Component.literal(
+                                        (i + 1) + ". " + ideas.names[i] + " [" + status + "] "
+                                                + (ideas.mechanicDescriptions[i] == null
+                                                    ? "" : ideas.mechanicDescriptions[i]))
+                                        .withStyle(color));
+                            }
+
+                            // Run the selected idea through the full item/block generation
+                            // pipeline (including sprite generation), but never install it
+                            // into the world or give it to the player.
+                            String selectedId = ideas.id[0];
+                            String selectedName = ideas.names[0];
+                            String templateId = ideas.candidateImplementationIds == null
+                                    || ideas.candidateImplementationIds.length == 0
+                                    || ideas.candidateImplementationIds[0] == null
+                                    ? "" : ideas.candidateImplementationIds[0];
+                            new com.watermelon0117.aicraft.gpt.delegate.ItemGenerator().generate(
+                                    selectedId, selectedName, recipe, player.getStringUUID(), templateId,
+                                    player.serverLevel(),
+                                    "AI smoke test: create a functional Minecraft result from the supplied recipe.")
+                                    .whenComplete((generated, generationError) -> {
+                                        try {
+                                            server.execute(() -> {
+                                                if (generationError != null) {
+                                                    player.sendSystemMessage(Component.literal(
+                                                            "AI result/texture stage FAILED: " + errorMessage(generationError))
+                                                            .withStyle(ChatFormatting.RED));
+                                                    return;
+                                                }
+                                                if (generated == null) {
+                                                    player.sendSystemMessage(Component.literal(
+                                                            "AI result stage FAILED: no generated result was returned.")
+                                                            .withStyle(ChatFormatting.RED));
+                                                    return;
+                                                }
+                                                if (generated.generatedBlock() != null) {
+                                                    player.sendSystemMessage(Component.literal(
+                                                            "AI result stage PASSED: generated AICraft block plan "
+                                                                    + generated.generatedBlock().shape().name()
+                                                                    + " with its own face textures.")
+                                                            .withStyle(ChatFormatting.GREEN));
+                                                    return;
+                                                }
+                                                ItemStack output = generated.itemStack();
+                                                ResourceLocation outputId = output == null || output.isEmpty() ? null
+                                                        : BuiltInRegistries.ITEM.getKey(output.getItem());
+                                                boolean newAICraftOutput = outputId != null
+                                                        && "aicraft".equals(outputId.getNamespace());
+                                                boolean hasTexture = generated.rawTexture() != null
+                                                        && generated.rawTexture().length > 0;
+                                                if (newAICraftOutput && hasTexture) {
+                                                    player.sendSystemMessage(Component.literal(
+                                                            "AI result/texture stage PASSED: " + outputId
+                                                                    + " | texture bytes=" + generated.rawTexture().length
+                                                                    + " | selected template=" + templateId)
+                                                            .withStyle(ChatFormatting.GREEN));
+                                                } else {
+                                                    player.sendSystemMessage(Component.literal(
+                                                            "AI result/texture stage FAILED: output=" + outputId
+                                                                    + " | new AICraft identity=" + newAICraftOutput
+                                                                    + " | generated texture=" + hasTexture)
+                                                            .withStyle(ChatFormatting.RED));
+                                                }
+                                            });
+                                        } catch (RuntimeException stoppedServer) {
+                                            // The server may stop while the model or image stage is completing.
+                                        }
+                                    });
+                        });
+                    } catch (RuntimeException stoppedServer) {
+                        // The server may stop while the model is completing its inference.
+                    }
+                });
+        return 1;
+    }
+
+    private static int inspectUnlimitedGeneration(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal(
+                "AI idea requests: UNLIMITED | AI item crafts: UNLIMITED | cooldown: DISABLED. "
+                        + "Only simultaneous requests from one player are serialized to protect model memory.")
+                .withStyle(ChatFormatting.GREEN), false);
+        return 1;
+    }
+
+    private static String errorMessage(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current.getMessage() != null && !current.getMessage().isBlank()) {
+                return current.getMessage();
+            }
+            current = current.getCause();
+        }
+        return "Unknown model error";
+    }
+
     private static int refreshImplementationCatalog(CommandSourceStack source) {
         RuntimeImplementationCatalog.refresh();
         source.sendSuccess(() -> Component.literal(

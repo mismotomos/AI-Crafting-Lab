@@ -26,7 +26,7 @@ The same applies to blocks: a third-party block can be inspected as a property/b
 7. **UNKNOWN is not VERIFIED.** Missing, inaccessible, untrusted or ambiguous evidence cannot be treated as proof.
 8. **State comes from actual ItemStacks.** Do not infer charge, enchantments, durability, attributes, contents, fluid, custom data or other state from a display name or picture. Use actual input data and preserve compatible state on output.
 9. **Keep the original mod's idea.** Preserve the original recipe-driven AI item/block design, image/pixel-art pipeline, options GUI, inventory/texture persistence, book modifier workflow, networking and existing safe behaviors. Extend rather than replace them.
-10. **Safety filters stay in place.** Do not remove the current filters for dangerous weapon/explosive item classes or IDs. Do not add a weapons/nuclear/explosive output path.
+10. **Minecraft creative scope.** Any abstract in-game Minecraft item/block category is allowed, including fantasy weapons and game explosives, using only registered Minecraft/mod mechanics. Never add real-world construction, materials, dimensions, procedures, or operational instructions.
 11. **Every meaningful change is documented.** Update this file and `PORTING_STATUS.md` in the same branch. Explain which user requirement the change addresses, what changed, what remains incomplete and what was actually tested.
 12. **Do not claim runtime success from CI alone.** A green build proves compilation and configured checks; it does not prove a Minecraft client/server session or compatibility with every mod.
 
@@ -145,7 +145,7 @@ This section supersedes earlier notes which described item templates but did not
 ### Mechanic verification
 - Vanilla BrushItem behavior can be verified as brush behavior. A generic class overriding use/useOn is not proof of archaeology semantics.
 - Staff concepts require a trusted compiled adapter that proves the specific requested staff action; a generic use override alone remains unverified.
-- Existing unsafe item-generation filters remain intact. Do not remove them or make combat/weapon/explosive concepts selectable while working on general templates.
+- Any abstract Minecraft game category is selectable as a creative item/block, including fantasy weapons and game explosives. Do not add real-world construction, materials, dimensions, procedures, or operational instructions.
 
 ### Build 746 evidence
 - Exact code head: e326b842ea8142456e03c7e53623c02dfab7275f.
@@ -163,3 +163,15 @@ This section supersedes earlier notes which described item templates but did not
 - The output invariant remains unchanged: an external registry entry is a behavior template only; the final result is still a new AICraft item/block with its own generated identity and texture.
 - Added /aicraft debug grid mask diagnostics and four self-test regressions for the exact five-log layout, Oak Shovel/Energy Storage false-positive, red idea-list status, and red final generated-stack status when the shape is unsupported.
 - This is not a million-recipe fine-tune. Live RecipeManager retrieval and bounded preference memory are grounding/memory mechanisms. Actual neural fine-tuning still requires a curated, licensed dataset and a separately packaged trained model.
+
+## Unlimited generation, prompt field, and AI agent memory — 2026-12-23
+
+- AI idea requests and generated-item/block crafts have no per-player quota or cooldown. The legacy rate-limit facade remains for compatibility and returns unlimited capacity. One in-flight AI inference per player is serialized to protect model memory; this is not a total, daily, or per-session generation limit.
+- The AICraftingTable GUI contains an optional short prompt (512 characters). It is sent through the idea request and carried to the selected item/block design stage. It is an untrusted creative preference only and cannot override ordered ingredient positions, real ItemStack state, AICraft output identity, template rules, mechanic verification, or required JSON schema.
+- The three custom idea buttons receive click priority before the recipe-book component; the prompt EditBox is also handled before the recipe-book widget so it can be focused and edited.
+- The configured AI provider remains the original repo AI path: BUILTIN text planning calls the bundled Qwen3 model using the OpenAI-compatible chat client. Block planning must also call this configured neural model; only sprite drawing remains local pixel-art generation.
+- `/aicraft debug ai` runs a real in-game smoke request using a mixed-material pickaxe recipe and prints the three model suggestions plus mechanic status. This must be run inside Minecraft to verify neural inference; CI cannot execute the model.
+- The full loaded-mod item and block registries remain discoverable as behavior/property templates. No existing source ItemStack/BlockItem is handed to the player. The player receives a new AICraft output identity with generated texture/state.
+- Agent start-up rules are in `AGENT_PROMPT.md`; persistent user requirements are in `AGENT_TASKS.md`; `scripts/agent_tasks.py --check` verifies the prompt's owner-approved Git blob SHA. `.github/CODEOWNERS` requests owner review of these files and the guard workflow. Actual enforcement also depends on GitHub branch settings requiring code-owner approval.
+- The player prompt field, network forwarding and quota removal are implemented in source. Live GUI clicking, prompt entry, repeated unlimited crafting, real Qwen3 inference, third-party mod mechanics, texture persistence and dedicated-server behavior still require game testing.
+- No million-example neural fine-tuning has been performed. RecipeManager retrieval and adaptive local preference memory are not model training; true fine-tuning requires a curated, licensed dataset and separately trained/packageable weights.

@@ -145,11 +145,6 @@ public final class BuiltInCraftingAI {
      */
     public static com.watermelon0117.aicraft.gpt.GeneratedItem generateResult(
             String id, String name, ItemStackArray recipe, String requiredImplementationId) {
-        if (isUnsafeConcept(name)) {
-            throw new IllegalArgumentException(
-                    "The built-in crafting planner does not generate weapons or explosive items.");
-        }
-
         RecipeShapeMatcher.Match shape = recipe == null ? null : RecipeShapeMatcher.match(recipe);
         ItemStack bookTarget = recipe == null ? ItemStack.EMPTY : recipe.getBookModifierTarget();
         if (!bookTarget.isEmpty()) {
@@ -419,15 +414,6 @@ public final class BuiltInCraftingAI {
         String value = normalize(name);
         return containsAny(value, "block", "slab", "stairs", "fence", "wall", "plant",
                 "блок", "плита", "ступен", "забор", "стена", "растен");
-    }
-
-    private static boolean isUnsafeConcept(String name) {
-        String value = normalize(name);
-        // Keep the built-in planner focused on non-combat crafting and construction.
-        return containsAny(value, "weapon", "sword", "bow", "crossbow", "trident", "mace", "shield",
-                "gun", "rifle", "pistol", "ammo", "bullet", "explosive", "grenade", "dynamite",
-                "bomb", "nuke", "nuclear", "missile", "launcher",
-                "боев", "оруж", "меч", "лук", "арбалет", "трезуб", "взрыв", "гранат", "бомб", "ядер");
     }
 
     /** Local visual fallback used alongside the bundled neural planner. */

@@ -15,18 +15,16 @@ public final class AICraftingTableServerConfigs {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
         IDEA_REQUESTS_PER_COOLDOWN = builder
-                .comment("Maximum accepted AI idea-generation requests per player during one cooldown window.",
-                        "An accepted request is counted even if the AI service later returns an error.")
-                .defineInRange("ideaRequestsPerCooldown", 50, 1, Integer.MAX_VALUE);
+                .comment("Legacy compatibility setting. -1 means unlimited; AI crafting no longer consumes request quotas.")
+                .defineInRange("ideaRequestsPerCooldown", -1, -1, Integer.MAX_VALUE);
 
         CRAFTS_PER_COOLDOWN = builder
-                .comment("Maximum AI-item crafts per player during one cooldown window.",
-                        "This quota is shared by all AI-generated items crafted by that player.")
-                .defineInRange("craftsPerCooldown", 5, 1, Integer.MAX_VALUE);
+                .comment("Legacy compatibility setting. -1 means unlimited; AI crafting no longer consumes craft quotas.")
+                .defineInRange("craftsPerCooldown", -1, -1, Integer.MAX_VALUE);
 
         COOLDOWN = builder
-                .comment("Cooldown window. Use a positive integer followed by s, m, h, or d, for example 30m or 24h.")
-                .define("cooldown", "24h", CooldownDuration::isValid);
+                .comment("Legacy compatibility setting. Cooldowns are disabled and this value is ignored.")
+                .define("cooldown", "1s", CooldownDuration::isValid);
 
         SPEC = builder.build();
     }

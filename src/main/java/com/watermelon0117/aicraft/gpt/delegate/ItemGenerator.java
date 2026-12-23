@@ -43,6 +43,12 @@ public class ItemGenerator {
     public CompletableFuture<GeneratedItem> generate(
             String id, String name, ItemStackArray recipe, String user,
             String requiredImplementationId, ServerLevel level) {
+        return generate(id, name, recipe, user, requiredImplementationId, level, "");
+    }
+
+    public CompletableFuture<GeneratedItem> generate(
+            String id, String name, ItemStackArray recipe, String user,
+            String requiredImplementationId, ServerLevel level, String customPrompt) {
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "The bundled Qwen3 model/runtime is missing. Install the complete AI bundle beside the mods folder."));
@@ -61,21 +67,23 @@ public class ItemGenerator {
         // template through the ordinary meta-item generator.
         if ("aicraft:ai_block".equals(requiredImplementationId)
                 || CraftIntentClassifier.requiresGeneratedBlock(generatedName, recipe, "")) {
-            return gptBlockGenerator.generate(generatedName, recipe, user, liveRecipeKnowledge)
+            return gptBlockGenerator.generate(generatedName, recipe, user, liveRecipeKnowledge, customPrompt)
                     .thenApply(optional -> {
-                        GeneratedBlock block = optional.orElseGet(
-                                () -> BuiltInCraftingAI.generateBlockForNeural(generatedName, recipe));
+                        GeneratedBlock block = optional.orElseThrow(() -> new IllegalArgumentException(
+                                "The AI classified this requested generated block as an item. "
+                                        + "Regenerate and choose an item concept or a block-shaped idea."));
                         return new GeneratedItem(ItemStack.EMPTY, null, block.shapeless(), block);
                     });
         }
 
         return gptItemGenerator.generate(
-                        id, generatedName, recipe, user, requiredImplementationId, liveRecipeKnowledge)
+                        id, generatedName, recipe, user, requiredImplementationId, liveRecipeKnowledge, customPrompt)
                 .thenCompose(response -> {
             if (GeneratedItemClassRegistry.isGeneratedBlockAdapter(response.json())) {
                 // Keep planning and image generation separate from world mutation.
                 // SSelectIdeaPacket installs the resulting block on the server thread.
-                return gptBlockGenerator.generate(generatedName, recipe, user, liveRecipeKnowledge).thenApply(optional -> {
+                return gptBlockGenerator.generate(
+                        generatedName, recipe, user, liveRecipeKnowledge, customPrompt).thenApply(optional -> {
                     GeneratedBlock block = optional.orElseThrow(() -> new IllegalArgumentException(
                             "The block adapter was selected, but the block judge classified the result as an item. "
                                     + "Regenerate and choose an actual item implementation for this recipe."));

@@ -1,0 +1,28 @@
+name: Agent contract and task guard
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  agent-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Verify the owner-approved prompt hash independently
+        shell: bash
+        run: |
+          expected="28919a6fa76dc7318f72a38dcbe64ff3fbaa47da"
+          actual="$(git hash-object AGENT_PROMPT.md)"
+          if [ "$actual" != "$expected" ]; then
+            echo "AGENT_PROMPT.md changed without an owner-approved hash update."
+            echo "Expected: $expected"
+            echo "Actual:   $actual"
+            exit 1
+          fi
+      - name: Verify protected agent prompt and persistent task list
+        run: python scripts/agent_tasks.py --check

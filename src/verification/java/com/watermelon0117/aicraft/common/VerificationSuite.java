@@ -25,8 +25,23 @@ public final class VerificationSuite {
         verifyRepairDurabilityFormula();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
+        verifyUnlimitedAICrafting();
         verifyOriginalBaselineArchive();
         System.out.println("[AICraft verification] All focused regression checks passed.");
+    }
+
+    private static void verifyUnlimitedAICrafting() {
+        RateLimitSavedData.ConsumeResult idea = RateLimitManager.tryConsumeIdea(null);
+        RateLimitSavedData.ConsumeResult craftCheck = RateLimitManager.checkCraft(null);
+        RateLimitSavedData.ConsumeResult craft = RateLimitManager.tryConsumeCraft(null);
+
+        assert idea.allowed() && idea.remaining() == Integer.MAX_VALUE && idea.retryAfterMillis() == 0L
+                : "AI idea generation must not have a per-player quota or cooldown.";
+        assert craftCheck.allowed() && craftCheck.remaining() == Integer.MAX_VALUE
+                        && craftCheck.retryAfterMillis() == 0L
+                : "Generated craft pickup must not be blocked by a per-player quota or cooldown.";
+        assert craft.allowed() && craft.remaining() == Integer.MAX_VALUE && craft.retryAfterMillis() == 0L
+                : "Craft completion must not consume or reject a per-player quota.";
     }
 
     private static void verifyOriginalBaselineArchive() throws Exception {

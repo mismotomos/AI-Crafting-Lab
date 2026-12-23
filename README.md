@@ -14,7 +14,7 @@ Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 ## Live implementation catalogue
 
-The live catalogue indexes registered item and block implementations from vanilla and every loaded mod; no manual mod-ID list is required. The server retains the full index for exact resolution and validation, while each model request receives a bounded relevance-ranked subset (32 item templates and 6 block property templates in the current prompt) to stay within the context window. **These entries are templates, not ready-made crafting outputs.** For item results, the model must select an exact `template_id` using `implementation_type=template`. The server then creates a new AICraft meta item and stores the source template ID separately. Direct existing-item output is rejected. For blocks, existing mod blocks are property references only; a new placed result uses `implementation_type=block` and `aicraft:ai_block`, then AICraft generates the block shape and faces. Safe-generation filters remain active for weapon/explosive implementations. IDs and Java class names locate candidates; only actual runtime evidence or a trusted adapter can verify a mechanic.
+The live catalogue indexes registered item and block implementations from vanilla and every loaded mod; no manual mod-ID list is required. The server retains the full index for exact resolution and validation, while each model request receives a bounded relevance-ranked subset (32 item templates and 6 block property templates in the current prompt) to stay within the context window. **These entries are templates, not ready-made crafting outputs.** For item results, the model must select an exact `template_id` using `implementation_type=template`. The server then creates a new AICraft meta item and stores the source template ID separately. Direct existing-item output is rejected. For blocks, existing mod blocks are property references only; a new placed result uses `implementation_type=block` and `aicraft:ai_block`, then AICraft generates the block shape and faces. All registered vanilla/mod item and block implementations can be discovered as templates, including Minecraft game combat/defense categories. They are never handed to the player as output stacks: AICraft creates the new result. All effects remain abstract Minecraft gameplay mechanics; the mod does not provide real-world construction instructions. IDs and Java class names locate candidates; only actual runtime evidence or a trusted adapter can verify a mechanic.
 
 ## State-aware crafting
 
@@ -100,7 +100,7 @@ Requires permission level 2 (operator/cheats):
 - `/aicraft debug specialbook target-register` / `target-unregister` — register or remove the exact held item ID as a modded book target.
 - `/aicraft debug specialbook targets` — list locally registered target IDs; `list` shows both marker and target IDs.
 - Registrations are stored in `config/aicraft-special-books.json` on the server installation; IDs are never inferred from colour or display name.
-- `/aicraft debug audit` — run the item/mechanic suite, generated-block fixture suite, packaged-resource audit, and loaded safe catalogue check. This is a server-side smoke audit, not a substitute for client/server integration testing.
+- `/aicraft debug audit` — run the item/mechanic suite, generated-block fixture suite, packaged-resource audit, and loaded safe catalogue check. This is a server-side smoke audit of the full loaded implementation catalogue, not a substitute for client/server integration testing.
 - `/aicraft debug selftest` — check mixed-material pickaxe recipes, handle positions and registered handle classes, decorative/functional wings, multi-mechanic validation, real attributes, ItemStack snapshots, safe catalogue filtering, empty enchanted-book rejection, compatible enchantment upgrades with existing enchantment preservation, red-name/Lore validation, and item sprite round-trip encoding.
 - `/aicraft debug resourceaudit` — verify that required blockstates, models, loot tables, book tags, and license notices are present inside the mod JAR.
 - `/aicraft debug placedblock` — while standing on a generated block, inspect its registered block ID, implementation class, state and saved block-entity data.
@@ -186,4 +186,28 @@ The active world's RecipeManager is queried for exact matching crafting recipes 
 
 The built-in text-only Qwen provider uses a local category-specific pixel-art renderer for generated item fallback textures. It draws Minecraft-style silhouettes at 16x16 by default, optionally 24x24 or 32x32, with palettes derived from ingredient registry IDs. Configured external image generation remains a separate visual stage. Dynamic texture packets are applied on the client work queue and the shared renderer is initialized lazily.
 
-Debug command: /aicraft debug craftknowledge shows the loaded crafting-recipe count and exact matches for the current AICraftingTable grid. Build 746 passes CI, but live Minecraft client/server rendering, mod-specific behavior, book modifiers and save/reload still require game testing. See AI_HANDOFF.md for all invariants and limits.
+Debug command: /aicraft debug craftknowledge shows the loaded crafting-recipe count and exact matches for the current AICraftingTable grid. Earlier CI builds passed; the current branch changes require a fresh exact-head build. Live Minecraft client/server rendering, mod-specific behavior, book modifiers and save/reload still require game testing. See AI_HANDOFF.md for all invariants and limits.
+## Unlimited crafting and player prompt
+
+AI idea generation and AI item/block crafting have no per-player quota or cooldown. The server still serializes concurrent inference requests from one player to protect model memory, but completed crafts are unlimited.
+
+The AICraftingTable screen includes a short optional prompt field (up to 512 characters). Its contents are supplied to both the idea-name stage and selected item/block design stage as a creative preference. It cannot override the actual 3x3 ingredient layout, ItemStack state, new-AICraft-output rule, template validation, mechanic verification or response schema.
+
+Use `/aicraft debug ai` to send a real mixed-material pickaxe recipe through the configured AI provider and print three returned ideas. With `AI Provider=BUILTIN`, this calls the bundled Qwen3 text model; block planning also uses the configured chat model. Generated sprites continue to use the local pixel-art renderer. Run this command inside Minecraft to verify model inference.
+
+
+## Coding-agent workflow
+
+All coding agents must read `AGENT_PROMPT.md`, `AGENTS.md`, `AI_HANDOFF.md`, `PORTING_STATUS.md`, and `AGENT_TASKS.md` before changing the project. The owner task list can be printed with:
+
+```bash
+python scripts/agent_tasks.py --list
+```
+
+The protected prompt is checked by Git blob SHA in GitHub Actions:
+
+```bash
+python scripts/agent_tasks.py --check
+```
+
+Prompt, guard and CODEOWNERS changes request review from `@mismotomos`. GitHub branch settings must require code-owner approval for this to be an enforced merge gate.
