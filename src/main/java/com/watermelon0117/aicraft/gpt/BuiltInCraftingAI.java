@@ -293,7 +293,7 @@ public final class BuiltInCraftingAI {
     private static List<String> searchTokens(String concept) {
         List<String> tokens = new ArrayList<>();
         String[] parts = concept == null ? new String[0]
-                : concept.toLowerCase(Locale.ROOT).split("[^\\\\p{L}\\\\p{N}]+");
+                : concept.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+");
         Set<String> generic = Set.of("new", "item", "block", "crafted", "craft", "reinforced",
                 "improved", "durable", "balanced", "functional", "modded", "the", "with", "of",
                 "a", "an", "wooden", "stone", "iron", "gold", "golden", "diamond", "netherite");
@@ -303,7 +303,8 @@ public final class BuiltInCraftingAI {
         }
         String value = normalize(concept);
         if (containsAny(value, "кисть", "щетка", "щётка")) addToken(tokens, "brush");
-        if (containsAny(value, "посох")) addToken(tokens, "staff");
+        if (containsAny(value, "посох", "жезл")) addToken(tokens, "staff");
+        if (containsAny(value, "кисть", "щетка", "щётка")) addToken(tokens, "brush");
         if (containsAny(value, "ведро")) addToken(tokens, "bucket");
         if (containsAny(value, "рюкзак")) addToken(tokens, "backpack");
         if (containsAny(value, "удоч")) addToken(tokens, "fishingrod");
@@ -574,6 +575,9 @@ public final class BuiltInCraftingAI {
             List<String> brushTokens = searchTokens("Modded Brush");
             if (!brushTokens.contains("brush")
                     || matchScore(brushTokens, "examplemod:brush", "examplemod.BrushItem", "") < 2) return false;
+            List<String> staffTokens = searchTokens("Magic Staff");
+            if (!staffTokens.contains("staff")
+                    || matchScore(staffTokens, "examplemod:staff", "examplemod.MagicStaffItem", "") < 2) return false;
             List<String> blockTokens = searchTokens("Crystal Block");
             if (matchScore(blockTokens, "examplemod:crystal_block", "examplemod.CrystalBlock", "") < 2) return false;
             return true;
