@@ -65,6 +65,28 @@ public final class AIBlockInstaller {
         List<String> missing = new ArrayList<>();
         boolean required = false;
 
+        // AICraft creates and registers a new BlockItem for this result, so
+        // ordinary placement is a real supported mechanic (not a BlockItem
+        // borrowed from another mod).
+        if (containsAny(concept,
+                "placeable", "place block", "block placement", "block", "structure",
+                "stake", "post", "pillar", "pylon", "marker", "door", "trapdoor",
+                "gate", "fence", "wall", "slab", "stairs", "barrier", "grate",
+                "bars", "sign", "panel", "platform", "chest",
+                "размещаем", "поставить", "блок", "конструкц", "кол", "стойк",
+                "столб", "опор", "двер", "люк", "ворот", "забор", "стен",
+                "плит", "ступен", "решет", "решёт", "таблич", "панел", "платформ",
+                "сундук")) {
+            required = true;
+            verified.add("Can be placed as a newly generated AICraft block");
+        }
+        // The current dynamic block adapter is a generic placed block. It
+        // does not yet implement the two-block hinge/open/close state machine.
+        if (containsAny(concept, "door", "trapdoor", "gate", "двер", "люк", "ворот")) {
+            required = true;
+            missing.add("Door/gate open-close behavior is not implemented by the current generated-block adapter");
+        }
+
         if (containsAny(concept, "light", "lamp", "glow", "illuminat", "свет", "ламп", "свеч")) {
             required = true;
             if (block.light() != AIBlockLight.NONE) verified.add("Emits " + block.light().getSerializedName() + " light");
