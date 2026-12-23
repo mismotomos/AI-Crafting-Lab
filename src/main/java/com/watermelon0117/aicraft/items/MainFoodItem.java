@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.items;
 
 import com.watermelon0117.aicraft.init.ParticleInit;
 import com.watermelon0117.aicraft.particle.DynFoodParticleOption;
+import com.watermelon0117.aicraft.gpt.TemplateItemRuntime;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
