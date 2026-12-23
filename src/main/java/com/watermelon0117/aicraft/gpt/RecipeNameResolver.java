@@ -1,0 +1,232 @@
+package com.watermelon0117.aicraft.gpt;
+
+import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Prevents an LLM-suggested title from contradicting the authoritative 3x3
+ * recipe pattern. The model may provide a variation adjective, but the
+ * detected Minecraft shape and material identity determine the base noun.
+ */
+public final class RecipeNameResolver {
+    private static final Set<String> SHAPE_WORDS = Set.of(
+            "pickaxe", "axe", "shovel", "hoe", "helmet", "chestplate", "leggings", "boots",
+            "кирка", "кирку", "топор", "лопата", "мотыга", "шлем", "нагрудник", "поножи", "ботинки");
+    private static final Set<String> MATERIAL_WORDS = Set.of(
+            "wood", "wooden", "oak", "spruce", "birch", "jungle", "acacia", "dark", "mangrove",
+            "cherry", "bamboo", "crimson", "warped", "stone", "cobble", "iron", "gold", "golden",
+            "diamond", "netherite", "copper", "bronze", "steel", "silver", "tin", "lead", "cobalt",
+            "titanium", "platinum", "uranium", "amethyst", "emerald", "ruby", "sapphire", "crystal",
+            "желез", "золот", "алмаз", "незерит", "мед", "дерев", "дуб", "ель", "берез", "камен",
+            "сталь", "бронз", "серебр", "олов", "кобальт", "титан", "платин", "кристалл");
+    private static final Set<String> WRONG_CATEGORY_WORDS = Set.of(
+            "scythe", "sword", "staff", "wand", "scepter", "brush", "hoe", "shovel", "axe", "pickaxe",
+            "коса", "меч", "посох", "жезл", "кисть", "щетка", "лопата", "топор", "кирка", "мотыга");
+
+    private RecipeNameResolver() {
+    }
+
+    public static String resolve(String proposedName, ItemStackArray recipe) {
+        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);
+        if (match == null) return clean(proposedName);
+        return resolve(proposedName, match, isRussian(proposedName));
+    }
+
+    public static String resolve(String proposedName, RecipeShapeMatcher.Match match, boolean russian) {
+        if (match == null) return clean(proposedName);
+        String category = match.shapeName();
+        String material = materialLabel(match.material());
+        boolean mixed = match.material() != null && match.material().contains(" + ");
+
+        String variation = extractVariation(proposedName, category, material);
+        String base;
+        if (russian) {
+            String noun = russianShape(category);
+            String prefix = mixed ? "Составная" : russianMaterial(material, category);
+            base = prefix.isBlank() ? noun : prefix + " " + noun;
+            return variation.isBlank() ? base : variation + " " + base;
+        }
+
+        String noun = category;
+        if ("Pickaxe".equals(category)) noun = "Pickaxe";
+        if ("Axe".equals(category)) noun = "Axe";
+        if ("Shovel".equals(category)) noun = "Shovel";
+        if ("Hoe".equals(category)) noun = "Hoe";
+        if ("Helmet".equals(category)) noun = "Helmet";
+        if ("Chestplate".equals(category)) noun = "Chestplate";
+        if ("Leggings".equals(category)) noun = "Leggings";
+        if ("Boots".equals(category)) noun = "Boots";
+        String prefix = mixed ? "Mixed-Material" : material;
+        base = prefix.isBlank() ? noun : prefix + " " + noun;
+        return variation.isBlank() ? base : variation + " " + base;
+    }
+
+    public static void normalizeIdeas(ItemIdeas ideas, ItemStackArray recipe, String language) {
+        if (ideas == null || recipe == null) return;
+        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);
+        if (match == null) return;
+        boolean russian = language != null && language.toLowerCase(Locale.ROOT).startsWith("ru");
+        for (int i = 0; i < 3; i++) {
+            ideas.id[i] = resolve(ideas.id[i], match, false);
+            ideas.names[i] = resolve(ideas.names[i], match, russian);
+        }
+    }
+
+    public static String requiredIdeaName(RecipeShapeMatcher.Match match, boolean russian) {
+        return resolve("", match, russian);
+    }
+
+    private static String extractVariation(String proposedName, String expectedShape, String material) {
+        String cleaned = clean(proposedName);
+        if (cleaned.isBlank()) return "";
+        String normalized = cleaned.toLowerCase(Locale.ROOT).replace('ё', 'е');
+        for (String wrong : WRONG_CATEGORY_WORDS) {
+            if (normalized.contains(wrong)) {
+                boolean sameShape = shapeAliases(expectedShape).stream().anyMatch(normalized::contains);
+                if (!sameShape) return "";
+                if (!shapeForWord(wrong).equals(expectedShape)) return "";
+            }
+        }
+
+        List<String> variation = new ArrayList<>();
+        String materialRoot = normalizeMaterial(material);
+        for (String token : cleaned.split("\\s+")) {
+            String lower = token.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}-]", "");
+            if (lower.isBlank() || SHAPE_WORDS.contains(lower) || MATERIAL_WORDS.contains(lower)
+                    || lower.equals("mixed") || lower.equals("material") || lower.equals("crafted")
+                    || lower.equals("item") || lower.equals("tool") || lower.equals("new")
+                    || lower.equals("из") || lower.equals("разных") || lower.equals("материалов")) {
+                continue;
+            }
+            if (!materialRoot.isBlank() && lower.contains(materialRoot)) continue;
+            variation.add(titleCase(token));
+            if (variation.size() >= 2) break;
+        }
+        return String.join(" ", variation);
+    }
+
+    private static String shapeForWord(String value) {
+        return switch (value) {
+            case "pickaxe", "кирка" -> "Pickaxe";
+            case "axe", "топор" -> "Axe";
+            case "shovel", "лопата" -> "Shovel";
+            case "hoe", "мотыга" -> "Hoe";
+            case "helmet", "шлем" -> "Helmet";
+            case "chestplate", "нагрудник" -> "Chestplate";
+            case "leggings", "поножи" -> "Leggings";
+            case "boots", "ботинки" -> "Boots";
+            default -> "";
+        };
+    }
+
+    private static List<String> shapeAliases(String shape) {
+        return switch (shape) {
+            case "Pickaxe" -> List.of("pickaxe", "кирк");
+            case "Axe" -> List.of("axe", "топор");
+            case "Shovel" -> List.of("shovel", "лопат");
+            case "Hoe" -> List.of("hoe", "мотыг");
+            case "Helmet" -> List.of("helmet", "шлем");
+            case "Chestplate" -> List.of("chestplate", "нагрудник");
+            case "Leggings" -> List.of("leggings", "понож");
+            case "Boots" -> List.of("boots", "ботин");
+            default -> List.of();
+        };
+    }
+
+    private static String materialLabel(String materialSummary) {
+        if (materialSummary == null || materialSummary.isBlank() || materialSummary.contains(" + ")) return "";
+        ResourceLocation id = ResourceLocation.tryParse(materialSummary.trim());
+        if (id != null) {
+            Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+            if (item != null) {
+                String path = id.getPath();
+                for (String suffix : List.of("_ingot", "_ore", "_block", "_planks", "_log",
+                        "_wood", "_gem", "_dust", "_nugget", "_raw", "_plate", "_material")) {
+                    if (path.endsWith(suffix)) {
+                        path = path.substring(0, path.length() - suffix.length());
+                        break;
+                    }
+                }
+                return titleCase(path.replace('_', ' '));
+            }
+        }
+        String value = materialSummary.trim();
+        int colon = value.indexOf(':');
+        if (colon >= 0) value = value.substring(colon + 1);
+        for (String suffix : List.of("_ingot", "_ore", "_block", "_planks", "_log", "_wood",
+                "_gem", "_dust", "_nugget", "_raw", "_plate", "_material")) {
+            if (value.endsWith(suffix)) {
+                value = value.substring(0, value.length() - suffix.length());
+                break;
+            }
+        }
+        return titleCase(value.replace('_', ' '));
+    }
+
+    private static String normalizeMaterial(String material) {
+        return material == null ? "" : material.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
+    }
+
+    private static String russianMaterial(String material, String shape) {
+        String value = material.toLowerCase(Locale.ROOT);
+        if (value.contains("iron") || value.contains("желез")) return "Железная";
+        if (value.contains("gold") || value.contains("золот")) return "Золотая";
+        if (value.contains("diamond") || value.contains("алмаз")) return "Алмазная";
+        if (value.contains("netherite") || value.contains("незерит")) return "Незеритовая";
+        if (value.contains("copper") || value.contains("мед")) return "Медная";
+        if (value.contains("oak") || value.contains("дуб")) return "Дубовая";
+        if (value.contains("wood") || value.contains("дерев")) return "Деревянная";
+        if (value.contains("stone") || value.contains("камен")) return "Каменная";
+        if (value.contains("steel") || value.contains("сталь")) return "Стальная";
+        if (value.isBlank()) return "";
+        return material;
+    }
+
+    private static String russianShape(String shape) {
+        return switch (shape) {
+            case "Pickaxe" -> "кирка";
+            case "Axe" -> "топор";
+            case "Shovel" -> "лопата";
+            case "Hoe" -> "мотыга";
+            case "Helmet" -> "шлем";
+            case "Chestplate" -> "нагрудник";
+            case "Leggings" -> "поножи";
+            case "Boots" -> "ботинки";
+            default -> shape;
+        };
+    }
+
+    private static boolean isRussian(String value) {
+        return value != null && value.chars().anyMatch(ch -> ch >= 0x0400 && ch <= 0x04FF);
+    }
+
+    private static String titleCase(String value) {
+        StringBuilder out = new StringBuilder(value.length());
+        boolean upper = true;
+        for (char ch : value.toCharArray()) {
+            if (Character.isWhitespace(ch) || ch == '-') {
+                out.append(ch);
+                upper = true;
+            } else {
+                out.append(upper ? Character.toUpperCase(ch) : ch);
+                upper = false;
+            }
+        }
+        return out.toString();
+    }
+
+    private static String clean(String value) {
+        if (value == null) return "";
+        String cleaned = value.replaceAll("[\\r\\n]+", " ").trim();
+        if (cleaned.length() > 80) cleaned = cleaned.substring(0, 80).trim();
+        return cleaned;
+    }
+}
