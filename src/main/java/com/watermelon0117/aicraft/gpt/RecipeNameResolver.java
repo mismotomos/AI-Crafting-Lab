@@ -101,7 +101,9 @@ public final class RecipeNameResolver {
             String lower = token.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}-]", "");
             if (lower.isBlank() || SHAPE_WORDS.contains(lower) || MATERIAL_WORDS.contains(lower)
                     || isRussianMaterialToken(lower)
-                    || lower.equals("mixed") || lower.equals("material") || lower.equals("crafted")
+                    || lower.equals("mixed") || lower.equals("mixed-material")
+                    || lower.equals("составная") || lower.equals("составной")
+                    || lower.equals("составное") || lower.equals("material") || lower.equals("crafted")
                     || lower.equals("item") || lower.equals("tool") || lower.equals("new")
                     || lower.equals("из") || lower.equals("разных") || lower.equals("материалов")) {
                 continue;
@@ -190,6 +192,13 @@ public final class RecipeNameResolver {
         if (value.contains("netherite") || value.contains("незерит")) return "Незеритовая";
         if (value.contains("copper") || value.contains("мед")) return "Медная";
         if (value.contains("oak") || value.contains("дуб")) return "Дубовая";
+        if (value.contains("spruce") || value.contains("ель")) return "Еловая";
+        if (value.contains("birch") || value.contains("берез")) return "Березовая";
+        if (value.contains("jungle")) return "Тропическая";
+        if (value.contains("acacia")) return "Акациевая";
+        if (value.contains("cherry")) return "Вишневая";
+        if (value.contains("mangrove")) return "Мангровая";
+        if (value.contains("bamboo")) return "Бамбуковая";
         if (value.contains("wood") || value.contains("дерев")) return "Деревянная";
         if (value.contains("stone") || value.contains("камен")) return "Каменная";
         if (value.contains("steel") || value.contains("сталь")) return "Стальная";
