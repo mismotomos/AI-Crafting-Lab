@@ -204,7 +204,7 @@ public final class MinecraftPixelItemArt {
         rect(image, 5, 3, 5, 11, p.metalShade);
         rect(image, 6, 4, 9, 4, p.highlight);
         px(image, 10, 5, p.accent);
-        rect(image, 4, 12, 11, 13, p.cover()Shade());
+        rect(image, 4, 12, 11, 13, p.coverShade());
         if (containsAny(concept, "open", "opened", "откры")) {
             rect(image, 7, 3, 8, 11, p.outline);
             rect(image, 6, 4, 6, 10, p.page);
@@ -262,18 +262,18 @@ public final class MinecraftPixelItemArt {
         if (containsAny(concept, "door", "двер")) {
             rect(image, 4, 1, 11, 14, p.outline);
             rect(image, 5, 2, 10, 13, p.cover());
-            rect(image, 6, 3, 9, 12, p.cover()Shade());
+            rect(image, 6, 3, 9, 12, p.coverShade());
             rect(image, 8, 7, 9, 8, p.highlight);
             rect(image, 5, 2, 10, 2, p.accent);
         } else if (containsAny(concept, "stake", "post", "pillar", "кол", "стойк", "столб")) {
             rect(image, 6, 1, 9, 14, p.outline);
             rect(image, 7, 2, 8, 13, p.cover());
             rect(image, 7, 2, 7, 12, p.highlight);
-            rect(image, 5, 13, 10, 14, p.cover()Shade());
+            rect(image, 5, 13, 10, 14, p.coverShade());
         } else {
             rect(image, 3, 3, 12, 12, p.outline);
             rect(image, 4, 4, 11, 11, p.cover());
-            rect(image, 5, 5, 10, 10, p.cover()Shade());
+            rect(image, 5, 5, 10, 10, p.coverShade());
             rect(image, 4, 4, 7, 5, p.highlight);
             px(image, 10, 9, p.accent);
         }
@@ -292,7 +292,7 @@ public final class MinecraftPixelItemArt {
         } else {
             rect(image, 4, 3, 11, 12, p.outline);
             rect(image, 5, 4, 10, 11, p.cover());
-            rect(image, 6, 5, 9, 10, p.cover()Shade());
+            rect(image, 6, 5, 9, 10, p.coverShade());
             rect(image, 5, 4, 8, 5, p.highlight);
             px(image, 10, 9, p.accent);
         }
