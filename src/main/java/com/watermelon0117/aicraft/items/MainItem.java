@@ -176,7 +176,8 @@ public class MainItem extends Item {
     @Override
     public boolean isDamageable(ItemStack stack) {
         CompoundTag tag = getAICraftData(stack);
-        return !tag.getBoolean("invincible") && isToolMelee(stack);
+        return !tag.getBoolean("invincible")
+                && (isToolMelee(stack) || tag.getBoolean("templateDamageable"));
     }
     private static boolean isToolMelee(ItemStack stack) {
         CompoundTag tag = getAICraftData(stack);
@@ -188,15 +189,17 @@ public class MainItem extends Item {
     }
     @Override
     public int getMaxStackSize(ItemStack stack) {
-        return isToolMelee(stack) ? 1 : 64;
+        CompoundTag tag = getAICraftData(stack);
+        if (isToolMelee(stack)) return 1;
+        int templateLimit = tag.getInt("templateMaxStackSize");
+        return templateLimit > 0 ? Math.min(99, templateLimit) : 64;
     }
     @Override
     public int getMaxDamage(ItemStack stack) {
         CompoundTag tag = getAICraftData(stack);
         int templateDamage = tag.getInt("templateMaxDamage");
         if (templateDamage > 0) return templateDamage;
-        int storedDamage = stack.getMaxDamage();
-        return storedDamage > 0 ? storedDamage : getTier(tag).getUses();
+        return isToolMelee(stack) ? getTier(tag).getUses() : 0;
     }
     @Override
     public ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
