@@ -6,6 +6,9 @@ import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.MainBrushItem;
 import net.minecraft.world.item.BrushItem;
+import net.minecraft.world.item.Equipable;
+import net.minecraft.world.entity.EquipmentSlot;
+import com.watermelon0117.aicraft.items.MainEquipmentItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -224,11 +227,23 @@ public final class GeneratedItemClassRegistry {
 
             // Always create a new AICraft item stack. The registered template is
             // stored only as a behavior reference; its ItemStack is never output.
-            Item generatedBase = result.is_edible
-                    ? ItemInit.MAIN_FOOD_ITEM.get()
-                    : template instanceof BrushItem
-                        ? ItemInit.MAIN_BRUSH_ITEM.get()
-                        : ItemInit.MAIN_ITEM.get();
+            Item generatedBase;
+            if (result.is_edible) {
+                generatedBase = ItemInit.MAIN_FOOD_ITEM.get();
+            } else if (template instanceof BrushItem) {
+                generatedBase = ItemInit.MAIN_BRUSH_ITEM.get();
+            } else if (template instanceof Equipable equipable) {
+                EquipmentSlot slot = equipable.getEquipmentSlot();
+                generatedBase = switch (slot) {
+                    case HEAD -> ItemInit.MAIN_HELMET_ITEM.get();
+                    case CHEST -> ItemInit.MAIN_CHESTPLATE_ITEM.get();
+                    case LEGS -> ItemInit.MAIN_LEGGINGS_ITEM.get();
+                    case FEET -> ItemInit.MAIN_BOOTS_ITEM.get();
+                    default -> ItemInit.MAIN_ITEM.get();
+                };
+            } else {
+                generatedBase = ItemInit.MAIN_ITEM.get();
+            }
             return new ResolvedImplementation("template", templateId.toString(),
                     new ItemStack(generatedBase), template.getClass().getName());
         }
