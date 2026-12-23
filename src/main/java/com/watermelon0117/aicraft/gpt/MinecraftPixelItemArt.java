@@ -96,6 +96,43 @@ public final class MinecraftPixelItemArt {
         }
     }
 
+    /** Pixel-art regression test for category-specific silhouettes and native sizes. */
+    public static boolean selfTest() {
+        try {
+            byte[] pickaxe = create("Iron Pickaxe", null, 16, true);
+            byte[] brush = create("Archaeology Brush", null, 16, true);
+            byte[] book = create("Turquoise Book", null, 16, true);
+            byte[] door = create("Spruce Door", null, 16, true);
+            byte[] larger = create("Iron Pickaxe", null, 32, true);
+            BufferedImage pickaxeImage = ImageIO.read(new java.io.ByteArrayInputStream(pickaxe));
+            BufferedImage brushImage = ImageIO.read(new java.io.ByteArrayInputStream(brush));
+            BufferedImage bookImage = ImageIO.read(new java.io.ByteArrayInputStream(book));
+            BufferedImage doorImage = ImageIO.read(new java.io.ByteArrayInputStream(door));
+            BufferedImage largerImage = ImageIO.read(new java.io.ByteArrayInputStream(larger));
+            if (pickaxeImage == null || brushImage == null || bookImage == null
+                    || doorImage == null || largerImage == null) return false;
+            if (pickaxeImage.getWidth() != 16 || pickaxeImage.getHeight() != 16
+                    || largerImage.getWidth() != 32 || largerImage.getHeight() != 32) return false;
+            if (opaquePixels(pickaxeImage) < 24 || opaquePixels(brushImage) < 20
+                    || opaquePixels(bookImage) < 24 || opaquePixels(doorImage) < 24) return false;
+            return !java.util.Arrays.equals(pickaxe, brush)
+                    && !java.util.Arrays.equals(pickaxe, book)
+                    && !java.util.Arrays.equals(book, door);
+        } catch (IOException | RuntimeException error) {
+            return false;
+        }
+    }
+
+    private static int opaquePixels(BufferedImage image) {
+        int count = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getRGB(x, y) >>> 24) != 0) count++;
+            }
+        }
+        return count;
+    }
+
     private static void drawPickaxe(BufferedImage image, Palette p, int variant) {
         // Dark outline, wood/metal handle, broad three-point head.
         rect(image, 7, 7, 8, 14, p.outline);
