@@ -33,6 +33,7 @@ public class GPTItemGenerator {
             "Never invent IDs, Java " +
             "classes, adapters, code, or runtime behavior. The server will resolve and validate the " +
             "selection again. An ID/name/class match is not proof of a mechanic. All required mechanics must be supported by the SAME selected implementation; never combine capabilities from different catalogue entries.\n" +
+            "For a brush or archaeology brush, prefer a real registered brush/archaeology Item implementation. For a staff, wand or scepter, prefer a real registered staff/wand/scepter implementation. Such a result must reuse the exact registered Item ID so its mod-provided use/useOn behavior remains intact; the server verifies the selected class and interaction hooks. Never pretend a generic item has the behavior. If no matching implementation is available, retain the requested mechanic as unverified.\n" +
             "Return one JSON object with all of these fields: implementation_type (item, block, legacy), " +
             "implementation_id (exact catalogue ID or legacy factory ID), item_class (legacy compatibility " +
             "field; use the selected legacy ID when applicable), visual_description, requires_mechanic, " +
