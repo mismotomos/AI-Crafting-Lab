@@ -46,10 +46,10 @@ public final class RecipeShapeMatcher {
             Map.entry("Trapdoor", "WWW WWW  "),
             Map.entry("Fence", "WSW WSW  "),
             Map.entry("FenceGate", "SWS SWS  "),
-            Map.entry("Chest", "WWWW WWW"),
+            Map.entry("Chest", "WWWW WWWW"),
             Map.entry("Slab", "III      "),
             Map.entry("Stairs", "I  II III"),
-            Map.entry("Stairs", "  I II III"),
+            Map.entry("Stairs", "  I IIIII"),
             Map.entry("Sign", "WWWWWW S "),
             Map.entry("Ladder", "S SSSSS S"),
             Map.entry("Block", "IIIIIIIII")
