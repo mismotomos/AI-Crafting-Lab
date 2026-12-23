@@ -70,6 +70,61 @@ public class MainItem extends Item {
         return InteractionResult.PASS;
     }
     @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        UseAnim delegated = TemplateItemRuntime.useAnimation(stack);
+        return delegated == null ? super.getUseAnimation(stack) : delegated;
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        Integer delegated = TemplateItemRuntime.useDuration(stack, entity);
+        return delegated == null ? super.getUseDuration(stack, entity) : delegated;
+    }
+
+    @Override
+    public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int remainingTicks) {
+        if (TemplateItemRuntime.template(stack) != null) {
+            TemplateItemRuntime.onUseTick(level, entity, stack, remainingTicks);
+        } else {
+            super.onUseTick(level, entity, stack, remainingTicks);
+        }
+    }
+
+    @Override
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeCharged) {
+        if (TemplateItemRuntime.template(stack) != null) {
+            TemplateItemRuntime.releaseUsing(stack, level, entity, timeCharged);
+        } else {
+            super.releaseUsing(stack, level, entity, timeCharged);
+        }
+    }
+
+    @Override
+    public boolean canElytraFly(ItemStack stack, LivingEntity entity) {
+        Boolean delegated = TemplateItemRuntime.canElytraFly(stack, entity);
+        return delegated != null && delegated;
+    }
+
+    @Override
+    public boolean elytraFlightTick(ItemStack stack, LivingEntity entity, int flightTicks) {
+        Boolean delegated = TemplateItemRuntime.elytraFlightTick(stack, entity, flightTicks);
+        return delegated != null && delegated;
+    }
+
+    @Override
+    public boolean canEquip(ItemStack stack, net.minecraft.world.entity.EquipmentSlot slot,
+                            LivingEntity entity) {
+        Boolean delegated = TemplateItemRuntime.canEquip(stack, slot, entity);
+        return delegated == null ? super.canEquip(stack, slot, entity) : delegated;
+    }
+
+    @Override
+    public boolean canWalkOnPowderedSnow(ItemStack stack, LivingEntity entity) {
+        Boolean delegated = TemplateItemRuntime.canWalkOnPowderedSnow(stack, entity);
+        return delegated != null && delegated;
+    }
+
+    @Override
     public boolean canPerformAction(ItemStack stack, ItemAbility itemAbility) {
         CompoundTag tag = getAICraftData(stack);
         if (TemplateItemRuntime.canPerformAction(stack, itemAbility)) return true;
@@ -231,6 +286,12 @@ public class MainItem extends Item {
         CompoundTag tag = stack.getOrCreateTag();
         return tag.getString("repairMaterial").contentEquals(strip(material.getDisplayName().getString()));
     }*/
+
+    @Override
+    public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
+        ItemStack delegated = TemplateItemRuntime.finishUsingItem(stack, level, entity);
+        return delegated == null ? super.finishUsingItem(stack, level, entity) : delegated;
+    }
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity entity,
