@@ -137,7 +137,7 @@ public final class MinecraftPixelItemArt {
         // Dark outline, wood/metal handle, broad three-point head.
         rect(image, 7, 7, 8, 14, p.outline);
         rect(image, 7, 8, 7, 13, p.handle);
-        px(image, 6, 14, p.handleShade);
+        px(image, 6, 14, p.handleShade());
         rect(image, 2, 3, 13, 5, p.outline);
         rect(image, 3, 2, 12, 4, p.outline);
         rect(image, 4, 2, 11, 3, p.metal);
@@ -153,7 +153,7 @@ public final class MinecraftPixelItemArt {
     private static void drawAxe(BufferedImage image, Palette p) {
         rect(image, 7, 5, 8, 14, p.outline);
         rect(image, 7, 7, 7, 13, p.handle);
-        rect(image, 8, 8, 8, 11, p.handleShade);
+        rect(image, 8, 8, 8, 11, p.handleShade());
         rect(image, 4, 2, 11, 7, p.outline);
         rect(image, 3, 3, 6, 7, p.metalShade);
         rect(image, 5, 2, 10, 5, p.metal);
@@ -186,7 +186,7 @@ public final class MinecraftPixelItemArt {
     private static void drawBrush(BufferedImage image, Palette p) {
         rect(image, 7, 5, 9, 14, p.outline);
         rect(image, 8, 7, 8, 13, p.handle);
-        rect(image, 6, 4, 10, 6, p.handleShade);
+        rect(image, 6, 4, 10, 6, p.handleShade());
         rect(image, 4, 1, 11, 4, p.outline);
         rect(image, 5, 1, 10, 3, p.accent);
         px(image, 5, 0, p.highlight);
@@ -199,12 +199,12 @@ public final class MinecraftPixelItemArt {
 
     private static void drawBook(BufferedImage image, Palette p, String concept) {
         rect(image, 3, 3, 12, 13, p.outline);
-        rect(image, 4, 2, 11, 12, p.cover);
+        rect(image, 4, 2, 11, 12, p.cover());
         rect(image, 5, 3, 10, 11, p.page);
-        rect(image, 5, 3, 5, 11, p.pageShade);
+        rect(image, 5, 3, 5, 11, p.metalShade);
         rect(image, 6, 4, 9, 4, p.highlight);
         px(image, 10, 5, p.accent);
-        rect(image, 4, 12, 11, 13, p.coverShade);
+        rect(image, 4, 12, 11, 13, p.cover()Shade());
         if (containsAny(concept, "open", "opened", "откры")) {
             rect(image, 7, 3, 8, 11, p.outline);
             rect(image, 6, 4, 6, 10, p.page);
@@ -261,19 +261,19 @@ public final class MinecraftPixelItemArt {
     private static void drawBlockToken(BufferedImage image, Palette p, String concept) {
         if (containsAny(concept, "door", "двер")) {
             rect(image, 4, 1, 11, 14, p.outline);
-            rect(image, 5, 2, 10, 13, p.cover);
-            rect(image, 6, 3, 9, 12, p.coverShade);
+            rect(image, 5, 2, 10, 13, p.cover());
+            rect(image, 6, 3, 9, 12, p.cover()Shade());
             rect(image, 8, 7, 9, 8, p.highlight);
             rect(image, 5, 2, 10, 2, p.accent);
         } else if (containsAny(concept, "stake", "post", "pillar", "кол", "стойк", "столб")) {
             rect(image, 6, 1, 9, 14, p.outline);
-            rect(image, 7, 2, 8, 13, p.cover);
+            rect(image, 7, 2, 8, 13, p.cover());
             rect(image, 7, 2, 7, 12, p.highlight);
-            rect(image, 5, 13, 10, 14, p.coverShade);
+            rect(image, 5, 13, 10, 14, p.cover()Shade());
         } else {
             rect(image, 3, 3, 12, 12, p.outline);
-            rect(image, 4, 4, 11, 11, p.cover);
-            rect(image, 5, 5, 10, 10, p.coverShade);
+            rect(image, 4, 4, 11, 11, p.cover());
+            rect(image, 5, 5, 10, 10, p.cover()Shade());
             rect(image, 4, 4, 7, 5, p.highlight);
             px(image, 10, 9, p.accent);
         }
@@ -286,13 +286,13 @@ public final class MinecraftPixelItemArt {
             px(image, 7, 3, p.accent);
             px(image, 8, 3, p.outline);
             rect(image, 4, 5, 11, 8, p.outline);
-            rect(image, 5, 6, 10, 7, p.cover);
+            rect(image, 5, 6, 10, 7, p.cover());
             px(image, 5, 10, p.accent);
             px(image, 10, 10, p.accent);
         } else {
             rect(image, 4, 3, 11, 12, p.outline);
-            rect(image, 5, 4, 10, 11, p.cover);
-            rect(image, 6, 5, 9, 10, p.coverShade);
+            rect(image, 5, 4, 10, 11, p.cover());
+            rect(image, 6, 5, 9, 10, p.cover()Shade());
             rect(image, 5, 4, 8, 5, p.highlight);
             px(image, 10, 9, p.accent);
         }
