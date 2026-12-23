@@ -7,6 +7,7 @@ import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
+import com.watermelon0117.aicraft.gpt.RecipeNameResolver;
 import com.watermelon0117.aicraft.gpt.opanai.GPTBlockGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.GPTItemGeneratorResult;
@@ -42,11 +43,13 @@ public class ItemGenerator {
                     "Item generation requires the bundled Qwen3 AI package or a configured remote provider."));
         }
 
-        return gptItemGenerator.generate(id, recipe, user, requiredImplementationId).thenCompose(response -> {
+        String generatedName = RecipeNameResolver.resolve(name, recipe);
+        return gptItemGenerator.generate(id, generatedName, recipe, user, requiredImplementationId)
+                .thenCompose(response -> {
             if (GeneratedItemClassRegistry.isGeneratedBlockAdapter(response.json())) {
                 // Keep planning and image generation separate from world mutation.
                 // SSelectIdeaPacket installs the resulting block on the server thread.
-                return gptBlockGenerator.generate(name, recipe, user).thenApply(optional -> {
+                return gptBlockGenerator.generate(generatedName, recipe, user).thenApply(optional -> {
                     GeneratedBlock block = optional.orElseThrow(() -> new IllegalArgumentException(
                             "The block adapter was selected, but the block judge classified the result as an item. "
                                     + "Regenerate and choose an actual item implementation for this recipe."));
@@ -61,7 +64,7 @@ public class ItemGenerator {
                 texture = pixelizeGeneratedItemTexture(texture);
             }
             return CompletableFuture.completedFuture(
-                    GeneratedItem.fromJson(response.json(), id, name, texture, recipe));
+                    GeneratedItem.fromJson(response.json(), id, generatedName, texture, recipe));
         });
     }
 
