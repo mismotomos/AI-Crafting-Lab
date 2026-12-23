@@ -865,7 +865,27 @@ public final class AICraftDebugCommand {
         boolean mismatchedToolIsRed = mismatchedToolIdeas.mechanicRequired[0]
                 && !mismatchedToolIdeas.mechanicVerified[0]
                 && mismatchedToolIdeas.mechanicDescriptions[0].contains("MISSING");
-        
+
+        ItemResult mismatchedShovelResult = new ItemResult();
+        mismatchedShovelResult.implementation_type = "template";
+        mismatchedShovelResult.implementation_id = "minecraft:diamond_shovel";
+        mismatchedShovelResult.item_class = "minecraft:diamond_shovel";
+        mismatchedShovelResult.special_book_operation = "none";
+        ItemStack generatedMismatchedShovel = GeneratedItem.makeItem(
+                mismatchedShovelResult, "debug_mismatched_shovel", "Oak Shovel", new ItemStackArray(fiveOakLogs));
+        CompoundTag mismatchedShovelData = generatedMismatchedShovel
+                .getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                .copyTag().getCompound("aicraft");
+        Component mismatchedShovelName = generatedMismatchedShovel.get(DataComponents.CUSTOM_NAME);
+        Integer mismatchedRed = ChatFormatting.RED.getColor();
+        boolean generatedMismatchedToolIsRed = mismatchedShovelData.getBoolean("mechanicRequired")
+                && !mismatchedShovelData.getBoolean("mechanicVerified")
+                && "missing".equals(mismatchedShovelData.getString("mechanicStatus"))
+                && mismatchedShovelData.getString("mechanicFailureReason").contains("3x3 layout")
+                && mismatchedShovelName != null && mismatchedRed != null
+                && mismatchedShovelName.getStyle().getColor() != null
+                && mismatchedShovelName.getStyle().getColor().getValue() == mismatchedRed;
+
         boolean blockEvidencePassed = ItemMechanicValidator.inspect(new ItemStack(Items.STONE))
                 .features().contains("Can be placed as a block");
         boolean catalogPassed = RuntimeImplementationCatalog.findItem("minecraft:brush").isPresent()
@@ -1044,7 +1064,8 @@ public final class AICraftDebugCommand {
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
                 adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed,
-                fiveLogLayoutIsPositionAware, unrelatedEnergyMechanicIgnored, mismatchedToolIsRed
+                fiveLogLayoutIsPositionAware, unrelatedEnergyMechanicIgnored,
+                mismatchedToolIsRed, generatedMismatchedToolIsRed
         };
         String[] labels = {
                 "Door recipe is recognized and routed to a new AICraft block",
@@ -1094,7 +1115,8 @@ public final class AICraftDebugCommand {
                 "A BlockState from another registered block cannot satisfy the selected block candidate",
                 "Five oak logs at slots 0,2,6,7,8 keep mask 101/000/111 and cannot be mistaken for a tool",
                 "An unrelated Energy Storage claim cannot make an ordinary Oak Shovel falsely red",
-                "A tool idea without a matching grid silhouette is retained but marked MISSING/red"
+                "A tool idea without a matching grid silhouette is retained but marked MISSING/red",
+                "The final generated tool item also stays MISSING/red when its recipe layout is unsupported"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
