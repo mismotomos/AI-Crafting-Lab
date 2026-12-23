@@ -86,6 +86,9 @@ public class GPTItemGenerator {
         payload.addProperty("implementation_catalogue", GeneratedItemClassRegistry.promptDescription(catalogueFocus));
         payload.addProperty("catalogue_evidence_status",
                 "This catalogue lists real registered IDs/classes; it is not itself proof of gameplay mechanics.");
+        payload.addProperty("live_recipe_knowledge", liveRecipeKnowledge == null ? "" : liveRecipeKnowledge);
+        payload.addProperty("live_recipe_knowledge_usage",
+                "Exact matches from the active world's vanilla/mod/datapack RecipeManager are examples only. Use them to understand recipe intent and material roles. Never copy their output ItemStack, ID or class as the crafting result; create a new AICraft item or block.");
         if (requiredImplementationId != null && !requiredImplementationId.isBlank()
                 && bookModifier == null) {
             payload.addProperty("required_evidence_backed_implementation_id", requiredImplementationId);
@@ -158,7 +161,7 @@ public class GPTItemGenerator {
                     + " (no ItemStack data available)";
         }
         return generateInternal(id, recipe, details,
-                recipe == null ? "" : String.join(", ", recipe), null, user, "");
+                recipe == null ? "" : String.join(", ", recipe), null, user, "", "");
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(String id, ItemStackArray recipe, String user) {
@@ -173,16 +176,23 @@ public class GPTItemGenerator {
     /** The stable generated ID and user-facing concept are deliberately separate. */
     public CompletableFuture<GPTItemGeneratorResult> generate(
             String id, String conceptName, ItemStackArray recipe, String user, String requiredImplementationId) {
+        return generate(id, conceptName, recipe, user, requiredImplementationId, "");
+    }
+
+    public CompletableFuture<GPTItemGeneratorResult> generate(
+            String id, String conceptName, ItemStackArray recipe, String user,
+            String requiredImplementationId, String liveRecipeKnowledge) {
         String[] names = recipe.getDisplayNames();
         String[] details = recipe.getPromptDescriptions();
         String effectiveConcept = conceptName == null || conceptName.isBlank() ? id : conceptName;
         return generateInternal(effectiveConcept, names, details, String.join(", ", names),
-                recipe, user, requiredImplementationId);
+                recipe, user, requiredImplementationId, liveRecipeKnowledge);
     }
 
     private CompletableFuture<GPTItemGeneratorResult> generateInternal(
             String id, String[] names, String[] details, String visualContext,
-            ItemStackArray recipe, String user, String requiredImplementationId) {
+            ItemStackArray recipe, String user, String requiredImplementationId,
+            String liveRecipeKnowledge) {
         BookModifier bookModifier = findConfirmedBookModifier(recipe);
         RecipeShapeMatcher.Match shape = recipe == null
                 ? RecipeShapeMatcher.match(names)
@@ -190,7 +200,8 @@ public class GPTItemGenerator {
         String enforcedImplementationId = bookModifier != null && !bookModifier.requiredTemplateId().isBlank()
                 ? bookModifier.requiredTemplateId()
                 : (requiredImplementationId == null ? "" : requiredImplementationId.trim());
-        String prompt = buildPrompt(id, names, details, bookModifier, shape, enforcedImplementationId);
+        String prompt = buildPrompt(id, names, details, bookModifier, shape,
+                enforcedImplementationId, liveRecipeKnowledge);
         System.out.println("[AICraft] Building structured live implementation request for: " + id);
 
         return requestValidatedItem(prompt, user, 1, enforcedImplementationId).thenCompose(response -> {
