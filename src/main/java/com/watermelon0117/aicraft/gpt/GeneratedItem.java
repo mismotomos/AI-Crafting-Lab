@@ -68,8 +68,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         RecipeShapeMatcher.Match recipeShape = ingredients == null
                 ? null : RecipeShapeMatcher.match(ingredients);
-        boolean specialBookModifierForShape = ingredients != null && ingredients.hasSpecialBookModifierWithTarget();
-        boolean unsupportedPatternBoundConcept = !specialBookModifierForShape
+        boolean anyBookModifierForShape = ingredients != null && ingredients.hasBookModifierWithTarget();
+        boolean unsupportedPatternBoundConcept = !anyBookModifierForShape
                 && ingredients != null && recipeShape == null
                 && RecipeShapeMatcher.isPatternBoundToolOrArmorName(name);
         String requiredToolFeature = recipeShape == null ? null : switch (recipeShape.shapeName()) {
@@ -230,15 +230,17 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean hasConsumableBehavior = inspection.features().contains("Has real food/consumption behavior")
                 || inspection.features().contains("Can be consumed as generated food/drink");
 
+        boolean hasDeclaredMechanicDescription = mechanicDescription != null
+                && !mechanicDescription.isBlank() && !mechanicConcept.equals(name);
         boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
                 || unsupportedPatternBoundConcept
-                || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible));
-        // A generic custom use/tick hook proves only that some custom behavior
-        // exists. It cannot prove an unrecognized capability such as teleport,
-        // storage semantics or an arbitrary mod-specific action. A non-empty
-        // mechanic description is itself a requested capability declaration.
-        boolean unknownMechanicRequest = mechanicDescription != null && !mechanicDescription.isBlank()
-                && !mechanicConcept.equals(name) && !conceptInspection.mechanicRequired();
+                || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible))
+                || hasDeclaredMechanicDescription;
+        // A generic custom use/tick hook cannot prove an unrecognized capability.
+        // Retained mechanic descriptions are explicit feature claims; unsupported
+        // ones remain UNKNOWN/red instead of being silently dropped.
+        boolean unknownMechanicRequest = hasDeclaredMechanicDescription
+                && !conceptInspection.mechanicRequired();
         boolean verified = !unsupportedPatternBoundConcept && !unknownMechanicRequest
                 && (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
