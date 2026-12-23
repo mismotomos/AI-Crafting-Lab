@@ -361,8 +361,10 @@ public final class RuntimeImplementationCatalog {
         if (value.contains("хранилищ") || value.contains("рюкзак")) value += " storage inventory backpack";
         if (value.contains("ведр")) value += " bucket fluid";
         if (value.contains("растен") || value.contains("цвет")) value += " plant flower";
-        if (value.contains("кист") || value.contains("щет")) value += " brush archaeology";
-        if (value.contains("посох") || value.contains("жезл")) value += " staff wand magic";
+        if (value.contains("brush") || value.contains("archaeolog")
+                || value.contains("кист") || value.contains("щет")) value += " brush archaeology";
+        if (value.contains("staff") || value.contains("wand") || value.contains("scepter")
+                || value.contains("посох") || value.contains("жезл")) value += " staff wand scepter magic";
         Set<String> ignored = Set.of("the", "and", "for", "with", "item", "block", "crafted",
                 "craft", "new", "functional", "improved", "reinforced", "предмет", "блок",
                 "созданный", "новый", "функциональный", "улучшенный", "усиленный");
