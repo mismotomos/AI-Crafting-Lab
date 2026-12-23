@@ -165,9 +165,16 @@ public class GPTItemGenerator {
 
     public CompletableFuture<GPTItemGeneratorResult> generate(
             String id, ItemStackArray recipe, String user, String requiredImplementationId) {
+        return generate(id, id, recipe, user, requiredImplementationId);
+    }
+
+    /** The stable generated ID and user-facing concept are deliberately separate. */
+    public CompletableFuture<GPTItemGeneratorResult> generate(
+            String id, String conceptName, ItemStackArray recipe, String user, String requiredImplementationId) {
         String[] names = recipe.getDisplayNames();
         String[] details = recipe.getPromptDescriptions();
-        return generateInternal(id, names, details, String.join(", ", names),
+        String effectiveConcept = conceptName == null || conceptName.isBlank() ? id : conceptName;
+        return generateInternal(effectiveConcept, names, details, String.join(", ", names),
                 recipe, user, requiredImplementationId);
     }
 
