@@ -6,6 +6,15 @@ Integration branch: `chief/generated-blocks-neoforge`
 Integration PR: https://github.com/mismotomos/AI-Crafting-Lab/pull/11  
 Status snapshot HEAD before this documentation update: `14c3f224e2f7bd5ce995f5178ed640f9d9a6e4ff`
 
+## Current feature-branch snapshot — 2026-12-23
+
+- Active feature branch: `feat/offline-ai-mod-compat-book`; draft PR: [#13](https://github.com/mismotomos/AI-Crafting-Lab/pull/13).
+- Exact checked HEAD before the next code change: `86d9bb6c51c7d52fe321e7cccfb61494ea8ac7ba`.
+- The default `BUILTIN` provider now uses the bundled pretrained **Qwen3-4B Q4_K_M** model through the local llama.cpp runtime. OpenAI and custom OpenAI-compatible providers remain optional.
+- CI on that exact HEAD passed both the mod build and the Windows x64 neural-package workflow (package workflow run `51317911548`). The package artifact is a Windows x64 test bundle; its SHA-256 is `7bdc8474ca9b3bc1a11d381f4fb06cbc606759162d0233c8d02425bc9419075f`.
+- The runtime catalogue indexes loaded registries from all mods, but the model prompt is deliberately bounded to the top relevance-ranked 88 items and 56 blocks. The selected ID is resolved and validated against the live registry; private mod mechanics still need a trusted adapter.
+- CI/package success is not a live Minecraft test. Client launch, dedicated-server launch, real Qwen inference, and full target-modpack compatibility remain unverified.
+
 ## Completion estimate
 
 **About 68% of the full release acceptance checklist is implemented.** This is an engineering estimate, not a test pass percentage. A green build alone does not close the release gate.
@@ -52,7 +61,7 @@ Additional diagnostics include `/aicraft debug descriptors`, `catalogrefresh`, `
 ## Incomplete / not yet release-verified
 
 1. **Full original-JAR parity is not complete.** The authentic reference archive is present and checked, but every original class and data/resource behavior still needs a mapped comparison with an explicit replacement/equivalent or a documented intentional retirement. The original archive inventory is 299 entries, including 183 classes, 63 asset entries and 28 data entries.
-2. CORE-02 descriptor schema/API and trusted adapter extension points are now implemented on PR #11 and documented in `docs/MECHANIC_DESCRIPTOR_API.md`. The original Qwen branch remains untouched because no code handoff was provided; independent Qwen review and real fixture/performance review are still outstanding. Generic capabilities and arbitrary custom hooks cannot be assumed discoverable without a trusted adapter, and no third-party mod adapter has been provided yet.
+2. CORE-02 descriptor schema/API and trusted adapter extension points are implemented on PR #11 and documented in `docs/MECHANIC_DESCRIPTOR_API.md`. The separate `qwen/core-02-runtime-mechanic-descriptors` branch has not been independently reconciled; PR #13 adds the bundled Qwen3 inference runtime. Independent review, real mod fixtures, large-modpack performance measurements, and at least one third-party adapter test remain outstanding. Generic private mechanics still require a trusted adapter.
 3. No measured performance numbers from a large modpack have been recorded. The index is cached and bounded, but actual scan/build cost and memory footprint remain NOT TESTED at scale.
 4. The actual special turquoise book registry ID/component from the user's modpack is unknown. The exact-ID registration command is available, but this cannot be marked verified until the real item is inspected in the target modpack.
 5. The restored upstream `ai_pool.png` and `options_3_buttons.png` still need byte-for-byte comparison against the original archive; presence is not proof of exact visual parity. The front texture/model mapping also needs visual verification.
@@ -75,10 +84,13 @@ Do not merge this PR into `main` or publish a release JAR until:
 
 ## Additional work on `feat/offline-ai-mod-compat-book`
 
-This feature branch adds:
-- A selectable `BUILTIN`, `OPENAI` or `CUSTOM_OPENAI_COMPATIBLE` provider, configurable chat/image model names, and `LOW` / `STANDARD` / `HIGH` / `MAXIMUM` detail levels.
-- An offline rule-based crafting planner that reads the authoritative recipe and registry data, creates small local pixel sprites, handles the registered turquoise-book modifier flow, and records a bounded recipe-to-safe-implementation preference memory after successful crafts.
-- Generic NeoForge ItemHandler and FluidHandler inspection, plus automatic ServiceLoader discovery for trusted compiled item/block mechanic adapters supplied by installed mods.
-- A `/aicraft debug localai` diagnostic for provider, detail level, local memory and adapter counts.
+The feature branch is no longer a rule-based-only planner. Its current implementation includes:
 
-**Important limits:** the built-in planner is not a neural network and has not been trained into model weights from the reference JAR; it uses deterministic policies informed by the existing project architecture and an adaptive local preference file. Registry discovery covers all loaded mods, while private or undocumented mechanics still require that mod's trusted adapter. The exact turquoise modifier-book registry ID is modpack-specific and must be registered while holding the real item. The feature branch has not yet passed its own CI build or a live client/dedicated-server test.
+- A selectable `BUILTIN`, `OPENAI` or `CUSTOM_OPENAI_COMPATIBLE` provider. `BUILTIN` uses the bundled pretrained Qwen3-4B GGUF model via a local llama.cpp server; it does not require an API key or internet access for inference.
+- A separate Windows x64 package containing the mod JAR, Qwen3 model, llama.cpp CPU/CUDA runtimes, licenses and first-start instructions. CUDA is attempted first, with CPU fallback.
+- Qwen3-generated crafting ideas and structured item/block implementation plans. The server independently resolves exact registry IDs and validates requested mechanics; neural output is not mechanic proof.
+- A local pixel-art renderer for item/block sprites. Qwen3-4B is text-only; it does not generate the sprites.
+- A complete server-side index of registered items/blocks from all loaded mods. To keep prompts bounded, each model request receives a relevance-ranked subset (currently at most 88 items and 56 blocks), not the entire registry dump.
+- Generic NeoForge ItemHandler and FluidHandler inspection, trusted compiled ServiceLoader adapters, the special-book modifier flow, bounded preference learning, and `/aicraft debug localai`.
+
+**Important limits:** the bundled model is a pretrained general-purpose model, not fine-tuned on this mod. The first packaged runtime targets Windows x64. A successful CI build/package does not establish live in-game inference or modpack compatibility. Private or undocumented mechanics still require a trusted adapter; no actual third-party adapter or target-modpack session has yet been verified.

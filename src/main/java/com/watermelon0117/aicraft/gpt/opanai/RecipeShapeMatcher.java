@@ -152,6 +152,11 @@ public final class RecipeShapeMatcher {
 
     private static boolean isMaterialCandidate(ItemStack stack) {
         if (stack == null || stack.isEmpty() || isStickLike(stack)) return false;
+
+        // Exclusions must run BEFORE tag checks. A mod may accidentally or
+        // intentionally tag a tool, food, wearable or container as a material;
+        // that tag must never make the wrong implementation a pickaxe head.
+        if (isExcludedMaterialStack(stack)) return false;
         if (hasAnyItemTag(stack, MATERIAL_TAGS)) return true;
 
         if (stack.getItem() instanceof BlockItem blockItem) {
@@ -167,25 +172,32 @@ public final class RecipeShapeMatcher {
             }
         }
 
-        // If a mod does not publish common tags, accept material-like IDs only
-        // when the stack itself is not a tool, food, wearable or storage item.
+        // The real 3x3 silhouette is strong enough evidence to accept
+        // untagged materials from mods with arbitrary registry names.
+        return true;
+    }
+
+    private static boolean isExcludedMaterialStack(ItemStack stack) {
         if (stack.getMaxDamage() > 0 || stack.has(DataComponents.TOOL)
                 || stack.has(DataComponents.FOOD)
-                || stack.has(DataComponents.CONTAINER) || stack.has(DataComponents.BUNDLE_CONTENTS)
-                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
-                || stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
-                || stack.canPerformAction(ItemAbilities.AXE_DIG)
-                || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)
-                || stack.canPerformAction(ItemAbilities.HOE_DIG)) {
-            return false;
+                || stack.has(DataComponents.EQUIPPABLE)
+                || stack.has(DataComponents.CONTAINER)
+                || stack.has(DataComponents.BUNDLE_CONTENTS)
+                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)) {
+            return true;
         }
 
-        // Three distinct registered Item identities in the exact pickaxe
-        // head shape are stronger evidence than item-name heuristics. Modded
-        // materials often use arbitrary IDs and publish no common tags.
-        // Obvious tools, food, wearables, containers and handle items were
-        // excluded above; other real registered stacks may be head materials.
-        return true;
+        try {
+            return stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                    || stack.canPerformAction(ItemAbilities.AXE_DIG)
+                    || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)
+                    || stack.canPerformAction(ItemAbilities.HOE_DIG)
+                    || stack.canPerformAction(ItemAbilities.SWORD_SWEEP);
+        } catch (RuntimeException error) {
+            // An item whose actions cannot be inspected is not safe to treat
+            // as generic crafting material.
+            return true;
+        }
     }
 
     private static boolean isStickLike(ItemStack stack) {
@@ -196,8 +208,8 @@ public final class RecipeShapeMatcher {
         }
         // Use tags, registered ID and implementation class only. A custom
         // display name must never turn an unrelated item into a crafting handle.
-        String identity = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        String normalized = normalize(identity);
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String normalized = normalize(itemId == null ? "" : itemId.getPath());
         if (containsAny(normalized, "stick", "rod", "shaft", "handle",
                 "staff", "pole", "haft", "stave",
                 "палк", "стерж", "древк", "рукоят", "жезл", "посох")) {

@@ -1,6 +1,12 @@
 package com.watermelon0117.aicraft.common;
 
 import com.watermelon0117.aicraft.crafting.RepairDurability;
+import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -22,7 +28,10 @@ public final class VerificationSuite {
     }
 
     public static void main(String[] args) throws Exception {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
         verifyRepairDurabilityFormula();
+        verifyMixedMaterialPickaxeMatching();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
         verifyOriginalBaselineArchive();
@@ -69,6 +78,64 @@ public final class VerificationSuite {
         System.out.println("[AICraft verification] Original 2.0.0 JAR verified: SHA-256 "
                 + actualSha256 + "; entries=" + entries + "; classes=" + classes
                 + "; assets=" + assets + "; data=" + data);
+    }
+
+    private static void verifyMixedMaterialPickaxeMatching() {
+        ItemStack[] grid = emptyGrid();
+        Item materialA = new Item(new Item.Properties());
+        Item materialB = new Item(new Item.Properties());
+        Item materialC = new Item(new Item.Properties());
+        grid[0] = new ItemStack(materialA);
+        grid[1] = new ItemStack(materialB);
+        grid[2] = new ItemStack(materialC);
+        // The two handles deliberately use different unregistered mod-like
+        // implementation classes. Their display names and registry IDs are
+        // not needed for this exact stack-based shape check.
+        grid[4] = new ItemStack(new TestRodItem());
+        grid[7] = new ItemStack(new TestShaftItem());
+
+        RecipeShapeMatcher.Match mixed = RecipeShapeMatcher.match(grid);
+        assert mixed != null && "Pickaxe".equals(mixed.shapeName())
+                : "Three distinct untagged Item identities and two different handle implementations must match.";
+
+        // Existing same-material vanilla pickaxes must remain supported.
+        grid[0] = new ItemStack(Items.IRON_INGOT);
+        grid[1] = new ItemStack(Items.IRON_INGOT);
+        grid[2] = new ItemStack(Items.IRON_INGOT);
+        grid[4] = new ItemStack(Items.STICK);
+        grid[7] = new ItemStack(Items.STICK);
+        RecipeShapeMatcher.Match vanilla = RecipeShapeMatcher.match(grid);
+        assert vanilla != null && "Pickaxe".equals(vanilla.shapeName())
+                : "The original same-material pickaxe recipe must remain valid.";
+
+        // An existing tool or wearable must not be reclassified as a material.
+        grid[0] = new ItemStack(Items.WOODEN_PICKAXE);
+        grid[1] = new ItemStack(materialB);
+        grid[2] = new ItemStack(materialC);
+        assert RecipeShapeMatcher.match(grid) == null
+                : "A damageable/tool item must not be accepted as a pickaxe-head material.";
+
+        grid[0] = new ItemStack(Items.LEATHER_HELMET);
+        assert RecipeShapeMatcher.match(grid) == null
+                : "A wearable item must not be accepted as a pickaxe-head material.";
+    }
+
+    private static ItemStack[] emptyGrid() {
+        ItemStack[] grid = new ItemStack[9];
+        java.util.Arrays.fill(grid, ItemStack.EMPTY);
+        return grid;
+    }
+
+    private static final class TestRodItem extends Item {
+        private TestRodItem() {
+            super(new Item.Properties());
+        }
+    }
+
+    private static final class TestShaftItem extends Item {
+        private TestShaftItem() {
+            super(new Item.Properties());
+        }
     }
 
     private static void verifyRepairDurabilityFormula() {

@@ -1,7 +1,7 @@
 # Project requirements
 
 - Target: Minecraft 1.21.1
-- Loader: NeoForge 21.1.241
+- Loader: NeoForge 21.1.244 or newer (keep this aligned with `gradle.properties`).
 - Java: 21
 - Mod ID must remain: aicraft
 - Preserve all original functionality.
