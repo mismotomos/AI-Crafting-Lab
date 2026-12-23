@@ -304,7 +304,6 @@ public final class BuiltInCraftingAI {
         String value = normalize(concept);
         if (containsAny(value, "кисть", "щетка", "щётка")) addToken(tokens, "brush");
         if (containsAny(value, "посох", "жезл")) addToken(tokens, "staff");
-        if (containsAny(value, "кисть", "щетка", "щётка")) addToken(tokens, "brush");
         if (containsAny(value, "ведро")) addToken(tokens, "bucket");
         if (containsAny(value, "рюкзак")) addToken(tokens, "backpack");
         if (containsAny(value, "удоч")) addToken(tokens, "fishingrod");
