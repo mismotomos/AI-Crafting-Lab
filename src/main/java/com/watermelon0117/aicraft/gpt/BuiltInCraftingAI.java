@@ -156,13 +156,13 @@ public final class BuiltInCraftingAI {
         }
 
         if (isBlockConcept(name) && (shape == null || !isToolShape(shape))) {
-            String registeredBlockId = chooseRegisteredBlock(name);
+            String registeredBlockId = "aicraft:ai_block";
             if (!registeredBlockId.isBlank()) {
                 ItemResult blockResult = new ItemResult();
                 blockResult.visual_description = "Reuse the exact registered mod block implementation.";
                 blockResult.implementation_type = "block";
-                blockResult.implementation_id = registeredBlockId;
-                blockResult.item_class = registeredBlockId;
+                blockResult.implementation_id = "aicraft:ai_block";
+                blockResult.item_class = "aicraft:ai_block";
                 blockResult.requires_mechanic = true;
                 blockResult.mechanic_description = "Placeable block implementation";
                 blockResult.special_book_operation = "none";
@@ -182,14 +182,14 @@ public final class BuiltInCraftingAI {
         result.special_book_operation = "none";
 
         if (requiredImplementationId != null && !requiredImplementationId.isBlank()) {
-            result.implementation_type = "item";
+            result.implementation_type = "template";
             result.implementation_id = requiredImplementationId.trim();
             result.item_class = requiredImplementationId.trim();
         } else {
             String namedImplementation = chooseRegisteredItem(name);
             String learned = namedImplementation.isBlank() ? learnedImplementation(recipe) : namedImplementation;
             if (!learned.isBlank()) {
-                result.implementation_type = "item";
+                result.implementation_type = "template";
                 result.implementation_id = learned;
                 result.item_class = learned;
             } else if (isFoodConcept(name)) {
@@ -221,9 +221,10 @@ public final class BuiltInCraftingAI {
         if (targetId == null) {
             throw new IllegalArgumentException("The book target does not have a registered item ID.");
         }
-        result.implementation_type = "item";
-        result.implementation_id = targetId.toString();
-        result.item_class = targetId.toString();
+        String targetTemplateId = GeneratedItemClassRegistry.getTemplateId(target);
+        result.implementation_type = "template";
+        result.implementation_id = targetTemplateId.isBlank() ? targetId.toString() : targetTemplateId;
+        result.item_class = result.implementation_id;
         result.visual_description = "Preserve the exact target item and its original texture.";
         result.is_shapeless_crafting = false;
         result.requires_mechanic = false;
@@ -598,13 +599,16 @@ public final class BuiltInCraftingAI {
         if (!AICraftingTableCommonConfigs.AI_ADAPTIVE_LEARNING.get()
                 || recipe == null || successfulResult == null || successfulResult.isEmpty()
                 || recipe.hasSpecialBookModifierWithTarget()) return;
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(successfulResult.getItem());
-        if (key == null || !GeneratedItemClassRegistry.isAllowedItemImplementation(successfulResult.getItem())) return;
+        String templateId = GeneratedItemClassRegistry.getTemplateId(successfulResult);
+        ResourceLocation key = ResourceLocation.tryParse(templateId);
+        if (key == null || "aicraft".equals(key.getNamespace())) return;
+        Item template = GeneratedItemClassRegistry.getTemplateItem(templateId);
+        if (template == null || !GeneratedItemClassRegistry.isAllowedItemImplementation(template)) return;
         String fingerprint = fingerprint(recipe);
         if (fingerprint.isBlank()) return;
         loadMemory();
         MemoryEntry previous = MEMORY.get(fingerprint);
-        MEMORY.put(fingerprint, new MemoryEntry(key.toString(), previous == null ? 1 : previous.uses() + 1));
+        MEMORY.put(fingerprint, new MemoryEntry(templateId, previous == null ? 1 : previous.uses() + 1));
         while (MEMORY.size() > MEMORY_LIMIT) {
             String first = MEMORY.keySet().iterator().next();
             MEMORY.remove(first);
@@ -619,8 +623,8 @@ public final class BuiltInCraftingAI {
         if (entry == null) return "";
         ResourceLocation id = ResourceLocation.tryParse(entry.implementationId());
         if (id == null) return "";
-        var item = BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
-        return item != Items.AIR && GeneratedItemClassRegistry.isAllowedItemImplementation(item)
+        var item = GeneratedItemClassRegistry.getTemplateItem(id.toString());
+        return item != null && GeneratedItemClassRegistry.isAllowedItemImplementation(item)
                 ? id.toString() : "";
     }
 
