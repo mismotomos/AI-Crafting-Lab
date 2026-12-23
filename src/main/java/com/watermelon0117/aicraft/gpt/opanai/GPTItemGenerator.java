@@ -41,7 +41,11 @@ public class GPTItemGenerator {
             "is_suitable_for_breaking_dirt, is_suitable_to_plow, is_edible, nutrition_value (0 to 20), " +
             "food_is_solid_or_liquid (solid or liquid). Include every field; use empty strings or false/0 " +
             "only where appropriate. Return JSON only, without markdown.\n" +
-            "Base decisions on actual registry IDs and supplied stack snapshots, never on pictures. " +
+            "The live_recipe_knowledge field contains exact matches from the active world's loaded crafting recipes. "
+                    + "Use those records as examples of how Minecraft and loaded mods interpret a 3x3 grid; "
+                    + "never copy their output ItemStack, registry ID or class into the crafted result. "
+                    + "The output must remain a new AICraft item or generated block. "
+                    + "Base decisions on actual registry IDs and supplied stack snapshots, never on pictures. " +
             "Do not infer charge, enchantments, durability, attributes or stored state from a name or image. " +
             "For EnergyStorage, read the supplied evidence exactly: stored=0 is empty; positive stored " +
             "energy is charged; none/unavailable/unknown is not evidence of charge. Never fabricate values.\n" +
