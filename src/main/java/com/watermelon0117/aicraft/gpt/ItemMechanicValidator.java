@@ -13,6 +13,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 
@@ -74,7 +75,7 @@ public final class ItemMechanicValidator {
         if (hasComponent(stack, "TOOL")) {
             features.add("Has Minecraft tool rules");
         }
-        if (hasComponent(stack, "EQUIPPABLE")) {
+        if (Equipable.get(stack) != null || hasComponent(stack, "EQUIPPABLE")) {
             features.add("Can be equipped");
         }
         if (hasComponent(stack, "ATTRIBUTE_MODIFIERS")) {
