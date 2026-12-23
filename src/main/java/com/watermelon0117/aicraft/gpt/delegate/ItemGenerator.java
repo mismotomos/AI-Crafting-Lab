@@ -8,6 +8,9 @@ import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.RecipeNameResolver;
+import com.watermelon0117.aicraft.gpt.CraftIntentClassifier;
+import com.watermelon0117.aicraft.gpt.CraftingKnowledgeBase;
+import net.minecraft.server.level.ServerLevel;
 import com.watermelon0117.aicraft.gpt.opanai.GPTBlockGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.GPTItemGeneratorResult;
@@ -33,6 +36,12 @@ public class ItemGenerator {
     public CompletableFuture<GeneratedItem> generate(
             String id, String name, ItemStackArray recipe, String user,
             String requiredImplementationId) {
+        return generate(id, name, recipe, user, requiredImplementationId, null);
+    }
+
+    public CompletableFuture<GeneratedItem> generate(
+            String id, String name, ItemStackArray recipe, String user,
+            String requiredImplementationId, ServerLevel level) {
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "The bundled Qwen3 model/runtime is missing. Install the complete AI bundle beside the mods folder."));
@@ -44,7 +53,23 @@ public class ItemGenerator {
         }
 
         String generatedName = RecipeNameResolver.resolve(name, recipe);
-        return gptItemGenerator.generate(id, generatedName, recipe, user, requiredImplementationId)
+        String liveRecipeKnowledge = CraftingKnowledgeBase.describe(level, recipe);
+
+        // Route placeable construction concepts and supported block silhouettes
+        // directly into the AICraft block pipeline. Do not send a BlockItem
+        // template through the ordinary meta-item generator.
+        if ("aicraft:ai_block".equals(requiredImplementationId)
+                || CraftIntentClassifier.requiresGeneratedBlock(generatedName, recipe, "")) {
+            return gptBlockGenerator.generate(generatedName, recipe, user, liveRecipeKnowledge)
+                    .thenApply(optional -> {
+                        GeneratedBlock block = optional.orElseGet(
+                                () -> BuiltInCraftingAI.generateBlockForNeural(generatedName, recipe));
+                        return new GeneratedItem(ItemStack.EMPTY, null, block.shapeless(), block);
+                    });
+        }
+
+        return gptItemGenerator.generate(
+                        id, generatedName, recipe, user, requiredImplementationId, liveRecipeKnowledge)
                 .thenCompose(response -> {
             if (GeneratedItemClassRegistry.isGeneratedBlockAdapter(response.json())) {
                 // Keep planning and image generation separate from world mutation.
@@ -61,6 +86,15 @@ public class ItemGenerator {
                     ? null
                     : Base64.getDecoder().decode(response.b64Tex());
             if (texture != null) {
+                texture = pixelizeGeneratedItemTexture(texture);
+            } else if (GeneratedItemClassRegistry.usesGeneratedTexture(response.json())
+                    && !(recipe != null && recipe.hasBookModifierWithTarget())) {
+                // A new dynamic AICraft item must never reach the renderer
+                // without a unique per-result sprite. Use the local pixel-art
+                // renderer only as a deterministic fallback when image output
+                // was not provided by the configured visual stage.
+                texture = Base64.getDecoder().decode(BuiltInCraftingAI.generateLocalSpriteBase64(
+                        generatedName + " " + response.json().visual_description, recipe, true));
                 texture = pixelizeGeneratedItemTexture(texture);
             }
             return CompletableFuture.completedFuture(
