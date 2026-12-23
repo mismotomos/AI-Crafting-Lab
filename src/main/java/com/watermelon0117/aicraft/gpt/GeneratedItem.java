@@ -130,6 +130,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     : ingredients.getTextureSourceIdForBookModifiedResult(baseIngredient.getItem());
             if (!baseIngredient.isEmpty() && !templateId.isBlank()) {
                 copyTemplateState(baseIngredient, itemStack);
+            } else if (!templateId.isBlank()) {
+                net.minecraft.world.item.Item template = GeneratedItemClassRegistry.getTemplateItem(templateId);
+                if (template != null) copyTemplateState(new ItemStack(template), itemStack);
             } else if (!baseIngredient.isEmpty() && baseIngredient.getItem() == itemStack.getItem()) {
                 copyCompatibleComponents(baseIngredient, itemStack);
             }
