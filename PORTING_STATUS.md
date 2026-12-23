@@ -134,3 +134,13 @@ Important unresolved validation:
 - Generic use/useOn is no longer treated as proof of archaeology brush or staff semantics. Vanilla BrushItem behavior is verifiable; custom staff actions require a trusted adapter.
 - Qwen3 is not trained on millions of recipes. No fine-tuning was performed. Live RecipeManager lookups are examples/context only.
 - Not runtime-verified: no actual Minecraft client/server session has yet confirmed placement, custom textures rendering on clients, mod-specific hooks, save/reload, books, or full target modpack behavior. Keep PR #13 draft pending the user's in-game test and follow-up fixes.
+
+## Position-aware recipe and mechanic-intent correction — 2026-12-23
+
+The idea generator now receives an explicit row-major 3x3 occupancy mask in addition to the nine full ItemStack records. The server rejects standard tool/armor categories when the input layout does not match a supported silhouette. The reported five-log pattern 101 / 000 / 111 must not become a pickaxe or shovel merely because the ingredients are wood.
+
+Generated-item mechanic validation now distinguishes the player's requested functionality from incidental model prose. A wooden shovel requires shovel mining, not an unrelated battery/energy subsystem. Power mechanics are kept when named by the concept or grounded by a real energy-bearing ingredient. Unsupported special effects remain UNKNOWN/red instead of being marked verified by a generic use hook.
+
+Existing mod items remain implementation templates; crafted results remain newly generated AICraft stacks. Added debug mask output and regressions for the five-log layout and the Oak Shovel energy-description false positive.
+
+No neural weights were trained on millions of crafting examples. RecipeManager retrieval and adaptive preference memory are not model fine-tuning; true fine-tuning remains a separate dataset/training/release task.

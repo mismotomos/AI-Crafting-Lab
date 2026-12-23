@@ -634,9 +634,15 @@ public final class AICraftDebugCommand {
         for (int i = 0; i < 9; i++) {
             player.sendSystemMessage(Component.literal(i + ": " + names[i] + " | " + details[i]));
         }
+        String mask = RecipeShapeMatcher.occupiedMask(recipe);
+        player.sendSystemMessage(Component.literal("Position mask TL..BR: "
+                + (mask.length() == 9
+                    ? mask.substring(0, 3) + " / " + mask.substring(3, 6) + " / " + mask.substring(6, 9)
+                    : mask) + " | flat=" + mask)
+                .withStyle(ChatFormatting.AQUA));
         RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);
         player.sendSystemMessage(Component.literal(match == null
-                ? "Shape: no known tool/armor pattern"
+                ? "Shape: no supported silhouette; standard tool/armor categories are rejected."
                 : "Shape: " + match.shapeName() + " | materials: " + match.material())
                 .withStyle(match == null ? ChatFormatting.GRAY : ChatFormatting.GREEN));
         return 1;
@@ -840,6 +846,19 @@ public final class AICraftDebugCommand {
                 && snapshot.contains("effective_attributes=")
                 && snapshot.contains("energy_state=NO_ENERGY_CAPABILITY");
 
+        ItemStack[] fiveOakLogs = {
+                new ItemStack(Items.OAK_LOG), ItemStack.EMPTY, new ItemStack(Items.OAK_LOG),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                new ItemStack(Items.OAK_LOG), new ItemStack(Items.OAK_LOG), new ItemStack(Items.OAK_LOG)
+        };
+        String fiveOakLogMask = RecipeShapeMatcher.occupiedMask(fiveOakLogs);
+        boolean fiveLogLayoutIsPositionAware = "101000111".equals(fiveOakLogMask)
+                && RecipeShapeMatcher.match(fiveOakLogs) == null
+                && RecipeShapeMatcher.isPatternBoundToolOrArmorName("Oak Shovel");
+        String oakShovelMechanicRequest = ItemMechanicValidator.generatedMechanicConcept(
+                "Oak Shovel", "Energy storage", true, new ItemStackArray(fiveOakLogs));
+        boolean unrelatedEnergyMechanicIgnored = "Oak Shovel".equals(oakShovelMechanicRequest);
+
         boolean blockEvidencePassed = ItemMechanicValidator.inspect(new ItemStack(Items.STONE))
                 .features().contains("Can be placed as a block");
         boolean catalogPassed = RuntimeImplementationCatalog.findItem("minecraft:brush").isPresent()
@@ -1017,7 +1036,8 @@ public final class AICraftDebugCommand {
                 bookStateVisualPassed, itemArtPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
-                adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed
+                adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed,
+                fiveLogLayoutIsPositionAware, unrelatedEnergyMechanicIgnored
         };
         String[] labels = {
                 "Door recipe is recognized and routed to a new AICraft block",
@@ -1064,7 +1084,9 @@ public final class AICraftDebugCommand {
                 "Default-stack energy is never treated as proof of live charged ingredient",
                 "Trusted adapter charge evidence is UNKNOWN for default probes and usable for actual stacks",
                 "Trusted Item/Block adapters receive the exact supplied stack/state and bind evidence to its candidate ID",
-                "A BlockState from another registered block cannot satisfy the selected block candidate"
+                "A BlockState from another registered block cannot satisfy the selected block candidate",
+                "Five oak logs at slots 0,2,6,7,8 keep mask 101/000/111 and cannot be mistaken for a tool",
+                "An unrelated Energy Storage claim cannot make an ordinary Oak Shovel falsely red"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {

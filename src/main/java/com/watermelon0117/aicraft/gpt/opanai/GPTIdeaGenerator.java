@@ -26,6 +26,11 @@ public class GPTIdeaGenerator {
             "or the mod's explicitly supported legacy item behaviors. Do not claim that a mechanic is " +
             "verified and do not invent registry IDs, classes, adapters or Java code. The server performs " +
             "the authoritative mechanic check after a player selects an idea.\n" +
+            "Treat all nine grid positions as recipe grammar. The occupied mask is row-major, left-to-right and top-to-bottom. " +
+            "A Pickaxe, Axe, Shovel, Hoe, Scythe, Hammer or armor category is allowed only when the exact category has a matching supported silhouette. " +
+            "If detected_recipe_shape is absent, do NOT guess a standard tool or armor from wood/metal names, total item count or images. " +
+            "Five logs in slots 0,2,6,7,8 (mask 101/000/111) are not a pickaxe or shovel; there is no handle in the required positions. " +
+            "For unmatched layouts, propose coherent new non-tool concepts based on the actual occupied positions and ingredient roles. Never reorder or move ingredients.\n" +
             "When a supported recipe silhouette is detected, every suggestion must keep that exact category: Pickaxe, Axe, Shovel, Hoe, Helmet, Chestplate, Leggings, Boots, Door, Trapdoor, Fence, FenceGate, Chest, Slab, Stairs, Sign, Ladder or Block. Never relabel one category as another. The server normalizes titles to the actual shape and material identities. " +
             "For a mixed-material pickaxe, top-left/top-middle/top-right are three distinct registered material items; center and bottom-center are two handle items, which may be any registered stick/rod/shaft/handle implementation. The three materials are distinct by full registry identity, including namespace and path. At least one of the three ideas must match the detected category. Do not replace a functional tool silhouette with a decorative prop.\n" +
             "All mechanics required by one candidate must be supported by the SAME eventual output " +
@@ -71,6 +76,19 @@ public class GPTIdeaGenerator {
         }
         payload.add("crafting_grid", slots);
 
+        String occupiedMask = RecipeShapeMatcher.occupiedMask(recipe);
+        JsonObject layout = new JsonObject();
+        layout.addProperty("occupied_mask", occupiedMask);
+        if (occupiedMask.length() == 9) {
+            layout.addProperty("occupied_rows", occupiedMask.substring(0, 3) + "/"
+                    + occupiedMask.substring(3, 6) + "/" + occupiedMask.substring(6, 9));
+            layout.addProperty("occupied_count",
+                    (int) occupiedMask.chars().filter(character -> character == '1').count());
+        }
+        layout.addProperty("layout_is_authoritative", true);
+        layout.addProperty("rule", "Every slot position matters; never move ingredients.");
+        payload.add("grid_layout", layout);
+
         if (match != null) {
             JsonObject shape = new JsonObject();
             shape.addProperty("shape_name", match.shapeName());
@@ -114,10 +132,87 @@ public class GPTIdeaGenerator {
         return generator.generate(buildPrompt(recipe, lang, match, liveRecipeKnowledge), lang, user)
                 .thenApply(ideas -> {
                     ItemIdeas result = ensureRequiredToolIdea(ideas, match, lang);
+                    rejectUnmatchedToolAndArmorNames(result, recipe, match, lang);
                     RecipeNameResolver.normalizeIdeas(result, recipe, lang);
                     result.analyzeMechanics(recipe);
                     return result;
                 });
+    }
+
+    /**
+     * Rejects standard tool/armor names unless the grid has a matching exact
+     * pattern. Creative choices are retained as new non-tool AICraft concepts.
+     */
+    private static void rejectUnmatchedToolAndArmorNames(
+            ItemIdeas ideas, ItemStackArray recipe, RecipeShapeMatcher.Match match, String lang) {
+        if (ideas == null || recipe == null || match != null) return;
+        ideas.id = ensureThree(ideas.id);
+        ideas.names = ensureThree(ideas.names);
+        String material = materialIdeaBase(recipe);
+        boolean russian = lang != null && lang.toLowerCase(Locale.ROOT).startsWith("ru");
+        String[] english = {"Assembly", "Frame", "Structure"};
+        String[] russianNouns = {"конструкция", "каркас", "заготовка"};
+        int replacement = 0;
+        for (int i = 0; i < 3; i++) {
+            if (!RecipeShapeMatcher.isPatternBoundToolOrArmorName(ideas.id[i])
+                    && !RecipeShapeMatcher.isPatternBoundToolOrArmorName(ideas.names[i])) continue;
+            int variant = replacement++ % 3;
+            ideas.id[i] = material + " " + english[variant];
+            ideas.names[i] = russian
+                    ? russianMaterialIdeaBase(recipe, variant) + " " + russianNouns[variant]
+                    : ideas.id[i];
+        }
+    }
+
+    private static String materialIdeaBase(ItemStackArray recipe) {
+        if (recipe != null) for (var stack : recipe.items) {
+            if (stack == null || stack.isEmpty()) continue;
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+            String path = id == null ? "crafted" : id.getPath().toLowerCase(Locale.ROOT);
+            boolean wood = path.contains("log") || path.contains("wood")
+                    || path.contains("plank") || path.contains("bamboo");
+            for (String suffix : new String[]{"_planks", "_plank", "_log", "_wood", "_ingot",
+                    "_ore", "_gem", "_raw", "_nugget", "_dust", "_plate", "_crystal", "_block", "_material"}) {
+                if (path.endsWith(suffix)) { path = path.substring(0, path.length() - suffix.length()); break; }
+            }
+            String label = titleCase(path.replace('_', ' ').trim());
+            return (label.isBlank() ? "Crafted" : label) + (wood ? " Timber" : " Material");
+        }
+        return "Crafted Material";
+    }
+
+    private static String russianMaterialIdeaBase(ItemStackArray recipe, int variant) {
+        String path = "";
+        if (recipe != null) for (var stack : recipe.items) {
+            if (stack != null && !stack.isEmpty()) {
+                var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+                path = id == null ? "" : id.getPath().toLowerCase(Locale.ROOT);
+                break;
+            }
+        }
+        String feminine = "Материальная", masculine = "Материальный";
+        if (path.contains("oak") || path.contains("дуб")) { feminine = "Дубовая"; masculine = "Дубовый"; }
+        else if (path.contains("spruce") || path.contains("ель")) { feminine = "Еловая"; masculine = "Еловый"; }
+        else if (path.contains("birch") || path.contains("берез")) { feminine = "Берёзовая"; masculine = "Берёзовый"; }
+        else if (path.contains("iron") || path.contains("желез")) { feminine = "Железная"; masculine = "Железный"; }
+        else if (path.contains("gold") || path.contains("золот")) { feminine = "Золотая"; masculine = "Золотой"; }
+        else if (path.contains("copper") || path.contains("мед")) { feminine = "Медная"; masculine = "Медный"; }
+        else if (path.contains("stone") || path.contains("кам")) { feminine = "Каменная"; masculine = "Каменный"; }
+        else if (path.contains("diamond") || path.contains("алмаз")) { feminine = "Алмазная"; masculine = "Алмазный"; }
+        return variant == 1 ? masculine : feminine;
+    }
+
+    private static String titleCase(String value) {
+        StringBuilder result = new StringBuilder(value.length());
+        boolean uppercase = true;
+        for (char character : value.toCharArray()) {
+            if (Character.isWhitespace(character) || character == '-') {
+                result.append(character); uppercase = true;
+            } else {
+                result.append(uppercase ? Character.toUpperCase(character) : character); uppercase = false;
+            }
+        }
+        return result.toString();
     }
 
     private static ItemIdeas ensureRequiredToolIdea(ItemIdeas ideas, RecipeShapeMatcher.Match match, String lang) {

@@ -153,3 +153,13 @@ This section supersedes earlier notes which described item templates but did not
 - JAR: aicraft-2.0.0.jar, 758,203 bytes, SHA-256 6634b773099b077a3a3ca0a2dd5ec651e34ac74e3954b83ead1a7a014656b202.
 - JAR ZIP integrity passed and the archive contains CraftingKnowledgeBase, CraftIntentClassifier, MinecraftPixelItemArt, TemplateItemRuntime, GeneratedItemEnergyStorage, the texture packet class, armor models and English/Russian localizations.
 - CI is not a live game test. Real client/server startup, render sync, modded template interactions, exact loaded-world recipe matching, save/reload, book modifiers and target-modpack compatibility remain to be tested in Minecraft.
+
+## Position-aware grid and mechanic false-positive regression — 2026-12-23
+
+- The idea stage now receives the exact occupied-cell mask in row-major order, in addition to the complete nine ItemStack records. The debug output prints the mask as three rows and a flat nine-character string.
+- Standard tool/armor names (Pickaxe, Axe, Shovel, Hoe, Scythe, Hammer and armor slots) are accepted only when the server recognizes an exact supported silhouette. If no pattern matches, model-proposed standard tool/armor labels are replaced by material-aware non-tool ideas before the choices are sent to the client.
+- The reported five-log arrangement at slots 0, 2, 6, 7, 8 must produce mask 101 / 000 / 111 (101000111) and must not match a Pickaxe/Shovel. Item names/materials never override slot geometry.
+- Mechanic intent is reconciled before validation. An Oak Shovel must be checked for shovel mining; model prose that unexpectedly adds Energy Storage is discarded unless the name requests power or the input contains an actual energy-bearing ingredient. Explicit unsupported special effects remain UNKNOWN/red; they are not made green by a generic class hook.
+- The output invariant remains unchanged: an external registry entry is a behavior template only; the final result is still a new AICraft item/block with its own generated identity and texture.
+- Added /aicraft debug grid mask diagnostics and two self-test regressions for the exact five-log layout and Oak Shovel/Energy Storage false-positive.
+- This is not a million-recipe fine-tune. Live RecipeManager retrieval and bounded preference memory are grounding/memory mechanisms. Actual neural fine-tuning still requires a curated, licensed dataset and a separately packaged trained model.

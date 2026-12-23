@@ -311,6 +311,28 @@ public final class RecipeShapeMatcher {
                 || normalized.contains("haft");
     }
 
+    /** Exact occupied cells in row-major 3x3 order. */
+    public static String occupiedMask(ItemStackArray recipe) {
+        return recipe == null ? "000000000" : occupiedMask(recipe.items);
+    }
+
+    public static String occupiedMask(ItemStack[] grid) {
+        if (grid == null || grid.length != 9) return "INVALID";
+        StringBuilder mask = new StringBuilder(9);
+        for (ItemStack stack : grid) mask.append(stack != null && !stack.isEmpty() ? '1' : '0');
+        return mask.toString();
+    }
+
+    /** Standard tools and armor require an exact supported recipe silhouette. */
+    public static boolean isPatternBoundToolOrArmorName(String value) {
+        String normalized = normalize(value).replace('ё', 'е');
+        return containsAny(normalized,
+                "pickaxe", "axe", "shovel", "hoe", "scythe", "hammer",
+                "helmet", "chestplate", "leggings", "boots", "armor", "armour",
+                "кирк", "топор", "лопат", "мотыг", "кос", "молот",
+                "шлем", "нагруд", "понож", "ботин", "брон");
+    }
+
 
     /**
      * Modded materials have arbitrary names. The exact pickaxe silhouette is

@@ -40,6 +40,59 @@ public final class ItemMechanicValidator {
     private ItemMechanicValidator() {
     }
 
+    /**
+     * Reconciles the model's mechanic description with the user's result
+     * concept and actual input state. Explanatory prose must not manufacture
+     * unrelated requirements (for example energy storage on an Oak Shovel).
+     * Explicit unsupported abilities remain in the concept so they stay UNKNOWN.
+     */
+    public static String generatedMechanicConcept(
+            String itemName, String mechanicDescription, boolean requiresMechanic,
+            com.watermelon0117.aicraft.common.ItemStackArray ingredients) {
+        String name = itemName == null ? "" : itemName.trim();
+        String description = mechanicDescription == null ? "" : mechanicDescription.trim();
+        if (description.isBlank()) return name;
+
+        String normalizedName = normalizeConcept(name);
+        String normalizedDescription = normalizeConcept(description);
+        boolean descriptionClaimsEnergy = containsAny(normalizedDescription,
+                "energystorage", "energy", "battery", "batteries", "capacitor",
+                "powercell", "powered", "charging", "заряд", "энерг", "аккумулятор", "батар");
+        boolean nameRequestsEnergy = containsAny(normalizedName,
+                "energy", "battery", "batteries", "capacitor", "powercell",
+                "powered", "power", "charger", "заряд", "энерг", "аккумулятор", "батар");
+        boolean ingredientProvidesEnergyContext = hasEnergyBearingIngredient(ingredients);
+
+        if (RecipeShapeMatcher.isPatternBoundToolOrArmorName(name)
+                && descriptionClaimsEnergy && !nameRequestsEnergy && !ingredientProvidesEnergyContext) {
+            description = "";
+        }
+
+        boolean unknownDeclaredEffect =
+                !detectUnsupportedMechanicIntent(normalizeConcept(description)).isBlank();
+        if (!requiresMechanic && !unknownDeclaredEffect) return name;
+        return description.isBlank() ? name : name + " " + description;
+    }
+
+    private static boolean hasEnergyBearingIngredient(
+            com.watermelon0117.aicraft.common.ItemStackArray ingredients) {
+        if (ingredients == null || ingredients.items == null) return false;
+        for (ItemStack ingredient : ingredients.items) {
+            if (ingredient == null || ingredient.isEmpty()) continue;
+            try {
+                IEnergyStorage energy = ingredient.getCapability(Capabilities.EnergyStorage.ITEM);
+                if (energy != null && energy.getMaxEnergyStored() > 0) return true;
+            } catch (RuntimeException ignored) {
+                // Unreadable state is not positive evidence.
+            }
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(ingredient.getItem());
+            String path = id == null ? "" : id.getPath().toLowerCase(Locale.ROOT);
+            if (containsAny(path, "battery", "capacitor", "power_cell", "energy_cell",
+                    "accumulator", "аккумулятор", "батар")) return true;
+        }
+        return false;
+    }
+
     public static Inspection inspect(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return new Inspection(false, List.of(), "Empty result");

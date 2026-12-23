@@ -49,6 +49,10 @@ public class GPTItemGenerator {
             "Do not infer charge, enchantments, durability, attributes or stored state from a name or image. " +
             "For EnergyStorage, read the supplied evidence exactly: stored=0 is empty; positive stored " +
             "energy is charged; none/unavailable/unknown is not evidence of charge. Never fabricate values.\n" +
+            "Do not add an unrelated mechanic to a familiar item. An Oak Shovel requires shovel mining, not Energy Storage. " +
+            "Set requires_mechanic and mechanic_description only for capabilities requested by the concept or explicitly grounded in " +
+            "real ingredient state/components. Do not add a battery/power subsystem to an ordinary unpowered tool unless the concept " +
+            "requests it or a real energy-bearing ingredient is present. Never let explanatory prose invent a second mechanic.\n" +
             "Do not claim a mechanic is verified. requires_mechanic and mechanic_description describe the " +
             "requested intent only; runtime validation owns VERIFIED/MISSING/UNKNOWN. If a capability is " +
             "not supported by the selected implementation, do not describe it as working.\n" +

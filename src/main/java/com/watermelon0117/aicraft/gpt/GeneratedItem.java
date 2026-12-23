@@ -208,8 +208,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             }
         }
 
-        String mechanicConcept = name + " "
-                + (json == null || json.mechanic_description == null ? "" : json.mechanic_description);
+        String mechanicDescription = json == null ? "" : json.mechanic_description;
+        String mechanicConcept = ItemMechanicValidator.generatedMechanicConcept(
+                name, mechanicDescription, json != null && json.requires_mechanic, ingredients);
         ItemMechanicValidator.IdeaInspection conceptInspection =
                 ItemMechanicValidator.inspectIdeaOnStack(mechanicConcept, itemStack);
         ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(itemStack);
@@ -224,11 +225,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean hasConsumableBehavior = inspection.features().contains("Has real food/consumption behavior")
                 || inspection.features().contains("Can be consumed as generated food/drink");
 
-        boolean hasDeclaredMechanicDescription = json != null
-                && json.mechanic_description != null && !json.mechanic_description.isBlank();
         boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
-                || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible))
-                || hasDeclaredMechanicDescription;
+                || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible));
         // A generic custom use/tick hook proves only that some custom behavior
         // exists. It cannot prove an unrecognized capability such as teleport,
         // storage semantics or an arbitrary mod-specific action. A non-empty
