@@ -322,6 +322,7 @@ public final class RuntimeImplementationCatalog {
         List<String> tokens = promptTokens(focus);
         return current.items.stream()
                 .filter(ItemDescriptor::generationAllowed)
+                .filter(item -> !item.registryId().startsWith("aicraft:"))
                 .sorted(Comparator.<ItemDescriptor>comparingInt(item -> {
                     ImplementationDescriptor implementation = current.itemImplementationsById.get(item.registryId());
                     String evidence = implementation == null ? "" : formatEvidence(implementation.staticEvidence())
@@ -1162,7 +1163,7 @@ public final class RuntimeImplementationCatalog {
         prompt.append("LIVE REGISTERED IMPLEMENTATION CATALOGUE (bounded relevance-ranked view)\n")
                 .append("Candidates are discovered from every loaded mod; IDs/classes are lookup hints, not proof.\n")
                 .append("Mechanics must be confirmed by runtime evidence and are revalidated on the exact output stack.\n")
-                .append("ITEMS (exact namespaced IDs; implementation_type=item):\n");
+                .append("ITEM TEMPLATES (exact namespaced IDs; implementation_type=template). These are behavior sources, NEVER output stacks:\n");
 
         for (ItemDescriptor item : promptItems) {
             if (!item.generationAllowed()) continue;
@@ -1172,7 +1173,8 @@ public final class RuntimeImplementationCatalog {
                     ? "none"
                     : item.inspection.features().stream().limit(4)
                             .collect(java.util.stream.Collectors.joining(","));
-            String row = item.registryId
+            String row = "template_id=" + item.registryId
+                    + "|implementation_type=template"
                     + "|class=" + abbreviate(item.javaClass, 90)
                     + "|hierarchy=" + abbreviate(String.join(">", implementation.classHierarchy()), 100)
                     + "|components=" + abbreviate(item.components, 100)
@@ -1185,7 +1187,7 @@ public final class RuntimeImplementationCatalog {
             prompt.append(row);
         }
 
-        prompt.append("BLOCKS (exact namespaced IDs; implementation_type=block):\n");
+        prompt.append("BLOCK PROPERTY TEMPLATES (metadata only; never return these as output block IDs):\n");
         for (BlockDescriptor block : promptBlocks) {
             if (!block.generationAllowed()) continue;
             ImplementationDescriptor implementation = current.blockImplementationsById.get(block.registryId);
@@ -1210,13 +1212,15 @@ public final class RuntimeImplementationCatalog {
         }
 
         prompt.append("\nSELECTION RULES:\n")
-                .append("- Select only an exact Item or Block ID from this catalogue, or a listed trusted legacy factory.\n")
-                .append("- Prefer one exact implementation with real evidence for the requested mechanics.\n")
+                .append("- For an item output, select implementation_type=template and one exact template_id from ITEM TEMPLATES.\n")
+                .append("- The selected source Item is NEVER the output. The server creates a new AICraft dynamic item and delegates supported behavior to this template.\n")
+                .append("- Never select an ordinary item or block ID as an output stack. For a new placed block use only aicraft:ai_block.\n")
+                .append("- Prefer one exact template with real evidence for the requested mechanics.\n")
                 .append("- All requested mechanics must be present on the SAME output implementation.\n")
                 .append("- An absent/unknown evidence field is not verified. Do not invent capabilities, IDs, classes, or Java code.\n")
                 .append("- Energy values in the actual crafting stack override any default catalogue snapshot.\n")
-                .append("- Select implementation_type=item for an Item ID, block for a Block ID, or legacy for a trusted factory.\n")
-                .append("- For a block, select its Block ID and require a placeable entry when a placed result is needed.\n");
+                .append("- Select implementation_type=template for item templates, block with implementation_id=aicraft:ai_block for a new generated block, or legacy only for an explicitly listed AICraft-generated base class.\n")
+                .append("- Never hand the source template ItemStack or source BlockItem to the player.\n");
         return prompt.toString();
     }
 
