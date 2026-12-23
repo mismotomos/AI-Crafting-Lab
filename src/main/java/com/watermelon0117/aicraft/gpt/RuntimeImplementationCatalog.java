@@ -322,6 +322,9 @@ public final class RuntimeImplementationCatalog {
         List<String> tokens = promptTokens(focus);
         return current.items.stream()
                 .filter(ItemDescriptor::generationAllowed)
+                // BlockItem entries belong to the block-property catalogue.
+                // They must never be offered as ordinary item behavior templates.
+                .filter(item -> !item.blockItem())
                 .filter(item -> !item.registryId().startsWith("aicraft:"))
                 .sorted(Comparator.<ItemDescriptor>comparingInt(item -> {
                     ImplementationDescriptor implementation = current.itemImplementationsById.get(item.registryId());
