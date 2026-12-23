@@ -255,8 +255,9 @@ public class MainItem extends Item {
             name = "Main Item";
         }
         Component displayName = Component.literal(name);
-        if (tag.getBoolean("mechanicRequired") && !tag.getBoolean("mechanicVerified")) {
-            displayName = displayName.copy().withStyle(ChatFormatting.RED);
+        if (tag.getBoolean("mechanicRequired")) {
+            displayName = displayName.copy().withStyle(
+                    tag.getBoolean("mechanicVerified") ? ChatFormatting.GREEN : ChatFormatting.RED);
         }
         return displayName;
     }
