@@ -211,6 +211,19 @@ public class GPTItemGenerator {
                 return CompletableFuture.failedFuture(new IllegalStateException(
                         "Book modifier must preserve the exact target behavior template."));
             }
+            if (bookModifier != null && recipe != null) {
+                ItemStack target = recipe.items[bookModifier.targetSlot()];
+                if (target != null && !target.isEmpty() && target.getItem() instanceof MainFoodItem) {
+                    var data = MainItem.getAICraftData(target);
+                    json.is_edible = true;
+                    json.nutrition_value = Math.max(0, Math.min(20, data.getByte("nutrition")));
+                    json.food_is_solid_or_liquid = data.getBoolean("isDrink") ? "liquid" : "solid";
+                } else {
+                    json.is_edible = false;
+                    json.nutrition_value = 0;
+                    json.food_is_solid_or_liquid = "solid";
+                }
+            }
 
             boolean keepOriginalTexture = false;
             if (bookModifier != null && recipe != null
@@ -258,12 +271,13 @@ public class GPTItemGenerator {
 
                 String correctionPrompt = prompt
                         + "\n\nYour previous response did not satisfy the required JSON contract or did not "
-                        + "select a resolvable registered implementation. Return one corrected JSON object "
-                        + "with every required field, a valid exact implementation ID from the supplied "
-                        + "catalogue (or standard/food/brush legacy factory), and no unsupported mechanics. "
+                        + "select a resolvable behavior template. Return one corrected JSON object "
+                        + "with every required field, an exact template_id from the supplied catalogue, "
+                        + "or implementation_type=block with implementation_id=aicraft:ai_block for a new block. "
+                        + "Never return an existing mod Item or Block as the output stack. "
                         + (requiredImplementationId == null || requiredImplementationId.isBlank()
                         ? "" : "The exact required implementation_id is " + requiredImplementationId
-                        + " and implementation_type must be item. ")
+                        + " and implementation_type must be template. ")
                         + "Do not repeat or explain the previous response.";
                 return requestValidatedItem(
                         correctionPrompt, user, retriesRemaining - 1, requiredImplementationId);
