@@ -36,7 +36,6 @@ import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.world.item.crafting.RecipeType;
 import com.watermelon0117.aicraft.gpt.ImplementationDescriptor;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
-import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -120,6 +119,8 @@ public final class AICraftDebugCommand {
                                 .executes(context -> inspectHeldTemplate(
                                         context.getSource().getPlayerOrException(),
                                         StringArgumentType.getString(context, "concept")))))
+                .then(literal("craftknowledge").executes(context ->
+                        inspectCraftKnowledge(context.getSource().getPlayerOrException())))
                 .then(literal("catalogrefresh").executes(context ->
                         refreshImplementationCatalog(context.getSource())))
                 .then(literal("stackmechanic")
@@ -210,6 +211,25 @@ public final class AICraftDebugCommand {
                                 + " | class=" + descriptor.javaClass()
                                 + " | evidence=" + descriptor.staticEvidence().size()), false));
         return descriptors.isEmpty() ? 0 : 1;
+    }
+
+    private static int inspectCraftKnowledge(ServerPlayer player) {
+        int total = player.serverLevel().getRecipeManager()
+                .getAllRecipesFor(RecipeType.CRAFTING).size();
+        player.sendSystemMessage(Component.literal(
+                "Loaded crafting recipes (vanilla + mods + datapacks): " + total)
+                .withStyle(ChatFormatting.AQUA));
+        if (!(player.containerMenu instanceof AICraftingTableMenu menu)) {
+            player.sendSystemMessage(Component.literal(
+                    "Open the AICraftingTable and place the 3x3 ingredients to inspect exact matches.")
+                    .withStyle(ChatFormatting.YELLOW));
+            return 1;
+        }
+        String report = CraftingKnowledgeBase.describe(player.serverLevel(), menu.copyInputGrid());
+        for (String line : report.split("\\R")) {
+            if (!line.isBlank()) player.sendSystemMessage(Component.literal(line));
+        }
+        return 1;
     }
 
     private static int listTemplates(CommandSourceStack source, String query) {
