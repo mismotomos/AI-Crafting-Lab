@@ -807,7 +807,8 @@ public final class RuntimeImplementationCatalog {
                 && copperA.registryId().substring(copperA.registryId().indexOf(':') + 1)
                         .equals(copperB.registryId().substring(copperB.registryId().indexOf(':') + 1))
                 && !copperA.modId().equals(copperB.modId())
-                && copperA.classHierarchy().contains(Item.class.getName())                && copperA.staticEvidence().get(0).scope()
+                && copperA.classHierarchy().contains(Item.class.getName())
+                && copperA.staticEvidence().get(0).scope()
                         == MechanicEvidenceDescriptor.Scope.IMPLEMENTATION;
     }
 
