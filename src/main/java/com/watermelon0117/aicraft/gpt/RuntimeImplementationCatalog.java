@@ -1157,10 +1157,10 @@ public final class RuntimeImplementationCatalog {
         List<ItemDescriptor> promptItems = selectPromptItems(current, focus, 32);
         List<BlockDescriptor> promptBlocks = selectPromptBlocks(current, focus, 6);
         StringBuilder prompt = new StringBuilder(22_000);
-        prompt.append("LIVE REGISTERED IMPLEMENTATION CATALOGUE (bounded relevance-ranked view)\\n")
-                .append("Candidates are discovered from every loaded mod; IDs/classes are lookup hints, not proof.\\n")
-                .append("Mechanics must be confirmed by runtime evidence and are revalidated on the exact output stack.\\n")
-                .append("ITEMS (exact namespaced IDs; implementation_type=item):\\n");
+        prompt.append("LIVE REGISTERED IMPLEMENTATION CATALOGUE (bounded relevance-ranked view)\n")
+                .append("Candidates are discovered from every loaded mod; IDs/classes are lookup hints, not proof.\n")
+                .append("Mechanics must be confirmed by runtime evidence and are revalidated on the exact output stack.\n")
+                .append("ITEMS (exact namespaced IDs; implementation_type=item):\n");
 
         for (ItemDescriptor item : promptItems) {
             if (!item.generationAllowed()) continue;
@@ -1178,12 +1178,12 @@ public final class RuntimeImplementationCatalog {
                     + "|attributes=" + abbreviate(item.attributes, 80)
                     + "|static=" + abbreviate(formatEvidence(implementation.staticEvidence()), 110)
                     + "|behavior=" + abbreviate(behavior, 150)
-                    + (item.blockItem ? "|block_item" : "") + "\\n";
+                    + (item.blockItem ? "|block_item" : "") + "\n";
             if (prompt.length() + row.length() > 22_000) break;
             prompt.append(row);
         }
 
-        prompt.append("BLOCKS (exact namespaced IDs; implementation_type=block):\\n");
+        prompt.append("BLOCKS (exact namespaced IDs; implementation_type=block):\n");
         for (BlockDescriptor block : promptBlocks) {
             if (!block.generationAllowed()) continue;
             ImplementationDescriptor implementation = current.blockImplementationsById.get(block.registryId);
@@ -1195,26 +1195,26 @@ public final class RuntimeImplementationCatalog {
                     + "|tags=" + abbreviate(block.tags + " " + block.tagIds, 100)
                     + "|tool=" + abbreviate(formatEvidence(implementation.staticEvidence()), 110)
                     + "|placeable=" + block.placeable
-                    + "|block_item=" + abbreviate(block.blockItemId, 90) + "\\n";
+                    + "|block_item=" + abbreviate(block.blockItemId, 90) + "\n";
             if (prompt.length() + row.length() > 25_000) break;
             prompt.append(row);
         }
 
-        prompt.append("TRUSTED LEGACY FACTORIES (explicitly registered code only):\\n");
+        prompt.append("TRUSTED LEGACY FACTORIES (explicitly registered code only):\n");
         for (GeneratedItemClassRegistry.Implementation implementation : legacyImplementations) {
-            String row = implementation.id() + "|" + abbreviate(implementation.description(), 180) + "\\n";
+            String row = implementation.id() + "|" + abbreviate(implementation.description(), 180) + "\n";
             if (prompt.length() + row.length() > 26_000) break;
             prompt.append(row);
         }
 
-        prompt.append("\\nSELECTION RULES:\\n")
-                .append("- Select only an exact Item or Block ID from this catalogue, or a listed trusted legacy factory.\\n")
-                .append("- Prefer one exact implementation with real evidence for the requested mechanics.\\n")
-                .append("- All requested mechanics must be present on the SAME output implementation.\\n")
-                .append("- An absent/unknown evidence field is not verified. Do not invent capabilities, IDs, classes, or Java code.\\n")
-                .append("- Energy values in the actual crafting stack override any default catalogue snapshot.\\n")
-                .append("- Select implementation_type=item for an Item ID, block for a Block ID, or legacy for a trusted factory.\\n")
-                .append("- For a block, select its Block ID and require a placeable entry when a placed result is needed.\\n");
+        prompt.append("\nSELECTION RULES:\n")
+                .append("- Select only an exact Item or Block ID from this catalogue, or a listed trusted legacy factory.\n")
+                .append("- Prefer one exact implementation with real evidence for the requested mechanics.\n")
+                .append("- All requested mechanics must be present on the SAME output implementation.\n")
+                .append("- An absent/unknown evidence field is not verified. Do not invent capabilities, IDs, classes, or Java code.\n")
+                .append("- Energy values in the actual crafting stack override any default catalogue snapshot.\n")
+                .append("- Select implementation_type=item for an Item ID, block for a Block ID, or legacy for a trusted factory.\n")
+                .append("- For a block, select its Block ID and require a placeable entry when a placed result is needed.\n");
         return prompt.toString();
     }
 
