@@ -85,7 +85,13 @@ public final class TemplateItemRuntime {
             ItemStack stack, Level level, Player player, InteractionHand hand) {
         Item template = template(stack);
         if (overrides(template, "use", Level.class, Player.class, InteractionHand.class)) {
-            return template.use(level, player, hand);
+            InteractionResultHolder<ItemStack> result = template.use(level, player, hand);
+            ItemStack returned = result.getObject();
+            if (returned != null && !returned.isEmpty()
+                    && returned.getItem() != stack.getItem()) {
+                return new InteractionResultHolder<>(result.getResult(), stack);
+            }
+            return result;
         }
         return null;
     }
@@ -141,7 +147,12 @@ public final class TemplateItemRuntime {
     public static ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         Item template = template(stack);
         if (overrides(template, "finishUsingItem", ItemStack.class, Level.class, LivingEntity.class)) {
-            return template.finishUsingItem(stack, level, entity);
+            ItemStack result = template.finishUsingItem(stack, level, entity);
+            if (result != null && !result.isEmpty() && result.getItem() != stack.getItem()) {
+                // A source template must never replace the generated output with its own Item.
+                return stack.isEmpty() ? ItemStack.EMPTY : stack;
+            }
+            return result;
         }
         return null;
     }
