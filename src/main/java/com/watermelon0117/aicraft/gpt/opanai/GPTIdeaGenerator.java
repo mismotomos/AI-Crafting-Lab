@@ -43,7 +43,7 @@ public class GPTIdeaGenerator {
 
     private String buildPrompt(ItemStackArray recipe, String lang, RecipeShapeMatcher.Match match) {
         String[] names = recipe.getDisplayNames();
-        String[] details = recipe.getDetailedDescriptions();
+        String[] details = recipe.getPromptDescriptions();
 
         JsonObject payload = new JsonObject();
         payload.addProperty("request_type", "crafting_idea_names");
