@@ -47,7 +47,7 @@ public class AICraftingTableCommonConfigs {
 
         AI_MODEL = BUILDER.comment(
                 "Model name for remote providers. BUILTIN uses the bundled Qwen3-4B model.")
-                .define("AI Model", BundledNeuralAI.MODEL_ID);
+                .define("AI Model", "gpt-4.1");
 
         AI_IMAGE_MODEL = BUILDER.comment(
                 "Image model for OPENAI or CUSTOM_OPENAI_COMPATIBLE. Ignored by BUILTIN.")
