@@ -29,6 +29,11 @@ import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.TemplateItemRuntime;
 import com.watermelon0117.aicraft.gpt.RecipeNameResolver;
+import com.watermelon0117.aicraft.gpt.CraftIntentClassifier;
+import com.watermelon0117.aicraft.gpt.CraftingKnowledgeBase;
+import com.watermelon0117.aicraft.gpt.MinecraftPixelItemArt;
+import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
+import net.minecraft.world.item.crafting.RecipeType;
 import com.watermelon0117.aicraft.gpt.ImplementationDescriptor;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
@@ -647,6 +652,60 @@ public final class AICraftDebugCommand {
                 ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY
         };
 
+        ItemStack[] oakDoor = {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY,
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY,
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY
+        };
+        ItemStack[] oakTrapdoor = {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        };
+        ItemStack[] oakFence = {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK), new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK), new ItemStack(Items.OAK_PLANKS),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        };
+        ItemStack[] oakFenceGate = {
+                new ItemStack(Items.STICK), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK),
+                new ItemStack(Items.STICK), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        };
+        ItemStack[] oakChest = {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY, new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS)
+        };
+        ItemStack[] oakSlab = {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        };
+        boolean doorShapePassed = RecipeShapeMatcher.match(oakDoor) != null
+                && "Door".equals(RecipeShapeMatcher.match(oakDoor).shapeName())
+                && CraftIntentClassifier.requiresGeneratedBlock("Oak Door", new ItemStackArray(oakDoor), "");
+        boolean trapdoorShapePassed = RecipeShapeMatcher.match(oakTrapdoor) != null
+                && "Trapdoor".equals(RecipeShapeMatcher.match(oakTrapdoor).shapeName());
+        boolean fenceShapePassed = RecipeShapeMatcher.match(oakFence) != null
+                && "Fence".equals(RecipeShapeMatcher.match(oakFence).shapeName());
+        boolean gateShapePassed = RecipeShapeMatcher.match(oakFenceGate) != null
+                && "FenceGate".equals(RecipeShapeMatcher.match(oakFenceGate).shapeName());
+        boolean chestShapePassed = RecipeShapeMatcher.match(oakChest) != null
+                && "Chest".equals(RecipeShapeMatcher.match(oakChest).shapeName());
+        boolean slabShapePassed = RecipeShapeMatcher.match(oakSlab) != null
+                && "Slab".equals(RecipeShapeMatcher.match(oakSlab).shapeName());
+
+        boolean ordinaryBlockItemRejectedAsItemTemplate = false;
+        ItemResult blockItemTemplate = new ItemResult();
+        blockItemTemplate.implementation_type = "template";
+        blockItemTemplate.implementation_id = "minecraft:oak_door";
+        try {
+            GeneratedItemClassRegistry.resolve(blockItemTemplate);
+        } catch (IllegalArgumentException expected) {
+            ordinaryBlockItemRejectedAsItemTemplate = true;
+        }
+
         RecipeShapeMatcher.Match mixed = RecipeShapeMatcher.match(mixedPickaxe);
         boolean mixedPassed = mixed != null && "Pickaxe".equals(mixed.shapeName());
         boolean wrongPassed = RecipeShapeMatcher.match(wrongHandlePosition) == null;
@@ -898,6 +957,7 @@ public final class AICraftDebugCommand {
                 "Mixed-Material Pickaxe".equals(normalizedMixedPickaxeName);
 
         boolean bookStateVisualPassed = TextureManager.selfTestBookStateMarks();
+        boolean itemArtPassed = MinecraftPixelItemArt.selfTest();
 
         BufferedImage spriteFixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
         for (int y = 24; y < 104; y++) {
@@ -922,6 +982,8 @@ public final class AICraftDebugCommand {
         boolean blockStateIdentityPassed = RuntimeImplementationCatalog.selfTestBlockStateIdentity();
 
         boolean[] checks = {
+                doorShapePassed, trapdoorShapePassed, fenceShapePassed, gateShapePassed,
+                chestShapePassed, slabShapePassed, ordinaryBlockItemRejectedAsItemTemplate,
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
                 arbitraryHandlesPassed, toolMaterialRejected, wearableMaterialRejected,
                 decorativePassed, functionalPassed, candidateIdPassed, combinedMechanicsPassed,
@@ -932,12 +994,19 @@ public final class AICraftDebugCommand {
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
                 templateOutputIsNewAICraftItem, directExistingItemRejected,
                 armorTemplateCreatesNewHeadEquipment, recipeNameKeepsDetectedCategory,
-                bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
+                bookStateVisualPassed, itemArtPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
                 adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed
         };
         String[] labels = {
+                "Door recipe is recognized and routed to a new AICraft block",
+                "Trapdoor recipe is recognized as a placed block",
+                "Fence recipe is recognized as a placed block",
+                "Fence gate recipe is recognized as a placed block",
+                "Chest recipe is recognized as a placed block",
+                "Slab recipe is recognized as a placed block",
+                "Existing vanilla BlockItem is rejected as an ordinary item template",
                 "Mixed-material ItemStack pickaxe with two accepted handles",
                 "Reject handle in the wrong slot",
                 "Reject duplicate head-material Item identity",
@@ -966,6 +1035,7 @@ public final class AICraftDebugCommand {
                 "Armor template creates a new AICraft item in the correct equipment slot",
                 "A detected mixed pickaxe recipe cannot be renamed as a scythe",
                 "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
+                "Item art renderer creates distinct Minecraft-style pixel silhouettes at 16x16 and 32x32",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly",
                 "SpritePipeline records normal, fallback and unreadable image routes",
                 "Multiple mechanics require VERIFIED evidence from one exact candidate",
