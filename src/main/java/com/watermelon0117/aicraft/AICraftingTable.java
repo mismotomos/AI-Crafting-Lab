@@ -4,6 +4,7 @@ import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.MisspelledConfigKey;
 import com.watermelon0117.aicraft.config.AICraftingTableServerConfigs;
 import com.watermelon0117.aicraft.init.*;
+import com.watermelon0117.aicraft.gpt.BundledNeuralAI;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.bus.api.IEventBus;
@@ -35,7 +36,9 @@ public class AICraftingTable {
         MisspelledConfigKey.fix(FMLPaths.CONFIGDIR.get());
         container.registerConfig(ModConfig.Type.COMMON, AICraftingTableCommonConfigs.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, AICraftingTableServerConfigs.SPEC, "aicraft-server.toml");
-        bus.addListener((FMLCommonSetupEvent event) ->
-                event.enqueueWork(RuntimeImplementationCatalog::discoverTrustedAdapters));
+        bus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
+            RuntimeImplementationCatalog.discoverTrustedAdapters();
+            BundledNeuralAI.startOnLaunch();
+        }));
     }
 }
