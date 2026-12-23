@@ -221,6 +221,7 @@ public final class GeneratedItemClassRegistry {
                 throw new IllegalArgumentException("AI selected an unknown item template: " + requestedId);
             }
             if (!isAllowedItemImplementation(template) || template instanceof MainItem
+                    || template instanceof BlockItem
                     || "aicraft".equals(templateId.getNamespace())) {
                 throw new IllegalArgumentException("Selected item template is not an allowed external implementation: " + requestedId);
             }
@@ -311,7 +312,7 @@ public final class GeneratedItemClassRegistry {
         ResourceLocation id = ResourceLocation.tryParse(fullRegistryId == null ? "" : fullRegistryId.trim());
         if (id == null) return null;
         Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-        if (item == null || item == Items.AIR || item instanceof MainItem
+        if (item == null || item == Items.AIR || item instanceof MainItem || item instanceof BlockItem
                 || "aicraft".equals(id.getNamespace()) || !isAllowedItemImplementation(item)) {
             return null;
         }
