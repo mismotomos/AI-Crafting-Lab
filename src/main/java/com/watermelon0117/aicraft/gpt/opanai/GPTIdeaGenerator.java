@@ -5,7 +5,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
-import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
 
 import java.util.Arrays;
@@ -98,12 +97,9 @@ public class GPTIdeaGenerator {
     }
 
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
-        if (AICraftingTableCommonConfigs.usesBuiltInAI()) {
-            try {
-                return CompletableFuture.completedFuture(BuiltInCraftingAI.generateIdeas(recipe, lang));
-            } catch (RuntimeException error) {
-                return CompletableFuture.failedFuture(error);
-            }
+        if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
+            return CompletableFuture.failedFuture(new IllegalStateException(
+                    "The bundled neural model is missing. Install the complete AI bundle beside the mods folder."));
         }
         // Use the live ItemStack-aware matcher so materials are distinguished
         // by registered Item identity, not display name or path alone.
