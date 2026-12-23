@@ -64,14 +64,12 @@ public final class ItemMechanicValidator {
                 "powered", "power", "charger", "заряд", "энерг", "аккумулятор", "батар");
         boolean ingredientProvidesEnergyContext = hasEnergyBearingIngredient(ingredients);
 
-        if (RecipeShapeMatcher.isPatternBoundToolOrArmorName(name)
-                && descriptionClaimsEnergy && !nameRequestsEnergy && !ingredientProvidesEnergyContext) {
+        if (descriptionClaimsEnergy && !nameRequestsEnergy && !ingredientProvidesEnergyContext) {
             description = "";
         }
 
-        boolean unknownDeclaredEffect =
-                !detectUnsupportedMechanicIntent(normalizeConcept(description)).isBlank();
-        if (!requiresMechanic && !unknownDeclaredEffect) return name;
+        // Any retained mechanic description is an explicit feature claim.
+        // Known features are checked normally; unsupported ones remain UNKNOWN/red.
         return description.isBlank() ? name : name + " " + description;
     }
 
