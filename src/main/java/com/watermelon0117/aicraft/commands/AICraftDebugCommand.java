@@ -9,6 +9,7 @@ import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
+import com.watermelon0117.aicraft.gpt.BundledNeuralAI;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
@@ -135,21 +136,28 @@ public final class AICraftDebugCommand {
 
     private static int inspectLocalAI(CommandSourceStack source) {
         boolean localSelfTest = BuiltInCraftingAI.selfTest();
+        boolean bundled = com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.usesBuiltInAI();
+        String neuralStatus = bundled ? BundledNeuralAI.status() : "NOT_SELECTED";
+        ChatFormatting neuralColor = "READY".equals(neuralStatus) ? ChatFormatting.GREEN
+                : "STARTING".equals(neuralStatus) ? ChatFormatting.YELLOW
+                : bundled ? ChatFormatting.RED : ChatFormatting.GRAY;
         source.sendSuccess(() -> Component.literal(
                 "AI provider: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.provider()
                         + " | detail: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.detailLevel()
-                        + " | adaptive memory: " + BuiltInCraftingAI.memoryCount() + " recipes")
+                        + " | adaptive preference memory: " + BuiltInCraftingAI.memoryCount() + " recipes")
                 .withStyle(ChatFormatting.AQUA), false);
         source.sendSuccess(() -> Component.literal(
-                "Remote model: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.chatModel("gpt-4.1")
-                        + " | image model: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.imageModel()), false);
+                "Neural model: " + (bundled ? BundledNeuralAI.MODEL_ID : com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.chatModel("gpt-4.1"))
+                        + " | status: " + neuralStatus
+                        + (bundled ? " | model bytes: " + BundledNeuralAI.modelSizeBytes() : ""))
+                .withStyle(neuralColor), false);
         source.sendSuccess(() -> Component.literal(
-                "Built-in pixel-art and registry-name selftest: " + (localSelfTest ? "PASS" : "FAIL"))
+                "Local pixel-art fallback selftest: " + (localSelfTest ? "PASS" : "FAIL"))
                 .withStyle(localSelfTest ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         source.sendSuccess(() -> Component.literal(
                 "Trusted mod adapters: " + RuntimeImplementationCatalog.itemAdapterCount()
                         + " item / " + RuntimeImplementationCatalog.blockAdapterCount() + " block"), false);
-        return 1;
+        return bundled && !"READY".equals(neuralStatus) ? 0 : 1;
     }
     private static int refreshImplementationCatalog(CommandSourceStack source) {
         RuntimeImplementationCatalog.refresh();
