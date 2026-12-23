@@ -19,7 +19,11 @@ import java.util.Set;
 public final class RecipeNameResolver {
     private static final Set<String> SHAPE_WORDS = Set.of(
             "pickaxe", "axe", "shovel", "hoe", "helmet", "chestplate", "leggings", "boots",
-            "кирка", "кирку", "топор", "лопата", "мотыга", "шлем", "нагрудник", "поножи", "ботинки");
+            "door", "trapdoor", "fence", "fencegate", "chest", "slab", "stairs", "sign", "ladder", "block",
+            "stake", "post", "pillar", "gate", "grate", "bars", "panel", "platform",
+            "кирка", "кирку", "топор", "лопата", "мотыга", "шлем", "нагрудник", "поножи", "ботинки",
+            "дверь", "дверца", "люк", "забор", "ворота", "сундук", "плита", "ступени", "табличка",
+            "лестница", "блок", "кол", "стойка", "столб", "решетка", "решётка", "перила", "панель", "платформа");
     private static final Set<String> MATERIAL_WORDS = Set.of(
             "wood", "wooden", "oak", "spruce", "birch", "jungle", "acacia", "dark", "mangrove",
             "cherry", "bamboo", "crimson", "warped", "stone", "cobble", "iron", "gold", "golden",
@@ -29,7 +33,11 @@ public final class RecipeNameResolver {
             "сталь", "бронз", "серебр", "олов", "кобальт", "титан", "платин", "кристалл");
     private static final Set<String> WRONG_CATEGORY_WORDS = Set.of(
             "scythe", "sword", "staff", "wand", "scepter", "brush", "hoe", "shovel", "axe", "pickaxe",
-            "коса", "меч", "посох", "жезл", "кисть", "щетка", "лопата", "топор", "кирка", "мотыга");
+            "коса", "меч", "посох", "жезл", "кисть", "щетка", "лопата", "топор", "кирка", "мотыга",
+            "door", "trapdoor", "fence", "fencegate", "chest", "slab", "stairs", "sign", "ladder",
+            "stake", "post", "pillar", "gate", "grate", "bars", "panel", "platform",
+            "дверь", "дверца", "люк", "забор", "ворота", "сундук", "плита", "ступени", "табличка",
+            "лестница", "кол", "стойка", "столб", "решетка", "решётка", "перила", "панель", "платформа");
 
     private RecipeNameResolver() {
     }
@@ -105,6 +113,7 @@ public final class RecipeNameResolver {
                     || lower.equals("составная") || lower.equals("составной")
                     || lower.equals("составное") || lower.equals("material") || lower.equals("crafted")
                     || lower.equals("item") || lower.equals("tool") || lower.equals("new")
+                    || lower.equals("source") || lower.equals("original") || lower.equals("base")
                     || lower.equals("из") || lower.equals("разных") || lower.equals("материалов")) {
                 continue;
             }
@@ -132,6 +141,16 @@ public final class RecipeNameResolver {
             case "chestplate", "нагрудник" -> "Chestplate";
             case "leggings", "поножи" -> "Leggings";
             case "boots", "ботинки" -> "Boots";
+            case "door", "дверь", "дверца" -> "Door";
+            case "trapdoor", "люк" -> "Trapdoor";
+            case "fence", "забор" -> "Fence";
+            case "fencegate", "gate", "ворота" -> "FenceGate";
+            case "chest", "сундук" -> "Chest";
+            case "slab", "плита" -> "Slab";
+            case "stairs", "stair", "ступени", "лестница" -> "Stairs";
+            case "sign", "табличка" -> "Sign";
+            case "ladder" -> "Ladder";
+            case "block", "блок", "stake", "post", "pillar", "кол", "стойка", "столб" -> "Block";
             default -> "";
         };
     }
@@ -146,6 +165,16 @@ public final class RecipeNameResolver {
             case "Chestplate" -> List.of("chestplate", "нагрудник");
             case "Leggings" -> List.of("leggings", "понож");
             case "Boots" -> List.of("boots", "ботин");
+            case "Door" -> List.of("door", "двер");
+            case "Trapdoor" -> List.of("trapdoor", "люк");
+            case "Fence" -> List.of("fence", "забор");
+            case "FenceGate" -> List.of("fencegate", "gate", "ворот");
+            case "Chest" -> List.of("chest", "сундук");
+            case "Slab" -> List.of("slab", "плит");
+            case "Stairs" -> List.of("stairs", "stair", "ступен", "лестниц");
+            case "Sign" -> List.of("sign", "таблич");
+            case "Ladder" -> List.of("ladder", "лестниц");
+            case "Block" -> List.of("block", "блок", "stake", "post", "pillar", "кол", "стойк", "столб");
             default -> List.of();
         };
     }
@@ -216,6 +245,16 @@ public final class RecipeNameResolver {
             case "Chestplate" -> "нагрудник";
             case "Leggings" -> "поножи";
             case "Boots" -> "ботинки";
+            case "Door" -> "дверь";
+            case "Trapdoor" -> "люк";
+            case "Fence" -> "забор";
+            case "FenceGate" -> "ворота";
+            case "Chest" -> "сундук";
+            case "Slab" -> "плита";
+            case "Stairs" -> "ступени";
+            case "Sign" -> "табличка";
+            case "Ladder" -> "лестница";
+            case "Block" -> "блок";
             default -> shape;
         };
     }
