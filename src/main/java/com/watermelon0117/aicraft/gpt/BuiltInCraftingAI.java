@@ -392,7 +392,9 @@ public final class BuiltInCraftingAI {
         return containsAny(value, "wing", "wings", "крыл", "flight", "fly", "полет", "летать",
                 "battery", "energy", "заряд", "энерг", "storage", "container", "inventory",
                 "хранилищ", "контейнер", "рюкзак", "attribute", "attributes", "атрибут",
-                "armor", "armour", "брон", "equip", "снаряж");
+                "armor", "armour", "брон", "equip", "снаряж",
+                "brush", "archaeology", "кисть", "щетка", "щётка",
+                "staff", "wand", "scepter", "посох", "жезл");
     }
 
     private static String requestedMechanicSummary(String name, RecipeShapeMatcher.Match shape) {
