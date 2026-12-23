@@ -281,6 +281,11 @@ public final class GeneratedItemClassRegistry {
         return RuntimeImplementationCatalog.promptDescription(getImplementations());
     }
 
+    /** Relevance-ranked subset retrieved from the complete loaded-mod catalogue. */
+    public static String promptDescription(String focus) {
+        return RuntimeImplementationCatalog.promptDescription(getImplementations(), focus);
+    }
+
     private static ItemStack createLegacyStack(String requestedClass, ItemResult result) {
         boolean edible = result != null && result.is_edible;
         String key = normalize(requestedClass, edible);
