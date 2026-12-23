@@ -364,6 +364,28 @@ public final class ItemMechanicValidator {
             return new IdeaInspection(false, true, "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
         }
 
+        // The selected output is checked against the exact registry entry and
+        // exact ItemStack. Trusted adapters can verify private mod mechanics;
+        // the catalog still fails closed on identity mismatches and UNKNOWN.
+        ResourceLocation itemId = stack == null || stack.isEmpty()
+                ? null : BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (itemId != null) {
+            RuntimeImplementationCatalog.CandidateAssessment assessment =
+                    RuntimeImplementationCatalog.assessItem(itemId.toString(), concept, stack);
+            boolean allVerified = assessment.mechanicRequired()
+                    && assessment.allRequiredMechanicsVerified();
+            String summary = allVerified
+                    ? "The selected output satisfies every required mechanic."
+                    : "The selected output does not satisfy every required mechanic. UNKNOWN is not verified.";
+            String details = assessment.evidence().stream()
+                    .map(result -> result.mechanic() + ": " + result.state()
+                            + " — " + result.value() + " [" + result.source() + "]")
+                    .collect(java.util.stream.Collectors.joining(" | "));
+            String supportingId = allVerified ? assessment.registryId() : "";
+            return new IdeaInspection(assessment.mechanicRequired(), allVerified,
+                    summary + " " + details, supportingId);
+        }
+
         boolean allVerified = evidence.stream().allMatch(
                 result -> result.state() == EvidenceState.VERIFIED);
         String summary = allVerified
@@ -372,9 +394,7 @@ public final class ItemMechanicValidator {
         String details = evidence.stream()
                 .map(result -> result.mechanic() + ": " + result.state() + " — " + result.evidence())
                 .collect(java.util.stream.Collectors.joining(" | "));
-        String supportingId = allVerified && stack != null && !stack.isEmpty()
-                ? String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem())) : "";
-        return new IdeaInspection(true, allVerified, summary + " " + details, supportingId);
+        return new IdeaInspection(true, allVerified, summary + " " + details, "");
     }
 
     /**
