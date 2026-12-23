@@ -607,7 +607,8 @@ public final class ItemMechanicValidator {
                 {"underwater breathing", "waterbreathing", "underwaterbreathing", "дыханиеподводой"},
                 {"vacuum or suction", "vacuum", "suction", "сосание", "всасыв"},
                 {"pumping", "pump", "pumping", "насос", "перекач"},
-                {"plant growth", "plantgrowth", "fertilizer", "fertiliser", "growthaccelerator", "ускорениероста"}
+                {"plant growth", "plantgrowth", "fertilizer", "fertiliser", "growthaccelerator", "ускорениероста"},
+                {"scythe harvesting", "scythe", "reaper", "коса"}
         };
         for (String[] intent : intents) {
             for (int i = 1; i < intent.length; i++) {
@@ -703,6 +704,8 @@ public final class ItemMechanicValidator {
         }
         if (containsAny(concept,
                 "armor", "armour", "equipment", "equip", "wear",
+                "helmet", "chestplate", "leggings", "boots",
+                "шлем", "нагрудник", "понож", "ботин",
                 "брон", "экип", "надет", "снаряж")) {
             requirements.add(Mechanic.EQUIPMENT);
         }
