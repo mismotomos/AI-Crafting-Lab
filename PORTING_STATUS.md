@@ -141,6 +141,6 @@ The idea generator now receives an explicit row-major 3x3 occupancy mask in addi
 
 Generated-item mechanic validation now distinguishes the player's requested functionality from incidental model prose. A wooden shovel requires shovel mining, not an unrelated battery/energy subsystem. Power mechanics are kept when named by the concept or grounded by a real energy-bearing ingredient. Unsupported special effects remain UNKNOWN/red instead of being marked verified by a generic use hook.
 
-Existing mod items remain implementation templates; crafted results remain newly generated AICraft stacks. Added debug mask output and regressions for the five-log layout, the Oak Shovel energy-description false positive, and red status for a tool idea without a matching silhouette.
+Existing mod items remain implementation templates; crafted results remain newly generated AICraft stacks. Added debug mask output and regressions for the five-log layout, the Oak Shovel energy-description false positive, red status in the idea list, and red status on the final generated AICraft stack for an unsupported tool layout.
 
 No neural weights were trained on millions of crafting examples. RecipeManager retrieval and adaptive preference memory are not model fine-tuning; true fine-tuning remains a separate dataset/training/release task.
