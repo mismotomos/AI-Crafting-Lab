@@ -16,7 +16,7 @@ public class IdeaGenerator {
         // when accurate state-aware suggestions are requested.
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
-                    "State-aware idea generation requires a local OpenAI API key. Set it in the aicraft common config."));
+                    "Idea generation requires the bundled Qwen3 AI package or a configured remote provider."));
         }
         return gptIdeaGenerator.generate(recipe, lang, user);
     }
