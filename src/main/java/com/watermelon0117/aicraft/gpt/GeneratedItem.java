@@ -320,6 +320,22 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
      * template. Generated AICraft items are matched by their persisted templateId.
      * Prefer a pre-charged stack when several equivalent template stacks exist.
      */
+    private static ItemStack findMatchingIngredient(
+            ItemStackArray ingredients, net.minecraft.world.item.Item outputItem) {
+        ItemStack best = ItemStack.EMPTY;
+        int bestEnergy = -1;
+        for (ItemStack stack : ingredients.items) {
+            if (stack == null || stack.isEmpty() || stack.getItem() != outputItem) continue;
+            EnergySnapshot state = readEnergyState(stack);
+            int energyAmount = state.present() ? state.stored() : 0;
+            if (best.isEmpty() || energyAmount > bestEnergy) {
+                best = stack;
+                bestEnergy = energyAmount;
+            }
+        }
+        return best;
+    }
+
     private static ItemStack findTemplateIngredient(ItemStackArray ingredients, String templateId) {
         ItemStack best = ItemStack.EMPTY;
         int bestEnergy = -1;
@@ -371,7 +387,6 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         copyComponent(source, output, DataComponents.DAMAGE);
         copyComponent(source, output, DataComponents.MAX_DAMAGE);
         copyComponent(source, output, DataComponents.MAX_STACK_SIZE);
-        copyComponent(source, output, DataComponents.EQUIPPABLE);
         copyComponent(source, output, DataComponents.TOOL);
         copyComponent(source, output, DataComponents.FOOD);
         copyComponent(source, output, DataComponents.CONTAINER);
