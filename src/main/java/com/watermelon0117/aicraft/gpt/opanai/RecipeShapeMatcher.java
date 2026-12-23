@@ -180,7 +180,6 @@ public final class RecipeShapeMatcher {
     private static boolean isExcludedMaterialStack(ItemStack stack) {
         if (stack.getMaxDamage() > 0 || stack.has(DataComponents.TOOL)
                 || stack.has(DataComponents.FOOD)
-                || stack.has(DataComponents.EQUIPPABLE)
                 || stack.has(DataComponents.CONTAINER)
                 || stack.has(DataComponents.BUNDLE_CONTENTS)
                 || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)) {
