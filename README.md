@@ -60,6 +60,8 @@ With exactly one registered modifier and one registered target, the built-in pla
 
 The runtime catalogue automatically indexes every registered item and block from vanilla and all currently loaded mods, including registry ID, Java class hierarchy, components, attributes, common tool actions and block properties. Item snapshots include energy, portable item-handler inventory and fluid-handler tank state. Standard NeoForge capabilities provide compatibility with many mods without a per-mod list.
 
+Catalogue construction is lazy and begins on the first runtime query, not during early common setup. This allows optional mod APIs to finish initialization before third-party blocks are inspected. Description translation keys are derived from exact registry IDs rather than by calling overridable third-party description methods during discovery.
+
 For mechanics implemented only through a mod's private API, that mod can provide a compiled `TrustedItemMechanicAdapter` or `TrustedBlockMechanicAdapter` using Java `ServiceLoader`, or register one directly through the public extension API. Provider files use:
 
 - `META-INF/services/com.watermelon0117.aicraft.gpt.TrustedItemMechanicAdapter`
