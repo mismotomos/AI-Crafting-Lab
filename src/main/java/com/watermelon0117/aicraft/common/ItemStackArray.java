@@ -196,6 +196,120 @@ public class ItemStackArray {
         return descriptions;
     }
 
+    /**
+     * Bounded, decision-focused snapshot for language-model prompts.
+     * Keeps exact registry identity and useful live state while avoiding
+     * dumping every arbitrary component/NBT field into the model context.
+     */
+    public String[] getPromptDescriptions() {
+        String[] descriptions = new String[9];
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = items[i];
+            if (stack == null || stack.isEmpty()) {
+                descriptions[i] = "Slot " + i + ": EMPTY";
+                continue;
+            }
+
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            StringBuilder details = new StringBuilder(512);
+            details.append("Slot ").append(i)
+                    .append(": id=").append(itemId == null ? "unknown" : itemId)
+                    .append("; name=").append(promptValue(stack.getHoverName().getString(), 100))
+                    .append("; class=").append(promptValue(stack.getItem().getClass().getName(), 150))
+                    .append("; count=").append(stack.getCount());
+
+            if (stack.getMaxDamage() > 0) {
+                details.append("; durability=")
+                        .append(Math.max(0, stack.getMaxDamage() - stack.getDamageValue()))
+                        .append('/').append(stack.getMaxDamage());
+            }
+
+            try {
+                IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+                if (energy == null) {
+                    details.append("; energy=NONE");
+                } else {
+                    details.append("; energy=").append(Math.max(0, energy.getEnergyStored()))
+                            .append('/').append(Math.max(0, energy.getMaxEnergyStored()))
+                            .append("; can_receive=").append(energy.canReceive())
+                            .append("; can_extract=").append(energy.canExtract());
+                }
+            } catch (RuntimeException error) {
+                details.append("; energy=UNKNOWN");
+            }
+
+            try {
+                var itemHandler = stack.getCapability(Capabilities.ItemHandler.ITEM);
+                if (itemHandler != null && itemHandler.getSlots() > 0) {
+                    details.append("; inventory_slots=").append(itemHandler.getSlots());
+                    for (int slot = 0; slot < Math.min(3, itemHandler.getSlots()); slot++) {
+                        ItemStack stored = itemHandler.getStackInSlot(slot);
+                        if (stored != null && !stored.isEmpty()) {
+                            ResourceLocation storedId = BuiltInRegistries.ITEM.getKey(stored.getItem());
+                            details.append("; stored[").append(slot).append("]=")
+                                    .append(storedId).append('x').append(stored.getCount());
+                        }
+                    }
+                }
+            } catch (RuntimeException error) {
+                details.append("; inventory=UNKNOWN");
+            }
+
+            try {
+                var fluidHandler = stack.getCapability(Capabilities.FluidHandler.ITEM);
+                if (fluidHandler != null && fluidHandler.getTanks() > 0) {
+                    details.append("; fluid_tanks=").append(fluidHandler.getTanks());
+                    for (int tank = 0; tank < Math.min(2, fluidHandler.getTanks()); tank++) {
+                        var fluid = fluidHandler.getFluidInTank(tank);
+                        if (fluid != null && !fluid.isEmpty()) {
+                            details.append("; fluid[").append(tank).append("]=")
+                                    .append(BuiltInRegistries.FLUID.getKey(fluid.getFluid()))
+                                    .append(':').append(fluid.getAmount());
+                        }
+                    }
+                }
+            } catch (RuntimeException error) {
+                details.append("; fluid=UNKNOWN");
+            }
+
+            try {
+                String tags = stack.getTags()
+                        .map(tag -> tag.location().toString())
+                        .limit(6)
+                        .collect(java.util.stream.Collectors.joining(","));
+                details.append("; tags=").append(tags.isBlank() ? "none" : promptValue(tags, 160));
+            } catch (RuntimeException error) {
+                details.append("; tags=UNKNOWN");
+            }
+
+            details.append("; components=")
+                    .append(promptValue(String.valueOf(stack.getComponents()), 260));
+            details.append("; attributes=")
+                    .append(promptValue(String.valueOf(stack.getAttributeModifiers()), 180));
+
+            try {
+                CompoundTag customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+                if (!customData.isEmpty()) {
+                    details.append("; custom_data=").append(promptValue(customData.toString(), 220));
+                }
+            } catch (RuntimeException error) {
+                details.append("; custom_data=UNKNOWN");
+            }
+
+            String value = details.toString();
+            descriptions[i] = value.length() > 1500
+                    ? value.substring(0, 1499) + "…" : value;
+        }
+        return descriptions;
+    }
+
+    private static String promptValue(String value, int maximumLength) {
+        if (value == null) return "";
+        String normalized = value.replace('\\n', ' ').replace('\\r', ' ').trim();
+        return normalized.length() <= maximumLength
+                ? normalized : normalized.substring(0, maximumLength) + "…";
+    }
+
     public static String toTitleCase(String input) {
         StringBuilder result = new StringBuilder();
         boolean capitalizeNext = true;
