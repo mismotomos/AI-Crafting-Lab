@@ -10,8 +10,8 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
-import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
@@ -196,15 +196,13 @@ public class GPTItemGenerator {
                         "Open/seal is only available for a registered special book and a book target with a saved texture."));
             }
 
-            // A modifier book changes the selected target; it may never silently
-            // substitute another item class or registry entry.
-            if (bookModifier != null && recipe != null) {
-                ItemStack target = recipe.items[bookModifier.targetSlot()];
-                ItemStack selected = GeneratedItemClassRegistry.resolve(json).stack();
-                if (target == null || target.isEmpty() || selected.getItem() != target.getItem()) {
-                    return CompletableFuture.failedFuture(new IllegalStateException(
-                            "Book modifier selection must preserve the exact target Item implementation."));
-                }
+            // A modifier keeps the source behavior template, while the
+            // crafted result remains a newly-created AICraft item stack.
+            if (bookModifier != null && !bookModifier.requiredTemplateId().isBlank()
+                    && (!"template".equalsIgnoreCase(json.implementation_type)
+                    || !bookModifier.requiredTemplateId().equals(json.implementation_id))) {
+                return CompletableFuture.failedFuture(new IllegalStateException(
+                        "Book modifier must preserve the exact target behavior template."));
             }
 
             boolean keepOriginalTexture = false;
@@ -448,7 +446,6 @@ public class GPTItemGenerator {
         private BookModifier {
             requiredTemplateId = requiredTemplateId == null ? "" : requiredTemplateId;
         }
-    }
     }
 
     private record ParsedItemResponse(String rawJson, ItemResult itemResult) {
