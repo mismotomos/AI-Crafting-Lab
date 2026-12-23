@@ -45,6 +45,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Equipable;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -800,7 +801,7 @@ public final class AICraftDebugCommand {
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
         });
         ItemResult enchantResult = new ItemResult();
-        enchantResult.implementation_type = "item";
+        enchantResult.implementation_type = "template";
         enchantResult.implementation_id = "minecraft:diamond_pickaxe";
         enchantResult.item_class = "minecraft:diamond_pickaxe";
         enchantResult.visual_description = "";
@@ -817,7 +818,7 @@ public final class AICraftDebugCommand {
                 && transferredUnbreaking == 2 && preservedMending == 1;
 
         ItemResult unknownMechanicResult = new ItemResult();
-        unknownMechanicResult.implementation_type = "item";
+        unknownMechanicResult.implementation_type = "template";
         unknownMechanicResult.implementation_id = "minecraft:brush";
         unknownMechanicResult.item_class = "minecraft:brush";
         unknownMechanicResult.requires_mechanic = false;
@@ -840,7 +841,7 @@ public final class AICraftDebugCommand {
         boolean missingMechanicDescriptionVisible = unknownLore.lines().stream()
                 .anyMatch(line -> line.getString().startsWith("AICraft: UNKNOWN -"));
         ItemResult verifiedMechanicResult = new ItemResult();
-        verifiedMechanicResult.implementation_type = "item";
+        verifiedMechanicResult.implementation_type = "template";
         verifiedMechanicResult.implementation_id = "minecraft:elytra";
         verifiedMechanicResult.requires_mechanic = true;
         verifiedMechanicResult.mechanic_description = "flight";
@@ -849,6 +850,51 @@ public final class AICraftDebugCommand {
         ItemLore verifiedLore = verifiedMechanicOutput.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
         boolean verifiedMechanicDescriptionVisible = verifiedLore.lines().stream()
                 .anyMatch(line -> line.getString().startsWith("AICraft: Verified -"));
+        ItemResult templateResult = new ItemResult();
+        templateResult.implementation_type = "template";
+        templateResult.implementation_id = "minecraft:diamond_pickaxe";
+        templateResult.item_class = "minecraft:diamond_pickaxe";
+        templateResult.visual_description = "AICraft template regression fixture";
+        templateResult.mechanic_description = "";
+        templateResult.special_book_operation = "none";
+        ItemStack newTemplateOutput = GeneratedItem.makeItem(
+                templateResult, "debug_new_template", "Debug New Template Item", null);
+        ResourceLocation newOutputId = BuiltInRegistries.ITEM.getKey(newTemplateOutput.getItem());
+        boolean templateOutputIsNewAICraftItem = newOutputId != null
+                && "aicraft".equals(newOutputId.getNamespace())
+                && !"minecraft:diamond_pickaxe".equals(newOutputId.toString())
+                && "minecraft:diamond_pickaxe".equals(
+                        GeneratedItemClassRegistry.getTemplateId(newTemplateOutput));
+
+        ItemResult directItemResult = new ItemResult();
+        directItemResult.implementation_type = "item";
+        directItemResult.implementation_id = "minecraft:diamond_pickaxe";
+        boolean directExistingItemRejected = false;
+        try {
+            GeneratedItemClassRegistry.resolve(directItemResult);
+        } catch (IllegalArgumentException expected) {
+            directExistingItemRejected = true;
+        }
+
+        ItemResult armorTemplateResult = new ItemResult();
+        armorTemplateResult.implementation_type = "template";
+        armorTemplateResult.implementation_id = "minecraft:diamond_helmet";
+        armorTemplateResult.item_class = "minecraft:diamond_helmet";
+        armorTemplateResult.visual_description = "AICraft armor template regression fixture";
+        armorTemplateResult.requires_mechanic = true;
+        armorTemplateResult.mechanic_description = "Equipment";
+        armorTemplateResult.special_book_operation = "none";
+        ItemStack generatedHelmet = GeneratedItem.makeItem(
+                armorTemplateResult, "debug_template_helmet", "Debug Template Helmet", null);
+        Equipable helmetEquipable = Equipable.get(generatedHelmet);
+        boolean armorTemplateCreatesNewHeadEquipment = helmetEquipable != null
+                && helmetEquipable.getEquipmentSlot() == EquipmentSlot.HEAD
+                && "aicraft".equals(BuiltInRegistries.ITEM.getKey(generatedHelmet.getItem()).getNamespace());
+
+        String normalizedMixedPickaxeName = RecipeNameResolver.resolve("Oak Scythe", new ItemStackArray(mixedPickaxe));
+        boolean recipeNameKeepsDetectedCategory =
+                "Mixed-Material Pickaxe".equals(normalizedMixedPickaxeName);
+
         boolean bookStateVisualPassed = TextureManager.selfTestBookStateMarks();
 
         BufferedImage spriteFixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
@@ -882,6 +928,8 @@ public final class AICraftDebugCommand {
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
+                templateOutputIsNewAICraftItem, directExistingItemRejected,
+                armorTemplateCreatesNewHeadEquipment, recipeNameKeepsDetectedCategory,
                 bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
@@ -911,6 +959,10 @@ public final class AICraftDebugCommand {
                 "Missing required mechanic forces the generated item name to RED",
                 "Missing required mechanic explanation is visible in item Lore",
                 "Verified Elytra flight capability is described in item Lore",
+                "Selected mod Item is a template and the output is a new AICraft ItemStack",
+                "Direct existing ItemStack output is rejected",
+                "Armor template creates a new AICraft item in the correct equipment slot",
+                "A detected mixed pickaxe recipe cannot be renamed as a scythe",
                 "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly",
                 "SpritePipeline records normal, fallback and unreadable image routes",
