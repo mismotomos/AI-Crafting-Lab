@@ -250,6 +250,24 @@ public final class ItemMechanicValidator {
             requirements.add(Mechanic.ENERGY_STORAGE);
         }
 
+        // Placement is supplied by AICraft's own generated BlockItem, not by
+        // returning an existing mod BlockItem as an item template. Keep any
+        // additional behavior (for example opening/closing a door) separate.
+        if (requirements.contains(Mechanic.PLACEABLE)) {
+            Set<Mechanic> extra = new LinkedHashSet<>(requirements);
+            extra.remove(Mechanic.PLACEABLE);
+            if (extra.isEmpty()) {
+                return new IdeaInspection(true, true,
+                        "VERIFIED — AICraft will create a new placeable block with its own ID and generated faces.",
+                        "aicraft:ai_block");
+            }
+            return new IdeaInspection(true, false,
+                    "MISSING — AICraft can create a new placeable block, but this block adapter does not "
+                            + "implement: " + String.join(", ", extra.stream().map(m -> m.label).toList())
+                            + ". The result must remain red until those behaviors exist.",
+                    "aicraft:ai_block");
+        }
+
         Set<Mechanic> staticRequirements = new LinkedHashSet<>(requirements);
         staticRequirements.remove(Mechanic.ENERGY_CHARGED);
 
@@ -719,8 +737,18 @@ public final class ItemMechanicValidator {
         }
         if (containsAny(concept,
                 "placeable", "placeblock", "place", "block", "structure",
-                "ставить", "размест", "блок")) {
+                "stake", "stakes", "post", "pillar", "pylon", "marker",
+                "door", "trapdoor", "gate", "fence", "wall", "slab", "stairs",
+                "barrier", "grate", "bars", "sign", "panel", "platform",
+                "ставить", "размест", "блок", "кол", "стойк", "столб", "опор",
+                "двер", "люк", "ворот", "забор", "стен", "плит", "ступен",
+                "барьер", "решет", "решёт", "таблич", "панел", "платформ")) {
             requirements.add(Mechanic.PLACEABLE);
+        }
+        if (containsAny(concept,
+                "door", "trapdoor", "fencegate", "doorhinge", "openabledoor",
+                "двер", "дверца", "люк", "ворот")) {
+            requirements.add(Mechanic.DOOR_INTERACTION);
         }
         if (containsAny(concept, "brush", "archaeology", "кисть", "щетка", "щётка")) {
             requirements.add(Mechanic.BRUSH_INTERACTION);
@@ -777,6 +805,7 @@ public final class ItemMechanicValidator {
             case ATTRIBUTE_MODIFIERS -> features.stream()
                     .anyMatch(feature -> feature.startsWith("Has active gameplay attribute modifiers ("));
             case PLACEABLE -> features.contains("Can be placed as a block");
+            case DOOR_INTERACTION -> features.contains("Has working door open/close state");
             case BRUSH_INTERACTION -> features.contains("Has a custom block-use interaction")
                     || features.contains("Has a custom use interaction");
             case STAFF_INTERACTION -> features.contains("Has a custom use interaction")
@@ -817,6 +846,7 @@ public final class ItemMechanicValidator {
                     case EQUIPMENT -> feature.equals("Can be equipped");
                     case ATTRIBUTE_MODIFIERS -> feature.startsWith("Has active gameplay attribute modifiers (");
                     case PLACEABLE -> feature.equals("Can be placed as a block");
+                    case DOOR_INTERACTION -> feature.equals("Has working door open/close state");
                     case BRUSH_INTERACTION -> feature.contains("custom block-use interaction")
                             || feature.contains("custom use interaction");
                     case STAFF_INTERACTION -> feature.contains("custom use interaction")
@@ -892,6 +922,7 @@ public final class ItemMechanicValidator {
         EQUIPMENT("Equipment"),
         ATTRIBUTE_MODIFIERS("Active attribute modifiers"),
         PLACEABLE("Block placement"),
+        DOOR_INTERACTION("Door open/close behavior"),
         BRUSH_INTERACTION("Brush interaction"),
         STAFF_INTERACTION("Staff interaction");
 
