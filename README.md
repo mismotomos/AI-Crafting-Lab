@@ -177,3 +177,13 @@ A template is never a crafted output item. For example, when a recipe asks for a
 Supported source hooks are delegated from the generated stack where the source implementation permits it (use/useOn, tool actions, mining, attributes, use duration/ticks, release, inventory tick, flight and equipment hooks). Some mods check the identity of the original ItemStack or rely on private APIs/events. Those cases need a compiled `TrustedItemMechanicAdapter` or a template-specific bridge; they are not automatically universal. If the behavior cannot be proven, its status stays unverified/red rather than pretending it works.
 
 The adaptive local memory is a bounded preference map of successful recipe-to-template selections. Qwen3 is a pretrained general-purpose model; it has **not** been fine-tuned on a million crafting recipes and the preference map does not modify its weights. See [AI_HANDOFF.md](AI_HANDOFF.md) for the full invariants and release gate.
+
+## Recipe-aware generated blocks and pixel-art fallback
+
+Construction recipes (doors, trapdoors, fences, fence gates, chests, slabs, stairs, signs, ladders and generic block patterns) are classified separately from held items. A registered mod BlockItem is reference data only: placed results go through AICraft's own generated-block installer and get their own generated ID and faces. The current generic block adapter supports placement and block properties; it does not yet implement functional door/gate opening and closing, so those requested interactions remain marked missing/red.
+
+The active world's RecipeManager is queried for exact matching crafting recipes across vanilla, loaded mods and datapacks. Up to eight matching outputs are supplied to the idea/item/block planner as context, never as outputs to copy. This is live recipe retrieval, not Qwen fine-tuning and does not change model weights.
+
+The built-in text-only Qwen provider uses a local category-specific pixel-art renderer for generated item fallback textures. It draws Minecraft-style silhouettes at 16x16 by default, optionally 24x24 or 32x32, with palettes derived from ingredient registry IDs. Configured external image generation remains a separate visual stage. Dynamic texture packets are applied on the client work queue and the shared renderer is initialized lazily.
+
+Debug command: /aicraft debug craftknowledge shows the loaded crafting-recipe count and exact matches for the current AICraftingTable grid. Build 746 passes CI, but live Minecraft client/server rendering, mod-specific behavior, book modifiers and save/reload still require game testing. See AI_HANDOFF.md for all invariants and limits.
