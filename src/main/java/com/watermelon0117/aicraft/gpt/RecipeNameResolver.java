@@ -88,12 +88,11 @@ public final class RecipeNameResolver {
         String cleaned = clean(proposedName);
         if (cleaned.isBlank()) return "";
         String normalized = cleaned.toLowerCase(Locale.ROOT).replace('ё', 'е');
-        for (String wrong : WRONG_CATEGORY_WORDS) {
-            if (normalized.contains(wrong)) {
-                boolean sameShape = shapeAliases(expectedShape).stream().anyMatch(normalized::contains);
-                if (!sameShape) return "";
-                if (!shapeForWord(wrong).equals(expectedShape)) return "";
-            }
+        String[] sourceTokens = normalized.split("[^\\p{L}\\p{N}]+");
+        for (String wrong : sourceTokens) {
+            if (!WRONG_CATEGORY_WORDS.contains(wrong)) continue;
+            String wrongShape = shapeForWord(wrong);
+            if (!wrongShape.equals(expectedShape)) return "";
         }
 
         List<String> variation = new ArrayList<>();
@@ -101,6 +100,7 @@ public final class RecipeNameResolver {
         for (String token : cleaned.split("\\s+")) {
             String lower = token.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}-]", "");
             if (lower.isBlank() || SHAPE_WORDS.contains(lower) || MATERIAL_WORDS.contains(lower)
+                    || isRussianMaterialToken(lower)
                     || lower.equals("mixed") || lower.equals("material") || lower.equals("crafted")
                     || lower.equals("item") || lower.equals("tool") || lower.equals("new")
                     || lower.equals("из") || lower.equals("разных") || lower.equals("материалов")) {
@@ -111,6 +111,13 @@ public final class RecipeNameResolver {
             if (variation.size() >= 2) break;
         }
         return String.join(" ", variation);
+    }
+
+    private static boolean isRussianMaterialToken(String token) {
+        return token.startsWith("желез") || token.startsWith("золот") || token.startsWith("алмаз")
+                || token.startsWith("незерит") || token.startsWith("медн") || token.startsWith("дерев")
+                || token.startsWith("дубов") || token.startsWith("камен") || token.startsWith("стальн")
+                || token.startsWith("бронзов") || token.startsWith("серебр") || token.startsWith("олов");
     }
 
     private static String shapeForWord(String value) {
