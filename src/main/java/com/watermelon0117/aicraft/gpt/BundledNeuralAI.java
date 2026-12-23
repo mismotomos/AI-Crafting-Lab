@@ -150,7 +150,9 @@ public final class BundledNeuralAI {
             command.add("--port");
             command.add(Integer.toString(serverPort));
             command.add("--ctx-size");
-            command.add("8192");
+            command.add("32768");
+            command.add("--alias");
+            command.add(MODEL_ID);
             command.add("--parallel");
             command.add("1");
             command.add("--n-gpu-layers");
