@@ -302,8 +302,15 @@ public final class BuiltInCraftingAI {
             if (token.length() >= 3 && !generic.contains(token) && !tokens.contains(token)) tokens.add(token);
         }
         String value = normalize(concept);
-        if (containsAny(value, "кисть", "щетка", "щётка")) addToken(tokens, "brush");
-        if (containsAny(value, "посох", "жезл")) addToken(tokens, "staff");
+        if (containsAny(value, "brush", "archaeology", "кисть", "щетка", "щётка")) {
+            addToken(tokens, "brush");
+            addToken(tokens, "archaeology");
+        }
+        if (containsAny(value, "staff", "wand", "scepter", "посох", "жезл")) {
+            addToken(tokens, "staff");
+            addToken(tokens, "wand");
+            addToken(tokens, "scepter");
+        }
         if (containsAny(value, "ведро")) addToken(tokens, "bucket");
         if (containsAny(value, "рюкзак")) addToken(tokens, "backpack");
         if (containsAny(value, "удоч")) addToken(tokens, "fishingrod");
