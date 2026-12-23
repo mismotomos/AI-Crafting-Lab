@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
+import com.watermelon0117.aicraft.gpt.RecipeNameResolver;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -23,12 +24,8 @@ public class GPTIdeaGenerator {
             "or the mod's explicitly supported legacy item behaviors. Do not claim that a mechanic is " +
             "verified and do not invent registry IDs, classes, adapters or Java code. The server performs " +
             "the authoritative mechanic check after a player selects an idea.\n" +
-            "When the detected pattern is a tool pattern, at least one idea must match that tool type. " +
-            "For a detected mixed-material pickaxe pattern, at least one idea must be a pickaxe. The " +
-            "geometry is exact: top-left/top-middle/top-right are three distinct material items; " +
-            "center and bottom-center are two handle items, which may be any registered stick/rod/shaft/" +
-            "handle implementation. The three top materials are distinct by full registry identity, " +
-            "including namespace and path. Do not replace this with a decorative prop.\n" +
+            "When a supported recipe silhouette is detected, every suggestion must keep that exact item category: Pickaxe, Axe, Shovel, Hoe, Helmet, Chestplate, Leggings or Boots. Never rename a detected pickaxe into a scythe/shovel/axe, and never call a non-tool pattern a tool. The server will normalize titles to the actual shape and material identities. " +
+            "For a mixed-material pickaxe, top-left/top-middle/top-right are three distinct registered material items; center and bottom-center are two handle items, which may be any registered stick/rod/shaft/handle implementation. The three materials are distinct by full registry identity, including namespace and path. At least one of the three ideas must match the detected category. Do not replace a functional tool silhouette with a decorative prop.\n" +
             "All mechanics required by one candidate must be supported by the SAME eventual output " +
             "implementation. Do not combine flight from one registry item with energy storage from a " +
             "different item. The final implementation and evidence are checked by the server.\n" +
@@ -107,6 +104,7 @@ public class GPTIdeaGenerator {
         return generator.generate(buildPrompt(recipe, lang, match), lang, user)
                 .thenApply(ideas -> {
                     ItemIdeas result = ensureRequiredToolIdea(ideas, match, lang);
+                    RecipeNameResolver.normalizeIdeas(result, recipe, lang);
                     result.analyzeMechanics(recipe);
                     return result;
                 });
@@ -114,25 +112,46 @@ public class GPTIdeaGenerator {
 
     private static ItemIdeas ensureRequiredToolIdea(ItemIdeas ideas, RecipeShapeMatcher.Match match, String lang) {
         if (ideas == null) ideas = new ItemIdeas();
-        if (match == null || !"Pickaxe".equals(match.shapeName())) return ideas;
-
-        if (containsPickaxe(ideas.id) || containsPickaxe(ideas.names)) return ideas;
+        if (match == null) return ideas;
 
         ideas.id = ensureThree(ideas.id);
         ideas.names = ensureThree(ideas.names);
-        ideas.id[2] = "Mixed-Material Pickaxe";
-        ideas.names[2] = lang != null && lang.toLowerCase(Locale.ROOT).startsWith("ru")
-                ? "Кирка из разных материалов"
-                : "Mixed-Material Pickaxe";
+        String shapeToken = switch (match.shapeName()) {
+            case "Pickaxe" -> "pickaxe";
+            case "Axe" -> "axe";
+            case "Shovel" -> "shovel";
+            case "Hoe" -> "hoe";
+            case "Helmet" -> "helmet";
+            case "Chestplate" -> "chestplate";
+            case "Leggings" -> "leggings";
+            case "Boots" -> "boots";
+            default -> "";
+        };
+        if (shapeToken.isBlank()) return ideas;
+
+        boolean found = containsShape(ideas.id, shapeToken) || containsShape(ideas.names, shapeToken);
+        if (!found) {
+            ideas.id[2] = RecipeNameResolver.requiredIdeaName(match, false);
+            ideas.names[2] = RecipeNameResolver.requiredIdeaName(
+                    match, lang != null && lang.toLowerCase(Locale.ROOT).startsWith("ru"));
+        }
         return ideas;
     }
 
-    private static boolean containsPickaxe(String[] values) {
+    private static boolean containsShape(String[] values, String shape) {
         if (values == null) return false;
         for (String value : values) {
             if (value == null) continue;
             String normalized = value.toLowerCase(Locale.ROOT);
-            if (normalized.contains("pickaxe") || normalized.contains("кирк")) return true;
+            if (normalized.contains(shape)) return true;
+            if ("pickaxe".equals(shape) && normalized.contains("кирк")) return true;
+            if ("axe".equals(shape) && normalized.contains("топор")) return true;
+            if ("shovel".equals(shape) && normalized.contains("лопат")) return true;
+            if ("hoe".equals(shape) && normalized.contains("мотыг")) return true;
+            if ("helmet".equals(shape) && normalized.contains("шлем")) return true;
+            if ("chestplate".equals(shape) && normalized.contains("нагруд")) return true;
+            if ("leggings".equals(shape) && normalized.contains("понож")) return true;
+            if ("boots".equals(shape) && normalized.contains("ботин")) return true;
         }
         return false;
     }
