@@ -11,7 +11,7 @@ public final class MainEquipmentItem extends MainItem implements Equipable {
     private final EquipmentSlot slot;
 
     public MainEquipmentItem(Properties properties, EquipmentSlot slot) {
-        super(properties.durability(0));
+        super(properties);
         this.slot = slot;
     }
 
