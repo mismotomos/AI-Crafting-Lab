@@ -257,6 +257,10 @@ public final class ItemMechanicValidator {
             if (!descriptor.generationAllowed()) {
                 continue;
             }
+            if (!matchesRequestedImplementationFamily(
+                    requirements, descriptor.registryId(), descriptor.javaClass())) {
+                continue;
+            }
             Item candidate = descriptor.item();
             ItemStack ingredientStack = findIngredientStack(recipe, candidate);
             Inspection inspection;
@@ -396,6 +400,17 @@ public final class ItemMechanicValidator {
         return null;
     }
 
+    private static boolean matchesRequestedImplementationFamily(
+            Set<Mechanic> requirements, String registryId, String javaClass) {
+        String identity = normalizeConcept(String.valueOf(registryId) + " " + String.valueOf(javaClass));
+        if (requirements.contains(Mechanic.BRUSH_INTERACTION)
+                && !containsAny(identity, "brush", "archaeology", "кисть", "щет")) {
+            return false;
+        }
+        return !requirements.contains(Mechanic.STAFF_INTERACTION)
+                || containsAny(identity, "staff", "wand", "scepter", "посох", "жезл");
+    }
+
     private static ItemStack findIngredientStack(
             com.watermelon0117.aicraft.common.ItemStackArray recipe, Item item) {
         if (recipe == null) return ItemStack.EMPTY;
@@ -490,6 +505,16 @@ public final class ItemMechanicValidator {
                     .map(mechanic -> new MechanicEvidence(
                             mechanic.label, EvidenceState.UNKNOWN,
                             "No selected ItemStack was supplied for exact implementation validation."))
+                    .toList();
+        }
+
+        ResourceLocation selectedId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (!matchesRequestedImplementationFamily(requirements,
+                selectedId == null ? "" : selectedId.toString(), stack.getItem().getClass().getName())) {
+            return requirements.stream()
+                    .map(mechanic -> new MechanicEvidence(
+                            mechanic.label, EvidenceState.MISSING,
+                            "The selected implementation is not a matching brush/staff item class."))
                     .toList();
         }
 
@@ -661,6 +686,12 @@ public final class ItemMechanicValidator {
                 "ставить", "размест", "блок")) {
             requirements.add(Mechanic.PLACEABLE);
         }
+        if (containsAny(concept, "brush", "archaeology", "кисть", "щетка", "щётка")) {
+            requirements.add(Mechanic.BRUSH_INTERACTION);
+        }
+        if (containsAny(concept, "staff", "wand", "scepter", "посох", "жезл")) {
+            requirements.add(Mechanic.STAFF_INTERACTION);
+        }
 
         return requirements;
     }
@@ -710,6 +741,10 @@ public final class ItemMechanicValidator {
             case ATTRIBUTE_MODIFIERS -> features.stream()
                     .anyMatch(feature -> feature.startsWith("Has active gameplay attribute modifiers ("));
             case PLACEABLE -> features.contains("Can be placed as a block");
+            case BRUSH_INTERACTION -> features.contains("Has a custom block-use interaction")
+                    || features.contains("Has a custom use interaction");
+            case STAFF_INTERACTION -> features.contains("Has a custom use interaction")
+                    || features.contains("Has a custom block-use interaction");
         };
     }
 
@@ -746,6 +781,10 @@ public final class ItemMechanicValidator {
                     case EQUIPMENT -> feature.equals("Can be equipped");
                     case ATTRIBUTE_MODIFIERS -> feature.startsWith("Has active gameplay attribute modifiers (");
                     case PLACEABLE -> feature.equals("Can be placed as a block");
+                    case BRUSH_INTERACTION -> feature.contains("custom block-use interaction")
+                            || feature.contains("custom use interaction");
+                    case STAFF_INTERACTION -> feature.contains("custom use interaction")
+                            || feature.contains("custom block-use interaction");
                 })
                 .findFirst()
                 .orElse("runtime behavior");
@@ -816,7 +855,9 @@ public final class ItemMechanicValidator {
         CONSUMABLE("Consumption"),
         EQUIPMENT("Equipment"),
         ATTRIBUTE_MODIFIERS("Active attribute modifiers"),
-        PLACEABLE("Block placement");
+        PLACEABLE("Block placement"),
+        BRUSH_INTERACTION("Brush interaction"),
+        STAFF_INTERACTION("Staff interaction");
 
         private final String label;
 
