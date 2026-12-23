@@ -305,7 +305,7 @@ public class ItemStackArray {
 
     private static String promptValue(String value, int maximumLength) {
         if (value == null) return "";
-        String normalized = value.replace('\\n', ' ').replace('\\r', ' ').trim();
+        String normalized = value.replace('\n', ' ').replace('\r', ' ').trim();
         return normalized.length() <= maximumLength
                 ? normalized : normalized.substring(0, maximumLength) + "…";
     }
