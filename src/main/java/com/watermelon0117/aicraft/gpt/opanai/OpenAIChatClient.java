@@ -39,7 +39,7 @@ public class OpenAIChatClient {
         boolean bundledNeural = AICraftingTableCommonConfigs.usesBuiltInAI();
         ArrayList<Message> list = new ArrayList<>();
         list.add(new Message("system", systemMessage));
-        list.add(new Message("user", bundledNeural ? message + "\\n/no_think" : message));
+        list.add(new Message("user", bundledNeural ? message + "\n/no_think" : message));
         CompletableFuture<Void> ready = bundledNeural
                 ? BundledNeuralAI.ensureReady()
                 : CompletableFuture.completedFuture(null);
