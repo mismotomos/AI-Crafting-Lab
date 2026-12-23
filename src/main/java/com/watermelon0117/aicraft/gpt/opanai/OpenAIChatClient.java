@@ -54,7 +54,7 @@ public class OpenAIChatClient {
                 .uri(AICraftingTableCommonConfigs.chatEndpoint())
                 .header("Content-Type", "application/json")
                 .timeout(AICraftingTableCommonConfigs.usesBuiltInAI()
-                        ? Duration.ofMinutes(3) : Duration.ofSeconds(30));
+                        ? Duration.ofMinutes(5) : Duration.ofSeconds(30));
         if (apiKey != null && !apiKey.isBlank()) request.header("Authorization", "Bearer " + apiKey);
         HttpRequest req = request.POST(HttpRequest.BodyPublishers.ofString(json)).build();
         return http.sendAsync(req, HttpResponse.BodyHandlers.ofString())
