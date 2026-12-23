@@ -1,5 +1,6 @@
 package com.watermelon0117.aicraft.common;
 
+import com.watermelon0117.aicraft.gpt.BundledNeuralAI;
 import com.watermelon0117.aicraft.gpt.opanai.OpenAIChatClient;
 import com.watermelon0117.aicraft.gpt.opanai.OpenAIImageClient;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -34,7 +35,7 @@ public class AICraftingTableCommonConfigs {
         BUILDER.push("Configs for AICraftingTable");
 
         AI_PROVIDER = BUILDER.comment(
-                "AI engine: BUILTIN (offline adaptive crafting planner), OPENAI, or CUSTOM_OPENAI_COMPATIBLE.")
+                "AI engine: BUILTIN (bundled offline Qwen3-4B neural model), OPENAI, or CUSTOM_OPENAI_COMPATIBLE.")
                 .define("AI Provider", "BUILTIN",
                         value -> value instanceof String text
                                 && PROVIDERS.contains(text.trim().toUpperCase(Locale.ROOT)));
@@ -45,21 +46,21 @@ public class AICraftingTableCommonConfigs {
                 .define("AI Base URL", "https://api.openai.com/v1");
 
         AI_MODEL = BUILDER.comment(
-                "Chat model for OPENAI or CUSTOM_OPENAI_COMPATIBLE. Ignored by BUILTIN.")
-                .define("AI Model", "gpt-4.1");
+                "Model name for remote providers. BUILTIN uses the bundled Qwen3-4B model.")
+                .define("AI Model", BundledNeuralAI.MODEL_ID);
 
         AI_IMAGE_MODEL = BUILDER.comment(
                 "Image model for OPENAI or CUSTOM_OPENAI_COMPATIBLE. Ignored by BUILTIN.")
                 .define("AI Image Model", "gpt-image-1");
 
         AI_DETAIL_LEVEL = BUILDER.comment(
-                "Visual/planning detail: LOW, STANDARD, HIGH, MAXIMUM. BUILTIN renders bounded 16-32px pixel art.")
+                "Visual/planning detail: LOW, STANDARD, HIGH, MAXIMUM. BUILTIN uses the bundled Qwen3 model and local pixel-art renderer.")
                 .define("AI Detail Level", "STANDARD",
                         value -> value instanceof String text
                                 && DETAIL_LEVELS.contains(text.trim().toUpperCase(Locale.ROOT)));
 
         AI_ADAPTIVE_LEARNING = BUILDER.comment(
-                "Let BUILTIN learn safe implementation preferences from successfully crafted results.")
+                "Store safe implementation preferences after successful BUILTIN crafts.")
                 .define("AI Adaptive Learning", true);
 
         OPENAI_API_KEY = BUILDER.comment(OPENAI_API_KEY_COMMENT)
@@ -106,6 +107,7 @@ public class AICraftingTableCommonConfigs {
     }
 
     public static String chatModel(String fallback) {
+        if (usesBuiltInAI()) return BundledNeuralAI.MODEL_ID;
         String configured = AI_MODEL.get();
         return configured == null || configured.isBlank() ? fallback : configured.trim();
     }
@@ -121,10 +123,11 @@ public class AICraftingTableCommonConfigs {
     }
 
     public static URI chatEndpoint() {
-        return endpoint("chat/completions");
+        return usesBuiltInAI() ? BundledNeuralAI.chatEndpoint() : endpoint("chat/completions");
     }
 
     public static URI imageEndpoint() {
+        if (usesBuiltInAI()) throw new IllegalStateException("The bundled Qwen3 model generates text; item/block sprites use the local pixel-art renderer.");
         return endpoint("images/generations");
     }
 
@@ -162,8 +165,13 @@ public class AICraftingTableCommonConfigs {
      */
     public static boolean isOpenAIConfigured() {
         if (usesBuiltInAI()) {
-            useOpenAI = false;
-            return false;
+            useOpenAI = BundledNeuralAI.isPackaged();
+            if (useOpenAI) {
+                OpenAIChatClient.apiKey = "";
+                OpenAIImageClient.apiKey = "";
+                BundledNeuralAI.startOnLaunch();
+            }
+            return useOpenAI;
         }
         String key = apiKey();
         boolean localCustomEndpoint = false;
