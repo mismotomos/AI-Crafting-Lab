@@ -1,6 +1,7 @@
 package com.watermelon0117.aicraft.gpt;
 
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.gpt.TemplateItemRuntime;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -137,24 +138,33 @@ public final class ItemMechanicValidator {
             }
         }
 
-        if (!(item instanceof MainItem)) {
-            if (stack.canPerformAction(ItemAbilities.PICKAXE_DIG)) {
-                features.add("Can mine with pickaxe rules");
-            }
-            if (stack.canPerformAction(ItemAbilities.AXE_DIG)) {
-                features.add("Can mine with axe rules");
-            }
-            if (stack.canPerformAction(ItemAbilities.SHOVEL_DIG)) {
-                features.add("Can mine with shovel rules");
-            }
-            if (stack.canPerformAction(ItemAbilities.HOE_DIG)) {
-                features.add("Can mine with hoe rules");
-            }
-            if (stack.canPerformAction(ItemAbilities.HOE_TILL)) {
-                features.add("Can till hoe-compatible blocks");
-            }
+        if (stack.canPerformAction(ItemAbilities.PICKAXE_DIG)) {
+            features.add("Can mine with pickaxe rules");
+        }
+        if (stack.canPerformAction(ItemAbilities.AXE_DIG)) {
+            features.add("Can mine with axe rules");
+        }
+        if (stack.canPerformAction(ItemAbilities.SHOVEL_DIG)) {
+            features.add("Can mine with shovel rules");
+        }
+        if (stack.canPerformAction(ItemAbilities.HOE_DIG)) {
+            features.add("Can mine with hoe rules");
+        }
+        if (stack.canPerformAction(ItemAbilities.HOE_TILL)) {
+            features.add("Can till hoe-compatible blocks");
+        }
 
-            Class<?> type = item.getClass();
+        // A generated meta item delegates supported behavior to this exact
+        // registered source class; inspect that source rather than MainItem.
+        Item behaviorTemplate = TemplateItemRuntime.template(stack);
+        if (TemplateItemRuntime.hasUseOnHook(stack)) {
+            features.add("Has a custom block-use interaction");
+        }
+        if (TemplateItemRuntime.hasUseInAirHook(stack)) {
+            features.add("Has a custom use interaction");
+        }
+        Class<?> type = behaviorTemplate == null ? item.getClass() : behaviorTemplate.getClass();
+        if (!(item instanceof MainItem) || behaviorTemplate != null) {
             if (overrides(type, "useOn", net.minecraft.world.item.context.UseOnContext.class)) {
                 features.add("Has a custom block-use interaction");
             }
@@ -436,8 +446,25 @@ public final class ItemMechanicValidator {
         // The selected output is checked against the exact registry entry and
         // exact ItemStack. Trusted adapters can verify private mod mechanics;
         // the catalog still fails closed on identity mismatches and UNKNOWN.
+        String templateId = stack == null || stack.isEmpty()
+                ? "" : GeneratedItemClassRegistry.getTemplateId(stack);
         ResourceLocation itemId = stack == null || stack.isEmpty()
                 ? null : BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (!templateId.isBlank()) {
+            RuntimeImplementationCatalog.CandidateAssessment assessment =
+                    RuntimeImplementationCatalog.assessGeneratedTemplate(templateId, concept, stack);
+            boolean allVerified = assessment.mechanicRequired()
+                    && assessment.allRequiredMechanicsVerified();
+            String summary = allVerified
+                    ? "The generated AICraft item delegates the required mechanics to its exact template."
+                    : "The generated AICraft item does not verify every required mechanic on its exact template.";
+            String details = assessment.evidence().stream()
+                    .map(result -> result.mechanic() + ": " + result.state()
+                            + " — " + result.value() + " [" + result.source() + "]")
+                    .collect(java.util.stream.Collectors.joining(" | "));
+            return new IdeaInspection(assessment.mechanicRequired(), allVerified,
+                    summary + " " + details, allVerified ? templateId : "");
+        }
         if (itemId != null) {
             RuntimeImplementationCatalog.CandidateAssessment assessment =
                     RuntimeImplementationCatalog.assessItem(itemId.toString(), concept, stack);
@@ -508,9 +535,14 @@ public final class ItemMechanicValidator {
                     .toList();
         }
 
+        String templateId = GeneratedItemClassRegistry.getTemplateId(stack);
         ResourceLocation selectedId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (!matchesRequestedImplementationFamily(requirements,
-                selectedId == null ? "" : selectedId.toString(), stack.getItem().getClass().getName())) {
+        String familyId = templateId.isBlank()
+                ? (selectedId == null ? "" : selectedId.toString()) : templateId;
+        String familyClass = TemplateItemRuntime.template(stack) == null
+                ? stack.getItem().getClass().getName()
+                : TemplateItemRuntime.template(stack).getClass().getName();
+        if (!matchesRequestedImplementationFamily(requirements, familyId, familyClass)) {
             return requirements.stream()
                     .map(mechanic -> new MechanicEvidence(
                             mechanic.label, EvidenceState.MISSING,
