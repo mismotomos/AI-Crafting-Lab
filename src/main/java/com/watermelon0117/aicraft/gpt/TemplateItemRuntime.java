@@ -11,6 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -164,6 +165,66 @@ public final class TemplateItemRuntime {
                 int.class, boolean.class)) {
             template.inventoryTick(stack, level, entity, slot, selected);
         }
+    }
+
+    public static UseAnim useAnimation(ItemStack stack) {
+        Item source = template(stack);
+        return overrides(source, "getUseAnimation", ItemStack.class)
+                ? source.getUseAnimation(stack) : null;
+    }
+
+    public static Integer useDuration(ItemStack stack, LivingEntity entity) {
+        Item source = template(stack);
+        return overrides(source, "getUseDuration", ItemStack.class, LivingEntity.class)
+                ? source.getUseDuration(stack, entity) : null;
+    }
+
+    public static void onUseTick(Level level, LivingEntity entity, ItemStack stack, int remainingTicks) {
+        Item source = template(stack);
+        if (overrides(source, "onUseTick", Level.class, LivingEntity.class, ItemStack.class, int.class)) {
+            source.onUseTick(level, entity, stack, remainingTicks);
+        }
+    }
+
+    public static void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeCharged) {
+        Item source = template(stack);
+        if (overrides(source, "releaseUsing", ItemStack.class, Level.class, LivingEntity.class, int.class)) {
+            source.releaseUsing(stack, level, entity, timeCharged);
+        }
+    }
+
+    public static Boolean canElytraFly(ItemStack stack, LivingEntity entity) {
+        Item source = template(stack);
+        if (overrides(source, "canElytraFly", ItemStack.class, LivingEntity.class)) {
+            return source.canElytraFly(stack, entity);
+        }
+        return null;
+    }
+
+    public static Boolean elytraFlightTick(ItemStack stack, LivingEntity entity, int flightTicks) {
+        Item source = template(stack);
+        if (overrides(source, "elytraFlightTick", ItemStack.class, LivingEntity.class, int.class)) {
+            return source.elytraFlightTick(stack, entity, flightTicks);
+        }
+        return null;
+    }
+
+    public static Boolean canEquip(ItemStack stack, net.minecraft.world.entity.EquipmentSlot slot,
+                                   LivingEntity entity) {
+        Item source = template(stack);
+        if (overrides(source, "canEquip", ItemStack.class,
+                net.minecraft.world.entity.EquipmentSlot.class, LivingEntity.class)) {
+            return source.canEquip(stack, slot, entity);
+        }
+        return null;
+    }
+
+    public static Boolean canWalkOnPowderedSnow(ItemStack stack, LivingEntity entity) {
+        Item source = template(stack);
+        if (overrides(source, "canWalkOnPowderedSnow", ItemStack.class, LivingEntity.class)) {
+            return source.canWalkOnPowderedSnow(stack, entity);
+        }
+        return null;
     }
 
     public static ItemAttributeModifiers attributeModifiers(ItemStack stack) {
