@@ -4,6 +4,7 @@ import com.watermelon0117.aicraft.client.renderer.MyBlockEntityWithoutLevelRende
 import com.watermelon0117.aicraft.gpt.TemplateItemRuntime;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.InteractionHand;
