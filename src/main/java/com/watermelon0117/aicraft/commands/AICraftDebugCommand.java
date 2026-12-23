@@ -555,6 +555,35 @@ public final class AICraftDebugCommand {
         };
         boolean arbitraryMaterialsPassed = RecipeShapeMatcher.match(arbitraryMaterials) != null;
 
+        // Different real handle implementations are valid; display names and
+        // a preselected material whitelist must not be required.
+        ItemStack[] arbitraryHandles = {
+                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(new Item(new Item.Properties())),
+                ItemStack.EMPTY, new ItemStack(new DebugRodItem()), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(new DebugShaftItem()), ItemStack.EMPTY
+        };
+        boolean arbitraryHandlesPassed = RecipeShapeMatcher.match(arbitraryHandles) != null;
+
+        ItemStack[] toolAsMaterial = {
+                new ItemStack(Items.WOODEN_PICKAXE),
+                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(new Item(new Item.Properties())),
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.BLAZE_ROD), ItemStack.EMPTY
+        };
+        boolean toolMaterialRejected = RecipeShapeMatcher.match(toolAsMaterial) == null;
+
+        ItemStack[] wearableAsMaterial = {
+                new ItemStack(Items.LEATHER_HELMET),
+                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(new Item(new Item.Properties())),
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.BLAZE_ROD), ItemStack.EMPTY
+        };
+        boolean wearableMaterialRejected = RecipeShapeMatcher.match(wearableAsMaterial) == null;
+
         ItemMechanicValidator.IdeaInspection decorativeWings =
                 ItemMechanicValidator.inspectIdeaOnStack("Decorative Wings", new ItemStack(Items.LEATHER_CHESTPLATE));
         boolean decorativePassed = decorativeWings.mechanicRequired() && !decorativeWings.mechanicVerified();
@@ -741,6 +770,7 @@ public final class AICraftDebugCommand {
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
+                arbitraryHandlesPassed, toolMaterialRejected, wearableMaterialRejected,
                 decorativePassed, functionalPassed, candidateIdPassed, combinedMechanicsPassed,
                 unsupportedMechanicIsUnknown, ideaPacketCandidateRoundTrip,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
@@ -757,6 +787,9 @@ public final class AICraftDebugCommand {
                 "Reject handle in the wrong slot",
                 "Reject duplicate head-material Item identity",
                 "Accept three arbitrary untagged distinct material Item identities",
+                "Accept different rod/shaft handle implementations in the two handle slots",
+                "Reject a damageable/tool item as a head material",
+                "Reject a wearable item as a head material",
                 "Decorative wings are RED",
                 "Elytra-backed functional wings are VERIFIED",
                 "Exact supporting registry ID is returned for the idea and selected output",
@@ -796,6 +829,18 @@ public final class AICraftDebugCommand {
         source.sendSuccess(() -> Component.literal("Self-test result: " + totalPassed + "/" + checks.length + " PASS")
                 .withStyle(totalPassed == checks.length ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         return totalPassed == checks.length ? 1 : 0;
+    }
+
+    private static final class DebugRodItem extends Item {
+        private DebugRodItem() {
+            super(new Item.Properties());
+        }
+    }
+
+    private static final class DebugShaftItem extends Item {
+        private DebugShaftItem() {
+            super(new Item.Properties());
+        }
     }
 
     private static boolean hasOpaquePixel(BufferedImage image) {
