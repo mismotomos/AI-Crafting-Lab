@@ -80,7 +80,7 @@ public class GPTItemGenerator {
 
     private String buildPrompt(String name, String[] names, String[] details,
                                BookModifier bookModifier, RecipeShapeMatcher.Match shape,
-                               String requiredImplementationId) {
+                               String requiredImplementationId, String liveRecipeKnowledge) {
         JsonObject payload = new JsonObject();
         payload.addProperty("request_type", "crafting_result");
         payload.addProperty("requested_result_concept", safe(name));
