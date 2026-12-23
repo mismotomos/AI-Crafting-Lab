@@ -86,7 +86,7 @@ public class GPTItemGenerator {
         JsonObject payload = new JsonObject();
         payload.addProperty("request_type", "crafting_result");
         payload.addProperty("requested_result_concept", safe(name));
-        payload.addProperty("implementation_catalogue", GeneratedItemClassRegistry.promptDescription());
+        payload.addProperty("implementation_catalogue", GeneratedItemClassRegistry.promptDescription(name));
         payload.addProperty("catalogue_evidence_status",
                 "This catalogue lists real registered IDs/classes; it is not itself proof of gameplay mechanics.");
         if (requiredImplementationId != null && !requiredImplementationId.isBlank()
