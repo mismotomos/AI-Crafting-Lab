@@ -132,87 +132,10 @@ public class GPTIdeaGenerator {
         return generator.generate(buildPrompt(recipe, lang, match, liveRecipeKnowledge), lang, user)
                 .thenApply(ideas -> {
                     ItemIdeas result = ensureRequiredToolIdea(ideas, match, lang);
-                    rejectUnmatchedToolAndArmorNames(result, recipe, match, lang);
                     RecipeNameResolver.normalizeIdeas(result, recipe, lang);
                     result.analyzeMechanics(recipe);
                     return result;
                 });
-    }
-
-    /**
-     * Rejects standard tool/armor names unless the grid has a matching exact
-     * pattern. Creative choices are retained as new non-tool AICraft concepts.
-     */
-    private static void rejectUnmatchedToolAndArmorNames(
-            ItemIdeas ideas, ItemStackArray recipe, RecipeShapeMatcher.Match match, String lang) {
-        if (ideas == null || recipe == null || match != null) return;
-        ideas.id = ensureThree(ideas.id);
-        ideas.names = ensureThree(ideas.names);
-        String material = materialIdeaBase(recipe);
-        boolean russian = lang != null && lang.toLowerCase(Locale.ROOT).startsWith("ru");
-        String[] english = {"Assembly", "Frame", "Structure"};
-        String[] russianNouns = {"конструкция", "каркас", "заготовка"};
-        int replacement = 0;
-        for (int i = 0; i < 3; i++) {
-            if (!RecipeShapeMatcher.isPatternBoundToolOrArmorName(ideas.id[i])
-                    && !RecipeShapeMatcher.isPatternBoundToolOrArmorName(ideas.names[i])) continue;
-            int variant = replacement++ % 3;
-            ideas.id[i] = material + " " + english[variant];
-            ideas.names[i] = russian
-                    ? russianMaterialIdeaBase(recipe, variant) + " " + russianNouns[variant]
-                    : ideas.id[i];
-        }
-    }
-
-    private static String materialIdeaBase(ItemStackArray recipe) {
-        if (recipe != null) for (var stack : recipe.items) {
-            if (stack == null || stack.isEmpty()) continue;
-            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-            String path = id == null ? "crafted" : id.getPath().toLowerCase(Locale.ROOT);
-            boolean wood = path.contains("log") || path.contains("wood")
-                    || path.contains("plank") || path.contains("bamboo");
-            for (String suffix : new String[]{"_planks", "_plank", "_log", "_wood", "_ingot",
-                    "_ore", "_gem", "_raw", "_nugget", "_dust", "_plate", "_crystal", "_block", "_material"}) {
-                if (path.endsWith(suffix)) { path = path.substring(0, path.length() - suffix.length()); break; }
-            }
-            String label = titleCase(path.replace('_', ' ').trim());
-            return (label.isBlank() ? "Crafted" : label) + (wood ? " Timber" : " Material");
-        }
-        return "Crafted Material";
-    }
-
-    private static String russianMaterialIdeaBase(ItemStackArray recipe, int variant) {
-        String path = "";
-        if (recipe != null) for (var stack : recipe.items) {
-            if (stack != null && !stack.isEmpty()) {
-                var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-                path = id == null ? "" : id.getPath().toLowerCase(Locale.ROOT);
-                break;
-            }
-        }
-        String feminine = "Материальная", masculine = "Материальный";
-        if (path.contains("oak") || path.contains("дуб")) { feminine = "Дубовая"; masculine = "Дубовый"; }
-        else if (path.contains("spruce") || path.contains("ель")) { feminine = "Еловая"; masculine = "Еловый"; }
-        else if (path.contains("birch") || path.contains("берез")) { feminine = "Берёзовая"; masculine = "Берёзовый"; }
-        else if (path.contains("iron") || path.contains("желез")) { feminine = "Железная"; masculine = "Железный"; }
-        else if (path.contains("gold") || path.contains("золот")) { feminine = "Золотая"; masculine = "Золотой"; }
-        else if (path.contains("copper") || path.contains("мед")) { feminine = "Медная"; masculine = "Медный"; }
-        else if (path.contains("stone") || path.contains("кам")) { feminine = "Каменная"; masculine = "Каменный"; }
-        else if (path.contains("diamond") || path.contains("алмаз")) { feminine = "Алмазная"; masculine = "Алмазный"; }
-        return variant == 1 ? masculine : feminine;
-    }
-
-    private static String titleCase(String value) {
-        StringBuilder result = new StringBuilder(value.length());
-        boolean uppercase = true;
-        for (char character : value.toCharArray()) {
-            if (Character.isWhitespace(character) || character == '-') {
-                result.append(character); uppercase = true;
-            } else {
-                result.append(uppercase ? Character.toUpperCase(character) : character); uppercase = false;
-            }
-        }
-        return result.toString();
     }
 
     private static ItemIdeas ensureRequiredToolIdea(ItemIdeas ideas, RecipeShapeMatcher.Match match, String lang) {

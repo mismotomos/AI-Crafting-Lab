@@ -137,10 +137,10 @@ Important unresolved validation:
 
 ## Position-aware recipe and mechanic-intent correction — 2026-12-23
 
-The idea generator now receives an explicit row-major 3x3 occupancy mask in addition to the nine full ItemStack records. The server rejects standard tool/armor categories when the input layout does not match a supported silhouette. The reported five-log pattern 101 / 000 / 111 must not become a pickaxe or shovel merely because the ingredients are wood.
+The idea generator now receives an explicit row-major 3x3 occupancy mask in addition to the nine full ItemStack records. Standard tool/armor ideas are retained, but a category whose input layout does not match a supported silhouette is marked MISSING/red and cannot be reported as mechanically verified. This preserves creative AI options while exposing unsupported functionality. The reported five-log pattern 101 / 000 / 111 must not be green as a pickaxe or shovel merely because the ingredients are wood.
 
 Generated-item mechanic validation now distinguishes the player's requested functionality from incidental model prose. A wooden shovel requires shovel mining, not an unrelated battery/energy subsystem. Power mechanics are kept when named by the concept or grounded by a real energy-bearing ingredient. Unsupported special effects remain UNKNOWN/red instead of being marked verified by a generic use hook.
 
-Existing mod items remain implementation templates; crafted results remain newly generated AICraft stacks. Added debug mask output and regressions for the five-log layout and the Oak Shovel energy-description false positive.
+Existing mod items remain implementation templates; crafted results remain newly generated AICraft stacks. Added debug mask output and regressions for the five-log layout, the Oak Shovel energy-description false positive, and red status for a tool idea without a matching silhouette.
 
 No neural weights were trained on millions of crafting examples. RecipeManager retrieval and adaptive preference memory are not model fine-tuning; true fine-tuning remains a separate dataset/training/release task.

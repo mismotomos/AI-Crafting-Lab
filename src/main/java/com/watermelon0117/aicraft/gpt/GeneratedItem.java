@@ -68,6 +68,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         RecipeShapeMatcher.Match recipeShape = ingredients == null
                 ? null : RecipeShapeMatcher.match(ingredients);
+        boolean specialBookModifierForShape = ingredients != null && ingredients.hasSpecialBookModifierWithTarget();
+        boolean unsupportedPatternBoundConcept = !specialBookModifierForShape
+                && ingredients != null && recipeShape == null
+                && RecipeShapeMatcher.isPatternBoundToolOrArmorName(name);
         String requiredToolFeature = recipeShape == null ? null : switch (recipeShape.shapeName()) {
             case "Pickaxe" -> "Can mine with pickaxe rules";
             case "Axe" -> "Can mine with axe rules";
@@ -180,7 +184,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             putBooleanIfTrue(tag, "isHoe", json.is_suitable_to_plow);
         }
 
-        boolean functionalTool = dynamicItem && !brush && json != null && isFunctionalTool(json, pickaxeShape);
+        boolean functionalTool = dynamicItem && !brush && json != null
+                && isFunctionalTool(json, pickaxeShape) && !unsupportedPatternBoundConcept;
         if (functionalTool) {
             tag.putByte("tier", getTier(json));
             if (json.tier != null && json.tier.equals("bedrock")) tag.putBoolean("invincible", true);
@@ -226,6 +231,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 || inspection.features().contains("Can be consumed as generated food/drink");
 
         boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
+                || unsupportedPatternBoundConcept
                 || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible));
         // A generic custom use/tick hook proves only that some custom behavior
         // exists. It cannot prove an unrecognized capability such as teleport,
@@ -233,7 +239,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // mechanic description is itself a requested capability declaration.
         boolean unknownMechanicRequest = mechanicDescription != null && !mechanicDescription.isBlank()
                 && !mechanicConcept.equals(name) && !conceptInspection.mechanicRequired();
-        boolean verified = !unknownMechanicRequest
+        boolean verified = !unsupportedPatternBoundConcept && !unknownMechanicRequest
                 && (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
                 && (!declaredToolMechanic || hasToolAction)
@@ -250,7 +256,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
                 : "");
         tag.putString("mechanicFailureReason", requiresMechanic && !verified
-                ? (unknownMechanicRequest
+                ? (unsupportedPatternBoundConcept
+                    ? "MISSING — the 3x3 layout does not match a supported recipe silhouette for this tool/armor category."
+                    : unknownMechanicRequest
                     ? "UNKNOWN — this capability is not covered by the runtime mechanic validators; a generic class hook is not proof."
                     : conceptInspection.mechanicRequired() ? conceptInspection.description()
                     : "The selected implementation has no verifiable gameplay behavior or required item components.")
@@ -282,7 +290,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     : unknown ? "AICraft: UNKNOWN - " : "AICraft: MISSING - ";
             String detail = verified
                     ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
-                    : unknownMechanicRequest
+                    : unsupportedPatternBoundConcept
+                        ? "MISSING — the 3x3 layout does not match a supported recipe silhouette for this tool/armor category."
+                        : unknownMechanicRequest
                         ? "UNKNOWN — this capability is not covered by the runtime mechanic validators; a generic class hook is not proof."
                         : (conceptInspection.mechanicRequired() ? conceptInspection.description()
                         : "The selected implementation has no verifiable gameplay behavior.");

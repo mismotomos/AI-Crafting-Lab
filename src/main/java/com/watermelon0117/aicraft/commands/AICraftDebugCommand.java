@@ -858,7 +858,14 @@ public final class AICraftDebugCommand {
         String oakShovelMechanicRequest = ItemMechanicValidator.generatedMechanicConcept(
                 "Oak Shovel", "Energy storage", true, new ItemStackArray(fiveOakLogs));
         boolean unrelatedEnergyMechanicIgnored = "Oak Shovel".equals(oakShovelMechanicRequest);
-
+        ItemIdeas mismatchedToolIdeas = new ItemIdeas();
+        mismatchedToolIdeas.id[0] = "oak_shovel";
+        mismatchedToolIdeas.names[0] = "Oak Shovel";
+        mismatchedToolIdeas.analyzeMechanics(new ItemStackArray(fiveOakLogs));
+        boolean mismatchedToolIsRed = mismatchedToolIdeas.mechanicRequired[0]
+                && !mismatchedToolIdeas.mechanicVerified[0]
+                && mismatchedToolIdeas.mechanicDescriptions[0].contains("MISSING");
+        
         boolean blockEvidencePassed = ItemMechanicValidator.inspect(new ItemStack(Items.STONE))
                 .features().contains("Can be placed as a block");
         boolean catalogPassed = RuntimeImplementationCatalog.findItem("minecraft:brush").isPresent()
@@ -1037,7 +1044,7 @@ public final class AICraftDebugCommand {
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
                 adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed,
-                fiveLogLayoutIsPositionAware, unrelatedEnergyMechanicIgnored
+                fiveLogLayoutIsPositionAware, unrelatedEnergyMechanicIgnored, mismatchedToolIsRed
         };
         String[] labels = {
                 "Door recipe is recognized and routed to a new AICraft block",
@@ -1086,7 +1093,8 @@ public final class AICraftDebugCommand {
                 "Trusted Item/Block adapters receive the exact supplied stack/state and bind evidence to its candidate ID",
                 "A BlockState from another registered block cannot satisfy the selected block candidate",
                 "Five oak logs at slots 0,2,6,7,8 keep mask 101/000/111 and cannot be mistaken for a tool",
-                "An unrelated Energy Storage claim cannot make an ordinary Oak Shovel falsely red"
+                "An unrelated Energy Storage claim cannot make an ordinary Oak Shovel falsely red",
+                "A tool idea without a matching grid silhouette is retained but marked MISSING/red"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
