@@ -14,27 +14,28 @@ Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 ## Live implementation catalogue
 
-The built-in neural provider uses a live catalogue built from the Minecraft item and block registries. It automatically indexes registered entries from vanilla and every currently loaded mod, without manually listing mod IDs. The server-side catalogue is complete, but each Qwen request receives a bounded, relevance-ranked subset (currently at most 88 items and 56 blocks) so the prompt stays within the model context window. The AI candidate list is intentionally filtered to safe utility, mining/tool, brush, construction and decorative implementations; known combat/explosive implementations are not selectable. Selected IDs are resolved against the complete live registry and validated again by the server. Each selectable item entry carries its exact registry ID, Java class, default components, default attributes, and detectable behavior evidence. Block entries include state properties, mining/tool tags, fluid, sound, hardness, render shape, light emission, block-entity status, and whether a registered placeable BlockItem exists. The AI may select an existing block only when `placeable=true`; a technical block without a BlockItem cannot be used as a placed crafting result. IDs and class names locate candidates; they are not treated as mechanic proof.
+The live catalogue indexes registered item and block implementations from vanilla and every loaded mod; no manual mod-ID list is required. The server retains the full index for exact resolution and validation, while each model request receives a bounded relevance-ranked subset (32 item templates and 6 block property templates in the current prompt) to stay within the context window. **These entries are templates, not ready-made crafting outputs.** For item results, the model must select an exact `template_id` using `implementation_type=template`. The server then creates a new AICraft meta item and stores the source template ID separately. Direct existing-item output is rejected. For blocks, existing mod blocks are property references only; a new placed result uses `implementation_type=block` and `aicraft:ai_block`, then AICraft generates the block shape and faces. Safe-generation filters remain active for weapon/explosive implementations. IDs and Java class names locate candidates; only actual runtime evidence or a trusted adapter can verify a mechanic.
 
 ## State-aware crafting
 
 The crafting prompt includes data from the actual input `ItemStack`: registry ID, implementation class, count, durability, the component snapshot, effective stack attribute modifiers, default attributes, active and stored enchantments, block properties, custom NBT, and live NeoForge energy capability values. Energy state is separately identified as CHARGED, EMPTY, NO_ENERGY_CAPABILITY, or UNKNOWN. This is text data; the model is instructed not to infer state from pictures.
 
-When the result reuses an ingredient's exact registered item, its complete stack is copied first. That preserves mod-specific components and stored state such as charge, battery data, durability, custom data, and existing enchantments. Enchanted books can transfer their stored enchantments onto compatible enchantable results.
+The output is always a new AICraft item. When a matching template ingredient is present, the mod copies compatible state into the new stack: serialized components/custom data, damage and stack limits, attributes, enchantments, and EnergyStorage values when exposed. The chosen `templateId` remains the source of delegated behavior. A book modifier keeps the exact target template and original generated texture; compatible stored enchantments can be merged without replacing the generated output identity. This is not a universal clone of every proprietary capability: fluid/item-handler or private mod state must be explicitly serialized/transferred and tested before it can be claimed as preserved.
 
 Mixed-material pickaxe recipes use the actual 3x3 ItemStacks: the top row must contain three different registered Item identities, and the center and bottom-center slots must contain stick/rod/shaft/handle-like items. Material recognition does not depend on an item display name or a mod namespace; eligible untagged modded items can be used. The idea list guarantees at least one pickaxe suggestion for this detected shape.
 
 ## Mechanic verification and status
 
-An AI-provided description is not accepted as proof of functionality. A required mechanic is considered present only when runtime inspection finds a real placeable block, relevant Minecraft data components, functional MainItem tool flags, or an overridden gameplay hook on the selected item class.
+An AI-provided description or picture is not proof. A mechanic is verified only when runtime inspection of the exact selected template and generated AICraft stack confirms the required Minecraft actions/components/capabilities, or a trusted compiled adapter reports VERIFIED evidence. A generic `use` method or matching registry name does not prove arbitrary semantics.
 
-- Required mechanic found: the item receives a visible lore line directly under its name listing verified capabilities.
-- Required mechanic not found: the item's custom name and lore line are red and explain which capability is missing.
-- Unreadable runtime evidence is shown as UNKNOWN in yellow and is never counted as verified.
+- All required mechanics verified on the same template: the generated item's name is green and lore lists the verified capabilities.
+- Required mechanic missing or unsupported: the generated item's name is red and lore explains which capability is missing; it is a placeholder for that requested function.
+- Unreadable or ambiguous evidence is UNKNOWN, never green. It is displayed conservatively as unverified.
+- A basic item with no special mechanic request is not marked missing simply because it has no special behavior.
 - A class with no detected behavior is not promoted as a working tool just because its name or generated picture looks like one.
 - Suggested ideas are checked too: any wings idea requires real flight behavior; decorative wings are not exempt from that requirement. Unsupported flight wings, energy items without a matching energy capability, and tool names without the relevant registered action are shown in red. Hover the suggestion for the verification result.
 - A charged requirement uses the real input ItemStack. An item without a matching recipe stack or with an unreadable EnergyStorage capability remains UNKNOWN and is never reported as verified.
-- Book-plus-item recipes keep the exact original generated texture ID when the chosen output reuses that item implementation; compatible stored book enchantments merge with the existing enchantments without replacing the item’s other components.
+- Book-plus-item recipes create another new AICraft output while preserving the exact target template, its compatible state and base texture. Normal enchanted books transfer compatible stored enchantments. Turquoise open/seal operations require an exact registered modifier/target and reuse the original texture with only a tiny state mark.
 
 This check is conservative. For arbitrary mod classes, detecting an overridden hook proves that the class implements a custom interaction, but cannot mathematically prove every semantic claim made by a third-party mod. The debug commands expose the class and components for inspection.
 
@@ -92,6 +93,8 @@ Requires permission level 2 (operator/cheats):
 - `/aicraft debug grid` — inspect all nine input stacks and the detected recipe shape while the AI Crafting Table is open.
 - `/aicraft debug registry` — print counts for loaded items, placeable blocks, and factory implementations.
 - `/aicraft debug implementation <namespace:id>` — inspect one exact registered item/block implementation, its class, attributes, mechanics, and whether it is an allowed generation candidate.
+- `/aicraft debug templates [query]` — list/filter external mod Item templates across the loaded registry; shows exact ID, mod, class and detected behavior evidence.
+- `/aicraft debug templateheld [concept]` — inspect a generated AICraft output in the main hand, its stored source template ID/class, delegated hooks, saved state and optional requested mechanic status.
 - `/aicraft debug specialbook` — show the held item's exact registry ID and both special-book registration statuses.
 - `/aicraft debug specialbook register` / `unregister` — register or remove the exact held item ID as a turquoise modifier book.
 - `/aicraft debug specialbook target-register` / `target-unregister` — register or remove the exact held item ID as a modded book target.
@@ -105,7 +108,7 @@ Requires permission level 2 (operator/cheats):
 
 ## Pixel-art generation
 
-Generated dynamic item art is requested as a Minecraft-style pixel sprite. The local pipeline recovers a 16x16 grid when possible and bounds other sprites to 16–32 pixels. It then encodes the sprite through the legacy image processor and verifies that the old processor reconstructs the exact pixels before the texture is accepted.
+Generated AICraft item art targets the native Minecraft modded-item look. The default canvas is 16×16; 24×24 or 32×32 is used only when extra detail is needed. The output is pixel art, not a photorealistic/soft-gradient image. The language model supplies text planning only; the local pixel-art renderer produces the sprite. A book target with an open/seal modifier keeps its original texture and receives only a tiny page/seal mark when the operation is verified.
 
 The image endpoint supplies a larger source image, so the visual result still needs client testing. Visual appearance is never used as evidence that an item has working mechanics.
 
@@ -165,3 +168,12 @@ You may create, modify, publish, and redistribute unofficial forks, including co
 ## Licensing and attribution
 
 The supplemental [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS) applies only to original contributions owned by mismotomos. It does not replace the existing [LICENSE](LICENSE) for contributions by Peacefull02 (AKA softboundless), the upstream [MIT license notice](LICENSE-UPSTREAM), or any third-party license. Every fork must retain applicable notices and visibly identify the original project and author as described in [ATTRIBUTION.md](ATTRIBUTION.md). The mismotomos license is a custom attribution license and is not OSI-approved.
+
+
+## Behavior template architecture — important
+
+A template is never a crafted output item. For example, when a recipe asks for a real brush-like function, AICraft can select a registered brush class as a template, then create a new `aicraft:meta_brush_item` with its own generated name, ID, texture and saved recipe state. The same principle applies to tool, staff, food and armor templates. Armor output uses AICraft-owned slot-specific bases, so the resulting stack remains AICraft-generated while exposing the correct equipment slot.
+
+Supported source hooks are delegated from the generated stack where the source implementation permits it (use/useOn, tool actions, mining, attributes, use duration/ticks, release, inventory tick, flight and equipment hooks). Some mods check the identity of the original ItemStack or rely on private APIs/events. Those cases need a compiled `TrustedItemMechanicAdapter` or a template-specific bridge; they are not automatically universal. If the behavior cannot be proven, its status stays unverified/red rather than pretending it works.
+
+The adaptive local memory is a bounded preference map of successful recipe-to-template selections. Qwen3 is a pretrained general-purpose model; it has **not** been fine-tuned on a million crafting recipes and the preference map does not modify its weights. See [AI_HANDOFF.md](AI_HANDOFF.md) for the full invariants and release gate.
