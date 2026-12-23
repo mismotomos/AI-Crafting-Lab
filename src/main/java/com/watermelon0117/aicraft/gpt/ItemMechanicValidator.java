@@ -90,6 +90,29 @@ public final class ItemMechanicValidator {
         if (hasComponent(stack, "CONTAINER") || hasComponent(stack, "BUNDLE_CONTENTS")) {
             features.add("Stores item contents");
         }
+        try {
+            var itemHandler = stack.getCapability(Capabilities.ItemHandler.ITEM);
+            if (itemHandler != null && itemHandler.getSlots() > 0
+                    && !features.contains("Stores item contents")) {
+                features.add("Stores item contents");
+            }
+        } catch (RuntimeException error) {
+            features.add("Item storage capability is UNKNOWN in this context");
+        }
+        try {
+            var fluidHandler = stack.getCapability(Capabilities.FluidHandler.ITEM);
+            if (fluidHandler != null && fluidHandler.getTanks() > 0) {
+                int amount = 0;
+                for (int tank = 0; tank < Math.min(8, fluidHandler.getTanks()); tank++) {
+                    var fluid = fluidHandler.getFluidInTank(tank);
+                    if (fluid != null) amount += Math.max(0, fluid.getAmount());
+                }
+                features.add("Has real fluid storage (tanks="
+                        + fluidHandler.getTanks() + ", amount=" + amount + ")");
+            }
+        } catch (RuntimeException error) {
+            features.add("Fluid storage capability is UNKNOWN in this context");
+        }
 
         if (MainItem.isMainItem(stack)) {
             CompoundTag data = MainItem.getAICraftData(stack);
@@ -539,6 +562,9 @@ public final class ItemMechanicValidator {
                 "хранилищ", "контейнер", "инвентар", "рюкзак")) {
             requirements.add(Mechanic.STORAGE);
         }
+        if (containsAny(concept, "fluid", "tank", "canister", "жидк", "резервуар", "бак")) {
+            requirements.add(Mechanic.FLUID_STORAGE);
+        }
         if (containsAny(concept,
                 "food", "edible", "consumable", "eat", "drink",
                 "еда", "пищ", "съедоб", "есть", "куш", "пить")) {
@@ -602,6 +628,7 @@ public final class ItemMechanicValidator {
             case AXE_MINING -> features.contains("Can mine with axe rules");
             case HOE_TILLING -> features.contains("Can till hoe-compatible blocks");
             case STORAGE -> features.contains("Stores item contents");
+            case FLUID_STORAGE -> features.stream().anyMatch(feature -> feature.startsWith("Has real fluid storage ("));
             case CONSUMABLE -> features.stream()
                     .anyMatch(feature -> feature.startsWith("Has real food/consumption behavior")
                             || feature.startsWith("Can be consumed as generated food/drink"));
@@ -704,6 +731,7 @@ public final class ItemMechanicValidator {
         AXE_MINING("Axe mining"),
         HOE_TILLING("Hoe tilling"),
         STORAGE("Storage"),
+        FLUID_STORAGE("Fluid storage"),
         CONSUMABLE("Consumption"),
         EQUIPMENT("Equipment"),
         ATTRIBUTE_MODIFIERS("Active attribute modifiers"),

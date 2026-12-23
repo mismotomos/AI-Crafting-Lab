@@ -8,6 +8,7 @@ import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
+import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
@@ -70,6 +71,7 @@ public final class AICraftDebugCommand {
         var debug = literal("debug")
                 .then(literal("held").executes(context ->
                         inspectHeld(context.getSource().getPlayerOrException())))
+                .then(literal("localai").executes(context -> inspectLocalAI(context.getSource())))
                 .then(literal("specialbook")
                         .executes(context -> inspectSpecialBook(context.getSource().getPlayerOrException()))
                         .then(literal("register").executes(context ->
@@ -131,6 +133,20 @@ public final class AICraftDebugCommand {
 
 
 
+    private static int inspectLocalAI(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal(
+                "AI provider: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.provider()
+                        + " | detail: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.detailLevel()
+                        + " | adaptive memory: " + BuiltInCraftingAI.memoryCount() + " recipes")
+                .withStyle(ChatFormatting.AQUA), false);
+        source.sendSuccess(() -> Component.literal(
+                "Remote model: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.chatModel("gpt-4.1")
+                        + " | image model: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.imageModel()), false);
+        source.sendSuccess(() -> Component.literal(
+                "Trusted mod adapters: " + RuntimeImplementationCatalog.itemAdapterCount()
+                        + " item / " + RuntimeImplementationCatalog.blockAdapterCount() + " block"), false);
+        return 1;
+    }
     private static int refreshImplementationCatalog(CommandSourceStack source) {
         RuntimeImplementationCatalog.refresh();
         source.sendSuccess(() -> Component.literal(

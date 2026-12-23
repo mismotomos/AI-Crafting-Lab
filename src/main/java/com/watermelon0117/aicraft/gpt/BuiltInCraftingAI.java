@@ -443,6 +443,11 @@ public final class BuiltInCraftingAI {
         }
     }
 
+    public static synchronized int memoryCount() {
+        loadMemory();
+        return MEMORY.size();
+    }
+
     /** Persist only safe implementation preferences, never ingredient NBT or player data. */
     public static synchronized void learn(ItemStackArray recipe, ItemStack successfulResult) {
         if (!AICraftingTableCommonConfigs.AI_ADAPTIVE_LEARNING.get()

@@ -125,6 +125,46 @@ public class ItemStackArray {
                 details.append("; energy_state=UNKNOWN")
                         .append("; energy_error=").append(error.getClass().getSimpleName());
             }
+            // Standard NeoForge capabilities reveal portable inventories and fluid tanks
+            // without needing the owning mod's implementation class.
+            try {
+                var itemHandler = stack.getCapability(Capabilities.ItemHandler.ITEM);
+                if (itemHandler == null) {
+                    details.append("; item_handler=NONE");
+                } else {
+                    details.append("; item_handler_slots=").append(itemHandler.getSlots());
+                    for (int slot = 0; slot < Math.min(8, itemHandler.getSlots()); slot++) {
+                        ItemStack stored = itemHandler.getStackInSlot(slot);
+                        if (stored != null && !stored.isEmpty()) {
+                            ResourceLocation storedId = BuiltInRegistries.ITEM.getKey(stored.getItem());
+                            details.append("; stored_item[").append(slot).append("]=")
+                                    .append(storedId).append("x").append(stored.getCount());
+                        }
+                    }
+                }
+            } catch (RuntimeException error) {
+                details.append("; item_handler=UNKNOWN(")
+                        .append(error.getClass().getSimpleName()).append(')');
+            }
+            try {
+                var fluidHandler = stack.getCapability(Capabilities.FluidHandler.ITEM);
+                if (fluidHandler == null) {
+                    details.append("; fluid_handler=NONE");
+                } else {
+                    details.append("; fluid_tanks=").append(fluidHandler.getTanks());
+                    for (int tank = 0; tank < Math.min(8, fluidHandler.getTanks()); tank++) {
+                        var fluid = fluidHandler.getFluidInTank(tank);
+                        if (fluid != null && !fluid.isEmpty()) {
+                            details.append("; fluid[").append(tank).append("]=")
+                                    .append(BuiltInRegistries.FLUID.getKey(fluid.getFluid()))
+                                    .append(':').append(fluid.getAmount());
+                        }
+                    }
+                }
+            } catch (RuntimeException error) {
+                details.append("; fluid_handler=UNKNOWN(")
+                        .append(error.getClass().getSimpleName()).append(')');
+            }
             try {
                 details.append("; default_attributes=")
                         .append(stack.getItem().getDefaultAttributeModifiers(stack))

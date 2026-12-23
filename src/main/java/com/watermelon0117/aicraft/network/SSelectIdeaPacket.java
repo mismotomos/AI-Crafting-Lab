@@ -14,6 +14,8 @@ import com.watermelon0117.aicraft.common.RecipeManager;
 import com.watermelon0117.aicraft.common.SpecialItemManager;
 import com.watermelon0117.aicraft.common.TextureManager;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
+import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.delegate.ItemGenerator;
 import com.watermelon0117.aicraft.items.MainItem;
@@ -318,6 +320,9 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id);
         RecipeManager.get().addRecipe(canonicalStack, recipe.items, generatedItem.shapeless());
         if (be.armGeneratedResult(taskID, canonicalStack, recipe)) {
+            if (AICraftingTableCommonConfigs.usesBuiltInAI()) {
+                BuiltInCraftingAI.learn(recipe, canonicalStack);
+            }
             if (processedTexture != null) {
                 PacketHandler.sendToAllClients(new CAddTexturePacket(processedTextureId, processedTexture));
             }

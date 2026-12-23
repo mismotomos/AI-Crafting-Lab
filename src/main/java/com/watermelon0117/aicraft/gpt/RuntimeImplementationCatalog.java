@@ -25,6 +25,8 @@ import java.util.LinkedHashSet;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Objects;
+import java.util.ServiceConfigurationError;
+import java.util.ServiceLoader;
 
 /**
  * Immutable, lazily-built snapshot of every registered Item and Block.
@@ -70,6 +72,29 @@ public final class RuntimeImplementationCatalog {
         return rawId;
     }
 
+    /**
+     * Discover opt-in trusted adapters bundled by installed mods using Java ServiceLoader.
+     * The catalog never compiles or loads code returned by a generative model.
+     */
+    public static synchronized void discoverTrustedAdapters() {
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        if (loader == null) loader = RuntimeImplementationCatalog.class.getClassLoader();
+        try {
+            for (TrustedItemMechanicAdapter adapter : ServiceLoader.load(TrustedItemMechanicAdapter.class, loader)) {
+                if (adapter != null) registerItemAdapter(adapter);
+            }
+        } catch (ServiceConfigurationError | LinkageError error) {
+            System.err.println("[AICraft] Trusted item adapter discovery stopped: " + error.getClass().getSimpleName());
+        }
+        try {
+            for (TrustedBlockMechanicAdapter adapter : ServiceLoader.load(TrustedBlockMechanicAdapter.class, loader)) {
+                if (adapter != null) registerBlockAdapter(adapter);
+            }
+        } catch (ServiceConfigurationError | LinkageError error) {
+            System.err.println("[AICraft] Trusted block adapter discovery stopped: " + error.getClass().getSimpleName());
+        }
+        refresh();
+    }
     public static int itemAdapterCount() {
         return ITEM_ADAPTERS.size();
     }
