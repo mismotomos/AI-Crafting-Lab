@@ -646,6 +646,12 @@ public final class ItemMechanicValidator {
         if (mechanic == Mechanic.ENERGY_STORAGE || mechanic == Mechanic.ENERGY_CHARGED) {
             return inspection.features().contains("Energy capability is UNKNOWN in this context");
         }
+        if (mechanic == Mechanic.STORAGE) {
+            return inspection.features().contains("Item storage capability is UNKNOWN in this context");
+        }
+        if (mechanic == Mechanic.FLUID_STORAGE) {
+            return inspection.features().contains("Fluid storage capability is UNKNOWN in this context");
+        }
         return false;
     }
 
@@ -660,6 +666,7 @@ public final class ItemMechanicValidator {
                     case AXE_MINING -> feature.equals("Can mine with axe rules");
                     case HOE_TILLING -> feature.equals("Can till hoe-compatible blocks");
                     case STORAGE -> feature.equals("Stores item contents");
+                    case FLUID_STORAGE -> feature.startsWith("Has real fluid storage (");
                     case CONSUMABLE -> feature.startsWith("Has real food/consumption behavior")
                             || feature.startsWith("Can be consumed as generated food/drink");
                     case EQUIPMENT -> feature.equals("Can be equipped");

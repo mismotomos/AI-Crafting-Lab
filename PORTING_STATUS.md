@@ -72,3 +72,13 @@ Do not merge this PR into `main` or publish a release JAR until:
 - all debug checks pass and remaining NOT TESTED items are explicitly closed or accepted by the project owner.
 
 `main` remains unchanged by this integration branch.
+
+## Additional work on `feat/offline-ai-mod-compat-book`
+
+This feature branch adds:
+- A selectable `BUILTIN`, `OPENAI` or `CUSTOM_OPENAI_COMPATIBLE` provider, configurable chat/image model names, and `LOW` / `STANDARD` / `HIGH` / `MAXIMUM` detail levels.
+- An offline rule-based crafting planner that reads the authoritative recipe and registry data, creates small local pixel sprites, handles the registered turquoise-book modifier flow, and records a bounded recipe-to-safe-implementation preference memory after successful crafts.
+- Generic NeoForge ItemHandler and FluidHandler inspection, plus automatic ServiceLoader discovery for trusted compiled item/block mechanic adapters supplied by installed mods.
+- A `/aicraft debug localai` diagnostic for provider, detail level, local memory and adapter counts.
+
+**Important limits:** the built-in planner is not a neural network and has not been trained into model weights from the reference JAR; it uses deterministic policies informed by the existing project architecture and an adaptive local preference file. Registry discovery covers all loaded mods, while private or undocumented mechanics still require that mod's trusted adapter. The exact turquoise modifier-book registry ID is modpack-specific and must be registered while holding the real item. The feature branch has not yet passed its own CI build or a live client/dedicated-server test.

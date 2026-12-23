@@ -38,9 +38,35 @@ An AI-provided description is not accepted as proof of functionality. A required
 
 This check is conservative. For arbitrary mod classes, detecting an overridden hook proves that the class implements a custom interaction, but cannot mathematically prove every semantic claim made by a third-party mod. The debug commands expose the class and components for inspection.
 
-## AI provider requirement
+## AI provider and adaptive local planner
 
-The state-aware features require an OpenAI API key in the mod's common config. The legacy remote proxy only receives ingredient display names and cannot inspect the local registry or live ItemStack data. To avoid silently guessing, AI suggestion and item generation requests return a clear error when no local key is configured.
+The common config lets the player choose an AI provider and detail level:
+
+- `BUILTIN` — offline, deterministic crafting planner. It reads the live registries and real recipe ItemStacks, creates bounded pixel sprites locally, and does not require an API key or internet connection.
+- `OPENAI` — uses the configured OpenAI chat and image models.
+- `CUSTOM_OPENAI_COMPATIBLE` — uses a custom OpenAI-compatible endpoint. Remote endpoints must use HTTPS. A loopback server such as localhost may use HTTP and does not require an API key.
+
+Set `AI Provider`, `AI Model`, `AI Image Model`, `AI Base URL`, `AI Detail Level` and `AI Adaptive Learning` in the common config. Detail levels are `LOW`, `STANDARD`, `HIGH` and `MAXIMUM`. The built-in renderer produces 16x16, 24x24 or 32x32 sprites. The local planner stores only safe recipe-to-implementation preferences in `config/aicraft-local-ai-memory.json`; it does not store ingredient NBT or player data. This is a rule-based offline planner with adaptive preference memory, not a neural model trained from the original JAR.
+
+Use `/aicraft debug localai` to inspect the active provider, detail level, memory count and detected mod adapters.
+
+## Turquoise modifier book
+
+The real turquoise modifier book is identified by its exact item registry ID, not its colour or display name. Hold the modifier book and run `/aicraft debug specialbook register`. Hold the book/item being modified and run `/aicraft debug specialbook target-register`. The registrations persist in `config/aicraft-special-books.json`.
+
+With exactly one registered modifier and one registered target, the built-in planner offers `Open`, `Seal` and `Preserve` only when the target is a generated book with an existing saved sprite. Open/seal derives a tiny page crease or seal mark from the original texture; it does not regenerate the image or replace the target implementation. For a normal enchanted book, the target item and its components are preserved and compatible stored enchantments are merged.
+
+## Compatibility with other mods
+
+The runtime catalogue automatically indexes every registered item and block from vanilla and all currently loaded mods, including registry ID, Java class hierarchy, components, attributes, common tool actions and block properties. Item snapshots include energy, portable item-handler inventory and fluid-handler tank state. Standard NeoForge capabilities provide compatibility with many mods without a per-mod list.
+
+For mechanics implemented only through a mod's private API, that mod can provide a compiled `TrustedItemMechanicAdapter` or `TrustedBlockMechanicAdapter` using Java `ServiceLoader`, or register one directly through the public extension API. Provider files use:
+
+- `META-INF/services/com.watermelon0117.aicraft.gpt.TrustedItemMechanicAdapter`
+- `META-INF/services/com.watermelon0117.aicraft.gpt.TrustedBlockMechanicAdapter`
+
+After installation, run `/aicraft debug catalogrefresh` to rebuild the cached catalogue. The AI never compiles or loads code returned by a model. An unknown private mechanic remains UNKNOWN until a trusted adapter provides evidence; the mod will not claim universal compatibility without that proof.
+
 
 
 
