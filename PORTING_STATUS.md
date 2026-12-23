@@ -118,3 +118,19 @@ Important unresolved validation:
 3. No live Minecraft client/server session or actual target-modpack test has been recorded. Validate real template classes, tool actions, armor equipment, brushing/staff interaction, red/green names, books, save/reload and texture sync.
 4. Qwen is not fine-tuned on a million crafting examples. The bounded adaptive memory stores successful template preferences only; it does not train neural weights.
 5. Keep weapon/explosive safety filtering intact.
+
+## Corrective item-generation work — Build 746
+
+- Latest code revision (Build 746): e326b842ea8142456e03c7e53623c02dfab7275f.
+- CI passed compileJava, compileVerificationJava, verifyModLogic, check and build; the log contains All focused regression checks passed.
+- Packaged aicraft-2.0.0.jar: 758,203 bytes; SHA-256 6634b773099b077a3a3ca0a2dd5ec651e34ac74e3954b83ead1a7a014656b202.
+- Construction intent is routed before item-template selection. BlockItem entries are excluded from ordinary item candidates, and placeable results go through the AICraft AIBlockInstaller path.
+- New building 3x3 patterns: door, trapdoor, fence, fence gate, chest, slab, stairs, sign, ladder and generic block. Patterns are grounded in actual ItemStacks and namespaced IDs; exact mod/vanilla recipes are separately surfaced from the active world's RecipeManager.
+- CraftingKnowledgeBase supplies up to 8 matching recipe examples (4,000 character cap) to idea, item and block prompts. This is runtime retrieval, not neural-network fine-tuning.
+- MinecraftPixelItemArt creates category-specific 16x16 pixel art with material-derived palettes and 24/32 scaling options. External image generation still uses the separate visual provider; built-in Qwen remains text-only.
+- Dynamic texture packets are applied on the client work queue and each new generated item records its own textureId.
+- New debug command: /aicraft debug craftknowledge. Self-tests cover construction silhouettes, rejection of BlockItem as item template and local pixel-art silhouettes.
+- Door/trapdoor/gate open-close state is not implemented in the generic block adapter and stays MISSING/red. The current stake/post route uses a generic cube base; dedicated post geometry remains outstanding.
+- Generic use/useOn is no longer treated as proof of archaeology brush or staff semantics. Vanilla BrushItem behavior is verifiable; custom staff actions require a trusted adapter.
+- Qwen3 is not trained on millions of recipes. No fine-tuning was performed. Live RecipeManager lookups are examples/context only.
+- Not runtime-verified: no actual Minecraft client/server session has yet confirmed placement, custom textures rendering on clients, mod-specific hooks, save/reload, books, or full target modpack behavior. Keep PR #13 draft pending the user's in-game test and follow-up fixes.
