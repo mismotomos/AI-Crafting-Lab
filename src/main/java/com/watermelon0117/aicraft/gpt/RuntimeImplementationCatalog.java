@@ -1161,7 +1161,7 @@ public final class RuntimeImplementationCatalog {
                 .append("Only the attached runtime evidence may be used as evidence, and final output is revalidated server-side.\n")
                 .append("ITEMS (exact namespaced IDs; implementation_type=item):\n");
 
-        for (ItemDescriptor item : current.items) {
+        for (ItemDescriptor item : promptItems) {
             if (!item.generationAllowed()) {
                 continue;
             }
@@ -1184,8 +1184,8 @@ public final class RuntimeImplementationCatalog {
             prompt.append('\n');
         }
 
-        prompt.append("BLOCKS (exact namespaced IDs; implementation_type=block; all registered blocks included):\n");
-        for (BlockDescriptor block : current.blocks) {
+        prompt.append("BLOCKS (exact namespaced IDs; implementation_type=block; relevance-ranked):\n");
+        for (BlockDescriptor block : promptBlocks) {
             if (!block.generationAllowed()) {
                 continue;
             }
