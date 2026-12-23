@@ -73,6 +73,30 @@ public final class BundledNeuralAI {
         }
     }
 
+    public static boolean isRunning() {
+        Process current = process;
+        return serverPort > 0 && current != null && current.isAlive()
+                && startup != null && startup.isDone() && !startup.isCompletedExceptionally();
+    }
+
+    public static String status() {
+        if (!isSupportedPlatform()) return "UNSUPPORTED_PLATFORM";
+        if (!isPackaged()) return "MODEL_OR_RUNTIME_MISSING";
+        if (isRunning()) return "READY";
+        CompletableFuture<Void> current = startup;
+        if (current != null && !current.isDone()) return "STARTING";
+        if (current != null && current.isCompletedExceptionally()) return "START_FAILED";
+        return "STOPPED";
+    }
+
+    public static long modelSizeBytes() {
+        try {
+            return Files.isRegularFile(modelPath()) ? Files.size(modelPath()) : 0L;
+        } catch (IOException | RuntimeException error) {
+            return 0L;
+        }
+    }
+
     public static URI chatEndpoint() {
         int port = serverPort;
         if (port < 1) {
