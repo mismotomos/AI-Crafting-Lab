@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [ main, chief/generated-blocks-neoforge ]
+    branches: [ main, chief/generated-blocks-neoforge, feat/offline-ai-mod-compat-book ]
   pull_request:
     branches: [ main, chief/generated-blocks-neoforge ]
   workflow_dispatch:

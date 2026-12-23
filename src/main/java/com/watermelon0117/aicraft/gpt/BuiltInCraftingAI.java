@@ -413,9 +413,10 @@ public final class BuiltInCraftingAI {
     private static boolean isUnsafeConcept(String name) {
         String value = normalize(name);
         // Keep the built-in planner focused on non-combat crafting and construction.
-        return containsAny(value, "weapon", "gun", "rifle", "pistol", "ammo", "bullet",
-                "explosive", "grenade", "dynamite", "bomb", "nuke", "nuclear", "missile",
-                "launcher", "боев", "оруж", "взрыв", "гранат", "бомб", "ядер");
+        return containsAny(value, "weapon", "sword", "bow", "crossbow", "trident", "mace", "shield",
+                "gun", "rifle", "pistol", "ammo", "bullet", "explosive", "grenade", "dynamite",
+                "bomb", "nuke", "nuclear", "missile", "launcher",
+                "боев", "оруж", "меч", "лук", "арбалет", "трезуб", "взрыв", "гранат", "бомб", "ядер");
     }
 
     private static GeneratedBlock generateBlock(String name, ItemStackArray recipe) {
@@ -558,6 +559,11 @@ public final class BuiltInCraftingAI {
                 BufferedImage decoded = ImageIO.read(new java.io.ByteArrayInputStream(png));
                 if (decoded == null || decoded.getWidth() != size || decoded.getHeight() != size) return false;
             }
+            List<String> brushTokens = searchTokens("Modded Brush");
+            if (!brushTokens.contains("brush")
+                    || matchScore(brushTokens, "examplemod:brush", "examplemod.BrushItem", "") < 2) return false;
+            List<String> blockTokens = searchTokens("Crystal Block");
+            if (matchScore(blockTokens, "examplemod:crystal_block", "examplemod.CrystalBlock", "") < 2) return false;
             return true;
         } catch (IOException | RuntimeException error) {
             return false;

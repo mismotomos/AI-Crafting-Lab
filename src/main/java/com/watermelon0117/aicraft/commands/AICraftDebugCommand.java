@@ -134,6 +134,7 @@ public final class AICraftDebugCommand {
 
 
     private static int inspectLocalAI(CommandSourceStack source) {
+        boolean localSelfTest = BuiltInCraftingAI.selfTest();
         source.sendSuccess(() -> Component.literal(
                 "AI provider: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.provider()
                         + " | detail: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.detailLevel()
@@ -143,8 +144,8 @@ public final class AICraftDebugCommand {
                 "Remote model: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.chatModel("gpt-4.1")
                         + " | image model: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.imageModel()), false);
         source.sendSuccess(() -> Component.literal(
-                "Built-in pixel-art selftest: " + (BuiltInCraftingAI.selfTest() ? "PASS" : "FAIL"))
-                .withStyle(BuiltInCraftingAI.selfTest() ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+                "Built-in pixel-art and registry-name selftest: " + (localSelfTest ? "PASS" : "FAIL"))
+                .withStyle(localSelfTest ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         source.sendSuccess(() -> Component.literal(
                 "Trusted mod adapters: " + RuntimeImplementationCatalog.itemAdapterCount()
                         + " item / " + RuntimeImplementationCatalog.blockAdapterCount() + " block"), false);
