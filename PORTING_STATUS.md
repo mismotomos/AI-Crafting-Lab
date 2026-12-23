@@ -9,11 +9,15 @@ Status snapshot HEAD before this documentation update: `14c3f224e2f7bd5ce995f517
 ## Current feature-branch snapshot — 2026-12-23
 
 - Active feature branch: `feat/offline-ai-mod-compat-book`; draft PR: [#13](https://github.com/mismotomos/AI-Crafting-Lab/pull/13).
-- Exact checked HEAD before the next code change: `86d9bb6c51c7d52fe321e7cccfb61494ea8ac7ba`.
-- The default `BUILTIN` provider now uses the bundled pretrained **Qwen3-4B Q4_K_M** model through the local llama.cpp runtime. OpenAI and custom OpenAI-compatible providers remain optional.
-- CI on that exact HEAD passed both the mod build and the Windows x64 neural-package workflow (package workflow run `51317911548`). The package artifact is a Windows x64 test bundle; its SHA-256 is `7bdc8474ca9b3bc1a11d381f4fb06cbc606759162d0233c8d02425bc9419075f`.
-- The runtime catalogue indexes loaded registries from all mods, but the model prompt is deliberately bounded to the top relevance-ranked 88 items and 56 blocks. The selected ID is resolved and validated against the live registry; private mod mechanics still need a trusted adapter.
-- CI/package success is not a live Minecraft test. Client launch, dedicated-server launch, real Qwen inference, and full target-modpack compatibility remain unverified.
+- The bundled offline provider remains pretrained Qwen3-4B Q4_K_M running locally via llama.cpp; optional OpenAI/custom-compatible providers remain. Qwen3 is text-only; sprites are created by the local pixel-art renderer.
+- The complete live registry catalogue indexes all loaded mod ITEM/BLOCK entries. The prompt receives a bounded relevance-ranked subset; server-side exact resolution still uses the complete registry.
+- **New output architecture:** existing vanilla/mod Items are behavior templates only. The model must select an exact `implementation_type=template` registry ID. The server creates a new AICraft meta item, persists `templateId`, and delegates supported source-class hooks. Direct existing `implementation_type=item` output is rejected. New blocks use only `aicraft:ai_block`; existing blocks are reference/property templates.
+- Added persistent generated-item EnergyStorage state; output stacks retain copied compatible attributes/components, durability/stack limits and enchantments where supported. Book modifiers retain the selected target template and original texture workflow.
+- Added new AICraft equipment bases for helmet/chestplate/leggings/boots with native equipment slots, plus generated brush delegation. Recipe-shape-aware names normalize supported tool/armor categories and mixed-material pickaxe labels.
+- Added `/aicraft debug templates [query]` and `/aicraft debug templateheld [concept]`; prior descriptor, stack, self-test and local-AI diagnostics remain.
+- The full design brief and hard invariants for future agents are in [AI_HANDOFF.md](AI_HANDOFF.md). `AGENTS.md` now requires reading/updating it for every meaningful generation change.
+- **Current exact head and CI must be refreshed before declaring a build pass.** The most recent build checked during the preceding iteration failed at compile due a missing `InteractionResultHolder` import in `MainBrushItem`; that import has since been added. Re-run CI and verify the exact final head.
+- Actual Minecraft client/server startup, real Qwen inference, third-party mod template actions, energy roundtrip, book modifier flow, texture sync/save/reload and full target-modpack compatibility remain unverified. A successful CI build is not a runtime test.
 
 ## Completion estimate
 
@@ -94,3 +98,23 @@ The feature branch is no longer a rule-based-only planner. Its current implement
 - Generic NeoForge ItemHandler and FluidHandler inspection, trusted compiled ServiceLoader adapters, the special-book modifier flow, bounded preference learning, and `/aicraft debug localai`.
 
 **Important limits:** the bundled model is a pretrained general-purpose model, not fine-tuned on this mod. The first packaged runtime targets Windows x64. A successful CI build/package does not establish live in-game inference or modpack compatibility. Private or undocumented mechanics still require a trusted adapter; no actual third-party adapter or target-modpack session has yet been verified.
+
+
+## New-item template architecture — 2026-12-23
+
+The product invariant is that the crafting result is a **new AICraft item/block**, not a pre-existing source item. Existing registered entries provide implementation templates only. This includes vanilla and all loaded third-party mods; no mod-name whitelist should be required. The exact template ID and Java class are stored separately from the generated AICraft output registry identity.
+
+Current implementation pieces:
+- `GeneratedItemClassRegistry.resolve`: resolves template IDs, instantiates AICraft meta bases, rejects direct source item output; only `aicraft:ai_block` is permitted for a newly generated block.
+- `TemplateItemRuntime`: generic delegation for supported Item methods such as use/useOn, tool actions, mining, attributes, consumption timing, inventory tick, flight and equipment hooks. Some private APIs or methods that insist on source ItemStack identity still require trusted adapters/specific bridges.
+- `GeneratedItemEnergyStorage`: persistent generated-stack EnergyStorage state.
+- `MainEquipmentItem` and four slot-specific AICraft item registrations: generated armor can remain AICraft-owned while exposing the correct native equipment slot.
+- `RecipeNameResolver`: recipe-shape-authoritative item naming.
+- `AI_HANDOFF.md`: full requirements, explicit limitations and release gate.
+
+Important unresolved validation:
+1. Generic delegation is not guaranteed for arbitrary third-party methods that check `stack.is(sourceItem)`, rely on a private capability provider, or route behavior through mod events. Add a trusted adapter or template bridge; otherwise status stays UNKNOWN/MISSING.
+2. Energy state and serialized components are preserved at source level, but fluid/item-handler capability transfer must be separately implemented/tested before claiming full capability cloning.
+3. No live Minecraft client/server session or actual target-modpack test has been recorded. Validate real template classes, tool actions, armor equipment, brushing/staff interaction, red/green names, books, save/reload and texture sync.
+4. Qwen is not fine-tuned on a million crafting examples. The bounded adaptive memory stores successful template preferences only; it does not train neural weights.
+5. Keep weapon/explosive safety filtering intact.
