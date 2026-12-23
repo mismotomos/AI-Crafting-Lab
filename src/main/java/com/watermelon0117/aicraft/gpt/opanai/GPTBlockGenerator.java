@@ -23,6 +23,11 @@ public final class GPTBlockGenerator {
 
     public CompletableFuture<Optional<GeneratedBlock>> generate(
             String name, ItemStackArray recipe, String user) {
+        return generate(name, recipe, user, "");
+    }
+
+    public CompletableFuture<Optional<GeneratedBlock>> generate(
+            String name, ItemStackArray recipe, String user, String liveRecipeKnowledge) {
         if (AICraftingTableCommonConfigs.usesBuiltInAI()) {
             try {
                 return CompletableFuture.completedFuture(Optional.of(
@@ -37,7 +42,7 @@ public final class GPTBlockGenerator {
         }
         String[] names = recipe == null ? new String[9] : recipe.getDisplayNames();
         String[] details = recipe == null ? new String[9] : recipe.getPromptDescriptions();
-        String prompt = BlockJudge.buildPrompt(name, names, details);
+        String prompt = BlockJudge.buildPrompt(name, names, details, liveRecipeKnowledge);
 
         return judge.chat(prompt, "block", user).thenCompose(raw -> {
             BlockJudge.Plan plan = BlockJudge.parse(raw);
