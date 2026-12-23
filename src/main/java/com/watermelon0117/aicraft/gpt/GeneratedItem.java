@@ -261,7 +261,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
 
         Component displayName = Component.literal(name);
-        if (requiresMechanic && !verified) displayName = displayName.copy().withStyle(ChatFormatting.RED);
+        if (requiresMechanic) {
+            displayName = displayName.copy().withStyle(
+                    verified ? ChatFormatting.GREEN : ChatFormatting.RED);
+        }
         itemStack.set(DataComponents.CUSTOM_NAME, displayName);
 
         // Lore is the persistent, visible description shown directly under the
@@ -443,6 +446,16 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             ItemStack target, ItemStackArray ingredients, ItemStack sourceTemplateStack) {
         ItemStack compatibilityTarget = sourceTemplateStack == null || sourceTemplateStack.isEmpty()
                 ? target : sourceTemplateStack;
+        if (!compatibilityTarget.isEmpty()) {
+            String sourceId = sourceTemplateId(compatibilityTarget);
+            net.minecraft.world.item.Item sourceTemplate =
+                    GeneratedItemClassRegistry.getTemplateItem(sourceId);
+            if (sourceTemplate != null && compatibilityTarget.getItem() != sourceTemplate) {
+                ItemStack sourceProbe = new ItemStack(sourceTemplate);
+                copyCompatibleComponents(compatibilityTarget, sourceProbe);
+                compatibilityTarget = sourceProbe;
+            }
+        }
         if (!EnchantmentHelper.canStoreEnchantments(compatibilityTarget)
                 || !ingredients.hasBookModifierWithTarget()) {
             return;
