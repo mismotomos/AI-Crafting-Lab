@@ -214,7 +214,9 @@ public final class ItemMechanicValidator {
         Set<Mechanic> requirements = detectRequirements(normalized);
         String unsupportedIntent = detectUnsupportedMechanicIntent(normalized);
         if (!unsupportedIntent.isBlank()) {
-            return unsupportedIntentInspection(unsupportedIntent, requirements);
+            IdeaInspection adapterResult = inspectRegisteredAdapters(concept, recipe, false);
+            return adapterResult != null ? adapterResult
+                    : unsupportedIntentInspection(unsupportedIntent, requirements);
         }
         if (requirements.isEmpty()) {
             return new IdeaInspection(false, true,
@@ -285,9 +287,29 @@ public final class ItemMechanicValidator {
                 }
             }
 
-            // Do not combine evidence from different registry entries: all
-            // static mechanics must be proven by this exact Item implementation.
+            // A trusted adapter may prove a private mod mechanic that is
+            // not visible through generic components or ItemAbilities. Ask it
+            // about this exact registry implementation and exact candidate stack.
             if (!candidateSupportsAllStatic) {
+                if (!chargeRequired || !ingredientStack.isEmpty()) {
+                    ItemStack candidateStack = ingredientStack.isEmpty()
+                            ? new ItemStack(candidate) : ingredientStack;
+                    RuntimeImplementationCatalog.CandidateAssessment adapted =
+                            RuntimeImplementationCatalog.assessItem(
+                                    descriptor.registryId(), concept, candidateStack);
+                    if (adapted.mechanicRequired() && adapted.allRequiredMechanicsVerified()) {
+                        String evidence = adapted.evidence().stream()
+                                .map(result -> result.mechanic() + ": " + result.value()
+                                        + " [" + result.source() + "]")
+                                .collect(java.util.stream.Collectors.joining("; "));
+                        return new IdeaInspection(true, true,
+                                "One implementation satisfies every required mechanic: "
+                                        + descriptor.registryId() + " [" + evidence + "].",
+                                descriptor.registryId());
+                    }
+                }
+                // Do not combine evidence from different registry entries:
+                // all requested mechanics must be proved by one implementation.
                 continue;
             }
 
@@ -340,6 +362,37 @@ public final class ItemMechanicValidator {
         }
         return new IdeaInspection(true, false,
                 summary + String.join(" | ", details) + " Candidates inspected: " + inspectedCandidates + ".");
+    }
+
+    /**
+     * Checks requested private mod mechanics against adapters attached to one
+     * exact implementation at a time. Charge-dependent ideas still require
+     * the matching real recipe ingredient; a default probe is never enough.
+     */
+    private static IdeaInspection inspectRegisteredAdapters(
+            String concept, com.watermelon0117.aicraft.common.ItemStackArray recipe,
+            boolean chargeRequired) {
+        for (RuntimeImplementationCatalog.ItemDescriptor descriptor : RuntimeImplementationCatalog.items()) {
+            if (!descriptor.generationAllowed()) continue;
+            ItemStack ingredient = findIngredientStack(recipe, descriptor.item());
+            if (chargeRequired && ingredient.isEmpty()) continue;
+            ItemStack candidate = ingredient.isEmpty()
+                    ? new ItemStack(descriptor.item()) : ingredient;
+            RuntimeImplementationCatalog.CandidateAssessment assessment =
+                    RuntimeImplementationCatalog.assessItem(
+                            descriptor.registryId(), concept, candidate);
+            if (assessment.mechanicRequired() && assessment.allRequiredMechanicsVerified()) {
+                String details = assessment.evidence().stream()
+                        .map(result -> result.mechanic() + ": " + result.value()
+                                + " [" + result.source() + "]")
+                        .collect(java.util.stream.Collectors.joining("; "));
+                return new IdeaInspection(true, true,
+                        "One registered mod implementation satisfies the requested capability: "
+                                + descriptor.registryId() + " [" + details + "].",
+                        descriptor.registryId());
+            }
+        }
+        return null;
     }
 
     private static ItemStack findIngredientStack(
