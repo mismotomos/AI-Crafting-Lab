@@ -331,7 +331,8 @@ public final class GeneratedItemClassRegistry {
     }
 
     public static boolean usesGeneratedTexture(ItemResult result) {
-        return resolve(result).stack().getItem() instanceof MainItem;
+        Item output = resolve(result).stack().getItem();
+        return output instanceof MainItem || output instanceof MainBrushItem;
     }
 
     /**
