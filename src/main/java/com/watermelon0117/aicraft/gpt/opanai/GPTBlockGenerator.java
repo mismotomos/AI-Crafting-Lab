@@ -17,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
 public final class GPTBlockGenerator {
     private static final Logger LOGGER = LogUtils.getLogger();
     private final OpenAIChatClient judge = new OpenAIChatClient(
-            "gpt-4.1", 0.0, 1400, BlockJudge.systemPrompt(), "json_object");
+            AICraftingTableCommonConfigs.chatModel("gpt-4.1"), 0.0, 1400, BlockJudge.systemPrompt(), "json_object");
     private final GPTImageGenerator images = new GPTImageGenerator();
 
     public CompletableFuture<Optional<GeneratedBlock>> generate(

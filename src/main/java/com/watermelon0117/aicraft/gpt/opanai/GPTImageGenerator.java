@@ -1,5 +1,6 @@
 package com.watermelon0117.aicraft.gpt.opanai;
 
+import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import java.util.concurrent.CompletableFuture;
 
 public class GPTImageGenerator {
@@ -8,12 +9,12 @@ public class GPTImageGenerator {
 
     public CompletableFuture<String> generateBlockSheet(String name, String prompt) {
         return imgClient.generateAsync(prompt + "\\nBlock name: " + name,
-                "1024x1024", "opaque", "low", "low");
+                "1024x1024", "opaque", "low", AICraftingTableCommonConfigs.imageQuality());
     }
 
     public CompletableFuture<String> generateBlockCross(String name, String prompt) {
         return imgClient.generateAsync(prompt + "\\nBlock name: " + name,
-                "1024x1024", "transparent", "low", "low");
+                "1024x1024", "transparent", "low", AICraftingTableCommonConfigs.imageQuality());
     }
 
     public CompletableFuture<String> generateItem(String name, String description) {
@@ -33,6 +34,6 @@ public class GPTImageGenerator {
                 + "When an existing item or book is being modified, preserve its original silhouette, palette, and recognizable identity; "
                 + "change only the smallest visual detail needed to show the new state (for example, open versus sealed book). "
                 + "Do not redesign the entire item. Produce a single sprite, not a sheet.";
-        return imgClient.generateAsync(prompt, "1024x1024", "transparent", "low", "low");
+        return imgClient.generateAsync(prompt, "1024x1024", "transparent", "low", AICraftingTableCommonConfigs.imageQuality());
     }
 }

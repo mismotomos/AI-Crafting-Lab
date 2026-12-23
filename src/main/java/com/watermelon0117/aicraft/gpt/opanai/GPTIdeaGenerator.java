@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
+import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
 
 import java.util.Arrays;
@@ -38,7 +40,7 @@ public class GPTIdeaGenerator {
 
     private final Gson gson = new Gson();
     private final BaseGPTIdeaGeneratorwParser generator =
-            new BaseGPTIdeaGeneratorwParser(SYSTEM_INSTRUCTIONS, "gpt-4.1", 0.0);
+            new BaseGPTIdeaGeneratorwParser(SYSTEM_INSTRUCTIONS, AICraftingTableCommonConfigs.chatModel("gpt-4.1"), 0.0);
 
     private String buildPrompt(ItemStackArray recipe, String lang, RecipeShapeMatcher.Match match) {
         String[] names = recipe.getDisplayNames();
@@ -96,6 +98,13 @@ public class GPTIdeaGenerator {
     }
 
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
+        if (AICraftingTableCommonConfigs.usesBuiltInAI()) {
+            try {
+                return CompletableFuture.completedFuture(BuiltInCraftingAI.generateIdeas(recipe, lang));
+            } catch (RuntimeException error) {
+                return CompletableFuture.failedFuture(error);
+            }
+        }
         // Use the live ItemStack-aware matcher so materials are distinguished
         // by registered Item identity, not display name or path alone.
         RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);

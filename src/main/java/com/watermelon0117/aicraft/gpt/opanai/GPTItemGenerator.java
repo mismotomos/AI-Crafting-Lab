@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import net.minecraft.core.component.DataComponents;
@@ -73,7 +74,7 @@ public class GPTItemGenerator {
     };
 
     private final OpenAIChatClient client =
-            new OpenAIChatClient("gpt-4.1", 0.2, 1400, SYSTEM_INSTRUCTIONS, "json_object");
+            new OpenAIChatClient(AICraftingTableCommonConfigs.chatModel("gpt-4.1"), 0.2, 1400, SYSTEM_INSTRUCTIONS, "json_object");
     private final Gson gson = new GsonBuilder()
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
             .create();

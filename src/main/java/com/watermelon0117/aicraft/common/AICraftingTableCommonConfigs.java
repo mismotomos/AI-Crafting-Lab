@@ -93,7 +93,7 @@ public class AICraftingTableCommonConfigs {
             case "LOW" -> 16;
             case "HIGH" -> 24;
             case "MAXIMUM" -> 32;
-            default -> 20;
+            default -> 16;
         };
     }
 
@@ -166,7 +166,18 @@ public class AICraftingTableCommonConfigs {
             return false;
         }
         String key = apiKey();
-        useOpenAI = !key.isBlank();
+        boolean localCustomEndpoint = false;
+        if ("CUSTOM_OPENAI_COMPATIBLE".equals(provider())) {
+            try {
+                String host = chatEndpoint().getHost();
+                localCustomEndpoint = "localhost".equalsIgnoreCase(host)
+                        || "127.0.0.1".equals(host) || "::1".equals(host);
+            } catch (RuntimeException invalidEndpoint) {
+                useOpenAI = false;
+                return false;
+            }
+        }
+        useOpenAI = !key.isBlank() || localCustomEndpoint;
         if (useOpenAI) {
             OpenAIChatClient.apiKey = key;
             OpenAIImageClient.apiKey = key;
