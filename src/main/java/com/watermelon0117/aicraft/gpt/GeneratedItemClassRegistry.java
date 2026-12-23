@@ -260,7 +260,7 @@ public final class GeneratedItemClassRegistry {
         }
 
         if (!"legacy".equals(requestedType)) {
-            throw new IllegalArgumentException("AI must select implementation_type=item, block, or legacy; received: " + requestedType);
+            throw new IllegalArgumentException("AI must select implementation_type=template, block, or legacy; received: " + requestedType);
         }
 
         String legacyId = normalizeKey(requestedId.isBlank() ? result.item_class : requestedId);
