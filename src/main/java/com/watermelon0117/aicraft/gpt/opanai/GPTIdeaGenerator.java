@@ -7,6 +7,8 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.RecipeNameResolver;
+import com.watermelon0117.aicraft.gpt.CraftingKnowledgeBase;
+import net.minecraft.server.level.ServerLevel;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -24,7 +26,7 @@ public class GPTIdeaGenerator {
             "or the mod's explicitly supported legacy item behaviors. Do not claim that a mechanic is " +
             "verified and do not invent registry IDs, classes, adapters or Java code. The server performs " +
             "the authoritative mechanic check after a player selects an idea.\n" +
-            "When a supported recipe silhouette is detected, every suggestion must keep that exact item category: Pickaxe, Axe, Shovel, Hoe, Helmet, Chestplate, Leggings or Boots. Never rename a detected pickaxe into a scythe/shovel/axe, and never call a non-tool pattern a tool. The server will normalize titles to the actual shape and material identities. " +
+            "When a supported recipe silhouette is detected, every suggestion must keep that exact category: Pickaxe, Axe, Shovel, Hoe, Helmet, Chestplate, Leggings, Boots, Door, Trapdoor, Fence, FenceGate, Chest, Slab, Stairs, Sign, Ladder or Block. Never relabel one category as another. The server normalizes titles to the actual shape and material identities. " +
             "For a mixed-material pickaxe, top-left/top-middle/top-right are three distinct registered material items; center and bottom-center are two handle items, which may be any registered stick/rod/shaft/handle implementation. The three materials are distinct by full registry identity, including namespace and path. At least one of the three ideas must match the detected category. Do not replace a functional tool silhouette with a decorative prop.\n" +
             "All mechanics required by one candidate must be supported by the SAME eventual output " +
             "implementation. Do not combine flight from one registry item with energy storage from a " +
@@ -38,7 +40,8 @@ public class GPTIdeaGenerator {
     private final BaseGPTIdeaGeneratorwParser generator =
             new BaseGPTIdeaGeneratorwParser(SYSTEM_INSTRUCTIONS, AICraftingTableCommonConfigs.chatModel("gpt-4.1"), 0.0);
 
-    private String buildPrompt(ItemStackArray recipe, String lang, RecipeShapeMatcher.Match match) {
+    private String buildPrompt(
+            ItemStackArray recipe, String lang, RecipeShapeMatcher.Match match, String liveRecipeKnowledge) {
         String[] names = recipe.getDisplayNames();
         String[] details = recipe.getPromptDescriptions();
 
@@ -49,6 +52,9 @@ public class GPTIdeaGenerator {
         payload.addProperty("mechanic_validation", "server_side_only_after_idea_selection");
         payload.addProperty("implementation_catalogue_status",
                 "This request proposes idea names only. The cached evidence-backed runtime catalogue is supplied to the later item-selection stage; do not claim verification here.");
+        payload.addProperty("live_recipe_knowledge", liveRecipeKnowledge == null ? "" : liveRecipeKnowledge);
+        payload.addProperty("recipe_knowledge_rule",
+                "These are exact matches from loaded vanilla/mod/datapack recipes when available. They are context examples only. Never return an existing recipe output as the generated result; the mod must design a new AICraft item or block.");
 
         JsonArray slots = new JsonArray();
         String[] positions = {
@@ -94,14 +100,18 @@ public class GPTIdeaGenerator {
     }
 
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
+        return generate(recipe, lang, user, null);
+    }
+
+    public CompletableFuture<ItemIdeas> generate(
+            ItemStackArray recipe, String lang, String user, ServerLevel level) {
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "The bundled neural model is missing. Install the complete AI bundle beside the mods folder."));
         }
-        // Use the live ItemStack-aware matcher so materials are distinguished
-        // by registered Item identity, not display name or path alone.
         RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);
-        return generator.generate(buildPrompt(recipe, lang, match), lang, user)
+        String liveRecipeKnowledge = CraftingKnowledgeBase.describe(level, recipe);
+        return generator.generate(buildPrompt(recipe, lang, match, liveRecipeKnowledge), lang, user)
                 .thenApply(ideas -> {
                     ItemIdeas result = ensureRequiredToolIdea(ideas, match, lang);
                     RecipeNameResolver.normalizeIdeas(result, recipe, lang);
@@ -125,6 +135,16 @@ public class GPTIdeaGenerator {
             case "Chestplate" -> "chestplate";
             case "Leggings" -> "leggings";
             case "Boots" -> "boots";
+            case "Door" -> "door";
+            case "Trapdoor" -> "trapdoor";
+            case "Fence" -> "fence";
+            case "FenceGate" -> "fencegate";
+            case "Chest" -> "chest";
+            case "Slab" -> "slab";
+            case "Stairs" -> "stairs";
+            case "Sign" -> "sign";
+            case "Ladder" -> "ladder";
+            case "Block" -> "block";
             default -> "";
         };
         if (shapeToken.isBlank()) return ideas;
@@ -152,6 +172,16 @@ public class GPTIdeaGenerator {
             if ("chestplate".equals(shape) && normalized.contains("нагруд")) return true;
             if ("leggings".equals(shape) && normalized.contains("понож")) return true;
             if ("boots".equals(shape) && normalized.contains("ботин")) return true;
+            if ("door".equals(shape) && normalized.contains("двер")) return true;
+            if ("trapdoor".equals(shape) && normalized.contains("люк")) return true;
+            if ("fence".equals(shape) && normalized.contains("забор")) return true;
+            if ("fencegate".equals(shape) && normalized.contains("ворот")) return true;
+            if ("chest".equals(shape) && normalized.contains("сундук")) return true;
+            if ("slab".equals(shape) && normalized.contains("плит")) return true;
+            if ("stairs".equals(shape) && normalized.contains("ступен")) return true;
+            if ("sign".equals(shape) && normalized.contains("таблич")) return true;
+            if ("ladder".equals(shape) && normalized.contains("лестниц")) return true;
+            if ("block".equals(shape) && normalized.contains("блок")) return true;
         }
         return false;
     }
