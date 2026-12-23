@@ -288,6 +288,11 @@ public final class RecipeShapeMatcher {
                 case 'S' -> {
                     if (!isStickLike(actual)) return "";
                 }
+                case 'W' -> {
+                    if (!isWoodLike(actual)) return "";
+                    if (firstMaterial.isEmpty()) firstMaterial = actual;
+                    else if (!actual.equals(firstMaterial)) return "";
+                }
                 case 'I' -> {
                     if (!isMaterialLike(actual) || isStickLike(actual)) return "";
                     if (firstMaterial.isEmpty()) firstMaterial = actual;
@@ -314,6 +319,11 @@ public final class RecipeShapeMatcher {
      */
     private static boolean isMaterialCandidate(String value) {
         return !isEmpty(value) && !isStickLike(value) && isMaterialLike(value);
+    }
+
+    private static boolean isWoodLike(String value) {
+        String normalized = normalize(value);
+        return containsAny(normalized, "plank", "wood", "log", "bamboo", "доска", "дерев", "брев");
     }
 
     public static boolean isMaterialLike(String value) {
