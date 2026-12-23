@@ -36,7 +36,7 @@ public final class GPTBlockGenerator {
                     "Generated block creation requires a local OpenAI API key in the aicraft common config."));
         }
         String[] names = recipe == null ? new String[9] : recipe.getDisplayNames();
-        String[] details = recipe == null ? new String[9] : recipe.getDetailedDescriptions();
+        String[] details = recipe == null ? new String[9] : recipe.getPromptDescriptions();
         String prompt = BlockJudge.buildPrompt(name, names, details);
 
         return judge.chat(prompt, "block", user).thenCompose(raw -> {
