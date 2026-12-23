@@ -221,7 +221,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             String resultID = selectedID;
             new ItemGenerator().generate(
                     resultID, selectedName, recipeSnapshot, player.getStringUUID(),
-                    selectedCandidateImplementationId)
+                    selectedCandidateImplementationId, level)
                     .whenComplete((generatedItem, error) -> server.execute(() -> {
                         if (error != null) {
                             applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, error);
@@ -288,6 +288,12 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             itemStack = generatedItem.itemStack().copy();
             if (generatedItem.rawTexture() != null) {
                 processedTexture = TextureManager.applyTexture(generatedItem.rawTexture(), id);
+                CompoundTag root = itemStack.getOrDefault(
+                        DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+                CompoundTag aicraftData = root.getCompound("aicraft").copy();
+                aicraftData.putString("textureId", id);
+                root.put("aicraft", aicraftData);
+                itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
             } else if (MainItem.isMainItem(itemStack)) {
                 CompoundTag currentData = MainItem.getAICraftData(itemStack);
                 String bookState = currentData.getString("bookState");
