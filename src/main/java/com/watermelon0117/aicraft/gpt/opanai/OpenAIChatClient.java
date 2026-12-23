@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.gpt.opanai;
 import com.google.gson.*;
 import com.google.gson.annotations.SerializedName;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
+import com.watermelon0117.aicraft.gpt.BundledNeuralAI;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -35,18 +36,25 @@ public class OpenAIChatClient {
             return CompletableFuture.failedFuture(
                     new IllegalStateException("Select BUILTIN or configure a valid remote AI provider."));
         }
-        ArrayList<Message> list=new ArrayList<>();
+        boolean bundledNeural = AICraftingTableCommonConfigs.usesBuiltInAI();
+        ArrayList<Message> list = new ArrayList<>();
         list.add(new Message("system", systemMessage));
-        list.add(new Message("user", message));
-        return chat(list);
+        list.add(new Message("user", bundledNeural ? message + "\\n/no_think" : message));
+        CompletableFuture<Void> ready = bundledNeural
+                ? BundledNeuralAI.ensureReady()
+                : CompletableFuture.completedFuture(null);
+        return ready.thenCompose(ignored -> chat(list));
     }
     private CompletableFuture<String> chat(List<Message> messages) {
-        ChatRequest requestBody = new ChatRequest(model, temperature, maxTokens, messages, response_format);
+        ChatRequest requestBody = new ChatRequest(
+                AICraftingTableCommonConfigs.usesBuiltInAI() ? BundledNeuralAI.MODEL_ID : model,
+                temperature, maxTokens, messages, response_format);
         String json = gson.toJson(requestBody);
         HttpRequest.Builder request = HttpRequest.newBuilder()
                 .uri(AICraftingTableCommonConfigs.chatEndpoint())
                 .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(30));
+                .timeout(AICraftingTableCommonConfigs.usesBuiltInAI()
+                        ? Duration.ofMinutes(3) : Duration.ofSeconds(30));
         if (apiKey != null && !apiKey.isBlank()) request.header("Authorization", "Bearer " + apiKey);
         HttpRequest req = request.POST(HttpRequest.BodyPublishers.ofString(json)).build();
         return http.sendAsync(req, HttpResponse.BodyHandlers.ofString())
