@@ -99,7 +99,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             }
             if (!specialBookOperation.equals("preserve")
                     && (!ItemStackArray.isBookLike(target)
-                    || ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem()).isBlank())) {
+                    || ingredients.getTextureSourceIdForBookModifiedResult(target.getItem()).isBlank())) {
                 throw new IllegalArgumentException(
                         "Open/seal requires a book target with an existing generated texture; otherwise use preserve.");
             }
@@ -108,9 +108,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     "Special book operations require an exact item registered in aicraft:special_book_modifiers.");
         }
 
-        // Reusing the exact registered item instance keeps all of its actual
-        // components and mod-specific state (charge, battery data, durability,
-        // custom model data, and existing enchantments).
+        // The output always remains a new AICraft meta item. Compatible stack
+        // state is copied from the exact selected template ingredient; source
+        // Item identity is stored separately and never used as the output type.
         String preservedTextureId = "";
         if (ingredients != null) {
             ItemStack baseIngredient = ItemStack.EMPTY;
