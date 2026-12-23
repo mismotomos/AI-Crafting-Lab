@@ -318,6 +318,74 @@ public final class RuntimeImplementationCatalog {
         return type + "." + key.getNamespace() + "." + key.getPath().replace('/', '.');
     }
 
+    private static List<ItemDescriptor> selectPromptItems(Snapshot current, String focus, int limit) {
+        List<String> tokens = promptTokens(focus);
+        return current.items.stream()
+                .filter(ItemDescriptor::generationAllowed)
+                .sorted(Comparator.<ItemDescriptor>comparingInt(item -> {
+                    ImplementationDescriptor implementation = current.itemImplementationsById.get(item.registryId());
+                    String evidence = implementation == null ? "" : formatEvidence(implementation.staticEvidence())
+                            + " " + String.join(" ", implementation.classHierarchy());
+                    return promptMatchScore(tokens, item.registryId(), item.javaClass(),
+                            item.descriptionKey(), item.components(), item.attributes(), item.tags(), evidence);
+                }).reversed().thenComparing(ItemDescriptor::registryId))
+                .limit(limit)
+                .toList();
+    }
+
+    private static List<BlockDescriptor> selectPromptBlocks(Snapshot current, String focus, int limit) {
+        List<String> tokens = promptTokens(focus);
+        return current.blocks.stream()
+                .filter(BlockDescriptor::generationAllowed)
+                .sorted(Comparator.<BlockDescriptor>comparingInt(block -> {
+                    ImplementationDescriptor implementation = current.blockImplementationsById.get(block.registryId());
+                    String evidence = implementation == null ? "" : formatEvidence(implementation.staticEvidence())
+                            + " " + String.join(" ", implementation.classHierarchy());
+                    return promptMatchScore(tokens, block.registryId(), block.javaClass(),
+                            block.descriptionKey(), block.properties(), block.tags(), block.tagIds(),
+                            block.fluid(), block.soundType(), evidence);
+                }).reversed().thenComparing(BlockDescriptor::registryId))
+                .limit(limit)
+                .toList();
+    }
+
+    private static List<String> promptTokens(String focus) {
+        if (focus == null || focus.isBlank()) return List.of();
+        String value = focus.toLowerCase(java.util.Locale.ROOT);
+        if (value.contains("кирк")) value += " pickaxe mining";
+        if (value.contains("топор")) value += " axe";
+        if (value.contains("лопат")) value += " shovel";
+        if (value.contains("мотыг")) value += " hoe till";
+        if (value.contains("крыл")) value += " wing flight elytra";
+        if (value.contains("батар")) value += " battery energy storage";
+        if (value.contains("хранилищ") || value.contains("рюкзак")) value += " storage inventory backpack";
+        if (value.contains("ведр")) value += " bucket fluid";
+        if (value.contains("растен") || value.contains("цвет")) value += " plant flower";
+        Set<String> ignored = Set.of("the", "and", "for", "with", "item", "block", "crafted",
+                "craft", "new", "functional", "improved", "reinforced", "предмет", "блок",
+                "созданный", "новый", "функциональный", "улучшенный", "усиленный");
+        return java.util.Arrays.stream(value.split("[^\\\\p{L}\\\\p{N}]+"))
+                .map(token -> token.trim())
+                .filter(token -> token.length() >= 3 && !ignored.contains(token))
+                .distinct()
+                .limit(24)
+                .toList();
+    }
+
+    private static int promptMatchScore(List<String> tokens, String... fields) {
+        if (tokens.isEmpty()) return 0;
+        StringBuilder haystack = new StringBuilder();
+        for (String field : fields) {
+            if (field != null) haystack.append(' ').append(field.toLowerCase(java.util.Locale.ROOT));
+        }
+        String text = haystack.toString();
+        int score = 0;
+        for (String token : tokens) {
+            if (text.contains(token)) score += token.length() >= 6 ? 3 : 2;
+        }
+        return score;
+    }
+
     private static String abbreviate(String value, int maxLength) {
         if (value == null) {
             return "unknown";
@@ -1073,7 +1141,19 @@ public final class RuntimeImplementationCatalog {
      */
     public static String promptDescription(
             List<GeneratedItemClassRegistry.Implementation> legacyImplementations) {
+        return promptDescription(legacyImplementations, "");
+    }
+
+    /**
+     * Retrieves a compact, relevance-ranked prompt view from the complete loaded-mod
+     * registry. The server-side catalogue remains complete; this only bounds the
+     * amount of context sent to a local language model.
+     */
+    public static String promptDescription(
+            List<GeneratedItemClassRegistry.Implementation> legacyImplementations, String focus) {
         Snapshot current = snapshot();
+        List<ItemDescriptor> promptItems = selectPromptItems(current, focus, 88);
+        List<BlockDescriptor> promptBlocks = selectPromptBlocks(current, focus, 56);
         StringBuilder prompt = new StringBuilder(64_000);
         prompt.append("LIVE REGISTERED IMPLEMENTATION CATALOGUE\n")
                 .append("Items and blocks from every loaded mod are listed automatically.\n")
