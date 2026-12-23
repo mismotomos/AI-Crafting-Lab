@@ -37,6 +37,7 @@ public final class BundledNeuralAI {
             .build();
     private static final Object LOCK = new Object();
     private static final AtomicBoolean SHUTDOWN_HOOK_REGISTERED = new AtomicBoolean();
+    private static final AtomicBoolean START_REQUESTED = new AtomicBoolean();
 
     private static volatile Process process;
     private static volatile int serverPort = -1;
@@ -85,8 +86,10 @@ public final class BundledNeuralAI {
             System.err.println("[AICraft AI] Bundled Qwen3 files are missing. Install the complete AI bundle, not only the mod JAR.");
             return;
         }
+        if (!START_REQUESTED.compareAndSet(false, true)) return;
         ensureReady().exceptionally(error -> {
             System.err.println("[AICraft AI] Could not start bundled Qwen3: " + rootMessage(error));
+            START_REQUESTED.set(false);
             return null;
         });
     }
@@ -98,9 +101,9 @@ public final class BundledNeuralAI {
         }
 
         synchronized (LOCK) {
-            if (process != null && process.isAlive() && startup != null) {
-                return startup;
-            }
+            if (startup != null && !startup.isDone()) return startup;
+            if (startup != null && !startup.isCompletedExceptionally()
+                    && process != null && process.isAlive()) return startup;
             startup = CompletableFuture.runAsync(BundledNeuralAI::launchAndWait);
             return startup;
         }
