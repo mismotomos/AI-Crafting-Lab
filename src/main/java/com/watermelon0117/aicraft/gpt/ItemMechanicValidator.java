@@ -11,6 +11,7 @@ import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Equipable;
@@ -158,6 +159,9 @@ public final class ItemMechanicValidator {
         // A generated meta item delegates supported behavior to this exact
         // registered source class; inspect that source rather than MainItem.
         Item behaviorTemplate = TemplateItemRuntime.template(stack);
+        if (behaviorTemplate instanceof BrushItem || item instanceof BrushItem) {
+            features.add("Implements Minecraft BrushItem interaction semantics");
+        }
         if (TemplateItemRuntime.hasUseOnHook(stack)) {
             features.add("Has a custom block-use interaction");
         }
@@ -806,10 +810,12 @@ public final class ItemMechanicValidator {
                     .anyMatch(feature -> feature.startsWith("Has active gameplay attribute modifiers ("));
             case PLACEABLE -> features.contains("Can be placed as a block");
             case DOOR_INTERACTION -> features.contains("Has working door open/close state");
-            case BRUSH_INTERACTION -> features.contains("Has a custom block-use interaction")
-                    || features.contains("Has a custom use interaction");
-            case STAFF_INTERACTION -> features.contains("Has a custom use interaction")
-                    || features.contains("Has a custom block-use interaction");
+            // A generic use/useOn override is not proof of archaeology brushing.
+            // Non-vanilla brush implementations require a trusted adapter.
+            case BRUSH_INTERACTION -> features.contains("Implements Minecraft BrushItem interaction semantics");
+            // A generic custom interaction is not proof of a staff's claimed action.
+            // Require an explicit trusted adapter for this capability.
+            case STAFF_INTERACTION -> features.contains("Has verified staff action");
         };
     }
 
