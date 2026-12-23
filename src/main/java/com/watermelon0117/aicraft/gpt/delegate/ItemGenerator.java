@@ -10,6 +10,7 @@ import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.RecipeNameResolver;
 import com.watermelon0117.aicraft.gpt.CraftIntentClassifier;
 import com.watermelon0117.aicraft.gpt.CraftingKnowledgeBase;
+import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
 import net.minecraft.server.level.ServerLevel;
 import com.watermelon0117.aicraft.gpt.opanai.GPTBlockGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator;
