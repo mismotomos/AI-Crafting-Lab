@@ -49,6 +49,14 @@ public class MainItem extends Item {
         super(p_41383_);
     }
 
+    /** Create the shared dynamic renderer lazily on the client thread. */
+    public static MyBlockEntityWithoutLevelRenderer getRenderer() {
+        if (renderer == null) {
+            renderer = new MyBlockEntityWithoutLevelRenderer();
+        }
+        return renderer;
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
@@ -360,13 +368,11 @@ public class MainItem extends Item {
 
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        if (renderer == null) {
-            renderer = new MyBlockEntityWithoutLevelRenderer();
-        }
+        MyBlockEntityWithoutLevelRenderer dynamicRenderer = getRenderer();
         consumer.accept(new IClientItemExtensions() {
             @Override
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                return renderer;
+                return dynamicRenderer;
             }
         });
     }
