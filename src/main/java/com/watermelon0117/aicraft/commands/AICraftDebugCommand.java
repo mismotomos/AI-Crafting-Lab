@@ -26,6 +26,7 @@ import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
+import com.watermelon0117.aicraft.gpt.TemplateItemRuntime;
 import com.watermelon0117.aicraft.gpt.ImplementationDescriptor;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
@@ -98,6 +99,18 @@ public final class AICraftDebugCommand {
                                         StringArgumentType.getString(context, "id")))))
                 .then(literal("descriptors").executes(context ->
                         listImplementationDescriptors(context.getSource())))
+                .then(literal("templates")
+                        .executes(context -> listTemplates(context.getSource(), ""))
+                        .then(argument("query", StringArgumentType.greedyString())
+                                .executes(context -> listTemplates(context.getSource(),
+                                        StringArgumentType.getString(context, "query")))))
+                .then(literal("templateheld")
+                        .executes(context -> inspectHeldTemplate(
+                                context.getSource().getPlayerOrException(), ""))
+                        .then(argument("concept", StringArgumentType.greedyString())
+                                .executes(context -> inspectHeldTemplate(
+                                        context.getSource().getPlayerOrException(),
+                                        StringArgumentType.getString(context, "concept")))))
                 .then(literal("catalogrefresh").executes(context ->
                         refreshImplementationCatalog(context.getSource())))
                 .then(literal("stackmechanic")
@@ -188,6 +201,85 @@ public final class AICraftDebugCommand {
                                 + " | class=" + descriptor.javaClass()
                                 + " | evidence=" + descriptor.staticEvidence().size()), false));
         return descriptors.isEmpty() ? 0 : 1;
+    }
+
+    private static int listTemplates(CommandSourceStack source, String query) {
+        String normalized = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        List<ImplementationDescriptor> candidates = RuntimeImplementationCatalog.descriptors().stream()
+                .filter(ImplementationDescriptor::generationAllowed)
+                .filter(descriptor -> "item".equals(descriptor.kind()))
+                .filter(descriptor -> !descriptor.registryId().startsWith("aicraft:"))
+                .filter(descriptor -> normalized.isBlank()
+                        || (descriptor.registryId() + " " + descriptor.javaClass() + " "
+                        + descriptor.modId() + " " + String.join(" ", descriptor.classHierarchy()))
+                        .toLowerCase(java.util.Locale.ROOT).contains(normalized))
+                .limit(30)
+                .toList();
+
+        source.sendSuccess(() -> Component.literal(
+                "Behavior templates: " + candidates.size() + " shown / "
+                        + RuntimeImplementationCatalog.items().size() + " total registered items scanned"
+                        + (normalized.isBlank() ? "" : " | query=" + query))
+                .withStyle(ChatFormatting.AQUA), false);
+        for (ImplementationDescriptor descriptor : candidates) {
+            Item template = GeneratedItemClassRegistry.getTemplateItem(descriptor.registryId());
+            if (template == null) continue;
+            ItemMechanicValidator.Inspection inspection =
+                    ItemMechanicValidator.inspect(new ItemStack(template));
+            boolean interaction = TemplateItemRuntime.hasUseHook(template);
+            source.sendSuccess(() -> Component.literal(
+                    descriptor.registryId() + " | mod=" + descriptor.modId()
+                            + " | class=" + descriptor.javaClass()
+                            + " | use/useOn=" + interaction
+                            + " | evidence=" + (inspection.features().isEmpty()
+                                ? "none" : String.join(", ", inspection.features())))
+                    .withStyle(interaction || inspection.hasMechanics()
+                            ? ChatFormatting.GREEN : ChatFormatting.YELLOW), false);
+        }
+        return candidates.isEmpty() ? 0 : candidates.size();
+    }
+
+    private static int inspectHeldTemplate(ServerPlayer player, String concept) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Main hand is empty.")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        String templateId = GeneratedItemClassRegistry.getTemplateId(stack);
+        if (templateId.isBlank()) {
+            player.sendSystemMessage(Component.literal(
+                    "Held item has no persisted behavior template ID. It may be a raw source item or a legacy output.")
+                    .withStyle(ChatFormatting.YELLOW));
+            return 0;
+        }
+        Item template = GeneratedItemClassRegistry.getTemplateItem(templateId);
+        player.sendSystemMessage(Component.literal("Generated output: "
+                + BuiltInRegistries.ITEM.getKey(stack.getItem())
+                + " | output class=" + stack.getItem().getClass().getName())
+                .withStyle(ChatFormatting.GREEN));
+        player.sendSystemMessage(Component.literal("Behavior template: " + templateId
+                + " | source class=" + (template == null ? "MISSING" : template.getClass().getName()))
+                .withStyle(template == null ? ChatFormatting.RED : ChatFormatting.AQUA));
+        player.sendSystemMessage(Component.literal("Template hook delegation: use/useOn="
+                + TemplateItemRuntime.hasUseHook(stack)
+                + ", useOn=" + TemplateItemRuntime.hasUseOnHook(stack)
+                + ", use-in-air=" + TemplateItemRuntime.hasUseInAirHook(stack)));
+        player.sendSystemMessage(Component.literal("Stored AICraft data: "
+                + MainItem.getAICraftData(stack)));
+        if (!concept.isBlank()) {
+            ItemMechanicValidator.IdeaInspection inspection =
+                    ItemMechanicValidator.inspectIdeaOnStack(concept, stack);
+            player.sendSystemMessage(Component.literal("Requested concept: " + concept));
+            player.sendSystemMessage(Component.literal("Mechanic status: "
+                    + (inspection.mechanicRequired()
+                        ? inspection.mechanicVerified() ? "VERIFIED" : "MISSING/UNKNOWN"
+                        : "NOT_REQUIRED"))
+                    .withStyle(inspection.mechanicVerified()
+                            ? ChatFormatting.GREEN : ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal(inspection.description()));
+        }
+        return template == null ? 0 : 1;
     }
 
     private static int inspectHeldMechanic(ServerPlayer player, String concept) {
@@ -303,6 +395,16 @@ public final class AICraftDebugCommand {
         ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(stack);
         player.sendSystemMessage(Component.literal("Registry ID: " + id));
         player.sendSystemMessage(Component.literal("Java class: " + stack.getItem().getClass().getName()));
+        String templateId = GeneratedItemClassRegistry.getTemplateId(stack);
+        player.sendSystemMessage(Component.literal("Behavior template: "
+                + (templateId.isBlank() ? "none" : templateId))
+                .withStyle(templateId.isBlank() ? ChatFormatting.GRAY : ChatFormatting.AQUA));
+        if (!templateId.isBlank()) {
+            Item template = GeneratedItemClassRegistry.getTemplateItem(templateId);
+            player.sendSystemMessage(Component.literal("Template class: "
+                    + (template == null ? "MISSING" : template.getClass().getName()))
+                    .withStyle(template == null ? ChatFormatting.RED : ChatFormatting.GREEN));
+        }
         player.sendSystemMessage(Component.literal("Mechanics found: " + inspection.hasMechanics())
                 .withStyle(inspection.hasMechanics() ? ChatFormatting.GREEN : ChatFormatting.RED));
         player.sendSystemMessage(Component.literal("Mechanics: " + inspection.description()));
