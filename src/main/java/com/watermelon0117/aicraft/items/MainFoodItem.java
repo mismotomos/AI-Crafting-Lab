@@ -61,6 +61,8 @@ public class MainFoodItem extends MainItem {
 
     @Override
     public ItemStack finishUsingItem(ItemStack p_41409_, Level p_41410_, LivingEntity p_41411_) {
+        ItemStack delegated = TemplateItemRuntime.finishUsingItem(p_41409_, p_41410_, p_41411_);
+        if (delegated != null) return delegated;
         CompoundTag tag = getAICraftData(p_41409_);
         if(tag.getBoolean("isFood"))
             spawnDynParticles(p_41411_, p_41409_, 16);
