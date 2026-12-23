@@ -17,6 +17,7 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.delegate.ItemGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
+import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -36,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Offline crafting planner. It uses the real loaded Minecraft registries and
@@ -154,6 +156,19 @@ public final class BuiltInCraftingAI {
         }
 
         if (isBlockConcept(name) && (shape == null || !isToolShape(shape))) {
+            String registeredBlockId = chooseRegisteredBlock(name);
+            if (!registeredBlockId.isBlank()) {
+                ItemResult blockResult = new ItemResult();
+                blockResult.visual_description = "Reuse the exact registered mod block implementation.";
+                blockResult.implementation_type = "block";
+                blockResult.implementation_id = registeredBlockId;
+                blockResult.item_class = registeredBlockId;
+                blockResult.requires_mechanic = true;
+                blockResult.mechanic_description = "Placeable block implementation";
+                blockResult.special_book_operation = "none";
+                return com.watermelon0117.aicraft.gpt.GeneratedItem.fromJson(
+                        blockResult, id, name, null, recipe);
+            }
             return new com.watermelon0117.aicraft.gpt.GeneratedItem(
                     ItemStack.EMPTY, null, false, generateBlock(name, recipe));
         }
@@ -171,7 +186,8 @@ public final class BuiltInCraftingAI {
             result.implementation_id = requiredImplementationId.trim();
             result.item_class = requiredImplementationId.trim();
         } else {
-            String learned = learnedImplementation(recipe);
+            String namedImplementation = chooseRegisteredItem(name);
+            String learned = namedImplementation.isBlank() ? learnedImplementation(recipe) : namedImplementation;
             if (!learned.isBlank()) {
                 result.implementation_type = "item";
                 result.implementation_id = learned;
@@ -230,6 +246,92 @@ public final class BuiltInCraftingAI {
                 result, id, name, null, recipe);
     }
 
+    /**
+     * Deterministically resolve an explicitly named safe item class from the complete live mod registry.
+     * This lets the offline planner choose real mod items such as brushes instead of always using the generic item.
+     */
+    private static String chooseRegisteredItem(String concept) {
+        List<String> tokens = searchTokens(concept);
+        if (tokens.isEmpty()) return "";
+        String bestId = "";
+        int bestScore = 0;
+        for (RuntimeImplementationCatalog.ItemDescriptor descriptor : RuntimeImplementationCatalog.items()) {
+            if (!descriptor.generationAllowed() || descriptor.blockItem()) continue;
+            String id = normalize(descriptor.registryId());
+            String type = normalize(descriptor.javaClass());
+            String description = normalize(descriptor.descriptionKey());
+            int score = matchScore(tokens, id, type, description);
+            if (score > bestScore) {
+                bestScore = score;
+                bestId = descriptor.registryId();
+            }
+        }
+        return bestScore >= 2 ? bestId : "";
+    }
+
+    /** Resolve an existing, actually placeable Block implementation by registry ID or class. */
+    private static String chooseRegisteredBlock(String concept) {
+        List<String> tokens = searchTokens(concept);
+        if (tokens.isEmpty()) return "";
+        String bestId = "";
+        int bestScore = 0;
+        for (RuntimeImplementationCatalog.BlockDescriptor descriptor : RuntimeImplementationCatalog.blocks()) {
+            if (!descriptor.generationAllowed() || !descriptor.placeable()
+                    || descriptor.blockItemId() == null || descriptor.blockItemId().isBlank()) continue;
+            String id = normalize(descriptor.registryId());
+            String type = normalize(descriptor.javaClass());
+            String description = normalize(descriptor.descriptionKey());
+            int score = matchScore(tokens, id, type, description);
+            if (score > bestScore) {
+                bestScore = score;
+                bestId = descriptor.registryId();
+            }
+        }
+        return bestScore >= 2 ? bestId : "";
+    }
+
+    private static List<String> searchTokens(String concept) {
+        List<String> tokens = new ArrayList<>();
+        String[] parts = concept == null ? new String[0]
+                : concept.toLowerCase(Locale.ROOT).split("[^\\\\p{L}\\\\p{N}]+");
+        Set<String> generic = Set.of("new", "item", "block", "crafted", "craft", "reinforced",
+                "improved", "durable", "balanced", "functional", "modded", "the", "with", "of",
+                "a", "an", "wooden", "stone", "iron", "gold", "golden", "diamond", "netherite");
+        for (String part : parts) {
+            String token = normalize(part);
+            if (token.length() >= 3 && !generic.contains(token) && !tokens.contains(token)) tokens.add(token);
+        }
+        String value = normalize(concept);
+        if (containsAny(value, "кисть", "щетка", "щётка")) addToken(tokens, "brush");
+        if (containsAny(value, "посох")) addToken(tokens, "staff");
+        if (containsAny(value, "ведро")) addToken(tokens, "bucket");
+        if (containsAny(value, "рюкзак")) addToken(tokens, "backpack");
+        if (containsAny(value, "удоч")) addToken(tokens, "fishingrod");
+        if (containsAny(value, "фонар")) addToken(tokens, "lantern");
+        if (containsAny(value, "кирк")) addToken(tokens, "pickaxe");
+        if (containsAny(value, "лопат")) addToken(tokens, "shovel");
+        if (containsAny(value, "топор")) addToken(tokens, "axe");
+        if (containsAny(value, "мотыг")) addToken(tokens, "hoe");
+        if (containsAny(value, "плита")) addToken(tokens, "slab");
+        if (containsAny(value, "ступен")) addToken(tokens, "stairs");
+        if (containsAny(value, "забор")) addToken(tokens, "fence");
+        if (containsAny(value, "стен")) addToken(tokens, "wall");
+        return tokens;
+    }
+
+    private static void addToken(List<String> tokens, String value) {
+        if (!tokens.contains(value)) tokens.add(value);
+    }
+
+    private static int matchScore(List<String> tokens, String id, String type, String description) {
+        int score = 0;
+        for (String token : tokens) {
+            if (id.contains(token)) score += 2;
+            if (type.contains(token)) score += 3;
+            if (description.contains(token)) score += 1;
+        }
+        return score;
+    }
     private static void applyToolShape(ItemResult result, RecipeShapeMatcher.Match shape,
                                        ItemStackArray recipe) {
         if (shape == null) return;
@@ -448,6 +550,19 @@ public final class BuiltInCraftingAI {
         return MEMORY.size();
     }
 
+    /** Pure pixel-art regression check used by the local-AI debug command. */
+    public static boolean selfTest() {
+        try {
+            for (int size : new int[]{16, 24, 32}) {
+                byte[] png = createSpritePng("test item", null, size, false);
+                BufferedImage decoded = ImageIO.read(new java.io.ByteArrayInputStream(png));
+                if (decoded == null || decoded.getWidth() != size || decoded.getHeight() != size) return false;
+            }
+            return true;
+        } catch (IOException | RuntimeException error) {
+            return false;
+        }
+    }
     /** Persist only safe implementation preferences, never ingredient NBT or player data. */
     public static synchronized void learn(ItemStackArray recipe, ItemStack successfulResult) {
         if (!AICraftingTableCommonConfigs.AI_ADAPTIVE_LEARNING.get()

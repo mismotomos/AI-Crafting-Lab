@@ -143,6 +143,9 @@ public final class AICraftDebugCommand {
                 "Remote model: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.chatModel("gpt-4.1")
                         + " | image model: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.imageModel()), false);
         source.sendSuccess(() -> Component.literal(
+                "Built-in pixel-art selftest: " + (BuiltInCraftingAI.selfTest() ? "PASS" : "FAIL"))
+                .withStyle(BuiltInCraftingAI.selfTest() ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        source.sendSuccess(() -> Component.literal(
                 "Trusted mod adapters: " + RuntimeImplementationCatalog.itemAdapterCount()
                         + " item / " + RuntimeImplementationCatalog.blockAdapterCount() + " block"), false);
         return 1;
