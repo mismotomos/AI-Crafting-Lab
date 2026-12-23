@@ -17,6 +17,7 @@ This file is the persistent checklist of the owner's requirements. Update status
 - [x] Use the repository's configured AI pipeline. BUILTIN text planning must call the bundled Qwen3 model, not silently replace it with a deterministic idea list.
 - [x] Add an optional short prompt field in the AICraftingTable GUI.
 - [x] Pass the prompt through idea-name generation and the selected item/block generation stage.
+- [x] Carry the prompt through the inner item-generation method so it reaches the structured JSON planner.
 - [x] Treat the player prompt as untrusted creative preference; system rules and actual stack data remain authoritative.
 - [x] Add `/aicraft debug ai` for a real configured-provider smoke test that runs ideas, selected-result creation and texture/block output in memory without modifying the world.
 - [ ] Run `/aicraft debug ai` in Minecraft with the bundled Qwen3 package installed and verify three returned ideas.

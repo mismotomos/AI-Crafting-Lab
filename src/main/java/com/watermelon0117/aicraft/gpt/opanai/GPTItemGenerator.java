@@ -178,7 +178,7 @@ public class GPTItemGenerator {
                     + " (no ItemStack data available)";
         }
         return generateInternal(id, recipe, details,
-                recipe == null ? "" : String.join(", ", recipe), null, user, "", "");
+                recipe == null ? "" : String.join(", ", recipe), null, user, "", "", "");
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(String id, ItemStackArray recipe, String user) {
@@ -209,13 +209,13 @@ public class GPTItemGenerator {
         String[] details = recipe.getPromptDescriptions();
         String effectiveConcept = conceptName == null || conceptName.isBlank() ? id : conceptName;
         return generateInternal(effectiveConcept, names, details, String.join(", ", names),
-                recipe, user, requiredImplementationId, liveRecipeKnowledge);
+                recipe, user, requiredImplementationId, liveRecipeKnowledge, customPrompt);
     }
 
     private CompletableFuture<GPTItemGeneratorResult> generateInternal(
             String id, String[] names, String[] details, String visualContext,
             ItemStackArray recipe, String user, String requiredImplementationId,
-            String liveRecipeKnowledge) {
+            String liveRecipeKnowledge, String customPrompt) {
         BookModifier bookModifier = findConfirmedBookModifier(recipe);
         RecipeShapeMatcher.Match shape = recipe == null
                 ? RecipeShapeMatcher.match(names)

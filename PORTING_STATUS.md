@@ -156,3 +156,8 @@ No neural weights were trained on millions of crafting examples. RecipeManager r
 - Added AGENT_PROMPT.md, AGENT_TASKS.md, scripts/agent_tasks.py, .github/CODEOWNERS and .github/workflows/agent-policy.yml. The prompt hash guard fails CI if the protected prompt is changed without an owner-approved hash update.
 - Runtime verification still required: actual clicking/selecting all three options, editing the prompt and seeing it affect both model stages, running /aicraft debug ai with the bundled Qwen3 package, repeated crafts without quota messages, block/item generation, and save/reload on the target modpack. CI alone is not a live game test.
 - Fine-tuning caveat: no million-recipe training run was performed. Live crafting-recipe retrieval and bounded preference memory are not fine-tuning.
+
+
+### Internal item-prompt forwarding correction — 2026-12-23
+
+A compile failure in the first CI run identified a missing `customPrompt` parameter in `GPTItemGenerator.generateInternal`. The internal signature and both call sites have been aligned; the selected player prompt now reaches the final structured item-planning payload. An exact-head rebuild is required after this fix.

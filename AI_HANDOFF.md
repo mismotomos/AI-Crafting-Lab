@@ -175,3 +175,8 @@ This section supersedes earlier notes which described item templates but did not
 - Agent start-up rules are in `AGENT_PROMPT.md`; persistent user requirements are in `AGENT_TASKS.md`; `scripts/agent_tasks.py --check` verifies the prompt's owner-approved Git blob SHA. `.github/CODEOWNERS` requests owner review of these files and the guard workflow. Actual enforcement also depends on GitHub branch settings requiring code-owner approval.
 - The player prompt field, network forwarding and quota removal are implemented in source. Live GUI clicking, prompt entry, repeated unlimited crafting, real Qwen3 inference, third-party mod mechanics, texture persistence and dedicated-server behavior still require game testing.
 - No million-example neural fine-tuning has been performed. RecipeManager retrieval and adaptive local preference memory are not model training; true fine-tuning requires a curated, licensed dataset and separately trained/packageable weights.
+
+
+### Follow-up correction — 2026-12-23
+
+- The first exact-head build caught that GPTItemGenerator's public overload accepted the player prompt but its private `generateInternal` signature did not. The internal method now receives the same bounded prompt from both legacy and modern overloads; prompt forwarding is no longer dropped at the final item-planning call.
