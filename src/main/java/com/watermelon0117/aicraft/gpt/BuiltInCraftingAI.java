@@ -419,6 +419,18 @@ public final class BuiltInCraftingAI {
                 "боев", "оруж", "меч", "лук", "арбалет", "трезуб", "взрыв", "гранат", "бомб", "ядер");
     }
 
+    /** Local visual fallback used alongside the bundled neural planner. */
+    public static String generateLocalSpriteBase64(String concept, ItemStackArray recipe, boolean transparent) {
+        byte[] image = createSpritePng(concept == null ? "crafted item" : concept,
+                recipe, AICraftingTableCommonConfigs.localSpriteSize(), transparent);
+        return java.util.Base64.getEncoder().encodeToString(image);
+    }
+
+    /** Creates the existing safe block-face payload after the neural planner selects the block adapter. */
+    public static GeneratedBlock generateBlockForNeural(String name, ItemStackArray recipe) {
+        return generateBlock(name, recipe);
+    }
+
     private static GeneratedBlock generateBlock(String name, ItemStackArray recipe) {
         String normalized = normalize(name);
         AIBlockShape shape = normalized.contains("slab") || normalized.contains("плит")
