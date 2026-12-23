@@ -95,7 +95,7 @@ public class SGenIdeaPacket implements CustomPacketPayload {
             CompletableFuture<ItemIdeas> future;
             try {
                 IdeaGenerator generator = new IdeaGenerator();
-                future = generator.generate(serverRecipe, lang, player.getStringUUID());
+                future = generator.generate(serverRecipe, lang, player.getStringUUID(), player.serverLevel());
             } catch (Throwable error) {
                 ACTIVE_REQUESTS.remove(playerID);
                 if (menu.failIdeaRequest(requestID, serverRecipe)) {
