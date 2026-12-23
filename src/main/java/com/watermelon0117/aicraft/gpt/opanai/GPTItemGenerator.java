@@ -87,7 +87,8 @@ public class GPTItemGenerator {
         payload.addProperty("request_type", "crafting_result");
         payload.addProperty("requested_result_concept", safe(name));
         String catalogueFocus = safe(name) + " " + String.join(" ", names == null ? new String[0] : names)
-                + " " + String.join(" ", details == null ? new String[0] : details);
+                + (requiredImplementationId == null || requiredImplementationId.isBlank()
+                    ? "" : " " + requiredImplementationId.trim());
         payload.addProperty("implementation_catalogue", GeneratedItemClassRegistry.promptDescription(catalogueFocus));
         payload.addProperty("catalogue_evidence_status",
                 "This catalogue lists real registered IDs/classes; it is not itself proof of gameplay mechanics.");
@@ -168,7 +169,7 @@ public class GPTItemGenerator {
     public CompletableFuture<GPTItemGeneratorResult> generate(
             String id, ItemStackArray recipe, String user, String requiredImplementationId) {
         String[] names = recipe.getDisplayNames();
-        String[] details = recipe.getDetailedDescriptions();
+        String[] details = recipe.getPromptDescriptions();
         return generateInternal(id, names, details, String.join(", ", names),
                 recipe, user, requiredImplementationId);
     }
