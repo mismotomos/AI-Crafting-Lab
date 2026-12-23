@@ -155,8 +155,10 @@ public final class AICraftDebugCommand {
                 "Local pixel-art fallback selftest: " + (localSelfTest ? "PASS" : "FAIL"))
                 .withStyle(localSelfTest ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         source.sendSuccess(() -> Component.literal(
-                "Trusted mod adapters: " + RuntimeImplementationCatalog.itemAdapterCount()
-                        + " item / " + RuntimeImplementationCatalog.blockAdapterCount() + " block"), false);
+                "Optional trusted adapters: " + RuntimeImplementationCatalog.itemAdapterCount()
+                        + " item / " + RuntimeImplementationCatalog.blockAdapterCount()
+                        + " block | registry scanning covers " + RuntimeImplementationCatalog.items().size()
+                        + " items / " + RuntimeImplementationCatalog.blocks().size() + " blocks"), false);
         return bundled && !"READY".equals(neuralStatus) ? 0 : 1;
     }
     private static int refreshImplementationCatalog(CommandSourceStack source) {
