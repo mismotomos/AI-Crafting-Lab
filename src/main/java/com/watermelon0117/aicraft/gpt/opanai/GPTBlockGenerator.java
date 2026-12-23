@@ -6,6 +6,7 @@ import com.watermelon0117.aicraft.common.BlockSheet;
 import com.watermelon0117.aicraft.common.CrossTexture;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
+import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
 import com.watermelon0117.aicraft.gpt.GeneratedResult;
 import org.slf4j.Logger;
 
@@ -22,6 +23,14 @@ public final class GPTBlockGenerator {
 
     public CompletableFuture<Optional<GeneratedBlock>> generate(
             String name, ItemStackArray recipe, String user) {
+        if (AICraftingTableCommonConfigs.usesBuiltInAI()) {
+            try {
+                return CompletableFuture.completedFuture(Optional.of(
+                        BuiltInCraftingAI.generateBlockForNeural(name, recipe)));
+            } catch (RuntimeException error) {
+                return CompletableFuture.failedFuture(error);
+            }
+        }
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "Generated block creation requires a local OpenAI API key in the aicraft common config."));
