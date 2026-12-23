@@ -5,7 +5,6 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
-import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.opanai.GPTBlockGenerator;
@@ -33,18 +32,14 @@ public class ItemGenerator {
     public CompletableFuture<GeneratedItem> generate(
             String id, String name, ItemStackArray recipe, String user,
             String requiredImplementationId) {
-        if (AICraftingTableCommonConfigs.usesBuiltInAI()) {
-            try {
-                return CompletableFuture.completedFuture(
-                        BuiltInCraftingAI.generateResult(id, name, recipe, requiredImplementationId));
-            } catch (RuntimeException error) {
-                return CompletableFuture.failedFuture(error);
-            }
+        if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
+            return CompletableFuture.failedFuture(new IllegalStateException(
+                    "The bundled Qwen3 model/runtime is missing. Install the complete AI bundle beside the mods folder."));
         }
         // A remote legacy proxy does not receive live registry and stack evidence.
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Verified item generation requires a local OpenAI API key. Set it in the aicraft common config."));
+                    "Item generation requires the bundled Qwen3 AI package or a configured remote provider."));
         }
 
         return gptItemGenerator.generate(id, recipe, user, requiredImplementationId).thenCompose(response -> {
