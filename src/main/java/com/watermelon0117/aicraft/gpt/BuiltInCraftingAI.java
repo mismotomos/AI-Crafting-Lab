@@ -209,8 +209,8 @@ public final class BuiltInCraftingAI {
 
         applyToolShape(result, shape, recipe);
         ItemStack resolved = GeneratedItemClassRegistry.resolve(result).stack();
-        byte[] texture = resolved.getItem() instanceof com.watermelon0117.aicraft.items.MainItem
-                ? createSpritePng(name, recipe, AICraftingTableCommonConfigs.localSpriteSize(), false)
+        byte[] texture = GeneratedItemClassRegistry.usesGeneratedTexture(result)
+                ? createSpritePng(name, recipe, AICraftingTableCommonConfigs.localSpriteSize(), true)
                 : null;
         return com.watermelon0117.aicraft.gpt.GeneratedItem.fromJson(result, id, name, texture, recipe);
     }
@@ -484,56 +484,9 @@ public final class BuiltInCraftingAI {
         return png(image);
     }
 
-    private static byte[] createSpritePng(String concept, ItemStackArray recipe, int size, boolean transparent) {
-        int side = Math.max(16, Math.min(32, size));
-        if (side != 16 && side != 24 && side != 32) side = 16;
-        BufferedImage image = new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
-        int seed = paletteSeed(recipe, concept);
-        int fill = shade(seed, 1.0);
-        int outline = shade(seed, 0.48);
-        int shine = shade(seed, 1.42);
-        String value = normalize(concept);
-        boolean book = containsAny(value, "book", "книг");
-        boolean tool = containsAny(value, "pickaxe", "axe", "shovel", "hoe",
-                "кирк", "топор", "лопат", "мотыг");
-        int scale = side / 16;
-
-        for (int y = 2 * scale; y < 14 * scale; y++) {
-            for (int x = 2 * scale; x < 14 * scale; x++) {
-                boolean pixel;
-                if (book) {
-                    int localX = x / scale;
-                    int localY = y / scale;
-                    pixel = localY >= 4 && localY <= 12
-                            && localX >= 3 && localX <= 12;
-                } else if (tool) {
-                    int localX = x / scale;
-                    int localY = y / scale;
-                    pixel = (localY >= 9 && localX >= 7 && localX <= 8)
-                            || (localY >= 4 && localY <= 7 && localX >= 3 && localX <= 12)
-                            || (localY == 8 && localX >= 5 && localX <= 10);
-                } else {
-                    int cx = side / 2;
-                    int cy = side / 2;
-                    pixel = Math.abs(x - cx) + Math.abs(y - cy) <= side / 2 - 2 * scale;
-                }
-                if (!pixel) continue;
-                boolean border = x < 3 * scale || x >= 13 * scale
-                        || y < 3 * scale || y >= 13 * scale;
-                image.setRGB(x, y, border ? outline : fill);
-            }
-        }
-        for (int i = 4 * scale; i < 8 * scale; i++) {
-            if (i < side - scale) image.setRGB(i, 4 * scale, shine);
-        }
-        if (!transparent) {
-            for (int y = 0; y < side; y++) {
-                for (int x = 0; x < side; x++) {
-                    if ((image.getRGB(x, y) >>> 24) == 0) image.setRGB(x, y, 0x00000000);
-                }
-            }
-        }
-        return png(image);
+    private static byte[] createSpritePng(
+            String concept, ItemStackArray recipe, int size, boolean transparent) {
+        return MinecraftPixelItemArt.create(concept, recipe, size, transparent);
     }
 
     private static int paletteSeed(ItemStackArray recipe, String concept) {
