@@ -533,6 +533,75 @@ public final class RuntimeImplementationCatalog {
     }
 
     /**
+     * Validates a newly-generated AICraft meta stack against its exact source
+     * template. The output Item identity is intentionally different from the
+     * template Item identity; adapter support is checked against the source class
+     * while evidence is gathered from the generated stack's preserved state.
+     */
+    public static CandidateAssessment assessGeneratedTemplate(
+            String templateRegistryId, String concept, ItemStack generatedStack) {
+        Snapshot current = snapshot();
+        ItemDescriptor indexed = current.itemsById.get(templateRegistryId);
+        if (indexed == null || generatedStack == null || generatedStack.isEmpty()
+                || !templateRegistryId.equals(GeneratedItemClassRegistry.getTemplateId(generatedStack))) {
+            return new CandidateAssessment(templateRegistryId, true, false,
+                    List.of(new MechanicEvidenceDescriptor("template_identity",
+                            ItemMechanicValidator.EvidenceState.MISSING,
+                            MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
+                            "GeneratedItemClassRegistry.getTemplateId",
+                            "The generated stack does not preserve the requested exact template ID.")));
+        }
+
+        List<ItemMechanicValidator.MechanicEvidence> checked =
+                ItemMechanicValidator.inspectMechanicsOnStack(concept, generatedStack);
+        Set<String> requested = checked.stream()
+                .map(ItemMechanicValidator.MechanicEvidence::mechanic)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        List<MechanicAdapterEvidence> adapted = inspectItemAdapters(
+                indexed.item(), generatedStack, requested, current.itemAdapters);
+        List<MechanicEvidenceDescriptor> evidence = new ArrayList<>();
+        for (ItemMechanicValidator.MechanicEvidence base : checked) {
+            List<MechanicAdapterEvidence> matching = adapted.stream()
+                    .filter(result -> result.mechanic().equalsIgnoreCase(base.mechanic())).toList();
+            MechanicAdapterEvidence verified = matching.stream()
+                    .filter(result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED)
+                    .findFirst().orElse(null);
+            MechanicAdapterEvidence unknown = matching.stream()
+                    .filter(result -> result.state() == ItemMechanicValidator.EvidenceState.UNKNOWN)
+                    .findFirst().orElse(null);
+            MechanicAdapterEvidence missing = matching.stream()
+                    .filter(result -> result.state() == ItemMechanicValidator.EvidenceState.MISSING)
+                    .findFirst().orElse(null);
+
+            if (verified != null) {
+                evidence.add(adapterDescriptor(templateRegistryId, verified,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK));
+            } else if (unknown != null) {
+                evidence.add(adapterDescriptor(templateRegistryId, unknown,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK));
+            } else if (base.state() == ItemMechanicValidator.EvidenceState.VERIFIED) {
+                evidence.add(new MechanicEvidenceDescriptor(
+                        templateRegistryId, base.mechanic(), base.state(),
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
+                        "ItemMechanicValidator.inspectMechanicsOnStack(generated AICraft stack)",
+                        base.evidence()));
+            } else if (missing != null) {
+                evidence.add(adapterDescriptor(templateRegistryId, missing,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK));
+            } else {
+                evidence.add(new MechanicEvidenceDescriptor(
+                        templateRegistryId, base.mechanic(), base.state(),
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
+                        "ItemMechanicValidator.inspectMechanicsOnStack(generated AICraft stack)",
+                        base.evidence()));
+            }
+        }
+        boolean allVerified = !evidence.isEmpty() && evidence.stream().allMatch(
+                result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
+        return new CandidateAssessment(templateRegistryId, !evidence.isEmpty(), allVerified, evidence);
+    }
+
+    /**
      * Evaluates concrete BlockState facts on one exact registered Block.
      * Supported facts: placeable, block_entity, mineable_pickaxe/axe/shovel/hoe,
      * fluid, sound, light, destroy_speed, render_shape and occlusion.
