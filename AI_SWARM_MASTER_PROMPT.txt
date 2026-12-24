@@ -892,9 +892,9 @@ CURRENT AUDIT SNAPSHOT — 2026-12-24 (SUPERSEDES OLDER STATUS PARAGRAPHS ABOVE)
 
 Live repository refs were rechecked. Primary implementation:
 - branch: chief/restart-2.0.0-from-original
-- HEAD: 9949f4ef616340afa999f47cd5e1303129d15b1f
+- Current branch tip after the documentation-only audit status update: 4219d8eaa0a67fa86010673bec11f3f9a4d69f2c (its sole changed file is BRANCH_STATUS.md; parent/source-code HEAD is still 9949f4ef616340afa999f47cd5e1303129d15b1f).
 - PR #14: open, draft, base main.
-- The latest HEAD has no reported commit-status checks; do not infer a CI pass from older SHAs.
+- The current documentation-only tip has no reported commit-status checks; the prior code-bearing HEAD also had no reported status at audit time. Do not infer a CI pass from older SHAs.
 
 Current source-level follow-up recorded in AI_SWARM_RESTART_HANDOFF.md:
 - Original no-key ProxyIdeaGenerator/ProxyItemGenerator fallback has been restored in the restart work; older statements above that say it was still removed are historical and superseded.
