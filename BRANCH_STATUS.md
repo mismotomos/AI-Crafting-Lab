@@ -27,4 +27,4 @@ It isolates prompt-policy files from the broader ITEM-01 work so reviewers can i
 ## Validation boundary
 PR #9 explicitly records descriptor and runtime dependencies plus client/server tests as pending at the time of its latest scope description. Do not equate prompt schema validation with mechanic verification.
 ## Memory
-Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original).
+Canonical owner memory and engineering notebook: [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory).
