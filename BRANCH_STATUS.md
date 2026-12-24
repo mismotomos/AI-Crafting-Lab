@@ -12,7 +12,7 @@ It records who was assigned to which workstream and how ownership changed. It is
 - Recorded Grok's read-only GH-OPS / CI / artifact / parity liaison assignment.
 - Recorded Qwen's original CORE-02 runtime descriptor assignment.
 - Recorded the later reassignment of Qwen to independent review after the original assignment did not produce the expected code handoff.
-- Updated the swarm master prompt with the ownership and handoff rules.
+- Recorded the historical swarm assignment rules; the canonical current agent master prompt is now stored only in [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory).
 
 ## Open work / next actions
 - Treat old assignments as historical; read Control Room Issue #5 and the current branch/PR status before assigning anyone again.
@@ -22,4 +22,4 @@ It records who was assigned to which workstream and how ownership changed. It is
 ## Validation boundary
 Documentation-only coordination work. It does not prove that the assigned CORE-02 implementation was completed by the original assignee.
 ## Memory
-Canonical project memory and implementation journal are on [the restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original). Control Room: [Issue #5](https://github.com/mismotomos/AI-Crafting-Lab/issues/5).
+Canonical owner memory and engineering journal are on [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory). Control Room: [Issue #5](https://github.com/mismotomos/AI-Crafting-Lab/issues/5).
