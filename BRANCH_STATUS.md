@@ -8,6 +8,10 @@
 ## Why this branch exists
 This is the clean restart based on the original AICraftingTable 2.0.0 product foundation. Implementation source and code integration live here. Project-wide owner intent, detailed technical specifications, append-only engineering journal, and AI handoff live only in `archive/project-memory`. Start new AI sessions in the archive index, then open this branch for code work.
 
+## Branch navigation and compatibility files
+- The full AI master prompt and project-wide memory are centralized in `archive/project-memory`. The legacy root `AI_SWARM_MASTER_PROMPT.txt` in this branch is a short redirect, not a second prompt.
+- `AICRAFT_2_0_PARITY_BASELINE.txt` is retained here as the original technical baseline path for compatibility with the PR base; the canonical archive also holds its reference copy.
+
 ## Work recorded as done
 - Established the clean restart/integration line and retained the original 2.0.0 JAR as the behavioral reference; its SHA-256 is recorded in `OWNER_PROJECT_MEMORY.md`.
 - Authored the implementation blueprint, staged roadmap, Stage 1 owner specification, owner clarification, binary audit, and class/resource parity reports; their canonical copies are centralized in `archive/project-memory`.
