@@ -1,6 +1,6 @@
 # Restart status — 2026-12-24
 
-The primary historical regression has been identified and documented in docs/RESTART_BINARY_AUDIT.md.
+The primary historical regression has been identified and documented in the [canonical binary audit](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/RESTART_BINARY_AUDIT.md).
 
 - First prompt-level drift: commit 34492b89f59fb664355da0a63a987479f45731fb.
 - First actual output regression: commit cbb2805aacfd41ac516bb42e96c16da4f8c5e610. External registered Item/BlockItem instances replaced the original AICraft MainItem/MainFoodItem output factories.
