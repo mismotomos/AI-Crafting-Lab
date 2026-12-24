@@ -1,34 +1,30 @@
 # Branch index — AI Crafting Lab
 
 **Purpose:** one directory of every Git branch and the correct place to continue work.
-**Last audited:** 2026-12-24.
+**Last audited:** 2026-12-24. Links below open each branch and its own checklist.
 **Rule:** open the branch's `BRANCH_STATUS.md` before editing. A listed task marked pending is not an implemented feature.
 
 ## Active development
 | Branch | Purpose | Current tracking |
 |---|---|---|
-| `chief/restart-2.0.0-from-original` | Main implementation and integration branch; original 2.0.0 restart | [PR #14 — draft](https://github.com/mismotomos/AI-Crafting-Lab/pull/14) |
-| `chief/generated-blocks-neoforge` | Generated blocks, block textures/models, trusted block adapters | [PR #11 — draft](https://github.com/mismotomos/AI-Crafting-Lab/pull/11) |
-| `chief/unowned-runtime-and-release-fixes` | Network, texture storage/sync, provider errors, release/runtime hardening | [PR #10 — draft](https://github.com/mismotomos/AI-Crafting-Lab/pull/10) |
-| `feat/offline-ai-mod-compat-book` | Bundled offline AI, packaging, mod compatibility, special-book hardening | [PR #13 — draft](https://github.com/mismotomos/AI-Crafting-Lab/pull/13) |
-| `feat/idea-mechanic-status-stack-state` | ITEM-01: mechanics, actual ItemStack context, red/unknown statuses, state transfer | [PR #2 — draft](https://github.com/mismotomos/AI-Crafting-Lab/pull/2) |
-| `feat/ai-prompt-policy-isolated` | PROMPT-01 isolated prompt/schema changes | [PR #9 — draft](https://github.com/mismotomos/AI-Crafting-Lab/pull/9) |
+| [`chief/restart-2.0.0-from-original`](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/BRANCH_STATUS.md) | Main implementation and integration branch; original 2.0.0 restart | PR #14 — draft |
+| [`chief/generated-blocks-neoforge`](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/generated-blocks-neoforge) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/generated-blocks-neoforge/BRANCH_STATUS.md) | Generated blocks, block textures/models, trusted block adapters | PR #11 — draft |
+| [`chief/unowned-runtime-and-release-fixes`](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/unowned-runtime-and-release-fixes) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/unowned-runtime-and-release-fixes/BRANCH_STATUS.md) | Network, texture storage/sync, provider errors, release/runtime hardening | PR #10 — draft |
+| [`feat/offline-ai-mod-compat-book`](https://github.com/mismotomos/AI-Crafting-Lab/tree/feat/offline-ai-mod-compat-book) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/feat/offline-ai-mod-compat-book/BRANCH_STATUS.md) | Bundled offline AI, packaging, mod compatibility, special-book hardening | PR #13 — draft |
+| [`feat/idea-mechanic-status-stack-state`](https://github.com/mismotomos/AI-Crafting-Lab/tree/feat/idea-mechanic-status-stack-state) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/feat/idea-mechanic-status-stack-state/BRANCH_STATUS.md) | ITEM-01: mechanics, actual ItemStack context, red/unknown statuses, state transfer | PR #2 — draft |
+| [`feat/ai-prompt-policy-isolated`](https://github.com/mismotomos/AI-Crafting-Lab/tree/feat/ai-prompt-policy-isolated) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/feat/ai-prompt-policy-isolated/BRANCH_STATUS.md) | PROMPT-01 isolated prompt/schema changes | PR #9 — draft |
 
 ## Coordination
-| Branch | Purpose | Current tracking |
-|---|---|---|
-| `coordination/ai-chief-charter` | Global agent contract, ownership, communication protocol | [PR #3](https://github.com/mismotomos/AI-Crafting-Lab/pull/3) |
-| `coordination/agent-task-assignments-2026-12-22` | Historical assignment and reassignment record | [PR #12 — draft](https://github.com/mismotomos/AI-Crafting-Lab/pull/12) |
+| [`coordination/ai-chief-charter`](https://github.com/mismotomos/AI-Crafting-Lab/tree/coordination/ai-chief-charter) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/coordination/ai-chief-charter/BRANCH_STATUS.md) | Global agent contract, ownership, communication protocol | PR #3 |
+| [`coordination/agent-task-assignments-2026-12-22`](https://github.com/mismotomos/AI-Crafting-Lab/tree/coordination/agent-task-assignments-2026-12-22) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/coordination/agent-task-assignments-2026-12-22/BRANCH_STATUS.md) | Historical assignment and reassignment record | PR #12 — draft |
 
 ## Historical / archive candidates
-| Branch | Why it remains | Recommended handling |
-|---|---|---|
-| `chief/mechanics-and-debug-fixes` | Older stack/mechanic/debug fixes | Compare individual fixes with PR #2 and #14; do not merge wholesale |
-| `feat/ai-prompt-policy` | Earlier prompt-policy experiment with overlapping files | Superseded for review by isolated PR #9 |
-| `feat/registry-mechanic-descriptors` | Early shared implementation snapshot; no independent diff against main in the audit | Keep as reference until owner approves deletion |
-| `feat/restore-2.0-generated-blocks` | Early generated-block snapshot from same early commit line | Keep as reference; current block work is PR #11 |
-| `feat/stack-aware-mechanics` | First stack-state prototype | Archived; PR #1 closed unmerged and superseded by PR #2 |
-| `qwen/core-02-runtime-mechanic-descriptors` | Original CORE-02 assignment and historical code lineage | Assignment superseded; use current generated-block/restart path |
+| [`chief/mechanics-and-debug-fixes`](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/mechanics-and-debug-fixes) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/mechanics-and-debug-fixes/BRANCH_STATUS.md) | Older stack/mechanic/debug fixes | historical |
+| [`feat/ai-prompt-policy`](https://github.com/mismotomos/AI-Crafting-Lab/tree/feat/ai-prompt-policy) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/feat/ai-prompt-policy/BRANCH_STATUS.md) | Earlier prompt-policy experiment with overlapping files | superseded by isolated PR #9 |
+| [`feat/registry-mechanic-descriptors`](https://github.com/mismotomos/AI-Crafting-Lab/tree/feat/registry-mechanic-descriptors) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/feat/registry-mechanic-descriptors/BRANCH_STATUS.md) | Early shared implementation snapshot | archive candidate |
+| [`feat/restore-2.0-generated-blocks`](https://github.com/mismotomos/AI-Crafting-Lab/tree/feat/restore-2.0-generated-blocks) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/feat/restore-2.0-generated-blocks/BRANCH_STATUS.md) | Early generated-block snapshot from same early commit line | archive candidate |
+| [`feat/stack-aware-mechanics`](https://github.com/mismotomos/AI-Crafting-Lab/tree/feat/stack-aware-mechanics) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/feat/stack-aware-mechanics/BRANCH_STATUS.md) | First stack-state prototype | archived; PR #1 closed, superseded by PR #2 |
+| [`qwen/core-02-runtime-mechanic-descriptors`](https://github.com/mismotomos/AI-Crafting-Lab/tree/qwen/core-02-runtime-mechanic-descriptors) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/qwen/core-02-runtime-mechanic-descriptors/BRANCH_STATUS.md) | Original CORE-02 assignment and historical code lineage | handoff history |
 
 ## Protected
 - `main` — frozen. Do not modify, merge into, rebase, or clean up without explicit owner approval.
