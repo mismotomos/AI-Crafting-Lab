@@ -29,7 +29,8 @@ public class GPTImageGenerator {
         }
         return imgClient.generateAsync(safePrompt + "\\nBlock name: " + safeName
                         + "\\nOrdered crafting grid:\\n" + recipeContext(recipe),
-                "1024x1024", "opaque", "low", AICraftingTableCommonConfigs.imageQuality());
+                "1024x1024", seeThrough ? "transparent" : "opaque",
+                "low", AICraftingTableCommonConfigs.imageQuality());
     }
 
     public CompletableFuture<String> generateBlockCross(String name, String prompt) {
