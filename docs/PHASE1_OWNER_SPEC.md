@@ -1,6 +1,6 @@
-# Owner Specification — Phase 1 only: AICraft-AI item foundation design
+# Stage 1 Owner Specification — Improved AICraftingTable 2.0.0 creation system
 
-**Status:** binding specification for Stage 1; later stages are governed by [ROADMAP_PHASES.md](ROADMAP_PHASES.md). Listed features are requirements, not claims that they are already implemented.  
+**Status:** binding specification for Stage 1 of an improved original AICraftingTable 2.0.0 system; later stages are governed by [ROADMAP_PHASES.md](ROADMAP_PHASES.md) and implementation detail by [IMPLEMENTATION_BLUEPRINT.md](IMPLEMENTATION_BLUEPRINT.md). Listed features are requirements, not claims that they are already implemented.  
 **Functional baseline:** the original `AICraftingTable-1.21.1-2.0.0 (1).jar` in `reference/`.  
 **Target:** Minecraft 1.21.1 / NeoForge >= 21.1.244 / Java 21.  
 **Primary intelligence:** AICraft-AI.  
@@ -106,7 +106,7 @@ At specification time, this repository does not establish a separately available
 - recipe-pattern candidates and evidence;
 - catalog search result/page metadata and exact template IDs;
 - available AICraft output adapters and their supported mechanics;
-- Phase 1 only, with an explicit instruction to create a new AICraft result.
+- Stage 1 base creation only, with an explicit instruction to create a new AICraft result while preserving the original 2.0.0 table/generation flow.
 
 ### Minimum response contract
 - interpretation and exact normalized output name;
