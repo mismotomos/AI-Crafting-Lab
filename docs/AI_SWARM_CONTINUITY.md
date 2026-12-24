@@ -12,10 +12,10 @@ This file is the handoff so another AI agent can resume the project without gues
 ## 1. Read in this order
 
 1. Latest owner instructions in the current conversation and the latest Chief message in Control Room Issue #5.
-2. [Stage roadmap](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md) — Stage 1/2/3 order and quality levels.
-3. [Stage 1 owner specification](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/PHASE1_OWNER_SPEC.md) — detailed Stage 1 requirements (the filename is historical; it now means Stage 1).
-4. [latest owner clarification](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/OWNER_CLARIFICATION_2026-12-24.md) — charged stack state, Visual Architect and craft-example learning.
-5. [implementation blueprint](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/IMPLEMENTATION_BLUEPRINT.md) — intended technical architecture and gates.
+2. [Stage roadmap](docs/ROADMAP_PHASES.md) — Stage 1/2/3 order and quality levels.
+3. [Stage 1 owner specification](docs/PHASE1_OWNER_SPEC.md) — detailed Stage 1 requirements (the filename is historical; it now means Stage 1).
+4. [latest owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md) — charged stack state, Visual Architect and craft-example learning.
+5. [implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) — intended technical architecture and gates.
 6. `AI_SWARM_RESTART_HANDOFF.md` — exact restart history, branch status, changes and unresolved gaps.
 7. `docs/RESTART_BINARY_AUDIT.md` and the parity matrix — what the original 2.0.0 binary actually contains and what source still lacks.
 8. `AI_SWARM_MASTER_PROMPT.txt` — role, ownership, security, and message protocol.
