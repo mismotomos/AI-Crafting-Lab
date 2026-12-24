@@ -1,0 +1,548 @@
+# AI CRAFTING LAB — OWNER PROJECT MEMORY / READ THIS FIRST
+
+**Owner:** mismotomos  
+**Last consolidated:** 2026-12-24  
+**Repository:** https://github.com/mismotomos/AI-Crafting-Lab  
+**Primary implementation branch:** `chief/restart-2.0.0-from-original`  
+**Implementation PR:** https://github.com/mismotomos/AI-Crafting-Lab/pull/14 (draft; do not merge without owner approval)  
+**Coordination branch:** `coordination/ai-chief-charter`  
+**Control Room / AI swarm message bus:** https://github.com/mismotomos/AI-Crafting-Lab/issues/5  
+**Original product foundation:** `AICraftingTable-1.21.1-2.0.0 (1).jar`  
+**Original binary SHA-256:** `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`
+
+> **THE MAIN RULE:** This project is an extension and improvement of the original AICraftingTable 2.0.0 idea. It is an AI-powered item/block crafting and design mod. Do not turn it into a different mod, a fixed vanilla recipe picker, a generic progression system, or a conventional simulator. Preserve the original player's crafting experience and improve the intelligence and reliability behind it.
+
+This file is intentionally copied into every repository branch so a new AI chat can open any branch, read one document, and recover the owner's product intent, constraints, architecture, known findings and continuation rules. It is a memory/contract file, not proof that every requirement is already implemented.
+
+For detailed engineering history on the primary branch, also read:
+- `docs/ENGINEERING_NOTEBOOK.md` — append-only bug/decision journal, exact trigger conditions, evidence, fixes and test status.
+- `AI_SWARM_RESTART_HANDOFF.md` — restart history and next safe tasks.
+- `docs/AI_SWARM_CONTINUITY.md` — required read order and swarm protocol.
+- `docs/PHASE1_OWNER_SPEC.md` — detailed craft-time creation specification (historical filename; this means Stage 1).
+- `docs/ROADMAP_PHASES.md` — distinction between product development stages and AI analysis quality.
+- `docs/IMPLEMENTATION_BLUEPRINT.md` — intended technical architecture.
+- `docs/OWNER_CLARIFICATION_2026-12-24.md` — charge transfer, Visual Architect and learning from craft examples.
+- `AI_SWARM_MASTER_PROMPT.txt` — agent roles and restrictions.
+- `README.md` and `docs/RESTART_BINARY_AUDIT.md` — current implementation and binary parity status.
+
+If one of these detailed files is absent on a historical/specialist branch, do not invent its contents or assume its absence means the requirement was cancelled. This root contract is copied to all branches; the primary branch contains the canonical implementation journal.
+
+---
+
+# 1. Product identity and original mod preservation
+
+The original AICraftingTable 2.0.0 JAR is the foundation and immutable behavioral reference. It is not disposable sample code.
+
+Preserve the original ideas and working systems wherever present:
+- The AI Crafting Table and its familiar interface.
+- The 3×3 ingredient grid and the original idea/suggestion workflow.
+- Selecting an idea/result and generating the requested item or block.
+- Dynamic AICraft item, food, brush and block outputs.
+- The original texture/art direction and dynamic texture handling.
+- Recipes, saved recipes, recipe book/ghost recipe behavior and remaining-item behavior.
+- Save/load, persistence, network packets and client synchronization.
+- Existing commands, configs, rate limits, assets, data and compatibility behavior.
+
+**Do not rewrite the entire mod just because another architecture looks cleaner.** Prefer a small adapter, validator, data field, wrapper, helper or compatibility bridge. Rewrite an existing subsystem only when an actual technical blocker is demonstrated and a focused patch cannot solve it safely. A rewrite requires:
+1. exact defect and reproduction/evidence;
+2. original behavior and why it cannot be retained with a localized patch;
+3. compatibility/migration plan;
+4. regression/parity tests against the original behavior;
+5. rollback path and explicit handoff.
+
+The supplied JAR remains unchanged. The editable source baseline was imported from a NeoForge 1.2.0 port and is **not** an exact source reconstruction of the separately supplied 2.0.0 JAR. Never claim complete parity based only on a successful build or a file inventory.
+
+Target project facts:
+- Minecraft 1.21.1
+- NeoForge minimum 21.1.244 for the original reference
+- Java 21
+- Mod ID: `aicraft`
+- The source baseline's version and required NeoForge metadata must be checked before release; do not copy old 1.2.0 / 21.1.241 assumptions blindly.
+
+---
+
+# 2. The fundamental crafting rule: generate a NEW item, never return the template
+
+This is one of the most important rules in the entire project.
+
+When the player crafts something, the output must be a **new custom AICraft item or block**, with:
+- its own stable AICraft registry/dynamic identity;
+- a display name that matches the actual intended object;
+- its own data and supported mechanics;
+- its own texture/visual identity;
+- its own saved state and crafting provenance.
+
+An existing vanilla or modded item/block is only a **template/reference/evidence source**. It is not the ordinary crafting result.
+
+Forbidden ordinary-output behavior:
+- returning `new ItemStack(templateItem)`;
+- returning `new ItemStack(templateBlock.asItem())`;
+- putting an external ingredient ItemStack into the result slot;
+- copying an external source registry ID as if it were the new AICraft identity;
+- claiming that a picture or a name made an external item into a new implementation.
+
+The intended architecture is:
+
+`CRAFT INPUT → INTENT + PATTERN → TEMPLATE DISCOVERY → TEMPLATE SELECTION → TRUSTED AICRAFT ADAPTER → NEW AICRAFT OUTPUT → SERVER VALIDATION → PERSISTENCE/SYNC`
+
+Keep these three concepts separate:
+1. **Template:** the existing class/item/block used to learn what behavior or properties are relevant.
+2. **Trusted adapter / AICraft implementation:** compiled, reviewed code that reproduces supported behavior on the new AICraft base output.
+3. **Output:** the new AICraft item/block instance with its own identity and data.
+
+Do not dynamically inherit arbitrary third-party item classes or load untrusted generated bytecode. Minecraft items are registered Java objects; arbitrary inheritance/copying at runtime is not a safe general solution. Use trusted compiled adapters that implement selected, testable mechanics on new AICraft outputs.
+
+The owner also wants the AI to be able to select a specially designed AICraft implementation class when a requested object needs a distinct mechanic. Implement this as an extensible registry of real, compiled AICraft adapters/capabilities. Add adapter classes for genuine supported behavior families as needed. Do not create large numbers of empty/dummy classes merely to make the list look large. If no trusted adapter can implement the requested behavior, the feature is missing and must be shown as missing; adding a new adapter requires an actual code change, tests and review. **AI may select a compiled adapter; AI must not invent or execute Java code.**
+
+A narrow original special-book modifier flow may modify an existing AICraft-created target while creating a new result identity/provenance. This exception must not be used to return arbitrary vanilla/mod items as ordinary outputs.
+
+---
+
+# 3. Meaning, context, names and player intent
+
+The AI must understand what the player is trying to craft, not merely match item names.
+
+Every generation request must use:
+- the player's requested result/name and intended purpose;
+- all nine crafting slots in exact row-major order (indices 0–8), including empty slots;
+- exact ingredient registry IDs, namespaces, counts and classes;
+- slot arrangement and spatial relationships;
+- ingredient roles (head, handle, binding, body, energy source, decoration, etc.);
+- materials, tags, relevant components, capabilities and real stack state;
+- relevant recipe examples and the local template catalogue.
+
+The requested name, visual concept, pattern and ingredient evidence must agree. Names and pictures are not sufficient proof of mechanics.
+
+**Output name rule:** The displayed name must describe the item the player actually asked to create. Keep the stable machine ID separate from the display name. Do not silently rename a turquoise book to a generic tool, or a staff to a pickaxe, just because a pattern matcher found a superficially similar grid. Localized display names should preserve the owner's requested concept and material/context.
+
+A name can carry an expected function. If the player asks for a turquoise book that is intended to do something, it must not be presented as a functioning special book if it is only a decorative empty item. The server must determine which mechanic is requested or clearly implied, validate it on the new output, and mark it missing/unsupported if it is not present. If the player explicitly wants a purely decorative ordinary book and no special function is implied, it may be created as an ordinary base item. Do not invent a function the player did not request, but do not hide a missing expected function behind a convincing name or texture.
+
+---
+
+# 4. Correct tool, armor and item-pattern recognition
+
+Do not classify every shaped recipe as a tool. Determine whether the player is actually trying to craft a particular tool/armor piece and whether the ingredient arrangement is intended for that object.
+
+Use several evidence sources together:
+- exact positions and pattern shape;
+- requested result name and purpose;
+- material identity and tags;
+- item classes, superclass/interface chain and relevant components;
+- handle/shaft/rod/stick roles;
+- expected tool actions/equipment properties;
+- known positive and negative recipe examples.
+
+Recognize different patterns independently:
+- pickaxe;
+- axe;
+- shovel;
+- hoe;
+- helmet;
+- chestplate;
+- leggings;
+- boots;
+- brush;
+- rod/staff/wand where a genuine supported adapter exists;
+- food, block and ordinary items.
+
+Do not use one broad "tool" category as proof for all tool types. Do not treat a turquoise book, boards, decorative shapes, armor silhouette or arbitrary arrangement as a pickaxe. An axe pattern is not automatically a pickaxe; armor slots must map to the correct armor piece. A visually plausible object is not proof of working equipment.
+
+Example of a valid pickaxe detector: the top row may contain three different head materials in slots 0/1/2, while slots 4 and 7 contain compatible shaft/handle parts. Mixed materials are allowed when actual item identity/class/tag evidence supports them. The exact owner-approved pattern and future variants must be captured in regression fixtures, including negative examples.
+
+Every matcher must produce an explanation: detected category, matched positions, roles, rejected positions, evidence, confidence and conflicting signals. When name/context contradicts the shape, do not silently override the player's intent.
+
+---
+
+# 5. Discover the FULL set of templates from the installed game
+
+The owner does not want a tiny fixed template list or a manually maintained list of mod IDs.
+
+At runtime, automatically index all registered vanilla and loaded-mod:
+- Item registry entries;
+- Block registry entries;
+- implementation Java classes;
+- superclass chains and implemented interfaces;
+- registry namespace/mod ID;
+- tags, relevant data components and default properties;
+- durability, food/equipment/tool attributes and block states;
+- available capabilities and the source of observed evidence;
+- relevant interactions/hooks and other inspectable properties.
+
+The catalogue should discover useful implementations such as:
+- shovel/tool classes;
+- staff/rod/wand-like classes;
+- brush classes;
+- armor/equippable implementations;
+- batteries and energy-storage items;
+- blocks with real properties/behaviors;
+- modded items and blocks from every currently loaded mod.
+
+A newly installed mod must appear without manually adding its mod ID to a hardcoded whitelist.
+
+Keep a **complete local index**. Candidate prompts may contain a bounded relevant subset, but the AI must be able to search and request additional pages/cursors. Do not let an arbitrary top-N cut-off become the complete template universe. Unsupported/blocked/unknown entries should remain searchable and diagnosable with explicit status and reason.
+
+Important technical honesty: scanning every registered item/block and its reachable superclass/interfaces is not the same as discovering every private helper class hidden in every third-party JAR. Private or undocumented mechanics may need an exposed registry API, mod integration or trusted adapter. Never claim universal inspection of inaccessible private classes.
+
+The AI chooses a suitable template from actual evidence. The template's name or icon does not prove that the new output has the template's behavior.
+
+---
+
+# 6. Red / green / unknown status — strict user-facing meaning
+
+This rule is binding and must be implemented consistently in idea suggestions, result names, tooltips/lore and server-side validation.
+
+- **RED:** a mechanic the player requested or the intended item clearly implies is absent, unsupported, or only partially implemented on the new AICraft output. The result would be an empty/nonfunctional placeholder for its intended purpose, or would not have the full expected mechanic. The red marking warns the player before they trust the item.
+- **GREEN:** every required mechanic for the intended purpose is implemented on the new AICraft output through a compatible trusted adapter and is verified by the server. It is not enough that the selected template once had the mechanic, that the AI says it does, or that the image looks convincing.
+- **UNKNOWN / YELLOW (where the UI supports it):** evidence cannot be inspected or the runtime result cannot yet be verified. UNKNOWN is never green. It is different from confirmed missing: the mod must say that it could not verify the feature rather than inventing certainty.
+- **ORDINARY / NEUTRAL:** a normal basic item with no special mechanic requested or semantically implied may be created as an ordinary base AICraft item. Do not turn every simple item into a red error merely because it has no special adapter.
+
+For a requested functional turquoise book, flight item, energy item, tool, armor piece, storage item or similar object:
+- if the required behavior is absent, the item must be red and its tooltip must say exactly what is missing;
+- if the runtime evidence cannot be read, it must not be green;
+- if the full behavior is implemented and server-verified on the new output, it may be green.
+
+The server, not the AI, sets the final status. Requirements are cumulative (AND): all required mechanics must be present on the same resulting AICraft implementation. Never collect half the evidence from one template and half from another and pretend one output implements both.
+
+A template selection alone never makes an item green. A custom class that has no working implementation is not green. The mechanic must actually work on the output stack in the game.
+
+---
+
+# 7. Preserve actual ingredient characteristics and live state
+
+"Characteristics" means more than the ingredient's type or default class properties. It includes the real state of the exact ItemStack placed in the recipe.
+
+Examples:
+- A charged battery must create a NEW AICraft output that already has the compatible transferred charge/capacity semantics. It must not reset to zero simply because the output is new.
+- A pre-enchanted pickaxe used as an ingredient must transfer compatible enchantments to the new AICraft item. Do not silently lose enchantments.
+- Preserve compatible durability/damage, attributes, data components, CustomData/NBT, fluids/container state and trusted mod-specific state where the new implementation supports them.
+
+For energy, distinguish:
+- EMPTY — source capability was read successfully and charge is genuinely zero;
+- CHARGED — source capability was read and contains charge;
+- NO_CAPABILITY — no matching energy capability is exposed;
+- UNKNOWN — capability exists but cannot be safely read or semantics are unsupported.
+
+Missing capability is **not** zero. Unreadable state is **not** zero. Do not fabricate charge or capacity.
+
+For every transferred field, persist:
+- exact source slot and registry ID;
+- source API/capability and observed values;
+- destination adapter and values applied;
+- transfer outcome: APPLIED / PRESERVED_NOT_APPLIED / MISSING / UNKNOWN;
+- reason and any explicit conversion/clamping rule.
+
+Configure a real capability/data implementation on the NEW AICraft output. A source battery's capability does not automatically transfer by copying a tooltip or storing a descriptive string. Verify output behavior: charge is actually available, capacity/receive/extract rules work, and state survives stack copies/movement, save/load, reconnect and server/client sync.
+
+Do not sum multiple batteries or merge unrelated states unless an explicit recipe/adapter rule says so. If the output has lower capacity, do not silently discard energy; use a documented conversion or show that the state was not fully preserved.
+
+The same actual-stack rule applies to compatible enchantments, durability, attributes, components, CustomData/NBT, fluid/container values and other trusted mod data. Do not use an empty/default probe instead of the real recipe ingredient.
+
+---
+
+# 8. Stage 1 creation is ONE craft-time design stage
+
+During the crafting operation there is one item-development stage:
+
+**Stage 1 = design and create the item's base functionality at craft time.**
+
+It establishes:
+- what the object is and its correct name/identity;
+- which template/class is relevant;
+- which trusted AICraft adapter implements the behavior;
+- base mechanics and properties;
+- compatible actual ingredient-state transfer;
+- initial visual identity;
+- provenance and server verification.
+
+Stage 1 is not an item evolution/progression chain and must not add unrelated later-stage upgrades. It should produce a useful, coherent base item/block, similar to the basic functionality expected from Minecraft objects. It may use an existing compiled template adapter to reproduce non-basic mechanics where needed. A simple object can use the basic AICraft base implementation. A non-basic item is green only when its required template-backed mechanics work on the new AICraft output.
+
+The owner's later product roadmap also defines **Stage 2 after the item has already been created**. This is post-creation refinement/balancing, not a second craft-time design stage. It can tune existing item properties/behavior, add settings intended for Stage 3, and may add new presentation/behavior possibilities such as particles or a 3D item model. It must wait until Stage 1 is complete and accepted.
+
+Stage 3 is not specified. Do not invent its functionality. Stage 2 settings may prepare for it only after the owner-approved Stage 2 design.
+
+Do not confuse development stages with AI analysis-quality settings:
+- `Just` is the weakest/lowest analysis-quality option.
+- Higher quality settings may perform deeper analysis/search/reviews.
+- A quality setting never activates Stage 2/Stage 3 functions during Stage 1.
+- Even Just must keep mandatory server validation, output identity, state safety and mechanic checks.
+
+---
+
+# 9. Strict Visual Architect and coherent Minecraft texture design
+
+A separate strict **Visual Architect** is responsible for how the new item is drawn. It decides:
+- silhouette and composition;
+- material/palette harmony;
+- how ingredient motifs influence the new design;
+- how the output remains recognizable and coherent beside ordinary Minecraft inventory items;
+- final texture resolution.
+
+**16×16 is the default** because the item should fit the normal Minecraft inventory style and must not stand out as a foreign high-resolution image. This is a deliberate style/consistency choice, not an arbitrary technical restriction.
+
+The Visual Architect may choose **24×24** (or another deliberately supported size) only when that resolution genuinely improves the item's readability/silhouette/detail. It must use the smallest resolution that keeps the whole item clear. It must justify non-default dimensions; do not upscale just because more pixels are available. A valid 24×24 choice must not then be forcibly downscaled to 16×16.
+
+A final texture must:
+- remain native Minecraft-like pixel art, not photorealism;
+- have a transparent ARGB background;
+- show the full, centered, recognizable silhouette;
+- use crisp pixel clusters and a restrained coherent palette;
+- preserve thin/tall proportions without forcing a square-looking object;
+- visually fit alongside normal inventory icons;
+- use exactly one deliberate pixel-art recovery/normalization at the selected size, not repeated resizing/pixelization.
+
+The image model is the artwork generator, not the final authority. It follows the Visual Architect's selected resolution and visual plan. The chosen width/height must survive texture storage, dynamic registration, resource/model/atlas handling, packet sync, rendering, reload and persistence. Do not claim adaptive resolution is done until tested end-to-end.
+
+The item's appearance must be inspired by the crafting context, not a pasted collage of ingredient pictures.
+
+---
+
+# 10. Learn visual and recipe meaning from crafting examples
+
+The AI should understand what a player means when combining ingredients by learning/retrieving patterns from many crafts.
+
+The long-term target is a dataset of **millions of crafting examples**, but never claim this dataset or training exists until the real data, jobs and model/evaluation are present.
+
+An example should connect where available:
+- all nine grid positions and exact ingredient IDs/counts;
+- ingredient material families, namespaces, classes, tags and state;
+- recipe shape and role of each ingredient;
+- intended/output name, category and purpose;
+- selected behavior template/adapter and verified mechanics;
+- final visual plan: silhouette, palette, materials, motifs and selected resolution;
+- provenance: vanilla/mod data, owner-approved example, opt-in player example or synthetic example;
+- correctness/evaluation and whether the output was verified.
+
+Owner's illustrative example: a recipe context with gold, gold and rails should teach reusable visual relationships. For a similar future craft, gold may contribute a harmonious golden/metallic palette and rail-like ingredients may contribute suitable structural/geometric motifs **when they fit the intended item**. It must not copy a rail sprite literally, paste ingredient icons together, or hardcode a special-case gold+rail rule.
+
+Build an honest path:
+1. collect and normalize vanilla and loaded-mod recipe data;
+2. extract ingredient slots/materials/roles/patterns and output context;
+3. add owner-reviewed and clearly labeled synthetic examples;
+4. allow player-crafted examples only with appropriate opt-in/privacy controls;
+5. store provenance/version/license and evaluation labels;
+6. retrieve relevant examples for each new request;
+7. measure accuracy, relevance and mechanic/visual consistency;
+8. use actual training/fine-tuning only when a real training pipeline and model are available.
+
+Retrieval from examples is not the same as model training. Do not say "trained on millions" because a prompt mentions many examples or a local index contains many registry entries.
+
+---
+
+# 11. Repeated same craft: offer same-concept variations
+
+When the same or very similar recipe is used again, offer variations of the **same intended item/concept**, not unrelated random ideas.
+
+Variations can change:
+- silhouette details;
+- palette emphasis/material arrangement;
+- ornament/motif placement;
+- base properties only where the recipe/context justifies it;
+- visual composition and variation seed/ID.
+
+Every variation must retain:
+- the requested item's identity and intended function;
+- all required base mechanics;
+- compatibility with ingredient-state transfer;
+- the correct output-name concept;
+- a separate saved variation ID/seed and provenance.
+
+Never let visual variety silently break functionality. Every proposed variant goes through the same server-side validation.
+
+---
+
+# 12. Save the complete crafting history and item provenance
+
+Persist enough information to understand exactly how an item was created and to reproduce/audit it after save/load or on another server.
+
+At minimum record:
+- stable AICraft output ID and display name;
+- all nine input slots, exact registry IDs, counts, roles and relevant actual stack snapshots;
+- materials, classes, interfaces, tags and components used in reasoning;
+- detected pattern, requested intent and name/context decision;
+- selected template ID/class/mod namespace and evidence;
+- selected trusted adapter ID/version and supported mechanics;
+- requested mechanics and their VERIFIED/MISSING/UNKNOWN outcomes;
+- each state-transfer source/value/destination/outcome/reason;
+- AI provider/model/profile/protocol/quality trace where known (never store secrets);
+- craft-example IDs/retrieval references and dataset version;
+- Visual Architect's plan, rationale, chosen dimensions, final actual dimensions, texture ID and content hash;
+- variation ID/seed;
+- mod/generator/schema versions and timestamps.
+
+Do not store API keys, auth headers, secrets or unnecessary personal information in logs/prompts/provenance. Data must survive save/load, restart, inventory moves, packet synchronization and client reconnect. If a data field is unavailable, state that it was not captured; do not invent it.
+
+---
+
+# 13. Full debug commands and diagnostics
+
+The owner wants comprehensive debug commands, retaining existing commands and adding detailed inspection. Commands should be permission-gated (operator/permission level 2 or equivalent), useful in development and safe for multiplayer.
+
+Required areas:
+- status: mod/source/schema/provider/branch/build identity where available;
+- grid: all nine slots, positions, exact registry IDs, counts, classes and state snapshot;
+- pattern: detected category, shape, roles, positive/negative evidence and conflicting intent;
+- catalogue: counts, all registered items/blocks, refresh, search, pagination/cursor and unsupported/unknown reasons;
+- template: exact registry ID, Java class, superclass/interfaces, properties, tags, capabilities and evidence;
+- adapter: registered implementations, supported mechanics, version and inspection;
+- analyze: selected idea, quality profile, analysis trace, selected template and rejection reasons;
+- quality: actual model/profile, number of passes/calls, search pages and budget (not merely configured label);
+- output: held AICraft item/block ID/name/adapter/template provenance;
+- state/energy: exact stored/capacity/permissions/source/destination/transfer outcome;
+- enchantments/durability/attributes/components/CustomData/fluid state;
+- texture: dimensions, pixel pipeline route, hash, texture ID, normalization count and sync status;
+- variation: concept/seed/variation count and saved recipe relationship;
+- persistence/network: saved provenance, reload and sync diagnostics;
+- selftest/audit/parity: exact checks and PASS/FAIL/NOT TESTED results.
+
+Never expose API keys/auth headers. Debug output should show the reason for red, yellow/unknown, or green instead of a vague label.
+
+---
+
+# 14. AICraft-AI provider and analysis quality
+
+**AICraft-AI is the intended primary intelligence** for interpreting the player's goal, searching the whole template catalogue, choosing an adapter and designing the item and initial visual.
+
+However, no confirmed AICraft-AI service URL, endpoint, protocol, model catalog or authentication contract has been verified in the repository. Do not invent them or claim that integration is complete. Preserve the original AICraftingTable 2.0.0 provider flow as an interim fallback where available. Regardless of provider, the server validates the output identity, adapter, mechanics and transferred state.
+
+Quality profiles control depth, not development stage:
+- Just — weakest;
+- higher profiles may expand catalogue search, evaluate more candidates, critique name/pattern/mechanics/state/visual consistency and perform extra bounded review passes.
+
+Every profile must keep mandatory server-side correctness checks. If a stronger model/profile is not actually available, show the fallback honestly.
+
+---
+
+# 15. Engineering implementation plan — preserve and extend
+
+Recommended order on the primary branch:
+1. Verify the original 2.0.0 binary and map original behavior/parity gaps.
+2. Preserve/restore the original table/menu/ideas/result/generation/texture/recipe/persistence/network flow.
+3. Ensure the actual nine-slot state/context snapshot is complete and immutable per request.
+4. Complete runtime template catalogue and AI-facing search/pagination.
+5. Improve semantic intent and per-category positive/negative pattern detection.
+6. Build a trusted extensible AICraft adapter registry for real mechanics; implement new adapters only where there is a concrete mechanic contract.
+7. Make every ordinary result a new AICraft identity; ensure exact output name and provenance.
+8. Complete real state transfer on the new output, especially charged battery and pre-enchanted pickaxe.
+9. Implement strict red/green/unknown/ordinary status from server evidence.
+10. Implement Visual Architect resolution/composition and preserve dimensions end-to-end.
+11. Build craft-example retrieval/data/evaluation path; do not fake training.
+12. Add same-concept variations with provenance.
+13. Complete full operator debug suite.
+14. Test client, dedicated server, save/reload, reconnect, networking and representative third-party mods.
+15. Pass Stage 1 acceptance gate before Stage 2 begins.
+
+Do not try to make every feature green by loosening validation. Do not mark an unsupported feature as implemented just to show an attractive item. A missing adapter should remain missing/red until a real adapter is compiled and tested.
+
+---
+
+# 16. Current verified findings and implementation honesty (snapshot: 2026-12-24)
+
+These notes are grounded in the primary restart branch and should be rechecked against the current exact commit before code changes.
+
+### Original binary / source parity
+- The original 2.0.0 JAR has recorded SHA-256 `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
+- The JAR was retained as the immutable reference.
+- Editable source baseline is the imported upstream NeoForge 1.2.0 port; exact source/binary parity is not established.
+- No full live Minecraft client/server/modpack parity test is claimed.
+
+### Template catalogue
+- A live runtime registry catalogue foundation exists for registered item/block entries and relevant descriptors.
+- The prompt candidate list is bounded, and complete AI-facing cursor/pagination retrieval remains unfinished. Do not say the model already receives every template at once or can already page the full index unless code proves it.
+
+### Output mechanics
+- Fresh AICraft output path, dynamic base items, block outputs and trusted adapter foundation exist.
+- Some standard tool/food/brush mechanics exist; unsupported categories must remain red/unknown.
+- A full universal adapter set does not yet exist. Armor and other unsupported behaviors require proper adapters and tests.
+- A selected template is never proof by itself.
+
+### Energy and stack state
+- A per-stack AICraft EnergyStorage implementation for standard NeoForge `EnergyStorage.ITEM` exists in the candidate source.
+- Some actual source-stack state transfer logic and tests exist.
+- Third-party mod energy APIs need trusted integrations.
+- Full charged battery -> fresh AICraft output -> save/load/reconnect/client sync must be tested in game; do not claim end-to-end runtime completion without that test.
+- Compatible enchantment transfer has some code/fixtures; do not assume every enchantment/component/mod state is supported.
+
+### Visual Architect — confirmed static defect
+**BUG-20261224-001:** on the primary branch at base SHA `711cdd520f78eb73798785e5f3c2e3151d6e7bff`, a generated item image that reaches `SSelectIdeaPacket.applyGeneratedResult` with non-null raw texture goes through `TextureManager.applyTexture` → `SpritePipeline.process` → `SpritePixelizer.fitNativeInventoryIcon`. The final fitter unconditionally allocates a 16×16 canvas; the image prompt also explicitly demands 16×16. Thus a 24×24 architect decision cannot survive this pipeline. The recovery path itself can return square 16–32 textures; the final fit discards that flexibility.
+- Root cause is confirmed by source inspection, not by live client reproduction.
+- The first fix must add a validated resolution/rationale field (legacy responses default to 16), use the selected size in image prompting and final normalization, persist final dimensions, and add 16/24/32 fixtures. The existing dynamic renderer uses the image's width for texture allocation, but client rendering/sync is not runtime-verified.
+- At the time of this record, adaptive resolution is NOT implemented. Check the engineering notebook for subsequent fix records and exact SHAs.
+
+### Craft-example learning
+- The owner-approved goal is millions of crafting examples and meaningful relationship learning.
+- A verified million-example dataset/training run/model/evaluation has NOT been established by the current documented state.
+- Build retrieval/data/provenance/evaluation first; claim training only with evidence.
+
+### AICraft-AI / quality
+- Real AICraft-AI endpoint/protocol/model/auth is unconfirmed.
+- `Just` is the weakest owner-defined analysis quality, but a full quality/budget UI/trace is not confirmed complete.
+- Preserve old provider fallback where present.
+
+### Debug
+- Several debug commands and self-tests exist; a complete comprehensive command surface described in section 13 is not established as finished.
+- Separate command compilation from actual execution in a Minecraft world.
+
+### Current branch history reference
+When this document was consolidated, the repository had 15 branches. The main implementation branch and coordination branch had canonical memory notebooks. Branch list and exact heads change over time; always fetch the current GitHub branch refs before writing.
+
+---
+
+# 17. Mandatory memory-writing rule for every AI and every branch
+
+This is an explicit owner requirement.
+
+Every AI session/agent must record each meaningful discovery, error, decision, fix, workaround and new idea in GitHub **in the branch where that work was performed**. Do not rely on chat history or the model remembering it later.
+
+For every bug, record a unique `BUG-YYYYMMDD-NNN`:
+1. exact branch and starting/fixed commit SHA;
+2. trigger conditions: action, grid/slots, actual ItemStack state, settings, mod/version, server/client context;
+3. expected versus observed behavior;
+4. exact class/method/file/log evidence;
+5. confirmed root cause separately from hypotheses;
+6. smallest compatible fix and why original mod behavior is preserved;
+7. regression tests and their exact results;
+8. CI workflow/run ID tied to exact SHA;
+9. runtime tests not performed marked NOT TESTED;
+10. compatibility, rollback and next action/owner.
+
+For every design/solution decision, record a unique `DEC-YYYYMMDD-NNN`:
+- original problem/question and evidence;
+- chosen approach and rejected alternatives with reasons;
+- invariants that must remain true;
+- affected source files, APIs, saved data and packets;
+- tests/evidence and exact SHA;
+- implementation status, uncertainty and next task.
+
+Rules:
+- Keep engineering journals append-only. Correct an old note by adding a linked correction; do not silently erase the record.
+- A requirement is not code. A plan is not a feature. A code patch is not a tested fix. A build pass is not an in-game result.
+- Distinguish PASS / FAIL / NOT TESTED and name the exact commit.
+- Before changing shared files, post `[CLAIM]` to Control Room Issue #5 with agent, role, branch, exact HEAD, files owned, objective and test plan.
+- After work, post `[UPDATE]` or `[HANDOFF]` with commit SHA, files, preserved behavior, tests, CI and gaps.
+- Update `AI_SWARM_RESTART_HANDOFF.md` in the primary implementation workstream. Keep the shared process rules mirrored in the coordination branch.
+- When a branch does not yet contain `docs/ENGINEERING_NOTEBOOK.md`, create a branch-local engineering log or append a section to this branch's owner memory file. Do not pretend that another branch's journal automatically records local code changes.
+- Never edit a specialist agent's production files without checking ownership and posting a handoff. This owner memory file may be mirrored as a documentation-only change.
+
+The goal is that after a chat reset, the next AI can read GitHub and immediately understand what the project is, what the owner explicitly wants, why the architecture works this way, which bugs were found and under what conditions, which solutions were chosen, what was tested, what is still missing, and what to do next — without asking the owner to repeat the whole project.
+
+---
+
+# 18. Final non-negotiable checklist for every change
+
+Before coding:
+- Am I extending the original AICraftingTable 2.0.0 idea instead of replacing it?
+- Am I preserving all existing working behavior and APIs?
+- Do I know the exact player intent, output name and nine-slot arrangement?
+- Have I found all relevant templates from the complete runtime index, or requested more pages?
+- Am I selecting a template as a reference, then creating a fresh AICraft output?
+- Does the trusted adapter genuinely implement all requested mechanics on that new output?
+- If behavior is missing/incomplete, will the result be red? If unknown, will it avoid green?
+- Are actual charge/enchantments/durability/components preserved where compatible?
+- Does the texture fit normal Minecraft pixel art, with 16×16 default and a justified adaptive size only when truly useful?
+- Are crafting examples used as contextual guidance rather than copied sprite collage?
+- Are same-recipe variations still the same intended concept?
+- Is all recipe/state/template/adapter/texture provenance saved?
+- Are debug commands/tests updated?
+- Have I written the exact reasoning and evidence into this branch's notes?
+
+If any answer is no, stop and fix the design or document the precise blocker. Do not silently simplify the owner's idea.
