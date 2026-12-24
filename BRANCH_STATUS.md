@@ -26,4 +26,4 @@ It adds an offline AI distribution path and carries mod-compatibility and recipe
 ## Validation boundary
 The PR description reports packaging/CI work but explicitly leaves client startup, dedicated server, real in-game inference, and full target-modpack compatibility pending. No fine-tuning/training claim is made.
 ## Memory
-Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original).
+Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory).
