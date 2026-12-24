@@ -1,6 +1,14 @@
 package com.watermelon0117.aicraft.common;
 
 import com.watermelon0117.aicraft.crafting.RepairDurability;
+import com.watermelon0117.aicraft.gpt.CraftIntentClassifier;
+import com.watermelon0117.aicraft.gpt.RecipeNameResolver;
+import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
+
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
+import java.util.Base64;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -25,8 +33,161 @@ public final class VerificationSuite {
         verifyRepairDurabilityFormula();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
+        verifyUnlimitedAICrafting();
+        verifyStrictRecipeShapes();
+        verifyNativeSpriteSizing();
+        verifyLocalBlockSheetCompatibility();
+        verifyNullSafeCraftingData();
         verifyOriginalBaselineArchive();
         System.out.println("[AICraft verification] All focused regression checks passed.");
+    }
+
+    private static void verifyUnlimitedAICrafting() {
+        RateLimitSavedData.ConsumeResult idea = RateLimitManager.tryConsumeIdea(null);
+        RateLimitSavedData.ConsumeResult craftCheck = RateLimitManager.checkCraft(null);
+        RateLimitSavedData.ConsumeResult craft = RateLimitManager.tryConsumeCraft(null);
+
+        assert idea.allowed() && idea.remaining() == Integer.MAX_VALUE && idea.retryAfterMillis() == 0L
+                : "AI idea generation must not have a per-player quota or cooldown.";
+        assert craftCheck.allowed() && craftCheck.remaining() == Integer.MAX_VALUE
+                        && craftCheck.retryAfterMillis() == 0L
+                : "Generated craft pickup must not be blocked by a per-player quota or cooldown.";
+        assert craft.allowed() && craft.remaining() == Integer.MAX_VALUE && craft.retryAfterMillis() == 0L
+                : "Craft completion must not consume or reject a per-player quota.";
+    }
+
+    private static void verifyStrictRecipeShapes() {
+        String[] axe = emptyStringGrid();
+        axe[0] = "oak_planks";
+        axe[1] = "oak_planks";
+        axe[3] = "oak_planks";
+        axe[4] = "stick";
+        axe[7] = "stick";
+        RecipeShapeMatcher.Match axeMatch = RecipeShapeMatcher.match(axe);
+        assert axeMatch != null && "Axe".equals(axeMatch.shapeName())
+                : "A real axe silhouette with wood materials must be detected.";
+
+        String[] pickaxe = emptyStringGrid();
+        pickaxe[0] = "iron_ingot";
+        pickaxe[1] = "iron_ingot";
+        pickaxe[2] = "iron_ingot";
+        pickaxe[4] = "stick";
+        pickaxe[7] = "stick";
+        RecipeShapeMatcher.Match normalPickaxe = RecipeShapeMatcher.match(pickaxe);
+        assert normalPickaxe != null && "Pickaxe".equals(normalPickaxe.shapeName())
+                : "A standard same-material pickaxe pattern must remain recognized.";
+
+        String[] mixedPickaxe = emptyStringGrid();
+        mixedPickaxe[0] = "iron_ingot";
+        mixedPickaxe[1] = "gold_ingot";
+        mixedPickaxe[2] = "diamond";
+        mixedPickaxe[4] = "stick";
+        mixedPickaxe[7] = "stick";
+        RecipeShapeMatcher.Match mixedPickaxeMatch = RecipeShapeMatcher.match(mixedPickaxe);
+        assert mixedPickaxeMatch != null && "Pickaxe".equals(mixedPickaxeMatch.shapeName())
+                        && mixedPickaxeMatch.material().contains(" + ")
+                : "A mixed-material pickaxe must use the exact three different ingredients.";
+
+        String[] fakeAxe = emptyStringGrid();
+        fakeAxe[0] = "apple";
+        fakeAxe[1] = "apple";
+        fakeAxe[3] = "apple";
+        fakeAxe[4] = "stick";
+        fakeAxe[7] = "stick";
+        assert RecipeShapeMatcher.match(fakeAxe) == null
+                : "Food must not be accepted as tool-head material just because the slot pattern matches.";
+
+        String[] helmet = emptyStringGrid();
+        for (int slot : new int[]{0, 1, 2, 3, 5}) helmet[slot] = "iron_ingot";
+        RecipeShapeMatcher.Match helmetMatch = RecipeShapeMatcher.match(helmet);
+        assert helmetMatch != null && "Helmet".equals(helmetMatch.shapeName())
+                : "The exact five-material helmet silhouette must be recognized.";
+
+        String[] chestplate = emptyStringGrid();
+        for (int slot : new int[]{0, 2, 3, 4, 5, 6, 7, 8}) chestplate[slot] = "iron_ingot";
+        RecipeShapeMatcher.Match chestMatch = RecipeShapeMatcher.match(chestplate);
+        assert chestMatch != null && "Chestplate".equals(chestMatch.shapeName())
+                : "The exact chestplate silhouette must be recognized.";
+
+        String[] boots = emptyStringGrid();
+        for (int slot : new int[]{0, 2, 3, 5}) boots[slot] = "iron_ingot";
+        RecipeShapeMatcher.Match bootsMatch = RecipeShapeMatcher.match(boots);
+        assert bootsMatch != null && "Boots".equals(bootsMatch.shapeName())
+                : "The exact boots silhouette must be recognized.";
+
+        assert CraftIntentClassifier.requiresGeneratedBlock("Oak Board", null, "")
+                : "An Oak Board result must be routed to a new AICraft block.";
+        assert "Oak Board".equals(RecipeNameResolver.resolve(
+                "Oak Board", new RecipeShapeMatcher.Match("Block", "minecraft:oak_planks"), false))
+                : "A precise board name must not be flattened to a generic Block name.";
+        assert "oak_board".equals(RecipeNameResolver.stableIdentifier("Oak Board"))
+                : "The internal generated-block ID must be a filesystem-safe slug.";
+        assert RecipeNameResolver.stableIdentifier("Дубовая доска").matches("[a-z0-9_]{1,64}")
+                : "Russian display names must be transliterated into safe ASCII IDs.";
+    }
+
+    private static String[] emptyStringGrid() {
+        String[] grid = new String[9];
+        java.util.Arrays.fill(grid, "empty");
+        return grid;
+    }
+
+    private static void verifyNativeSpriteSizing() {
+        BufferedImage tiny = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 5; y < 10; y++) {
+            for (int x = 5; x < 10; x++) {
+                tiny.setRGB(x, y, ((x + y) & 1) == 0 ? 0xFF9B6738 : 0xFFD8A56B);
+            }
+        }
+        BufferedImage normalized = SpritePixelizer.fitNativeInventoryIcon(tiny);
+        int[] bounds = LegacyModEncoder.contentBox(normalized);
+        assert normalized.getWidth() == 16 && normalized.getHeight() == 16
+                : "Native item art must use a 16x16 transparent canvas.";
+        assert bounds != null && Math.max(bounds[2], bounds[3]) >= 12
+                        && Math.max(bounds[2], bounds[3]) <= 14
+                : "A recovered 5x5 sprite must be scaled to at least 12 visible pixels without exceeding 14.";
+    }
+
+    private static void verifyLocalBlockSheetCompatibility() throws Exception {
+        String encoded = com.watermelon0117.aicraft.gpt.BuiltInCraftingAI
+                .generateLocalBlockSheetBase64("Oak Board", null, false);
+        byte[] sheetBytes = Base64.getDecoder().decode(encoded);
+        BufferedImage sheet = ImageIO.read(new ByteArrayInputStream(sheetBytes));
+        assert sheet != null && sheet.getWidth() == 1536 && sheet.getHeight() == 512
+                : "The built-in block texture stage must produce the exact three-panel BlockSheet format.";
+
+        java.util.List<byte[]> faces = BlockSheet.process(sheetBytes, false);
+        assert faces.size() == 3 : "BlockSheet must recover exactly three generated block faces.";
+        for (byte[] faceBytes : faces) {
+            BufferedImage face = ImageIO.read(new ByteArrayInputStream(faceBytes));
+            assert face != null && face.getWidth() == 16 && face.getHeight() == 16
+                    : "Every generated block face must be a readable 16x16 PNG.";
+        }
+
+        String transparentSheet = com.watermelon0117.aicraft.gpt.BuiltInCraftingAI
+                .generateLocalBlockSheetBase64("Oak Glass Board", null, true);
+        boolean hasTransparentCell = false;
+        for (byte[] faceBytes : BlockSheet.process(Base64.getDecoder().decode(transparentSheet), true)) {
+            BufferedImage face = ImageIO.read(new ByteArrayInputStream(faceBytes));
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    if ((face.getRGB(x, y) >>> 24) == 0) hasTransparentCell = true;
+                }
+            }
+        }
+        assert hasTransparentCell
+                : "A see-through block plan must retain transparent pixels through BlockSheet.";
+    }
+
+    private static void verifyNullSafeCraftingData() {
+        expectIllegalArgument(() -> TextureManager.applyTexture(null, "aicraft_null_test"));
+        expectIllegalArgument(() -> TextureManager.applyTexture(new byte[]{1, 2, 3}, null));
+
+        assert RecipeShapeMatcher.match((ItemStackArray) null) == null
+                : "A null recipe must not throw during shape matching.";
+        assert "Live crafting knowledge unavailable; use the ordered 3x3 stack snapshots only."
+                .equals(com.watermelon0117.aicraft.gpt.CraftingKnowledgeBase.describe(null, null))
+                : "Null world/recipe context must return a safe fallback explanation.";
     }
 
     private static void verifyOriginalBaselineArchive() throws Exception {

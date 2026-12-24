@@ -8,6 +8,9 @@ import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
+import com.watermelon0117.aicraft.gpt.delegate.IdeaGenerator;
+import com.watermelon0117.aicraft.gpt.BuiltInCraftingAI;
+import com.watermelon0117.aicraft.gpt.BundledNeuralAI;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.common.LegacyModEncoder;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
@@ -21,12 +24,19 @@ import com.watermelon0117.aicraft.common.FileUtil;
 import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
+import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
+import com.watermelon0117.aicraft.gpt.TemplateItemRuntime;
+import com.watermelon0117.aicraft.gpt.RecipeNameResolver;
+import com.watermelon0117.aicraft.gpt.CraftIntentClassifier;
+import com.watermelon0117.aicraft.gpt.CraftingKnowledgeBase;
+import com.watermelon0117.aicraft.gpt.MinecraftPixelItemArt;
+import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
+import net.minecraft.world.item.crafting.RecipeType;
 import com.watermelon0117.aicraft.gpt.ImplementationDescriptor;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
-import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,6 +51,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Equipable;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -70,6 +82,10 @@ public final class AICraftDebugCommand {
         var debug = literal("debug")
                 .then(literal("held").executes(context ->
                         inspectHeld(context.getSource().getPlayerOrException())))
+                .then(literal("localai").executes(context -> inspectLocalAI(context.getSource())))
+                .then(literal("ai").executes(context ->
+                        testConfiguredAI(context.getSource().getPlayerOrException())))
+                .then(literal("unlimited").executes(context -> inspectUnlimitedGeneration(context.getSource())))
                 .then(literal("specialbook")
                         .executes(context -> inspectSpecialBook(context.getSource().getPlayerOrException()))
                         .then(literal("register").executes(context ->
@@ -95,6 +111,20 @@ public final class AICraftDebugCommand {
                                         StringArgumentType.getString(context, "id")))))
                 .then(literal("descriptors").executes(context ->
                         listImplementationDescriptors(context.getSource())))
+                .then(literal("templates")
+                        .executes(context -> listTemplates(context.getSource(), ""))
+                        .then(argument("query", StringArgumentType.greedyString())
+                                .executes(context -> listTemplates(context.getSource(),
+                                        StringArgumentType.getString(context, "query")))))
+                .then(literal("templateheld")
+                        .executes(context -> inspectHeldTemplate(
+                                context.getSource().getPlayerOrException(), ""))
+                        .then(argument("concept", StringArgumentType.greedyString())
+                                .executes(context -> inspectHeldTemplate(
+                                        context.getSource().getPlayerOrException(),
+                                        StringArgumentType.getString(context, "concept")))))
+                .then(literal("craftknowledge").executes(context ->
+                        inspectCraftKnowledge(context.getSource().getPlayerOrException())))
                 .then(literal("catalogrefresh").executes(context ->
                         refreshImplementationCatalog(context.getSource())))
                 .then(literal("stackmechanic")
@@ -131,6 +161,186 @@ public final class AICraftDebugCommand {
 
 
 
+    private static int inspectLocalAI(CommandSourceStack source) {
+        boolean localSelfTest = BuiltInCraftingAI.selfTest();
+        boolean bundled = com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.usesBuiltInAI();
+        String neuralStatus = bundled ? BundledNeuralAI.status() : "NOT_SELECTED";
+        ChatFormatting neuralColor = "READY".equals(neuralStatus) ? ChatFormatting.GREEN
+                : "STARTING".equals(neuralStatus) ? ChatFormatting.YELLOW
+                : bundled ? ChatFormatting.RED : ChatFormatting.GRAY;
+        source.sendSuccess(() -> Component.literal(
+                "AI provider: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.provider()
+                        + " | detail: " + com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.detailLevel()
+                        + " | adaptive preference memory: " + BuiltInCraftingAI.memoryCount() + " recipes")
+                .withStyle(ChatFormatting.AQUA), false);
+        source.sendSuccess(() -> Component.literal(
+                "Neural model: " + (bundled ? BundledNeuralAI.MODEL_ID : com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.chatModel("gpt-4.1"))
+                        + " | status: " + neuralStatus
+                        + (bundled ? " | model bytes: " + BundledNeuralAI.modelSizeBytes() : ""))
+                .withStyle(neuralColor), false);
+        source.sendSuccess(() -> Component.literal(
+                "Local pixel-art fallback selftest: " + (localSelfTest ? "PASS" : "FAIL"))
+                .withStyle(localSelfTest ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        source.sendSuccess(() -> Component.literal(
+                "Optional trusted adapters: " + RuntimeImplementationCatalog.itemAdapterCount()
+                        + " item / " + RuntimeImplementationCatalog.blockAdapterCount()
+                        + " block | registry scanning covers " + RuntimeImplementationCatalog.items().size()
+                        + " items / " + RuntimeImplementationCatalog.blocks().size() + " blocks"), false);
+        return localSelfTest && (!bundled || "READY".equals(neuralStatus)) ? 1 : 0;
+    }
+
+    /**
+     * Runs a real end-to-end idea-generation request through the configured
+     * provider (the bundled Qwen3 model when AI Provider=BUILTIN).
+     * This is a smoke test of actual model inference, not the deterministic self-test.
+     */
+    private static int testConfiguredAI(ServerPlayer player) {
+        ItemStackArray recipe = new ItemStackArray(new ItemStack[]{
+                new ItemStack(Items.COPPER_INGOT),
+                new ItemStack(Items.IRON_INGOT),
+                new ItemStack(Items.GOLD_INGOT),
+                ItemStack.EMPTY,
+                new ItemStack(Items.STICK),
+                ItemStack.EMPTY,
+                ItemStack.EMPTY,
+                new ItemStack(Items.STICK),
+                ItemStack.EMPTY
+        });
+        String provider = com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs.provider();
+        player.sendSystemMessage(Component.literal(
+                "AI smoke test started using provider " + provider
+                        + ". The test asks the configured model for three mixed-material pickaxe ideas.")
+                .withStyle(ChatFormatting.AQUA));
+
+        var server = player.getServer();
+        if (server == null) {
+            player.sendSystemMessage(Component.literal("No active server is available.")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+
+        new IdeaGenerator().generate(recipe, "en_us", player.getStringUUID(), player.serverLevel(),
+                "Generate three distinct Minecraft pickaxe variations. Preserve the top-row materials and the two-stick handle.")
+                .whenComplete((ideas, error) -> {
+                    try {
+                        server.execute(() -> {
+                            if (error != null) {
+                                player.sendSystemMessage(Component.literal(
+                                        "AI smoke test FAILED: " + errorMessage(error))
+                                        .withStyle(ChatFormatting.RED));
+                                return;
+                            }
+                            if (ideas == null || ideas.names == null || ideas.names.length != 3
+                                    || ideas.id == null || ideas.id.length != 3) {
+                                player.sendSystemMessage(Component.literal(
+                                        "AI smoke test FAILED: the model did not return three complete ideas.")
+                                        .withStyle(ChatFormatting.RED));
+                                return;
+                            }
+                            player.sendSystemMessage(Component.literal("AI idea stage PASSED. Model ideas:")
+                                    .withStyle(ChatFormatting.GREEN));
+                            for (int i = 0; i < 3; i++) {
+                                boolean required = ideas.mechanicRequired[i];
+                                boolean verified = ideas.mechanicVerified[i];
+                                ChatFormatting color = !required ? ChatFormatting.WHITE
+                                        : verified ? ChatFormatting.GREEN : ChatFormatting.RED;
+                                String status = !required ? "BASIC"
+                                        : verified ? "VERIFIED" : "MISSING/UNKNOWN";
+                                player.sendSystemMessage(Component.literal(
+                                        (i + 1) + ". " + ideas.names[i] + " [" + status + "] "
+                                                + (ideas.mechanicDescriptions[i] == null
+                                                    ? "" : ideas.mechanicDescriptions[i]))
+                                        .withStyle(color));
+                            }
+
+                            // Run the selected idea through the full item/block generation
+                            // pipeline (including sprite generation), but never install it
+                            // into the world or give it to the player.
+                            String selectedId = ideas.id[0];
+                            String selectedName = ideas.names[0];
+                            String templateId = ideas.candidateImplementationIds == null
+                                    || ideas.candidateImplementationIds.length == 0
+                                    || ideas.candidateImplementationIds[0] == null
+                                    ? "" : ideas.candidateImplementationIds[0];
+                            new com.watermelon0117.aicraft.gpt.delegate.ItemGenerator().generate(
+                                    selectedId, selectedName, recipe, player.getStringUUID(), templateId,
+                                    player.serverLevel(),
+                                    "AI smoke test: create a functional Minecraft result from the supplied recipe.")
+                                    .whenComplete((generated, generationError) -> {
+                                        try {
+                                            server.execute(() -> {
+                                                if (generationError != null) {
+                                                    player.sendSystemMessage(Component.literal(
+                                                            "AI result/texture stage FAILED: " + errorMessage(generationError))
+                                                            .withStyle(ChatFormatting.RED));
+                                                    return;
+                                                }
+                                                if (generated == null) {
+                                                    player.sendSystemMessage(Component.literal(
+                                                            "AI result stage FAILED: no generated result was returned.")
+                                                            .withStyle(ChatFormatting.RED));
+                                                    return;
+                                                }
+                                                if (generated.generatedBlock() != null) {
+                                                    player.sendSystemMessage(Component.literal(
+                                                            "AI result stage PASSED: generated AICraft block plan "
+                                                                    + generated.generatedBlock().shape().name()
+                                                                    + " with its own face textures.")
+                                                            .withStyle(ChatFormatting.GREEN));
+                                                    return;
+                                                }
+                                                ItemStack output = generated.itemStack();
+                                                ResourceLocation outputId = output == null || output.isEmpty() ? null
+                                                        : BuiltInRegistries.ITEM.getKey(output.getItem());
+                                                boolean newAICraftOutput = outputId != null
+                                                        && "aicraft".equals(outputId.getNamespace());
+                                                boolean hasTexture = generated.rawTexture() != null
+                                                        && generated.rawTexture().length > 0;
+                                                if (newAICraftOutput && hasTexture) {
+                                                    player.sendSystemMessage(Component.literal(
+                                                            "AI result/texture stage PASSED: " + outputId
+                                                                    + " | texture bytes=" + generated.rawTexture().length
+                                                                    + " | selected template=" + templateId)
+                                                            .withStyle(ChatFormatting.GREEN));
+                                                } else {
+                                                    player.sendSystemMessage(Component.literal(
+                                                            "AI result/texture stage FAILED: output=" + outputId
+                                                                    + " | new AICraft identity=" + newAICraftOutput
+                                                                    + " | generated texture=" + hasTexture)
+                                                            .withStyle(ChatFormatting.RED));
+                                                }
+                                            });
+                                        } catch (RuntimeException stoppedServer) {
+                                            // The server may stop while the model or image stage is completing.
+                                        }
+                                    });
+                        });
+                    } catch (RuntimeException stoppedServer) {
+                        // The server may stop while the model is completing its inference.
+                    }
+                });
+        return 1;
+    }
+
+    private static int inspectUnlimitedGeneration(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal(
+                "AI idea requests: UNLIMITED | AI item crafts: UNLIMITED | cooldown: DISABLED. "
+                        + "Only simultaneous requests from one player are serialized to protect model memory.")
+                .withStyle(ChatFormatting.GREEN), false);
+        return 1;
+    }
+
+    private static String errorMessage(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current.getMessage() != null && !current.getMessage().isBlank()) {
+                return current.getMessage();
+            }
+            current = current.getCause();
+        }
+        return "Unknown model error";
+    }
+
     private static int refreshImplementationCatalog(CommandSourceStack source) {
         RuntimeImplementationCatalog.refresh();
         source.sendSuccess(() -> Component.literal(
@@ -158,6 +368,104 @@ public final class AICraftDebugCommand {
                                 + " | class=" + descriptor.javaClass()
                                 + " | evidence=" + descriptor.staticEvidence().size()), false));
         return descriptors.isEmpty() ? 0 : 1;
+    }
+
+    private static int inspectCraftKnowledge(ServerPlayer player) {
+        int total = player.serverLevel().getRecipeManager()
+                .getAllRecipesFor(RecipeType.CRAFTING).size();
+        player.sendSystemMessage(Component.literal(
+                "Loaded crafting recipes (vanilla + mods + datapacks): " + total)
+                .withStyle(ChatFormatting.AQUA));
+        if (!(player.containerMenu instanceof AICraftingTableMenu menu)) {
+            player.sendSystemMessage(Component.literal(
+                    "Open the AICraftingTable and place the 3x3 ingredients to inspect exact matches.")
+                    .withStyle(ChatFormatting.YELLOW));
+            return 1;
+        }
+        String report = CraftingKnowledgeBase.describe(player.serverLevel(), menu.copyInputGrid());
+        for (String line : report.split("\\R")) {
+            if (!line.isBlank()) player.sendSystemMessage(Component.literal(line));
+        }
+        return 1;
+    }
+
+    private static int listTemplates(CommandSourceStack source, String query) {
+        String normalized = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        List<ImplementationDescriptor> candidates = RuntimeImplementationCatalog.descriptors().stream()
+                .filter(ImplementationDescriptor::generationAllowed)
+                .filter(descriptor -> descriptor.kind() == ImplementationDescriptor.Kind.ITEM)
+                .filter(descriptor -> !descriptor.registryId().startsWith("aicraft:"))
+                .filter(descriptor -> normalized.isBlank()
+                        || (descriptor.registryId() + " " + descriptor.javaClass() + " "
+                        + descriptor.modId() + " " + String.join(" ", descriptor.classHierarchy()))
+                        .toLowerCase(java.util.Locale.ROOT).contains(normalized))
+                .limit(30)
+                .toList();
+
+        source.sendSuccess(() -> Component.literal(
+                "Behavior templates: " + candidates.size() + " shown / "
+                        + RuntimeImplementationCatalog.items().size() + " total registered items scanned"
+                        + (normalized.isBlank() ? "" : " | query=" + query))
+                .withStyle(ChatFormatting.AQUA), false);
+        for (ImplementationDescriptor descriptor : candidates) {
+            Item template = GeneratedItemClassRegistry.getTemplateItem(descriptor.registryId());
+            if (template == null) continue;
+            ItemMechanicValidator.Inspection inspection =
+                    ItemMechanicValidator.inspect(new ItemStack(template));
+            boolean interaction = TemplateItemRuntime.hasUseHook(template);
+            source.sendSuccess(() -> Component.literal(
+                    descriptor.registryId() + " | mod=" + descriptor.modId()
+                            + " | class=" + descriptor.javaClass()
+                            + " | use/useOn=" + interaction
+                            + " | evidence=" + (inspection.features().isEmpty()
+                                ? "none" : String.join(", ", inspection.features())))
+                    .withStyle(interaction || inspection.hasMechanics()
+                            ? ChatFormatting.GREEN : ChatFormatting.YELLOW), false);
+        }
+        return candidates.isEmpty() ? 0 : candidates.size();
+    }
+
+    private static int inspectHeldTemplate(ServerPlayer player, String concept) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Main hand is empty.")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        String templateId = GeneratedItemClassRegistry.getTemplateId(stack);
+        if (templateId.isBlank()) {
+            player.sendSystemMessage(Component.literal(
+                    "Held item has no persisted behavior template ID. It may be a raw source item or a legacy output.")
+                    .withStyle(ChatFormatting.YELLOW));
+            return 0;
+        }
+        Item template = GeneratedItemClassRegistry.getTemplateItem(templateId);
+        player.sendSystemMessage(Component.literal("Generated output: "
+                + BuiltInRegistries.ITEM.getKey(stack.getItem())
+                + " | output class=" + stack.getItem().getClass().getName())
+                .withStyle(ChatFormatting.GREEN));
+        player.sendSystemMessage(Component.literal("Behavior template: " + templateId
+                + " | source class=" + (template == null ? "MISSING" : template.getClass().getName()))
+                .withStyle(template == null ? ChatFormatting.RED : ChatFormatting.AQUA));
+        player.sendSystemMessage(Component.literal("Template hook delegation: use/useOn="
+                + TemplateItemRuntime.hasUseHook(stack)
+                + ", useOn=" + TemplateItemRuntime.hasUseOnHook(stack)
+                + ", use-in-air=" + TemplateItemRuntime.hasUseInAirHook(stack)));
+        player.sendSystemMessage(Component.literal("Stored AICraft data: "
+                + MainItem.getAICraftData(stack)));
+        if (!concept.isBlank()) {
+            ItemMechanicValidator.IdeaInspection inspection =
+                    ItemMechanicValidator.inspectIdeaOnStack(concept, stack);
+            player.sendSystemMessage(Component.literal("Requested concept: " + concept));
+            player.sendSystemMessage(Component.literal("Mechanic status: "
+                    + (inspection.mechanicRequired()
+                        ? inspection.mechanicVerified() ? "VERIFIED" : "MISSING/UNKNOWN"
+                        : "NOT_REQUIRED"))
+                    .withStyle(inspection.mechanicVerified()
+                            ? ChatFormatting.GREEN : ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal(inspection.description()));
+        }
+        return template == null ? 0 : 1;
     }
 
     private static int inspectHeldMechanic(ServerPlayer player, String concept) {
@@ -273,6 +581,16 @@ public final class AICraftDebugCommand {
         ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(stack);
         player.sendSystemMessage(Component.literal("Registry ID: " + id));
         player.sendSystemMessage(Component.literal("Java class: " + stack.getItem().getClass().getName()));
+        String templateId = GeneratedItemClassRegistry.getTemplateId(stack);
+        player.sendSystemMessage(Component.literal("Behavior template: "
+                + (templateId.isBlank() ? "none" : templateId))
+                .withStyle(templateId.isBlank() ? ChatFormatting.GRAY : ChatFormatting.AQUA));
+        if (!templateId.isBlank()) {
+            Item template = GeneratedItemClassRegistry.getTemplateItem(templateId);
+            player.sendSystemMessage(Component.literal("Template class: "
+                    + (template == null ? "MISSING" : template.getClass().getName()))
+                    .withStyle(template == null ? ChatFormatting.RED : ChatFormatting.GREEN));
+        }
         player.sendSystemMessage(Component.literal("Mechanics found: " + inspection.hasMechanics())
                 .withStyle(inspection.hasMechanics() ? ChatFormatting.GREEN : ChatFormatting.RED));
         player.sendSystemMessage(Component.literal("Mechanics: " + inspection.description()));
@@ -473,9 +791,15 @@ public final class AICraftDebugCommand {
         for (int i = 0; i < 9; i++) {
             player.sendSystemMessage(Component.literal(i + ": " + names[i] + " | " + details[i]));
         }
+        String mask = RecipeShapeMatcher.occupiedMask(recipe);
+        player.sendSystemMessage(Component.literal("Position mask TL..BR: "
+                + (mask.length() == 9
+                    ? mask.substring(0, 3) + " / " + mask.substring(3, 6) + " / " + mask.substring(6, 9)
+                    : mask) + " | flat=" + mask)
+                .withStyle(ChatFormatting.AQUA));
         RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);
         player.sendSystemMessage(Component.literal(match == null
-                ? "Shape: no known tool/armor pattern"
+                ? "Shape: no supported silhouette; standard tool/armor categories are rejected."
                 : "Shape: " + match.shapeName() + " | materials: " + match.material())
                 .withStyle(match == null ? ChatFormatting.GRAY : ChatFormatting.GREEN));
         return 1;
@@ -511,6 +835,60 @@ public final class AICraftDebugCommand {
                 ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY
         };
 
+        ItemStack[] oakDoor = {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY,
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY,
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY
+        };
+        ItemStack[] oakTrapdoor = {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        };
+        ItemStack[] oakFence = {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK), new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK), new ItemStack(Items.OAK_PLANKS),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        };
+        ItemStack[] oakFenceGate = {
+                new ItemStack(Items.STICK), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK),
+                new ItemStack(Items.STICK), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        };
+        ItemStack[] oakChest = {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY, new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS)
+        };
+        ItemStack[] oakSlab = {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        };
+        boolean doorShapePassed = RecipeShapeMatcher.match(oakDoor) != null
+                && "Door".equals(RecipeShapeMatcher.match(oakDoor).shapeName())
+                && CraftIntentClassifier.requiresGeneratedBlock("Oak Door", new ItemStackArray(oakDoor), "");
+        boolean trapdoorShapePassed = RecipeShapeMatcher.match(oakTrapdoor) != null
+                && "Trapdoor".equals(RecipeShapeMatcher.match(oakTrapdoor).shapeName());
+        boolean fenceShapePassed = RecipeShapeMatcher.match(oakFence) != null
+                && "Fence".equals(RecipeShapeMatcher.match(oakFence).shapeName());
+        boolean gateShapePassed = RecipeShapeMatcher.match(oakFenceGate) != null
+                && "FenceGate".equals(RecipeShapeMatcher.match(oakFenceGate).shapeName());
+        boolean chestShapePassed = RecipeShapeMatcher.match(oakChest) != null
+                && "Chest".equals(RecipeShapeMatcher.match(oakChest).shapeName());
+        boolean slabShapePassed = RecipeShapeMatcher.match(oakSlab) != null
+                && "Slab".equals(RecipeShapeMatcher.match(oakSlab).shapeName());
+
+        boolean ordinaryBlockItemRejectedAsItemTemplate = false;
+        ItemResult blockItemTemplate = new ItemResult();
+        blockItemTemplate.implementation_type = "template";
+        blockItemTemplate.implementation_id = "minecraft:oak_door";
+        try {
+            GeneratedItemClassRegistry.resolve(blockItemTemplate);
+        } catch (IllegalArgumentException expected) {
+            ordinaryBlockItemRejectedAsItemTemplate = true;
+        }
+
         RecipeShapeMatcher.Match mixed = RecipeShapeMatcher.match(mixedPickaxe);
         boolean mixedPassed = mixed != null && "Pickaxe".equals(mixed.shapeName());
         boolean wrongPassed = RecipeShapeMatcher.match(wrongHandlePosition) == null;
@@ -526,6 +904,35 @@ public final class AICraftDebugCommand {
                 ItemStack.EMPTY, new ItemStack(Items.BLAZE_ROD), ItemStack.EMPTY
         };
         boolean arbitraryMaterialsPassed = RecipeShapeMatcher.match(arbitraryMaterials) != null;
+
+        // Different real handle implementations are valid; display names and
+        // a preselected material whitelist must not be required.
+        ItemStack[] arbitraryHandles = {
+                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(new Item(new Item.Properties())),
+                ItemStack.EMPTY, new ItemStack(new DebugRodItem()), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(new DebugShaftItem()), ItemStack.EMPTY
+        };
+        boolean arbitraryHandlesPassed = RecipeShapeMatcher.match(arbitraryHandles) != null;
+
+        ItemStack[] toolAsMaterial = {
+                new ItemStack(Items.WOODEN_PICKAXE),
+                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(new Item(new Item.Properties())),
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.BLAZE_ROD), ItemStack.EMPTY
+        };
+        boolean toolMaterialRejected = RecipeShapeMatcher.match(toolAsMaterial) == null;
+
+        ItemStack[] wearableAsMaterial = {
+                new ItemStack(Items.LEATHER_HELMET),
+                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(new Item(new Item.Properties())),
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.BLAZE_ROD), ItemStack.EMPTY
+        };
+        boolean wearableMaterialRejected = RecipeShapeMatcher.match(wearableAsMaterial) == null;
 
         ItemMechanicValidator.IdeaInspection decorativeWings =
                 ItemMechanicValidator.inspectIdeaOnStack("Decorative Wings", new ItemStack(Items.LEATHER_CHESTPLATE));
@@ -596,6 +1003,46 @@ public final class AICraftDebugCommand {
                 && snapshot.contains("effective_attributes=")
                 && snapshot.contains("energy_state=NO_ENERGY_CAPABILITY");
 
+        ItemStack[] fiveOakLogs = {
+                new ItemStack(Items.OAK_LOG), ItemStack.EMPTY, new ItemStack(Items.OAK_LOG),
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                new ItemStack(Items.OAK_LOG), new ItemStack(Items.OAK_LOG), new ItemStack(Items.OAK_LOG)
+        };
+        String fiveOakLogMask = RecipeShapeMatcher.occupiedMask(fiveOakLogs);
+        boolean fiveLogLayoutIsPositionAware = "101000111".equals(fiveOakLogMask)
+                && RecipeShapeMatcher.match(fiveOakLogs) == null
+                && RecipeShapeMatcher.isPatternBoundToolOrArmorName("Oak Shovel");
+        String oakShovelMechanicRequest = ItemMechanicValidator.generatedMechanicConcept(
+                "Oak Shovel", "Energy storage", true, new ItemStackArray(fiveOakLogs));
+        boolean unrelatedEnergyMechanicIgnored = "Oak Shovel".equals(oakShovelMechanicRequest);
+        ItemIdeas mismatchedToolIdeas = new ItemIdeas();
+        mismatchedToolIdeas.id[0] = "oak_shovel";
+        mismatchedToolIdeas.names[0] = "Oak Shovel";
+        mismatchedToolIdeas.analyzeMechanics(new ItemStackArray(fiveOakLogs));
+        boolean mismatchedToolIsRed = mismatchedToolIdeas.mechanicRequired[0]
+                && !mismatchedToolIdeas.mechanicVerified[0]
+                && mismatchedToolIdeas.mechanicDescriptions[0].contains("MISSING");
+
+        ItemResult mismatchedShovelResult = new ItemResult();
+        mismatchedShovelResult.implementation_type = "template";
+        mismatchedShovelResult.implementation_id = "minecraft:diamond_shovel";
+        mismatchedShovelResult.item_class = "minecraft:diamond_shovel";
+        mismatchedShovelResult.special_book_operation = "none";
+        ItemStack generatedMismatchedShovel = GeneratedItem.makeItem(
+                mismatchedShovelResult, "debug_mismatched_shovel", "Oak Shovel", new ItemStackArray(fiveOakLogs));
+        CompoundTag mismatchedShovelData = generatedMismatchedShovel
+                .getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                .copyTag().getCompound("aicraft");
+        Component mismatchedShovelName = generatedMismatchedShovel.get(DataComponents.CUSTOM_NAME);
+        Integer mismatchedRed = ChatFormatting.RED.getColor();
+        boolean generatedMismatchedToolIsRed = mismatchedShovelData.getBoolean("mechanicRequired")
+                && !mismatchedShovelData.getBoolean("mechanicVerified")
+                && "missing".equals(mismatchedShovelData.getString("mechanicStatus"))
+                && mismatchedShovelData.getString("mechanicFailureReason").contains("3x3 layout")
+                && mismatchedShovelName != null && mismatchedRed != null
+                && mismatchedShovelName.getStyle().getColor() != null
+                && mismatchedShovelName.getStyle().getColor().getValue() == mismatchedRed;
+
         boolean blockEvidencePassed = ItemMechanicValidator.inspect(new ItemStack(Items.STONE))
                 .features().contains("Can be placed as a block");
         boolean catalogPassed = RuntimeImplementationCatalog.findItem("minecraft:brush").isPresent()
@@ -638,7 +1085,7 @@ public final class AICraftDebugCommand {
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
         });
         ItemResult enchantResult = new ItemResult();
-        enchantResult.implementation_type = "item";
+        enchantResult.implementation_type = "template";
         enchantResult.implementation_id = "minecraft:diamond_pickaxe";
         enchantResult.item_class = "minecraft:diamond_pickaxe";
         enchantResult.visual_description = "";
@@ -655,7 +1102,7 @@ public final class AICraftDebugCommand {
                 && transferredUnbreaking == 2 && preservedMending == 1;
 
         ItemResult unknownMechanicResult = new ItemResult();
-        unknownMechanicResult.implementation_type = "item";
+        unknownMechanicResult.implementation_type = "template";
         unknownMechanicResult.implementation_id = "minecraft:brush";
         unknownMechanicResult.item_class = "minecraft:brush";
         unknownMechanicResult.requires_mechanic = false;
@@ -678,7 +1125,7 @@ public final class AICraftDebugCommand {
         boolean missingMechanicDescriptionVisible = unknownLore.lines().stream()
                 .anyMatch(line -> line.getString().startsWith("AICraft: UNKNOWN -"));
         ItemResult verifiedMechanicResult = new ItemResult();
-        verifiedMechanicResult.implementation_type = "item";
+        verifiedMechanicResult.implementation_type = "template";
         verifiedMechanicResult.implementation_id = "minecraft:elytra";
         verifiedMechanicResult.requires_mechanic = true;
         verifiedMechanicResult.mechanic_description = "flight";
@@ -687,7 +1134,53 @@ public final class AICraftDebugCommand {
         ItemLore verifiedLore = verifiedMechanicOutput.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
         boolean verifiedMechanicDescriptionVisible = verifiedLore.lines().stream()
                 .anyMatch(line -> line.getString().startsWith("AICraft: Verified -"));
+        ItemResult templateResult = new ItemResult();
+        templateResult.implementation_type = "template";
+        templateResult.implementation_id = "minecraft:diamond_pickaxe";
+        templateResult.item_class = "minecraft:diamond_pickaxe";
+        templateResult.visual_description = "AICraft template regression fixture";
+        templateResult.mechanic_description = "";
+        templateResult.special_book_operation = "none";
+        ItemStack newTemplateOutput = GeneratedItem.makeItem(
+                templateResult, "debug_new_template", "Debug New Template Item", null);
+        ResourceLocation newOutputId = BuiltInRegistries.ITEM.getKey(newTemplateOutput.getItem());
+        boolean templateOutputIsNewAICraftItem = newOutputId != null
+                && "aicraft".equals(newOutputId.getNamespace())
+                && !"minecraft:diamond_pickaxe".equals(newOutputId.toString())
+                && "minecraft:diamond_pickaxe".equals(
+                        GeneratedItemClassRegistry.getTemplateId(newTemplateOutput));
+
+        ItemResult directItemResult = new ItemResult();
+        directItemResult.implementation_type = "item";
+        directItemResult.implementation_id = "minecraft:diamond_pickaxe";
+        boolean directExistingItemRejected = false;
+        try {
+            GeneratedItemClassRegistry.resolve(directItemResult);
+        } catch (IllegalArgumentException expected) {
+            directExistingItemRejected = true;
+        }
+
+        ItemResult armorTemplateResult = new ItemResult();
+        armorTemplateResult.implementation_type = "template";
+        armorTemplateResult.implementation_id = "minecraft:diamond_helmet";
+        armorTemplateResult.item_class = "minecraft:diamond_helmet";
+        armorTemplateResult.visual_description = "AICraft armor template regression fixture";
+        armorTemplateResult.requires_mechanic = true;
+        armorTemplateResult.mechanic_description = "Equipment";
+        armorTemplateResult.special_book_operation = "none";
+        ItemStack generatedHelmet = GeneratedItem.makeItem(
+                armorTemplateResult, "debug_template_helmet", "Debug Template Helmet", null);
+        Equipable helmetEquipable = Equipable.get(generatedHelmet);
+        boolean armorTemplateCreatesNewHeadEquipment = helmetEquipable != null
+                && helmetEquipable.getEquipmentSlot() == EquipmentSlot.HEAD
+                && "aicraft".equals(BuiltInRegistries.ITEM.getKey(generatedHelmet.getItem()).getNamespace());
+
+        String normalizedMixedPickaxeName = RecipeNameResolver.resolve("Oak Scythe", new ItemStackArray(mixedPickaxe));
+        boolean recipeNameKeepsDetectedCategory =
+                "Mixed-Material Pickaxe".equals(normalizedMixedPickaxeName);
+
         boolean bookStateVisualPassed = TextureManager.selfTestBookStateMarks();
+        boolean itemArtPassed = MinecraftPixelItemArt.selfTest();
 
         BufferedImage spriteFixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
         for (int y = 24; y < 104; y++) {
@@ -712,23 +1205,40 @@ public final class AICraftDebugCommand {
         boolean blockStateIdentityPassed = RuntimeImplementationCatalog.selfTestBlockStateIdentity();
 
         boolean[] checks = {
+                doorShapePassed, trapdoorShapePassed, fenceShapePassed, gateShapePassed,
+                chestShapePassed, slabShapePassed, ordinaryBlockItemRejectedAsItemTemplate,
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
+                arbitraryHandlesPassed, toolMaterialRejected, wearableMaterialRejected,
                 decorativePassed, functionalPassed, candidateIdPassed, combinedMechanicsPassed,
                 unsupportedMechanicIsUnknown, ideaPacketCandidateRoundTrip,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
-                bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
+                templateOutputIsNewAICraftItem, directExistingItemRejected,
+                armorTemplateCreatesNewHeadEquipment, recipeNameKeepsDetectedCategory,
+                bookStateVisualPassed, itemArtPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
-                adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed
+                adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed,
+                fiveLogLayoutIsPositionAware, unrelatedEnergyMechanicIgnored,
+                mismatchedToolIsRed, generatedMismatchedToolIsRed
         };
         String[] labels = {
+                "Door recipe is recognized and routed to a new AICraft block",
+                "Trapdoor recipe is recognized as a placed block",
+                "Fence recipe is recognized as a placed block",
+                "Fence gate recipe is recognized as a placed block",
+                "Chest recipe is recognized as a placed block",
+                "Slab recipe is recognized as a placed block",
+                "Existing vanilla BlockItem is rejected as an ordinary item template",
                 "Mixed-material ItemStack pickaxe with two accepted handles",
                 "Reject handle in the wrong slot",
                 "Reject duplicate head-material Item identity",
                 "Accept three arbitrary untagged distinct material Item identities",
+                "Accept different rod/shaft handle implementations in the two handle slots",
+                "Reject a damageable/tool item as a head material",
+                "Reject a wearable item as a head material",
                 "Decorative wings are RED",
                 "Elytra-backed functional wings are VERIFIED",
                 "Exact supporting registry ID is returned for the idea and selected output",
@@ -745,7 +1255,12 @@ public final class AICraftDebugCommand {
                 "Missing required mechanic forces the generated item name to RED",
                 "Missing required mechanic explanation is visible in item Lore",
                 "Verified Elytra flight capability is described in item Lore",
+                "Selected mod Item is a template and the output is a new AICraft ItemStack",
+                "Direct existing ItemStack output is rejected",
+                "Armor template creates a new AICraft item in the correct equipment slot",
+                "A detected mixed pickaxe recipe cannot be renamed as a scythe",
                 "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
+                "Item art renderer creates distinct Minecraft-style pixel silhouettes at 16x16 and 32x32",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly",
                 "SpritePipeline records normal, fallback and unreadable image routes",
                 "Multiple mechanics require VERIFIED evidence from one exact candidate",
@@ -754,7 +1269,11 @@ public final class AICraftDebugCommand {
                 "Default-stack energy is never treated as proof of live charged ingredient",
                 "Trusted adapter charge evidence is UNKNOWN for default probes and usable for actual stacks",
                 "Trusted Item/Block adapters receive the exact supplied stack/state and bind evidence to its candidate ID",
-                "A BlockState from another registered block cannot satisfy the selected block candidate"
+                "A BlockState from another registered block cannot satisfy the selected block candidate",
+                "Five oak logs at slots 0,2,6,7,8 keep mask 101/000/111 and cannot be mistaken for a tool",
+                "An unrelated Energy Storage claim cannot make an ordinary Oak Shovel falsely red",
+                "A tool idea without a matching grid silhouette is retained but marked MISSING/red",
+                "The final generated tool item also stays MISSING/red when its recipe layout is unsupported"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
@@ -768,6 +1287,18 @@ public final class AICraftDebugCommand {
         source.sendSuccess(() -> Component.literal("Self-test result: " + totalPassed + "/" + checks.length + " PASS")
                 .withStyle(totalPassed == checks.length ? ChatFormatting.GREEN : ChatFormatting.RED), false);
         return totalPassed == checks.length ? 1 : 0;
+    }
+
+    private static final class DebugRodItem extends Item {
+        private DebugRodItem() {
+            super(new Item.Properties());
+        }
+    }
+
+    private static final class DebugShaftItem extends Item {
+        private DebugShaftItem() {
+            super(new Item.Properties());
+        }
     }
 
     private static boolean hasOpaquePixel(BufferedImage image) {
@@ -823,6 +1354,10 @@ public final class AICraftDebugCommand {
                 "/assets/aicraft/models/item/ai_slab.json",
                 "/assets/aicraft/models/item/ai_stairs.json",
                 "/assets/aicraft/models/item/ai_wall.json",
+                "/assets/aicraft/models/item/meta_helmet_item.json",
+                "/assets/aicraft/models/item/meta_chestplate_item.json",
+                "/assets/aicraft/models/item/meta_leggings_item.json",
+                "/assets/aicraft/models/item/meta_boots_item.json",
                 "/data/aicraft/loot_table/blocks/ai_crafting_table.json",
                 "/data/aicraft/loot_table/blocks/ai_block.json",
                 "/data/aicraft/loot_table/blocks/ai_cross.json",

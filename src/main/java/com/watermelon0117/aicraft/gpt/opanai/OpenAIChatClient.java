@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.gpt.opanai;
 import com.google.gson.*;
 import com.google.gson.annotations.SerializedName;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
+import com.watermelon0117.aicraft.gpt.BundledNeuralAI;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -14,7 +15,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 public class OpenAIChatClient {
-    private static final URI CHAT_URI = URI.create("https://api.openai.com/v1/chat/completions");
     public static String apiKey;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final Gson gson = new GsonBuilder().setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES).create();
@@ -32,25 +32,31 @@ public class OpenAIChatClient {
     }
 
     public CompletableFuture<String> chat(String message, String type, String user) {
-        if (apiKey == null || apiKey.isBlank()) {
+        if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(
-                    new IllegalStateException("OpenAI API key is not configured"));
+                    new IllegalStateException("Select BUILTIN or configure a valid remote AI provider."));
         }
-        ArrayList<Message> list=new ArrayList<>();
+        boolean bundledNeural = AICraftingTableCommonConfigs.usesBuiltInAI();
+        ArrayList<Message> list = new ArrayList<>();
         list.add(new Message("system", systemMessage));
-        list.add(new Message("user", message));
-        return chat(list);
+        list.add(new Message("user", bundledNeural ? message + "\n/no_think" : message));
+        CompletableFuture<Void> ready = bundledNeural
+                ? BundledNeuralAI.ensureReady()
+                : CompletableFuture.completedFuture(null);
+        return ready.thenCompose(ignored -> chat(list));
     }
     private CompletableFuture<String> chat(List<Message> messages) {
-        ChatRequest requestBody = new ChatRequest(model, temperature, maxTokens, messages, response_format);
+        ChatRequest requestBody = new ChatRequest(
+                AICraftingTableCommonConfigs.usesBuiltInAI() ? BundledNeuralAI.MODEL_ID : model,
+                temperature, maxTokens, messages, response_format);
         String json = gson.toJson(requestBody);
-        HttpRequest req = HttpRequest.newBuilder()
-                .uri(CHAT_URI)
-                .header("Authorization", "Bearer " + apiKey)
+        HttpRequest.Builder request = HttpRequest.newBuilder()
+                .uri(AICraftingTableCommonConfigs.chatEndpoint())
                 .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(30))
-                .POST(HttpRequest.BodyPublishers.ofString(json))
-                .build();
+                .timeout(AICraftingTableCommonConfigs.usesBuiltInAI()
+                        ? Duration.ofMinutes(5) : Duration.ofSeconds(30));
+        if (apiKey != null && !apiKey.isBlank()) request.header("Authorization", "Bearer " + apiKey);
+        HttpRequest req = request.POST(HttpRequest.BodyPublishers.ofString(json)).build();
         return http.sendAsync(req, HttpResponse.BodyHandlers.ofString())
                 .thenCompose(resp -> {
                     if (resp.statusCode() < 200 || resp.statusCode() >= 300) {

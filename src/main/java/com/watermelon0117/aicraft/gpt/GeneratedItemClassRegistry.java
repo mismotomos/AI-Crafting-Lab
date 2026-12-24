@@ -3,7 +3,14 @@ package com.watermelon0117.aicraft.gpt;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.items.MainFoodItem;
+import com.watermelon0117.aicraft.items.MainBrushItem;
+import net.minecraft.world.item.BrushItem;
+import net.minecraft.world.item.Equipable;
+import net.minecraft.world.entity.EquipmentSlot;
+import com.watermelon0117.aicraft.items.MainEquipmentItem;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -96,60 +103,24 @@ public final class GeneratedItemClassRegistry {
      * complete registry is still available to the game, but the AI catalogue
      * and resolver reject known combat/explosive item classes and IDs.
      */
+    /**
+     * Every registered non-AICraft item is eligible as a behavior template.
+     * The final crafted output is still a new AICraft stack; this does not
+     * permit handing the source item to the player.
+     */
     public static boolean isAllowedItemImplementation(Item item) {
-        if (item == null || item == Items.AIR) return false;
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
-        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
-        try {
-            if (new ItemStack(item).canPerformAction(ItemAbilities.SWORD_SWEEP)) return false;
-        } catch (RuntimeException ignored) {
-            // Unknown action state is not admitted as a generation candidate.
+        if (item == null || item == Items.AIR || item instanceof MainItem || item instanceof BlockItem) {
             return false;
         }
-
-        for (Class<?> type = item.getClass(); type != null && type != Item.class;
-             type = type.getSuperclass()) {
-            String simpleName = type.getSimpleName().toLowerCase(Locale.ROOT);
-            if (DISALLOWED_CLASS_NAMES.contains(simpleName)
-                    || simpleName.contains("explosive")
-                    || simpleName.contains("dynamite")
-                    || simpleName.contains("grenade")
-                    || simpleName.contains("bomb")
-                    || simpleName.contains("weapon")
-                    || simpleName.contains("projectile")
-                    || simpleName.contains("firearm")
-                    || simpleName.contains("gun")
-                    || simpleName.contains("rifle")
-                    || simpleName.contains("pistol")
-                    || simpleName.contains("ammo")
-                    || simpleName.contains("bullet")
-                    || simpleName.contains("nuke")
-                    || simpleName.contains("warhead")
-                    || simpleName.contains("missile")
-                    || simpleName.contains("launcher")) {
-                return false;
-            }
-        }
-        return true;
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        return id != null && !"aicraft".equals(id.getNamespace());
     }
 
-    /** Rejects known explosive block adapters while retaining ordinary building blocks. */
+    /** Every registered non-AICraft block may be used as a property/behavior template. */
     public static boolean isAllowedBlockImplementation(Block block) {
         if (block == null || block == Blocks.AIR) return false;
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
-        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
-        String simpleName = block.getClass().getSimpleName().toLowerCase(Locale.ROOT);
-        return !simpleName.contains("tnt")
-                && !simpleName.contains("explosive")
-                && !simpleName.contains("dynamite")
-                && !simpleName.contains("grenade")
-                && !simpleName.contains("bomb")
-                && !simpleName.contains("weapon")
-                && !simpleName.contains("projectile")
-                && !simpleName.contains("nuke")
-                && !simpleName.contains("warhead")
-                && !simpleName.contains("missile")
-                && !simpleName.contains("launcher");
+        return id != null && !"aicraft".equals(id.getNamespace());
     }
 
     private static boolean containsDisallowedIdPart(String path) {
@@ -206,20 +177,57 @@ public final class GeneratedItemClassRegistry {
         String requestedType = normalizeKey(result.implementation_type);
         String requestedId = result.implementation_id == null ? "" : result.implementation_id.trim();
 
+        if ("template".equals(requestedType)) {
+            ResourceLocation templateId = ResourceLocation.tryParse(requestedId);
+            Item template = templateId == null
+                    ? null : BuiltInRegistries.ITEM.getOptional(templateId).orElse(null);
+            if (template == null || template == Items.AIR) {
+                throw new IllegalArgumentException("AI selected an unknown item template: " + requestedId);
+            }
+            if (template instanceof BlockItem) {
+                throw new IllegalArgumentException("Selected template " + requestedId
+                        + " is a BlockItem, not an item behavior template. "
+                        + "For a new placeable result use implementation_type=block and implementation_id=aicraft:ai_block.");
+            }
+            if (!isAllowedItemImplementation(template) || template instanceof MainItem
+                    || "aicraft".equals(templateId.getNamespace())) {
+                throw new IllegalArgumentException("Selected item template is not an allowed external implementation: " + requestedId);
+            }
+
+            // Always create a new AICraft item stack. The registered template is
+            // stored only as a behavior reference; its ItemStack is never output.
+            Item generatedBase;
+            Equipable equipable = equipmentTemplate(template);
+            if (template instanceof BrushItem) {
+                generatedBase = ItemInit.MAIN_BRUSH_ITEM.get();
+            } else if (equipable != null) {
+                EquipmentSlot slot = equipable.getEquipmentSlot();
+                generatedBase = switch (slot) {
+                    case HEAD -> ItemInit.MAIN_HELMET_ITEM.get();
+                    case CHEST -> ItemInit.MAIN_CHESTPLATE_ITEM.get();
+                    case LEGS -> ItemInit.MAIN_LEGGINGS_ITEM.get();
+                    case FEET -> ItemInit.MAIN_BOOTS_ITEM.get();
+                    default -> ItemInit.MAIN_ITEM.get();
+                };
+            } else if (result.is_edible) {
+                generatedBase = ItemInit.MAIN_FOOD_ITEM.get();
+            } else {
+                generatedBase = ItemInit.MAIN_ITEM.get();
+            }
+            return new ResolvedImplementation("template", templateId.toString(),
+                    new ItemStack(generatedBase), template.getClass().getName());
+        }
+
         if ("item".equals(requestedType)) {
-            ResourceLocation id = ResourceLocation.tryParse(requestedId);
-            Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-            if (item == null || item == Items.AIR) {
-                throw new IllegalArgumentException("AI selected an unknown item implementation: " + requestedId);
-            }
-            if (!isAllowedItemImplementation(item)) {
-                throw new IllegalArgumentException("Selected implementation is outside the safe generation catalogue: " + requestedId);
-            }
-            return new ResolvedImplementation("item", id.toString(),
-                    new ItemStack(item), item.getClass().getName());
+            throw new IllegalArgumentException(
+                    "Direct existing-item output is disabled. Select implementation_type=template so AICraft creates a new item.");
         }
 
         if ("block".equals(requestedType)) {
+            if (!"aicraft:ai_block".equals(requestedId)) {
+                throw new IllegalArgumentException(
+                        "Existing blocks are templates only. Generated block output must use aicraft:ai_block.");
+            }
             ResourceLocation id = ResourceLocation.tryParse(requestedId);
             Block block = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
             if (block == null || block == Blocks.AIR) {
@@ -237,7 +245,7 @@ public final class GeneratedItemClassRegistry {
         }
 
         if (!"legacy".equals(requestedType)) {
-            throw new IllegalArgumentException("AI must select implementation_type=item, block, or legacy; received: " + requestedType);
+            throw new IllegalArgumentException("AI must select implementation_type=template, block, or legacy; received: " + requestedType);
         }
 
         String legacyId = normalizeKey(requestedId.isBlank() ? result.item_class : requestedId);
@@ -261,6 +269,12 @@ public final class GeneratedItemClassRegistry {
                 stack.getItem().getClass().getName());
     }
 
+    private static Equipable equipmentTemplate(Item template) {
+        if (template == null) return null;
+        return template instanceof Equipable direct
+                ? direct : Equipable.get(new ItemStack(template));
+    }
+
     /** True only for this mod's trusted AI-generated block adapter. */
     public static boolean isGeneratedBlockAdapter(ItemResult result) {
         if (result == null || !"block".equalsIgnoreCase(result.implementation_type)) return false;
@@ -268,8 +282,33 @@ public final class GeneratedItemClassRegistry {
         return "aicraft:ai_block".equals(id);
     }
 
+    /** Resolve a source item class used only as a runtime behavior template. */
+    public static Item getTemplateItem(String fullRegistryId) {
+        ResourceLocation id = ResourceLocation.tryParse(fullRegistryId == null ? "" : fullRegistryId.trim());
+        if (id == null) return null;
+        Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+        if (item == null || item == Items.AIR || item instanceof MainItem || item instanceof BlockItem
+                || "aicraft".equals(id.getNamespace()) || !isAllowedItemImplementation(item)) {
+            return null;
+        }
+        return item;
+    }
+
+    /** Resolve the behavior template stored on an already-generated stack. */
+    public static String getTemplateId(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return "";
+        String id = MainItem.getAICraftData(stack).getString("templateId");
+        if (id.isBlank()) {
+            // Compatibility with early generated stacks created before templateId existed.
+            CompoundTag data = MainItem.getAICraftData(stack);
+            if ("item".equals(data.getString("implementationType"))) id = data.getString("implementationId");
+        }
+        return getTemplateItem(id) == null ? "" : id;
+    }
+
     public static boolean usesGeneratedTexture(ItemResult result) {
-        return resolve(result).stack().getItem() instanceof MainItem;
+        Item output = resolve(result).stack().getItem();
+        return output instanceof MainItem || output instanceof MainBrushItem;
     }
 
     /**
@@ -279,6 +318,11 @@ public final class GeneratedItemClassRegistry {
      */
     public static String promptDescription() {
         return RuntimeImplementationCatalog.promptDescription(getImplementations());
+    }
+
+    /** Relevance-ranked subset retrieved from the complete loaded-mod catalogue. */
+    public static String promptDescription(String focus) {
+        return RuntimeImplementationCatalog.promptDescription(getImplementations(), focus);
     }
 
     private static ItemStack createLegacyStack(String requestedClass, ItemResult result) {

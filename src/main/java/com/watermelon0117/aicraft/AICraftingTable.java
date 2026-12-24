@@ -4,6 +4,12 @@ import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.MisspelledConfigKey;
 import com.watermelon0117.aicraft.config.AICraftingTableServerConfigs;
 import com.watermelon0117.aicraft.init.*;
+import com.watermelon0117.aicraft.gpt.BundledNeuralAI;
+import com.watermelon0117.aicraft.items.GeneratedItemEnergyStorage;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
@@ -33,5 +39,23 @@ public class AICraftingTable {
         MisspelledConfigKey.fix(FMLPaths.CONFIGDIR.get());
         container.registerConfig(ModConfig.Type.COMMON, AICraftingTableCommonConfigs.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, AICraftingTableServerConfigs.SPEC, "aicraft-server.toml");
+        bus.addListener(this::registerCapabilities);
+        bus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
+            RuntimeImplementationCatalog.discoverTrustedAdapters();
+            BundledNeuralAI.startOnLaunch();
+        }));
+    }
+
+    private void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerItem(Capabilities.EnergyStorage.ITEM,
+                (stack, context) -> GeneratedItemEnergyStorage.hasEnergyState(stack)
+                        ? new GeneratedItemEnergyStorage(stack) : null,
+                ItemInit.MAIN_ITEM.get(),
+                ItemInit.MAIN_FOOD_ITEM.get(),
+                ItemInit.MAIN_BRUSH_ITEM.get(),
+                ItemInit.MAIN_HELMET_ITEM.get(),
+                ItemInit.MAIN_CHESTPLATE_ITEM.get(),
+                ItemInit.MAIN_LEGGINGS_ITEM.get(),
+                ItemInit.MAIN_BOOTS_ITEM.get());
     }
 }

@@ -24,10 +24,16 @@ public final class RecipeShapeMatcher {
             "c:gems", "forge:gems", "c:raw_materials", "forge:raw_materials",
             "c:nuggets", "forge:nuggets", "c:dusts", "forge:dusts",
             "c:storage_blocks", "forge:storage_blocks", "c:plates", "forge:plates",
-            "c:materials", "forge:materials", "c:stones", "forge:stones"
+            "c:materials", "forge:materials", "c:stones", "forge:stones",
+            "c:leathers", "forge:leathers", "c:leather", "forge:leather",
+            "c:fabrics", "forge:fabrics", "c:wool", "forge:wool",
+            "c:scales", "forge:scales",
+            "c:rubber", "forge:rubber", "c:plastic", "forge:plastic",
+            "c:glass", "forge:glass"
     };
 
     private static final List<Map.Entry<String, String>> PATTERNS = List.of(
+            // Held mining tools and armor remain separate categories.
             Map.entry("Pickaxe", "III S  S "),
             Map.entry("Axe", "II IS  S "),
             Map.entry("Axe", " II SI S "),
@@ -37,7 +43,21 @@ public final class RecipeShapeMatcher {
             Map.entry("Helmet", "IIII I   "),
             Map.entry("Chestplate", "I IIIIIII"),
             Map.entry("Leggings", "IIII II I"),
-            Map.entry("Boots", "I II I   ")
+            Map.entry("Boots", "I II I   "),
+
+            // Common non-combat construction recipes, read from real ItemStacks.
+            Map.entry("Door", "WW WW WW "),
+            Map.entry("Door", "II II II "),
+            Map.entry("Trapdoor", "WWW WWW  "),
+            Map.entry("Fence", "WSW WSW  "),
+            Map.entry("FenceGate", "SWS SWS  "),
+            Map.entry("Chest", "WWWW WWWW"),
+            Map.entry("Slab", "III      "),
+            Map.entry("Stairs", "I  II III"),
+            Map.entry("Stairs", "  I IIIII"),
+            Map.entry("Sign", "WWWWWW S "),
+            Map.entry("Ladder", "S SSSSS S"),
+            Map.entry("Block", "IIIIIIIII")
     );
 
     public record Match(String shapeName, String material) {}
@@ -125,6 +145,15 @@ public final class RecipeShapeMatcher {
                 case 'S' -> {
                     if (!isStickLike(actual)) return "";
                 }
+                case 'W' -> {
+                    if (!isWoodMaterialCandidate(actual)) return "";
+                    if (firstMaterial == null) {
+                        firstMaterial = actual.getItem();
+                        firstLabel = materialLabel(actual);
+                    } else if (actual.getItem() != firstMaterial) {
+                        return "";
+                    }
+                }
                 case 'I' -> {
                     if (!isMaterialCandidate(actual)) return "";
                     if (firstMaterial == null) {
@@ -152,6 +181,11 @@ public final class RecipeShapeMatcher {
 
     private static boolean isMaterialCandidate(ItemStack stack) {
         if (stack == null || stack.isEmpty() || isStickLike(stack)) return false;
+
+        // Exclusions must run BEFORE tag checks. A mod may accidentally or
+        // intentionally tag a tool, food, wearable or container as a material;
+        // that tag must never make the wrong implementation a pickaxe head.
+        if (isExcludedMaterialStack(stack)) return false;
         if (hasAnyItemTag(stack, MATERIAL_TAGS)) return true;
 
         if (stack.getItem() instanceof BlockItem blockItem) {
@@ -167,25 +201,64 @@ public final class RecipeShapeMatcher {
             }
         }
 
-        // If a mod does not publish common tags, accept material-like IDs only
-        // when the stack itself is not a tool, food, wearable or storage item.
-        if (stack.getMaxDamage() > 0 || stack.has(DataComponents.TOOL)
+        // For untagged modded materials, use the registered ID and class
+        // hierarchy. A shaped silhouette alone is NOT enough to turn food,
+        // decorative items, machinery or arbitrary stackables into tool heads.
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String identity = id == null ? "" : normalize(id.getPath());
+        for (Class<?> type = stack.getItem().getClass();
+             type != null && type != Item.class; type = type.getSuperclass()) {
+            identity += " " + normalize(type.getSimpleName());
+        }
+        return containsAny(identity,
+                "ingot", "ore", "gem", "crystal", "raw", "nugget", "dust", "plate",
+                "alloy", "metal", "material", "fragment", "shard", "stone", "rock",
+                "wood", "plank", "log", "leather", "hide", "scale", "shell", "bone",
+                "fiber", "fibre", "cloth", "wool", "silk", "resin", "rubber", "plastic",
+                "glass", "flint", "quartz", "coal", "charcoal", "copper", "iron", "gold",
+                "silver", "steel", "bronze", "titanium", "cobalt", "nickel", "zinc",
+                "желез", "мед", "сталь", "камень", "дерев", "руд", "слиток", "самоцвет",
+                "кристалл", "алмаз", "золот", "бронз", "титан", "серебр", "олов",
+                "кож", "чешу", "кость", "шерст", "стекл", "угол");
+    }
+
+    private static boolean isWoodMaterialCandidate(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || isExcludedMaterialStack(stack)) return false;
+        if (hasAnyItemTag(stack, "c:planks", "forge:planks", "minecraft:planks",
+                "c:wooden_rods", "forge:wooden_rods")) return true;
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (id == null) return false;
+        String path = normalize(id.getPath());
+        if (containsAny(path, "plank", "planks", "wood", "log", "bamboo_block")) return true;
+        if (stack.getItem() instanceof BlockItem blockItem) {
+            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock());
+            if (blockId != null && containsAny(normalize(blockId.getPath()),
+                    "plank", "planks", "wood", "log", "bamboo_block")) return true;
+        }
+        return false;
+    }
+
+    private static boolean isExcludedMaterialStack(ItemStack stack) {
+        if (stack.getMaxDamage() > 0 || stack.getItem() instanceof net.minecraft.world.item.Equipable
+                || stack.has(DataComponents.TOOL)
                 || stack.has(DataComponents.FOOD)
-                || stack.has(DataComponents.CONTAINER) || stack.has(DataComponents.BUNDLE_CONTENTS)
-                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
-                || stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
-                || stack.canPerformAction(ItemAbilities.AXE_DIG)
-                || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)
-                || stack.canPerformAction(ItemAbilities.HOE_DIG)) {
-            return false;
+                || stack.has(DataComponents.CONTAINER)
+                || stack.has(DataComponents.BUNDLE_CONTENTS)
+                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)) {
+            return true;
         }
 
-        // Three distinct registered Item identities in the exact pickaxe
-        // head shape are stronger evidence than item-name heuristics. Modded
-        // materials often use arbitrary IDs and publish no common tags.
-        // Obvious tools, food, wearables, containers and handle items were
-        // excluded above; other real registered stacks may be head materials.
-        return true;
+        try {
+            return stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                    || stack.canPerformAction(ItemAbilities.AXE_DIG)
+                    || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)
+                    || stack.canPerformAction(ItemAbilities.HOE_DIG)
+                    || stack.canPerformAction(ItemAbilities.SWORD_SWEEP);
+        } catch (RuntimeException error) {
+            // An item whose actions cannot be inspected is not safe to treat
+            // as generic crafting material.
+            return true;
+        }
     }
 
     private static boolean isStickLike(ItemStack stack) {
@@ -196,8 +269,8 @@ public final class RecipeShapeMatcher {
         }
         // Use tags, registered ID and implementation class only. A custom
         // display name must never turn an unrelated item into a crafting handle.
-        String identity = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        String normalized = normalize(identity);
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String normalized = normalize(itemId == null ? "" : itemId.getPath());
         if (containsAny(normalized, "stick", "rod", "shaft", "handle",
                 "staff", "pole", "haft", "stave",
                 "палк", "стерж", "древк", "рукоят", "жезл", "посох")) {
@@ -237,6 +310,11 @@ public final class RecipeShapeMatcher {
                 case 'S' -> {
                     if (!isStickLike(actual)) return "";
                 }
+                case 'W' -> {
+                    if (!isWoodLike(actual)) return "";
+                    if (firstMaterial.isEmpty()) firstMaterial = actual;
+                    else if (!actual.equals(firstMaterial)) return "";
+                }
                 case 'I' -> {
                     if (!isMaterialLike(actual) || isStickLike(actual)) return "";
                     if (firstMaterial.isEmpty()) firstMaterial = actual;
@@ -255,6 +333,28 @@ public final class RecipeShapeMatcher {
                 || normalized.contains("haft");
     }
 
+    /** Exact occupied cells in row-major 3x3 order. */
+    public static String occupiedMask(ItemStackArray recipe) {
+        return recipe == null ? "000000000" : occupiedMask(recipe.items);
+    }
+
+    public static String occupiedMask(ItemStack[] grid) {
+        if (grid == null || grid.length != 9) return "INVALID";
+        StringBuilder mask = new StringBuilder(9);
+        for (ItemStack stack : grid) mask.append(stack != null && !stack.isEmpty() ? '1' : '0');
+        return mask.toString();
+    }
+
+    /** Standard tools and armor require an exact supported recipe silhouette. */
+    public static boolean isPatternBoundToolOrArmorName(String value) {
+        String normalized = normalize(value).replace('ё', 'е');
+        return containsAny(normalized,
+                "pickaxe", "axe", "shovel", "hoe", "scythe", "hammer",
+                "helmet", "chestplate", "leggings", "boots", "armor", "armour",
+                "кирк", "топор", "лопат", "мотыг", "кос", "молот",
+                "шлем", "нагруд", "понож", "ботин", "брон");
+    }
+
 
     /**
      * Modded materials have arbitrary names. The exact pickaxe silhouette is
@@ -263,6 +363,11 @@ public final class RecipeShapeMatcher {
      */
     private static boolean isMaterialCandidate(String value) {
         return !isEmpty(value) && !isStickLike(value) && isMaterialLike(value);
+    }
+
+    private static boolean isWoodLike(String value) {
+        String normalized = normalize(value);
+        return containsAny(normalized, "plank", "wood", "log", "bamboo", "доска", "дерев", "брев");
     }
 
     public static boolean isMaterialLike(String value) {

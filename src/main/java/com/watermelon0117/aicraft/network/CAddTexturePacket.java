@@ -51,7 +51,10 @@ public class CAddTexturePacket implements CustomPacketPayload {
     }
 
     public void handle(IPayloadContext context) {
-        MainItem.renderer.addFromPacket(id, text);
+        // DynamicTexture/NativeImage and the renderer cache are client-render
+        // resources. Apply packet data on the client work queue and ensure
+        // initialization even when a texture arrives before the first item render.
+        context.enqueueWork(() -> MainItem.getRenderer().addFromPacket(id, text));
     }
 
     @Override

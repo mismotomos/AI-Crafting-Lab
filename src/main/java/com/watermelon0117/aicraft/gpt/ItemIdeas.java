@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.gpt;
 
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.opanai.BaseGPTIdeaGeneratorwParser;
+import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import net.minecraft.network.FriendlyByteBuf;
 
 public class ItemIdeas {
@@ -57,9 +58,21 @@ public class ItemIdeas {
             // catalogue candidate. Validate the target's real implementation.
             net.minecraft.world.item.ItemStack bookTarget = recipe == null
                     ? net.minecraft.world.item.ItemStack.EMPTY : recipe.getBookModifierTarget();
-            ItemMechanicValidator.IdeaInspection inspection = !bookTarget.isEmpty()
-                    ? ItemMechanicValidator.inspectIdeaOnStack(concept, bookTarget)
-                    : ItemMechanicValidator.inspectIdea(concept, recipe);
+            boolean specialBookModifier = !bookTarget.isEmpty();
+            boolean missingStandardShape = !specialBookModifier && recipe != null
+                    && RecipeShapeMatcher.match(recipe) == null
+                    && RecipeShapeMatcher.isPatternBoundToolOrArmorName(concept);
+            ItemMechanicValidator.IdeaInspection inspection;
+            if (missingStandardShape) {
+                inspection = new ItemMechanicValidator.IdeaInspection(
+                        true, false,
+                        "MISSING — the 3x3 ingredient positions do not match a supported tool/armor recipe. "
+                                + "The selected template cannot make this category valid for this layout.");
+            } else {
+                inspection = specialBookModifier
+                        ? ItemMechanicValidator.inspectIdeaOnStack(concept, bookTarget)
+                        : ItemMechanicValidator.inspectIdea(concept, recipe);
+            }
             mechanicRequired[i] = inspection.mechanicRequired();
             mechanicVerified[i] = inspection.mechanicVerified();
             mechanicDescriptions[i] = inspection.description();

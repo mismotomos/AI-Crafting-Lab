@@ -2,7 +2,6 @@ package com.watermelon0117.aicraft.network;
 
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.common.ItemStackArray;
-import com.watermelon0117.aicraft.common.RateLimitManager;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.delegate.IdeaGenerator;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
@@ -32,11 +31,24 @@ public class SGenIdeaPacket implements CustomPacketPayload {
     private final BlockPos pos;
     private final ItemStack[] recipe;
     private final String lang;
+    private final String customPrompt;
+    private static final int MAX_PROMPT_LENGTH = 512;
 
     public SGenIdeaPacket(BlockPos pos, ItemStackArray recipe, String lang) {
+        this(pos, recipe, lang, "");
+    }
+
+    public SGenIdeaPacket(BlockPos pos, ItemStackArray recipe, String lang, String customPrompt) {
         this.pos = pos;
         this.recipe = ItemStackArray.deepCopy(recipe).items;
-        this.lang = lang;
+        this.lang = lang == null ? "en_us" : lang;
+        this.customPrompt = sanitizePrompt(customPrompt);
+    }
+
+    private static String sanitizePrompt(String prompt) {
+        if (prompt == null) return "";
+        String value = prompt.trim();
+        return value.length() > MAX_PROMPT_LENGTH ? value.substring(0, MAX_PROMPT_LENGTH) : value;
     }
 
     private SGenIdeaPacket(RegistryFriendlyByteBuf buf) {
@@ -47,6 +59,7 @@ public class SGenIdeaPacket implements CustomPacketPayload {
         }
         this.recipe = recipe;
         this.lang = buf.readUtf(32);
+        this.customPrompt = sanitizePrompt(buf.readUtf(MAX_PROMPT_LENGTH));
     }
 
     private void encode(RegistryFriendlyByteBuf buf) {
@@ -55,6 +68,7 @@ public class SGenIdeaPacket implements CustomPacketPayload {
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, recipe[i]);
         }
         buf.writeUtf(lang, 32);
+        buf.writeUtf(customPrompt, MAX_PROMPT_LENGTH);
     }
 
     public void handle(IPayloadContext context) {
@@ -83,19 +97,13 @@ public class SGenIdeaPacket implements CustomPacketPayload {
                 return;
             }
 
-            var limitResult = RateLimitManager.tryConsumeIdea(player);
-            if (!limitResult.allowed()) {
-                ACTIVE_REQUESTS.remove(playerID);
-                menu.failIdeaRequest(requestID, serverRecipe);
-                PacketHandler.sendToPlayer(CGenIdeaPacket.ideaRateLimit(
-                        pos, serverRecipe.items, limitResult.retryAfterMillis()), player);
-                return;
-            }
-
+            // Generation has no per-player quota or cooldown. This in-flight
+            // guard only prevents overlapping model inference on the same player.
             CompletableFuture<ItemIdeas> future;
             try {
                 IdeaGenerator generator = new IdeaGenerator();
-                future = generator.generate(serverRecipe, lang, player.getStringUUID());
+                future = generator.generate(
+                        serverRecipe, lang, player.getStringUUID(), player.serverLevel(), customPrompt);
             } catch (Throwable error) {
                 ACTIVE_REQUESTS.remove(playerID);
                 if (menu.failIdeaRequest(requestID, serverRecipe)) {

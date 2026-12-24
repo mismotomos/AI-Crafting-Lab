@@ -1,40 +1,37 @@
 package com.watermelon0117.aicraft.common;
 
-import com.watermelon0117.aicraft.config.AICraftingTableServerConfigs;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-import java.util.Objects;
 
 /**
- * Server-only facade for the configurable, per-player AI request limits.
+ * Server-only compatibility facade for retired per-player AI generation limits.
+ * All idea requests and generated crafts are unlimited.
  */
 public final class RateLimitManager {
     private RateLimitManager() {
     }
 
+    /**
+     * Legacy compatibility facade. AI crafting is unlimited by default and
+     * no per-player quota/cooldown is consumed or checked.
+     */
     public static RateLimitSavedData.ConsumeResult tryConsumeIdea(ServerPlayer player) {
-        return RateLimitSavedData.tryConsumeIdea(
-                server(player), player.getUUID(),
-                AICraftingTableServerConfigs.IDEA_REQUESTS_PER_COOLDOWN.get(),
-                AICraftingTableServerConfigs.cooldownMillis());
+        return unlimited();
     }
 
     public static RateLimitSavedData.ConsumeResult checkCraft(ServerPlayer player) {
-        return RateLimitSavedData.checkCraft(
-                server(player), player.getUUID(),
-                AICraftingTableServerConfigs.CRAFTS_PER_COOLDOWN.get(),
-                AICraftingTableServerConfigs.cooldownMillis());
+        return unlimited();
     }
 
     public static RateLimitSavedData.ConsumeResult tryConsumeCraft(ServerPlayer player) {
-        return RateLimitSavedData.tryConsumeCraft(
-                server(player), player.getUUID(),
-                AICraftingTableServerConfigs.CRAFTS_PER_COOLDOWN.get(),
-                AICraftingTableServerConfigs.cooldownMillis());
+        return unlimited();
+    }
+
+    private static RateLimitSavedData.ConsumeResult unlimited() {
+        return new RateLimitSavedData.ConsumeResult(true, Integer.MAX_VALUE, 0L);
     }
 
     public static Component ideaLimitMessage(long retryAfterMillis) {
@@ -52,10 +49,6 @@ public final class RateLimitManager {
     public static void sendCraftLimitMessage(ServerPlayer player,
                                              RateLimitSavedData.ConsumeResult result) {
         player.sendSystemMessage(craftLimitMessage(result.retryAfterMillis()));
-    }
-
-    private static MinecraftServer server(ServerPlayer player) {
-        return Objects.requireNonNull(player.getServer(), "Server player is not attached to a server");
     }
 
     private static Component formatDuration(long retryAfterMillis) {

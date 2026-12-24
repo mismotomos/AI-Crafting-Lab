@@ -25,6 +25,8 @@ import java.util.LinkedHashSet;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Objects;
+import java.util.ServiceConfigurationError;
+import java.util.ServiceLoader;
 
 /**
  * Immutable, lazily-built snapshot of every registered Item and Block.
@@ -70,6 +72,32 @@ public final class RuntimeImplementationCatalog {
         return rawId;
     }
 
+    /**
+     * Discover opt-in trusted adapters bundled by installed mods using Java ServiceLoader.
+     * The catalog never compiles or loads code returned by a generative model.
+     */
+    public static synchronized void discoverTrustedAdapters() {
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        if (loader == null) loader = RuntimeImplementationCatalog.class.getClassLoader();
+        try {
+            for (TrustedItemMechanicAdapter adapter : ServiceLoader.load(TrustedItemMechanicAdapter.class, loader)) {
+                if (adapter != null) registerItemAdapter(adapter);
+            }
+        } catch (ServiceConfigurationError | LinkageError error) {
+            System.err.println("[AICraft] Trusted item adapter discovery stopped: " + error.getClass().getSimpleName());
+        }
+        try {
+            for (TrustedBlockMechanicAdapter adapter : ServiceLoader.load(TrustedBlockMechanicAdapter.class, loader)) {
+                if (adapter != null) registerBlockAdapter(adapter);
+            }
+        } catch (ServiceConfigurationError | LinkageError error) {
+            System.err.println("[AICraft] Trusted block adapter discovery stopped: " + error.getClass().getSimpleName());
+        }
+        // Registry scanning is intentionally lazy. This discovery callback runs during
+        // early common setup, before some third-party APIs (for example Moonlight's
+        // color-set registry) have finished initialization. Building the snapshot
+        // here can invoke their overridden description methods too early.
+    }
     public static int itemAdapterCount() {
         return ITEM_ADAPTERS.size();
     }
@@ -155,7 +183,7 @@ public final class RuntimeImplementationCatalog {
                     key.toString(),
                     item,
                     item.getClass().getName(),
-                    item.getDescriptionId(),
+                    safeDescriptionKey("item", key),
                     components,
                     attributes,
                     itemTags,
@@ -231,7 +259,7 @@ public final class RuntimeImplementationCatalog {
                     key.toString(),
                     block,
                     block.getClass().getName(),
-                    block.getDescriptionId(),
+                    safeDescriptionKey("block", key),
                     properties,
                     tags,
                     tagIds,
@@ -280,6 +308,90 @@ public final class RuntimeImplementationCatalog {
                 Map.copyOf(itemImplementationsById), Map.copyOf(blockImplementationsById),
                 List.copyOf(all), List.copyOf(itemAdapters), List.copyOf(blockAdapters),
                 SNAPSHOT_GENERATION.incrementAndGet());
+    }
+
+    /**
+     * Build the conventional translation key from registry identity without invoking
+     * an overridable method on a third-party Item or Block during catalogue creation.
+     */
+    private static String safeDescriptionKey(String type, ResourceLocation key) {
+        return type + "." + key.getNamespace() + "." + key.getPath().replace('/', '.');
+    }
+
+    private static List<ItemDescriptor> selectPromptItems(Snapshot current, String focus, int limit) {
+        List<String> tokens = promptTokens(focus);
+        return current.items.stream()
+                .filter(ItemDescriptor::generationAllowed)
+                // BlockItem entries belong to the block-property catalogue.
+                // They must never be offered as ordinary item behavior templates.
+                .filter(item -> !item.blockItem())
+                .filter(item -> !item.registryId().startsWith("aicraft:"))
+                .sorted(Comparator.<ItemDescriptor>comparingInt(item -> {
+                    ImplementationDescriptor implementation = current.itemImplementationsById.get(item.registryId());
+                    String evidence = implementation == null ? "" : formatEvidence(implementation.staticEvidence())
+                            + " " + String.join(" ", implementation.classHierarchy());
+                    return promptMatchScore(tokens, item.registryId(), item.javaClass(),
+                            item.descriptionKey(), item.components(), item.attributes(), item.tags(), evidence);
+                }).reversed().thenComparing(ItemDescriptor::registryId))
+                .limit(limit)
+                .toList();
+    }
+
+    private static List<BlockDescriptor> selectPromptBlocks(Snapshot current, String focus, int limit) {
+        List<String> tokens = promptTokens(focus);
+        return current.blocks.stream()
+                .filter(BlockDescriptor::generationAllowed)
+                .sorted(Comparator.<BlockDescriptor>comparingInt(block -> {
+                    ImplementationDescriptor implementation = current.blockImplementationsById.get(block.registryId());
+                    String evidence = implementation == null ? "" : formatEvidence(implementation.staticEvidence())
+                            + " " + String.join(" ", implementation.classHierarchy());
+                    return promptMatchScore(tokens, block.registryId(), block.javaClass(),
+                            block.descriptionKey(), block.properties(), block.tags(), block.tagIds(),
+                            block.fluid(), block.soundType(), evidence);
+                }).reversed().thenComparing(BlockDescriptor::registryId))
+                .limit(limit)
+                .toList();
+    }
+
+    private static List<String> promptTokens(String focus) {
+        if (focus == null || focus.isBlank()) return List.of();
+        String value = focus.toLowerCase(java.util.Locale.ROOT);
+        if (value.contains("кирк")) value += " pickaxe mining";
+        if (value.contains("топор")) value += " axe";
+        if (value.contains("лопат")) value += " shovel";
+        if (value.contains("мотыг")) value += " hoe till";
+        if (value.contains("крыл")) value += " wing flight elytra";
+        if (value.contains("батар")) value += " battery energy storage";
+        if (value.contains("хранилищ") || value.contains("рюкзак")) value += " storage inventory backpack";
+        if (value.contains("ведр")) value += " bucket fluid";
+        if (value.contains("растен") || value.contains("цвет")) value += " plant flower";
+        if (value.contains("brush") || value.contains("archaeolog")
+                || value.contains("кист") || value.contains("щет")) value += " brush archaeology";
+        if (value.contains("staff") || value.contains("wand") || value.contains("scepter")
+                || value.contains("посох") || value.contains("жезл")) value += " staff wand scepter magic";
+        Set<String> ignored = Set.of("the", "and", "for", "with", "item", "block", "crafted",
+                "craft", "new", "functional", "improved", "reinforced", "предмет", "блок",
+                "созданный", "новый", "функциональный", "улучшенный", "усиленный");
+        return java.util.Arrays.stream(value.split("[^\\p{L}\\p{N}]+"))
+                .map(token -> token.trim())
+                .filter(token -> token.length() >= 3 && !ignored.contains(token))
+                .distinct()
+                .limit(24)
+                .toList();
+    }
+
+    private static int promptMatchScore(List<String> tokens, String... fields) {
+        if (tokens.isEmpty()) return 0;
+        StringBuilder haystack = new StringBuilder();
+        for (String field : fields) {
+            if (field != null) haystack.append(' ').append(field.toLowerCase(java.util.Locale.ROOT));
+        }
+        String text = haystack.toString();
+        int score = 0;
+        for (String token : tokens) {
+            if (text.contains(token)) score += token.length() >= 6 ? 3 : 2;
+        }
+        return score;
     }
 
     private static String abbreviate(String value, int maxLength) {
@@ -373,7 +485,6 @@ public final class RuntimeImplementationCatalog {
                             "The supplied stack is " + BuiltInRegistries.ITEM.getKey(actualRecipeStack.getItem())
                                     + ", not " + fullRegistryId)));
         }
-
         List<ItemMechanicValidator.MechanicEvidence> checked =
                 ItemMechanicValidator.inspectMechanicsOnStack(concept, actualRecipeStack);
         Set<String> requested = checked.stream().map(ItemMechanicValidator.MechanicEvidence::mechanic)
@@ -422,6 +533,75 @@ public final class RuntimeImplementationCatalog {
         boolean allVerified = evidence.stream().allMatch(
                 result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
         return new CandidateAssessment(fullRegistryId, required, allVerified, evidence);
+    }
+
+    /**
+     * Validates a newly-generated AICraft meta stack against its exact source
+     * template. The output Item identity is intentionally different from the
+     * template Item identity; adapter support is checked against the source class
+     * while evidence is gathered from the generated stack's preserved state.
+     */
+    public static CandidateAssessment assessGeneratedTemplate(
+            String templateRegistryId, String concept, ItemStack generatedStack) {
+        Snapshot current = snapshot();
+        ItemDescriptor indexed = current.itemsById.get(templateRegistryId);
+        if (indexed == null || generatedStack == null || generatedStack.isEmpty()
+                || !templateRegistryId.equals(GeneratedItemClassRegistry.getTemplateId(generatedStack))) {
+            return new CandidateAssessment(templateRegistryId, true, false,
+                    List.of(new MechanicEvidenceDescriptor("template_identity",
+                            ItemMechanicValidator.EvidenceState.MISSING,
+                            MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
+                            "GeneratedItemClassRegistry.getTemplateId",
+                            "The generated stack does not preserve the requested exact template ID.")));
+        }
+
+        List<ItemMechanicValidator.MechanicEvidence> checked =
+                ItemMechanicValidator.inspectMechanicsOnStack(concept, generatedStack);
+        Set<String> requested = checked.stream()
+                .map(ItemMechanicValidator.MechanicEvidence::mechanic)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        List<MechanicAdapterEvidence> adapted = inspectItemAdapters(
+                indexed.item(), generatedStack, requested, current.itemAdapters);
+        List<MechanicEvidenceDescriptor> evidence = new ArrayList<>();
+        for (ItemMechanicValidator.MechanicEvidence base : checked) {
+            List<MechanicAdapterEvidence> matching = adapted.stream()
+                    .filter(result -> result.mechanic().equalsIgnoreCase(base.mechanic())).toList();
+            MechanicAdapterEvidence verified = matching.stream()
+                    .filter(result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED)
+                    .findFirst().orElse(null);
+            MechanicAdapterEvidence unknown = matching.stream()
+                    .filter(result -> result.state() == ItemMechanicValidator.EvidenceState.UNKNOWN)
+                    .findFirst().orElse(null);
+            MechanicAdapterEvidence missing = matching.stream()
+                    .filter(result -> result.state() == ItemMechanicValidator.EvidenceState.MISSING)
+                    .findFirst().orElse(null);
+
+            if (verified != null) {
+                evidence.add(adapterDescriptor(templateRegistryId, verified,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK));
+            } else if (unknown != null) {
+                evidence.add(adapterDescriptor(templateRegistryId, unknown,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK));
+            } else if (base.state() == ItemMechanicValidator.EvidenceState.VERIFIED) {
+                evidence.add(new MechanicEvidenceDescriptor(
+                        templateRegistryId, base.mechanic(), base.state(),
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
+                        "ItemMechanicValidator.inspectMechanicsOnStack(generated AICraft stack)",
+                        base.evidence()));
+            } else if (missing != null) {
+                evidence.add(adapterDescriptor(templateRegistryId, missing,
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK));
+            } else {
+                evidence.add(new MechanicEvidenceDescriptor(
+                        templateRegistryId, base.mechanic(), base.state(),
+                        MechanicEvidenceDescriptor.Scope.ACTUAL_ITEM_STACK,
+                        "ItemMechanicValidator.inspectMechanicsOnStack(generated AICraft stack)",
+                        base.evidence()));
+            }
+        }
+        boolean allVerified = !evidence.isEmpty() && evidence.stream().allMatch(
+                result -> result.state() == ItemMechanicValidator.EvidenceState.VERIFIED);
+        return new CandidateAssessment(templateRegistryId, !evidence.isEmpty(), allVerified, evidence);
     }
 
     /**
@@ -1038,78 +1218,81 @@ public final class RuntimeImplementationCatalog {
      */
     public static String promptDescription(
             List<GeneratedItemClassRegistry.Implementation> legacyImplementations) {
-        Snapshot current = snapshot();
-        StringBuilder prompt = new StringBuilder(64_000);
-        prompt.append("LIVE REGISTERED IMPLEMENTATION CATALOGUE\n")
-                .append("Items and blocks from every loaded mod are listed automatically.\n")
-                .append("IDs and class names locate candidates; they are NOT proof of mechanics.\n")
-                .append("Only the attached runtime evidence may be used as evidence, and final output is revalidated server-side.\n")
-                .append("ITEMS (exact namespaced IDs; implementation_type=item):\n");
+        return promptDescription(legacyImplementations, "");
+    }
 
-        for (ItemDescriptor item : current.items) {
-            if (!item.generationAllowed()) {
-                continue;
-            }
-            prompt.append(item.registryId)
-                    .append("|class=").append(item.javaClass)
-                    .append("|modid=").append(current.itemImplementationsById.get(item.registryId).modId())
-                    .append("|class_hierarchy=").append(String.join(">", current.itemImplementationsById.get(item.registryId).classHierarchy()))
-                    .append("|components=").append(item.components)
-                    .append("|item_tags=").append(item.tags)
-                    .append("|attributes=").append(item.attributes)
-                    .append("|static_evidence=").append(formatEvidence(current.itemImplementationsById.get(item.registryId).staticEvidence()))
-                    .append("|default_stack_probe=")
-                    .append("not the actual crafting stack; charge must be read from the real recipe ItemStack")
-                    .append("|evidence=").append(item.inspection.features().isEmpty()
-                            ? "none detected"
-                            : String.join(",", item.inspection.features()));
-            if (item.blockItem) {
-                prompt.append("|kind=block_item");
-            }
-            prompt.append('\n');
+    /**
+     * Retrieves a compact, relevance-ranked prompt view from the complete loaded-mod
+     * registry. The server-side catalogue remains complete; this only bounds the
+     * amount of context sent to a local language model.
+     */
+    public static String promptDescription(
+            List<GeneratedItemClassRegistry.Implementation> legacyImplementations, String focus) {
+        Snapshot current = snapshot();
+        List<ItemDescriptor> promptItems = selectPromptItems(current, focus, 32);
+        List<BlockDescriptor> promptBlocks = selectPromptBlocks(current, focus, 6);
+        StringBuilder prompt = new StringBuilder(22_000);
+        prompt.append("LIVE REGISTERED IMPLEMENTATION CATALOGUE (bounded relevance-ranked view)\n")
+                .append("Candidates are discovered from every loaded mod; IDs/classes are lookup hints, not proof.\n")
+                .append("Mechanics must be confirmed by runtime evidence and are revalidated on the exact output stack.\n")
+                .append("ITEM TEMPLATES (exact namespaced IDs; implementation_type=template). These are behavior sources, NEVER output stacks:\n");
+
+        for (ItemDescriptor item : promptItems) {
+            if (!item.generationAllowed()) continue;
+            ImplementationDescriptor implementation = current.itemImplementationsById.get(item.registryId());
+            if (implementation == null) continue;
+            String behavior = item.inspection.features().isEmpty()
+                    ? "none"
+                    : item.inspection.features().stream().limit(4)
+                            .collect(java.util.stream.Collectors.joining(","));
+            String row = "template_id=" + item.registryId
+                    + "|implementation_type=template"
+                    + "|class=" + abbreviate(item.javaClass, 90)
+                    + "|hierarchy=" + abbreviate(String.join(">", implementation.classHierarchy()), 100)
+                    + "|components=" + abbreviate(item.components, 100)
+                    + "|tags=" + abbreviate(item.tags, 90)
+                    + "|attributes=" + abbreviate(item.attributes, 80)
+                    + "|static=" + abbreviate(formatEvidence(implementation.staticEvidence()), 110)
+                    + "|behavior=" + abbreviate(behavior, 150)
+                    + (item.blockItem ? "|block_item" : "") + "\n";
+            if (prompt.length() + row.length() > 22_000) break;
+            prompt.append(row);
         }
 
-        prompt.append("BLOCKS (exact namespaced IDs; implementation_type=block; all registered blocks included):\n");
-        for (BlockDescriptor block : current.blocks) {
-            if (!block.generationAllowed()) {
-                continue;
-            }
-            ImplementationDescriptor blockImplementation = current.blockImplementationsById.get(block.registryId);
-            prompt.append(block.registryId)
-                    .append("|modid=").append(blockImplementation.modId())
-                    .append("|class=").append(block.javaClass)
-                    .append("|class_hierarchy=").append(String.join(">", blockImplementation.classHierarchy()))
-                    .append("|state=").append(block.properties)
-                    .append("|tags=").append(block.tags)
-                    .append("|all_tag_ids=").append(block.tagIds)
-                    .append("|static_evidence=").append(formatEvidence(blockImplementation.staticEvidence()))
-                    .append("|destroy_speed=").append(block.destroySpeed)
-                    .append("|fluid=").append(block.fluid)
-                    .append("|sound_type=").append(block.soundType)
-                    .append("|render_shape=").append(block.renderShape)
-                    .append("|light_emission=").append(block.lightEmission)
-                    .append("|can_occlude=").append(block.canOcclude)
-                    .append("|block_entity=").append(block.hasBlockEntity)
-                    .append("|placeable=").append(block.placeable)
-                    .append("|block_item=").append(block.blockItemId)
-                    .append('\n');
+        prompt.append("BLOCK PROPERTY TEMPLATES (metadata only; never return these as output block IDs):\n");
+        for (BlockDescriptor block : promptBlocks) {
+            if (!block.generationAllowed()) continue;
+            ImplementationDescriptor implementation = current.blockImplementationsById.get(block.registryId);
+            if (implementation == null) continue;
+            String row = block.registryId
+                    + "|class=" + abbreviate(block.javaClass, 90)
+                    + "|hierarchy=" + abbreviate(String.join(">", implementation.classHierarchy()), 90)
+                    + "|state=" + abbreviate(block.properties, 100)
+                    + "|tags=" + abbreviate(block.tags + " " + block.tagIds, 100)
+                    + "|tool=" + abbreviate(formatEvidence(implementation.staticEvidence()), 110)
+                    + "|placeable=" + block.placeable
+                    + "|block_item=" + abbreviate(block.blockItemId, 90) + "\n";
+            if (prompt.length() + row.length() > 25_000) break;
+            prompt.append(row);
         }
 
         prompt.append("TRUSTED LEGACY FACTORIES (explicitly registered code only):\n");
         for (GeneratedItemClassRegistry.Implementation implementation : legacyImplementations) {
-            prompt.append(implementation.id())
-                    .append("|").append(implementation.description().replace('\n', ' '))
-                    .append('\n');
+            String row = implementation.id() + "|" + abbreviate(implementation.description(), 180) + "\n";
+            if (prompt.length() + row.length() > 26_000) break;
+            prompt.append(row);
         }
 
         prompt.append("\nSELECTION RULES:\n")
-                .append("- Select only an exact Item or Block ID from this catalogue, or a listed trusted legacy factory.\n")
-                .append("- Prefer the implementation whose real evidence matches the requested mechanics.\n")
+                .append("- For an item output, select implementation_type=template and one exact template_id from ITEM TEMPLATES.\n")
+                .append("- The selected source Item is NEVER the output. The server creates a new AICraft dynamic item and delegates supported behavior to this template.\n")
+                .append("- Never select an ordinary item or block ID as an output stack. For a new placed block use only aicraft:ai_block.\n")
+                .append("- Prefer one exact template with real evidence for the requested mechanics.\n")
                 .append("- All requested mechanics must be present on the SAME output implementation.\n")
                 .append("- An absent/unknown evidence field is not verified. Do not invent capabilities, IDs, classes, or Java code.\n")
                 .append("- Energy values in the actual crafting stack override any default catalogue snapshot.\n")
-                .append("- Select implementation_type=item for an Item ID, block for a Block ID, or legacy for a trusted factory.\n")
-                .append("- For a block, select its Block ID, and ensure it is marked placeable when a placed result is required.\n");
+                .append("- Select implementation_type=template for item templates, block with implementation_id=aicraft:ai_block for a new generated block, or legacy only for an explicitly listed AICraft-generated base class.\n")
+                .append("- Never hand the source template ItemStack or source BlockItem to the player.\n");
         return prompt.toString();
     }
 

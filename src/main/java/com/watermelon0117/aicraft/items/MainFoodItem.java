@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.items;
 
 import com.watermelon0117.aicraft.init.ParticleInit;
 import com.watermelon0117.aicraft.particle.DynFoodParticleOption;
+import com.watermelon0117.aicraft.gpt.TemplateItemRuntime;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -36,12 +37,20 @@ public class MainFoodItem extends MainItem {
     }
     @Override
     public UseAnim getUseAnimation(ItemStack p_41358_) {
+        UseAnim delegated = TemplateItemRuntime.useAnimation(p_41358_);
+        if (delegated != null) return delegated;
         CompoundTag tag = getAICraftData(p_41358_);
         if(tag.getBoolean("isFood"))
             return UseAnim.EAT;
         if(tag.getBoolean("isDrink"))
             return UseAnim.DRINK;
         return super.getUseAnimation(p_41358_);
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        Integer delegated = TemplateItemRuntime.useDuration(stack, entity);
+        return delegated == null ? super.getUseDuration(stack, entity) : delegated;
     }
 
     @Override
@@ -61,6 +70,8 @@ public class MainFoodItem extends MainItem {
 
     @Override
     public ItemStack finishUsingItem(ItemStack p_41409_, Level p_41410_, LivingEntity p_41411_) {
+        ItemStack delegated = TemplateItemRuntime.finishUsingItem(p_41409_, p_41410_, p_41411_);
+        if (delegated != null) return delegated;
         CompoundTag tag = getAICraftData(p_41409_);
         if(tag.getBoolean("isFood"))
             spawnDynParticles(p_41411_, p_41409_, 16);

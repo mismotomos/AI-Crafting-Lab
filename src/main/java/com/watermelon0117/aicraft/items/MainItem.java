@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.items;
 import com.mojang.datafixers.util.Pair;
 import com.watermelon0117.aicraft.client.renderer.MyBlockEntityWithoutLevelRenderer;
 import com.watermelon0117.aicraft.init.ItemInit;
+import com.watermelon0117.aicraft.gpt.TemplateItemRuntime;
 import com.watermelon0117.aicraft.items.AIBlockItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.CriteriaTriggers;
@@ -48,12 +49,25 @@ public class MainItem extends Item {
         super(p_41383_);
     }
 
+    /** Create the shared dynamic renderer lazily on the client thread. */
+    public static MyBlockEntityWithoutLevelRenderer getRenderer() {
+        if (renderer == null) {
+            renderer = new MyBlockEntityWithoutLevelRenderer();
+        }
+        return renderer;
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        return super.use(level, player, hand);
+        ItemStack stack = player.getItemInHand(hand);
+        InteractionResultHolder<ItemStack> delegated =
+                TemplateItemRuntime.use(stack, level, player, hand);
+        return delegated == null ? super.use(level, player, hand) : delegated;
     }
     @Override
     public InteractionResult useOn(UseOnContext context) {
+        InteractionResult delegated = TemplateItemRuntime.useOn(context);
+        if (delegated != null) return delegated;
         CompoundTag tag = getAICraftData(context.getItemInHand());
         if (tag.getBoolean("isAxe"))
             return axeUseOn(context);
@@ -64,8 +78,64 @@ public class MainItem extends Item {
         return InteractionResult.PASS;
     }
     @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        UseAnim delegated = TemplateItemRuntime.useAnimation(stack);
+        return delegated == null ? super.getUseAnimation(stack) : delegated;
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        Integer delegated = TemplateItemRuntime.useDuration(stack, entity);
+        return delegated == null ? super.getUseDuration(stack, entity) : delegated;
+    }
+
+    @Override
+    public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int remainingTicks) {
+        if (TemplateItemRuntime.template(stack) != null) {
+            TemplateItemRuntime.onUseTick(level, entity, stack, remainingTicks);
+        } else {
+            super.onUseTick(level, entity, stack, remainingTicks);
+        }
+    }
+
+    @Override
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeCharged) {
+        if (TemplateItemRuntime.template(stack) != null) {
+            TemplateItemRuntime.releaseUsing(stack, level, entity, timeCharged);
+        } else {
+            super.releaseUsing(stack, level, entity, timeCharged);
+        }
+    }
+
+    @Override
+    public boolean canElytraFly(ItemStack stack, LivingEntity entity) {
+        Boolean delegated = TemplateItemRuntime.canElytraFly(stack, entity);
+        return delegated != null && delegated;
+    }
+
+    @Override
+    public boolean elytraFlightTick(ItemStack stack, LivingEntity entity, int flightTicks) {
+        Boolean delegated = TemplateItemRuntime.elytraFlightTick(stack, entity, flightTicks);
+        return delegated != null && delegated;
+    }
+
+    @Override
+    public boolean canEquip(ItemStack stack, net.minecraft.world.entity.EquipmentSlot slot,
+                            LivingEntity entity) {
+        Boolean delegated = TemplateItemRuntime.canEquip(stack, slot, entity);
+        return delegated == null ? super.canEquip(stack, slot, entity) : delegated;
+    }
+
+    @Override
+    public boolean canWalkOnPowderedSnow(ItemStack stack, LivingEntity entity) {
+        Boolean delegated = TemplateItemRuntime.canWalkOnPowderedSnow(stack, entity);
+        return delegated != null && delegated;
+    }
+
+    @Override
     public boolean canPerformAction(ItemStack stack, ItemAbility itemAbility) {
         CompoundTag tag = getAICraftData(stack);
+        if (TemplateItemRuntime.canPerformAction(stack, itemAbility)) return true;
 
         // Only expose the abilities actually configured on this generated item.
         // In particular, never advertise every non-sword action by default.
@@ -137,21 +207,30 @@ public class MainItem extends Item {
     }
     @Override
     public boolean isCorrectToolForDrops(ItemStack stack, BlockState state) {
+        Boolean delegated = TemplateItemRuntime.isCorrectToolForDrops(stack, state);
+        if (delegated != null) return delegated;
         CompoundTag tag = getAICraftData(stack);
         return isCorrectTool(stack, state) && !state.is(getTier(tag).getIncorrectBlocksForDrops());
     }
     @Override
     public float getDestroySpeed(ItemStack itemStack, BlockState state) {
+        Float delegated = TemplateItemRuntime.destroySpeed(itemStack, state);
+        if (delegated != null) return delegated;
         CompoundTag tag = getAICraftData(itemStack);
         return isCorrectTool(itemStack, state) ? getTier(tag).getSpeed() : 1.0F;
     }
     @Override
     public boolean hurtEnemy(ItemStack p_40994_, LivingEntity p_40995_, LivingEntity p_40996_) {
+        Boolean delegated = TemplateItemRuntime.hurtEnemy(p_40994_, p_40995_, p_40996_);
+        if (delegated != null) return delegated;
         p_40994_.hurtAndBreak(2, p_40996_, EquipmentSlot.MAINHAND);
         return true;
     }
     @Override
     public boolean mineBlock(ItemStack p_40998_, Level p_40999_, BlockState p_41000_, BlockPos p_41001_, LivingEntity p_41002_) {
+        Boolean delegated = TemplateItemRuntime.mineBlock(
+                p_40998_, p_40999_, p_41000_, p_41001_, p_41002_);
+        if (delegated != null) return delegated;
         if (!p_40999_.isClientSide && p_41000_.getDestroySpeed(p_40999_, p_41001_) != 0.0F) {
             p_40998_.hurtAndBreak(1, p_41002_, EquipmentSlot.MAINHAND);
         }
@@ -160,7 +239,8 @@ public class MainItem extends Item {
     @Override
     public boolean isDamageable(ItemStack stack) {
         CompoundTag tag = getAICraftData(stack);
-        return !tag.getBoolean("invincible") && isToolMelee(stack);
+        return !tag.getBoolean("invincible")
+                && (isToolMelee(stack) || tag.getBoolean("templateDamageable"));
     }
     private static boolean isToolMelee(ItemStack stack) {
         CompoundTag tag = getAICraftData(stack);
@@ -172,15 +252,24 @@ public class MainItem extends Item {
     }
     @Override
     public int getMaxStackSize(ItemStack stack) {
-        return isToolMelee(stack) ? 1 : 64;
+        CompoundTag tag = getAICraftData(stack);
+        if (isToolMelee(stack)) return 1;
+        int templateLimit = tag.getInt("templateMaxStackSize");
+        return templateLimit > 0 ? Math.min(99, templateLimit) : 64;
     }
     @Override
     public int getMaxDamage(ItemStack stack) {
         CompoundTag tag = getAICraftData(stack);
-        return getTier(tag).getUses();
+        int templateDamage = tag.getInt("templateMaxDamage");
+        if (templateDamage > 0) return templateDamage;
+        return isToolMelee(stack) ? getTier(tag).getUses() : 0;
     }
     @Override
     public ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
+        ItemAttributeModifiers templateModifiers = TemplateItemRuntime.attributeModifiers(stack);
+        if (templateModifiers != null && !templateModifiers.modifiers().isEmpty()) {
+            return templateModifiers;
+        }
         if(!isToolMelee(stack))
             return ItemAttributeModifiers.EMPTY;
         CompoundTag tag = getAICraftData(stack);
@@ -207,6 +296,19 @@ public class MainItem extends Item {
     }*/
 
     @Override
+    public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
+        ItemStack delegated = TemplateItemRuntime.finishUsingItem(stack, level, entity);
+        return delegated == null ? super.finishUsingItem(stack, level, entity) : delegated;
+    }
+
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity entity,
+                              int slotId, boolean isSelected) {
+        TemplateItemRuntime.inventoryTick(stack, level, entity, slotId, isSelected);
+        super.inventoryTick(stack, level, entity, slotId, isSelected);
+    }
+
+    @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag tooltipFlag) {
         if (tooltipFlag.isAdvanced()) {
             CompoundTag tag = getAICraftData(stack);
@@ -222,8 +324,9 @@ public class MainItem extends Item {
             name = "Main Item";
         }
         Component displayName = Component.literal(name);
-        if (tag.getBoolean("mechanicRequired") && !tag.getBoolean("mechanicVerified")) {
-            displayName = displayName.copy().withStyle(ChatFormatting.RED);
+        if (tag.getBoolean("mechanicRequired")) {
+            displayName = displayName.copy().withStyle(
+                    tag.getBoolean("mechanicVerified") ? ChatFormatting.GREEN : ChatFormatting.RED);
         }
         return displayName;
     }
@@ -265,13 +368,11 @@ public class MainItem extends Item {
 
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        if (renderer == null) {
-            renderer = new MyBlockEntityWithoutLevelRenderer();
-        }
+        MyBlockEntityWithoutLevelRenderer dynamicRenderer = getRenderer();
         consumer.accept(new IClientItemExtensions() {
             @Override
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                return renderer;
+                return dynamicRenderer;
             }
         });
     }

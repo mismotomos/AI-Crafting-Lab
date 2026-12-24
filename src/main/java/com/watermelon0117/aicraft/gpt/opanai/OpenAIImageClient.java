@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.gpt.opanai;
 
 import com.google.gson.*;
 import com.google.gson.annotations.SerializedName;
+import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -13,7 +14,6 @@ import java.util.concurrent.CompletableFuture;
 
 
 public final class OpenAIImageClient {
-    private static final URI ENDPOINT = URI.create("https://api.openai.com/v1/images/generations");
     public static String apiKey;
     private final HttpClient http;
     private final Gson gson;
@@ -31,20 +31,19 @@ public final class OpenAIImageClient {
 
 
     public CompletableFuture<String> generateAsync(String prompt, String size, String background, String moderation, String quality) {
-        if (apiKey == null || apiKey.isBlank()) {
+        if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(
-                    new IllegalStateException("OpenAI API key is not configured"));
+                    new IllegalStateException("Select BUILTIN or configure a valid remote AI provider."));
         }
-        Request body = new Request(prompt, "gpt-image-1", 1, size, background, moderation, quality, "png");
+        Request body = new Request(prompt, AICraftingTableCommonConfigs.imageModel(), 1, size, background, moderation, quality, "png");
         String json  = gson.toJson(body);
 
-        HttpRequest req = HttpRequest.newBuilder()
-                .uri(ENDPOINT)
-                .header("Authorization", "Bearer " + apiKey)
+        HttpRequest.Builder request = HttpRequest.newBuilder()
+                .uri(AICraftingTableCommonConfigs.imageEndpoint())
                 .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(100))
-                .POST(HttpRequest.BodyPublishers.ofString(json))
-                .build();
+                .timeout(Duration.ofSeconds(100));
+        if (apiKey != null && !apiKey.isBlank()) request.header("Authorization", "Bearer " + apiKey);
+        HttpRequest req = request.POST(HttpRequest.BodyPublishers.ofString(json)).build();
 
         return http.sendAsync(req, HttpResponse.BodyHandlers.ofString())
                 .thenCompose(resp -> {

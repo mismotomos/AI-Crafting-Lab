@@ -151,6 +151,57 @@ public final class SpritePixelizer {
         return fallback;
     }
 
+    /**
+     * Fits recovered foreground pixels to a readable Minecraft inventory icon.
+     * Grid recovery can correctly identify a tiny 5x5 model drawing; that is too
+     * small in the 16x16 inventory canvas. Scale only the alpha-bounded content
+     * with nearest-neighbor sampling, preserving aspect ratio and pixel edges.
+     */
+    public static BufferedImage fitNativeInventoryIcon(BufferedImage source) {
+        if (source == null || source.getWidth() < 1 || source.getHeight() < 1) {
+            throw new IllegalArgumentException("Generated item sprite is null or empty.");
+        }
+
+        int minX = source.getWidth(), minY = source.getHeight(), maxX = -1, maxY = -1;
+        for (int y = 0; y < source.getHeight(); y++) {
+            for (int x = 0; x < source.getWidth(); x++) {
+                if ((source.getRGB(x, y) >>> 24) == 0) continue;
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+        }
+        if (maxX < minX || maxY < minY) {
+            throw new IllegalArgumentException("Generated item sprite has no visible pixels.");
+        }
+
+        int contentWidth = maxX - minX + 1;
+        int contentHeight = maxY - minY + 1;
+        int longestSide = Math.max(contentWidth, contentHeight);
+        int targetLongestSide = Math.max(12, Math.min(14, longestSide));
+        double scale = targetLongestSide / (double) longestSide;
+        int scaledWidth = Math.max(1, Math.min(14, (int) Math.round(contentWidth * scale)));
+        int scaledHeight = Math.max(1, Math.min(14, (int) Math.round(contentHeight * scale)));
+        int offsetX = (16 - scaledWidth) / 2;
+        int offsetY = (16 - scaledHeight) / 2;
+
+        BufferedImage result = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < scaledHeight; y++) {
+            int sourceY = minY + Math.min(contentHeight - 1,
+                    (int) Math.floor(y * contentHeight / (double) scaledHeight));
+            for (int x = 0; x < scaledWidth; x++) {
+                int sourceX = minX + Math.min(contentWidth - 1,
+                        (int) Math.floor(x * contentWidth / (double) scaledWidth));
+                int argb = source.getRGB(sourceX, sourceY);
+                if ((argb >>> 24) != 0) {
+                    result.setRGB(offsetX + x, offsetY + y, argb);
+                }
+            }
+        }
+        return result;
+    }
+
     private static Optional<Result> pixelize(Source src, Grid grid, boolean capped) {
         if (grid == null) {
             return Optional.empty();

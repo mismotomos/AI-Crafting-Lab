@@ -1,16 +1,21 @@
 package com.watermelon0117.aicraft.gpt;
 
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.gpt.TemplateItemRuntime;
+import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 
@@ -34,6 +39,57 @@ public final class ItemMechanicValidator {
     private static final int MAX_EVIDENCE_PER_MECHANIC = 3;
 
     private ItemMechanicValidator() {
+    }
+
+    /**
+     * Reconciles the model's mechanic description with the user's result
+     * concept and actual input state. Explanatory prose must not manufacture
+     * unrelated requirements (for example energy storage on an Oak Shovel).
+     * Explicit unsupported abilities remain in the concept so they stay UNKNOWN.
+     */
+    public static String generatedMechanicConcept(
+            String itemName, String mechanicDescription, boolean requiresMechanic,
+            com.watermelon0117.aicraft.common.ItemStackArray ingredients) {
+        String name = itemName == null ? "" : itemName.trim();
+        String description = mechanicDescription == null ? "" : mechanicDescription.trim();
+        if (description.isBlank()) return name;
+
+        String normalizedName = normalizeConcept(name);
+        String normalizedDescription = normalizeConcept(description);
+        boolean descriptionClaimsEnergy = containsAny(normalizedDescription,
+                "energystorage", "energy", "battery", "batteries", "capacitor",
+                "powercell", "powered", "charging", "заряд", "энерг", "аккумулятор", "батар");
+        boolean nameRequestsEnergy = containsAny(normalizedName,
+                "energy", "battery", "batteries", "capacitor", "powercell",
+                "powered", "power", "charger", "заряд", "энерг", "аккумулятор", "батар");
+        boolean ingredientProvidesEnergyContext = hasEnergyBearingIngredient(ingredients);
+
+        if (descriptionClaimsEnergy && !nameRequestsEnergy && !ingredientProvidesEnergyContext) {
+            description = "";
+        }
+
+        // Any retained mechanic description is an explicit feature claim.
+        // Known features are checked normally; unsupported ones remain UNKNOWN/red.
+        return description.isBlank() ? name : name + " " + description;
+    }
+
+    private static boolean hasEnergyBearingIngredient(
+            com.watermelon0117.aicraft.common.ItemStackArray ingredients) {
+        if (ingredients == null || ingredients.items == null) return false;
+        for (ItemStack ingredient : ingredients.items) {
+            if (ingredient == null || ingredient.isEmpty()) continue;
+            try {
+                IEnergyStorage energy = ingredient.getCapability(Capabilities.EnergyStorage.ITEM);
+                if (energy != null && energy.getMaxEnergyStored() > 0) return true;
+            } catch (RuntimeException ignored) {
+                // Unreadable state is not positive evidence.
+            }
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(ingredient.getItem());
+            String path = id == null ? "" : id.getPath().toLowerCase(Locale.ROOT);
+            if (containsAny(path, "battery", "capacitor", "power_cell", "energy_cell",
+                    "accumulator", "аккумулятор", "батар")) return true;
+        }
+        return false;
     }
 
     public static Inspection inspect(ItemStack stack) {
@@ -72,7 +128,7 @@ public final class ItemMechanicValidator {
         if (hasComponent(stack, "TOOL")) {
             features.add("Has Minecraft tool rules");
         }
-        if (hasComponent(stack, "EQUIPPABLE")) {
+        if (Equipable.get(stack) != null || hasComponent(stack, "EQUIPPABLE")) {
             features.add("Can be equipped");
         }
         if (hasComponent(stack, "ATTRIBUTE_MODIFIERS")) {
@@ -89,6 +145,29 @@ public final class ItemMechanicValidator {
         }
         if (hasComponent(stack, "CONTAINER") || hasComponent(stack, "BUNDLE_CONTENTS")) {
             features.add("Stores item contents");
+        }
+        try {
+            var itemHandler = stack.getCapability(Capabilities.ItemHandler.ITEM);
+            if (itemHandler != null && itemHandler.getSlots() > 0
+                    && !features.contains("Stores item contents")) {
+                features.add("Stores item contents");
+            }
+        } catch (RuntimeException error) {
+            features.add("Item storage capability is UNKNOWN in this context");
+        }
+        try {
+            var fluidHandler = stack.getCapability(Capabilities.FluidHandler.ITEM);
+            if (fluidHandler != null && fluidHandler.getTanks() > 0) {
+                int amount = 0;
+                for (int tank = 0; tank < Math.min(8, fluidHandler.getTanks()); tank++) {
+                    var fluid = fluidHandler.getFluidInTank(tank);
+                    if (fluid != null) amount += Math.max(0, fluid.getAmount());
+                }
+                features.add("Has real fluid storage (tanks="
+                        + fluidHandler.getTanks() + ", amount=" + amount + ")");
+            }
+        } catch (RuntimeException error) {
+            features.add("Fluid storage capability is UNKNOWN in this context");
         }
 
         if (MainItem.isMainItem(stack)) {
@@ -113,24 +192,36 @@ public final class ItemMechanicValidator {
             }
         }
 
-        if (!(item instanceof MainItem)) {
-            if (stack.canPerformAction(ItemAbilities.PICKAXE_DIG)) {
-                features.add("Can mine with pickaxe rules");
-            }
-            if (stack.canPerformAction(ItemAbilities.AXE_DIG)) {
-                features.add("Can mine with axe rules");
-            }
-            if (stack.canPerformAction(ItemAbilities.SHOVEL_DIG)) {
-                features.add("Can mine with shovel rules");
-            }
-            if (stack.canPerformAction(ItemAbilities.HOE_DIG)) {
-                features.add("Can mine with hoe rules");
-            }
-            if (stack.canPerformAction(ItemAbilities.HOE_TILL)) {
-                features.add("Can till hoe-compatible blocks");
-            }
+        if (stack.canPerformAction(ItemAbilities.PICKAXE_DIG)) {
+            features.add("Can mine with pickaxe rules");
+        }
+        if (stack.canPerformAction(ItemAbilities.AXE_DIG)) {
+            features.add("Can mine with axe rules");
+        }
+        if (stack.canPerformAction(ItemAbilities.SHOVEL_DIG)) {
+            features.add("Can mine with shovel rules");
+        }
+        if (stack.canPerformAction(ItemAbilities.HOE_DIG)) {
+            features.add("Can mine with hoe rules");
+        }
+        if (stack.canPerformAction(ItemAbilities.HOE_TILL)) {
+            features.add("Can till hoe-compatible blocks");
+        }
 
-            Class<?> type = item.getClass();
+        // A generated meta item delegates supported behavior to this exact
+        // registered source class; inspect that source rather than MainItem.
+        Item behaviorTemplate = TemplateItemRuntime.template(stack);
+        if (behaviorTemplate instanceof BrushItem || item instanceof BrushItem) {
+            features.add("Implements Minecraft BrushItem interaction semantics");
+        }
+        if (TemplateItemRuntime.hasUseOnHook(stack)) {
+            features.add("Has a custom block-use interaction");
+        }
+        if (TemplateItemRuntime.hasUseInAirHook(stack)) {
+            features.add("Has a custom use interaction");
+        }
+        Class<?> type = behaviorTemplate == null ? item.getClass() : behaviorTemplate.getClass();
+        if (!(item instanceof MainItem) || behaviorTemplate != null) {
             if (overrides(type, "useOn", net.minecraft.world.item.context.UseOnContext.class)) {
                 features.add("Has a custom block-use interaction");
             }
@@ -191,7 +282,9 @@ public final class ItemMechanicValidator {
         Set<Mechanic> requirements = detectRequirements(normalized);
         String unsupportedIntent = detectUnsupportedMechanicIntent(normalized);
         if (!unsupportedIntent.isBlank()) {
-            return unsupportedIntentInspection(unsupportedIntent, requirements);
+            IdeaInspection adapterResult = inspectRegisteredAdapters(concept, recipe, false);
+            return adapterResult != null ? adapterResult
+                    : unsupportedIntentInspection(unsupportedIntent, requirements);
         }
         if (requirements.isEmpty()) {
             return new IdeaInspection(false, true,
@@ -213,6 +306,24 @@ public final class ItemMechanicValidator {
             requirements.add(Mechanic.ENERGY_STORAGE);
         }
 
+        // Placement is supplied by AICraft's own generated BlockItem, not by
+        // returning an existing mod BlockItem as an item template. Keep any
+        // additional behavior (for example opening/closing a door) separate.
+        if (requirements.contains(Mechanic.PLACEABLE)) {
+            Set<Mechanic> extra = new LinkedHashSet<>(requirements);
+            extra.remove(Mechanic.PLACEABLE);
+            if (extra.isEmpty()) {
+                return new IdeaInspection(true, true,
+                        "VERIFIED — AICraft will create a new placeable block with its own ID and generated faces.",
+                        "aicraft:ai_block");
+            }
+            return new IdeaInspection(true, false,
+                    "MISSING — AICraft can create a new placeable block, but this block adapter does not "
+                            + "implement: " + String.join(", ", extra.stream().map(m -> m.label).toList())
+                            + ". The result must remain red until those behaviors exist.",
+                    "aicraft:ai_block");
+        }
+
         Set<Mechanic> staticRequirements = new LinkedHashSet<>(requirements);
         staticRequirements.remove(Mechanic.ENERGY_CHARGED);
 
@@ -229,6 +340,10 @@ public final class ItemMechanicValidator {
         // still inspected live whenever it matches the candidate identity.
         for (RuntimeImplementationCatalog.ItemDescriptor descriptor : RuntimeImplementationCatalog.items()) {
             if (!descriptor.generationAllowed()) {
+                continue;
+            }
+            if (!matchesRequestedImplementationFamily(
+                    requirements, descriptor.registryId(), descriptor.javaClass())) {
                 continue;
             }
             Item candidate = descriptor.item();
@@ -262,9 +377,29 @@ public final class ItemMechanicValidator {
                 }
             }
 
-            // Do not combine evidence from different registry entries: all
-            // static mechanics must be proven by this exact Item implementation.
+            // A trusted adapter may prove a private mod mechanic that is
+            // not visible through generic components or ItemAbilities. Ask it
+            // about this exact registry implementation and exact candidate stack.
             if (!candidateSupportsAllStatic) {
+                if (!chargeRequired || !ingredientStack.isEmpty()) {
+                    ItemStack candidateStack = ingredientStack.isEmpty()
+                            ? new ItemStack(candidate) : ingredientStack;
+                    RuntimeImplementationCatalog.CandidateAssessment adapted =
+                            RuntimeImplementationCatalog.assessItem(
+                                    descriptor.registryId(), concept, candidateStack);
+                    if (adapted.mechanicRequired() && adapted.allRequiredMechanicsVerified()) {
+                        String evidence = adapted.evidence().stream()
+                                .map(result -> result.mechanic() + ": " + result.value()
+                                        + " [" + result.source() + "]")
+                                .collect(java.util.stream.Collectors.joining("; "));
+                        return new IdeaInspection(true, true,
+                                "One implementation satisfies every required mechanic: "
+                                        + descriptor.registryId() + " [" + evidence + "].",
+                                descriptor.registryId());
+                    }
+                }
+                // Do not combine evidence from different registry entries:
+                // all requested mechanics must be proved by one implementation.
                 continue;
             }
 
@@ -319,6 +454,48 @@ public final class ItemMechanicValidator {
                 summary + String.join(" | ", details) + " Candidates inspected: " + inspectedCandidates + ".");
     }
 
+    /**
+     * Checks requested private mod mechanics against adapters attached to one
+     * exact implementation at a time. Charge-dependent ideas still require
+     * the matching real recipe ingredient; a default probe is never enough.
+     */
+    private static IdeaInspection inspectRegisteredAdapters(
+            String concept, com.watermelon0117.aicraft.common.ItemStackArray recipe,
+            boolean chargeRequired) {
+        for (RuntimeImplementationCatalog.ItemDescriptor descriptor : RuntimeImplementationCatalog.items()) {
+            if (!descriptor.generationAllowed()) continue;
+            ItemStack ingredient = findIngredientStack(recipe, descriptor.item());
+            if (chargeRequired && ingredient.isEmpty()) continue;
+            ItemStack candidate = ingredient.isEmpty()
+                    ? new ItemStack(descriptor.item()) : ingredient;
+            RuntimeImplementationCatalog.CandidateAssessment assessment =
+                    RuntimeImplementationCatalog.assessItem(
+                            descriptor.registryId(), concept, candidate);
+            if (assessment.mechanicRequired() && assessment.allRequiredMechanicsVerified()) {
+                String details = assessment.evidence().stream()
+                        .map(result -> result.mechanic() + ": " + result.value()
+                                + " [" + result.source() + "]")
+                        .collect(java.util.stream.Collectors.joining("; "));
+                return new IdeaInspection(true, true,
+                        "One registered mod implementation satisfies the requested capability: "
+                                + descriptor.registryId() + " [" + details + "].",
+                        descriptor.registryId());
+            }
+        }
+        return null;
+    }
+
+    private static boolean matchesRequestedImplementationFamily(
+            Set<Mechanic> requirements, String registryId, String javaClass) {
+        String identity = normalizeConcept(String.valueOf(registryId) + " " + String.valueOf(javaClass));
+        if (requirements.contains(Mechanic.BRUSH_INTERACTION)
+                && !containsAny(identity, "brush", "archaeology", "кисть", "щет")) {
+            return false;
+        }
+        return !requirements.contains(Mechanic.STAFF_INTERACTION)
+                || containsAny(identity, "staff", "wand", "scepter", "посох", "жезл");
+    }
+
     private static ItemStack findIngredientStack(
             com.watermelon0117.aicraft.common.ItemStackArray recipe, Item item) {
         if (recipe == null) return ItemStack.EMPTY;
@@ -341,6 +518,45 @@ public final class ItemMechanicValidator {
             return new IdeaInspection(false, true, "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
         }
 
+        // The selected output is checked against the exact registry entry and
+        // exact ItemStack. Trusted adapters can verify private mod mechanics;
+        // the catalog still fails closed on identity mismatches and UNKNOWN.
+        String templateId = stack == null || stack.isEmpty()
+                ? "" : GeneratedItemClassRegistry.getTemplateId(stack);
+        ResourceLocation itemId = stack == null || stack.isEmpty()
+                ? null : BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (!templateId.isBlank()) {
+            RuntimeImplementationCatalog.CandidateAssessment assessment =
+                    RuntimeImplementationCatalog.assessGeneratedTemplate(templateId, concept, stack);
+            boolean allVerified = assessment.mechanicRequired()
+                    && assessment.allRequiredMechanicsVerified();
+            String summary = allVerified
+                    ? "The generated AICraft item delegates the required mechanics to its exact template."
+                    : "The generated AICraft item does not verify every required mechanic on its exact template.";
+            String details = assessment.evidence().stream()
+                    .map(result -> result.mechanic() + ": " + result.state()
+                            + " — " + result.value() + " [" + result.source() + "]")
+                    .collect(java.util.stream.Collectors.joining(" | "));
+            return new IdeaInspection(assessment.mechanicRequired(), allVerified,
+                    summary + " " + details, allVerified ? templateId : "");
+        }
+        if (itemId != null) {
+            RuntimeImplementationCatalog.CandidateAssessment assessment =
+                    RuntimeImplementationCatalog.assessItem(itemId.toString(), concept, stack);
+            boolean allVerified = assessment.mechanicRequired()
+                    && assessment.allRequiredMechanicsVerified();
+            String summary = allVerified
+                    ? "The selected output satisfies every required mechanic."
+                    : "The selected output does not satisfy every required mechanic. UNKNOWN is not verified.";
+            String details = assessment.evidence().stream()
+                    .map(result -> result.mechanic() + ": " + result.state()
+                            + " — " + result.value() + " [" + result.source() + "]")
+                    .collect(java.util.stream.Collectors.joining(" | "));
+            String supportingId = allVerified ? assessment.registryId() : "";
+            return new IdeaInspection(assessment.mechanicRequired(), allVerified,
+                    summary + " " + details, supportingId);
+        }
+
         boolean allVerified = evidence.stream().allMatch(
                 result -> result.state() == EvidenceState.VERIFIED);
         String summary = allVerified
@@ -349,9 +565,7 @@ public final class ItemMechanicValidator {
         String details = evidence.stream()
                 .map(result -> result.mechanic() + ": " + result.state() + " — " + result.evidence())
                 .collect(java.util.stream.Collectors.joining(" | "));
-        String supportingId = allVerified && stack != null && !stack.isEmpty()
-                ? String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem())) : "";
-        return new IdeaInspection(true, allVerified, summary + " " + details, supportingId);
+        return new IdeaInspection(true, allVerified, summary + " " + details, "");
     }
 
     /**
@@ -393,6 +607,21 @@ public final class ItemMechanicValidator {
                     .map(mechanic -> new MechanicEvidence(
                             mechanic.label, EvidenceState.UNKNOWN,
                             "No selected ItemStack was supplied for exact implementation validation."))
+                    .toList();
+        }
+
+        String templateId = GeneratedItemClassRegistry.getTemplateId(stack);
+        ResourceLocation selectedId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String familyId = templateId.isBlank()
+                ? (selectedId == null ? "" : selectedId.toString()) : templateId;
+        String familyClass = TemplateItemRuntime.template(stack) == null
+                ? stack.getItem().getClass().getName()
+                : TemplateItemRuntime.template(stack).getClass().getName();
+        if (!matchesRequestedImplementationFamily(requirements, familyId, familyClass)) {
+            return requirements.stream()
+                    .map(mechanic -> new MechanicEvidence(
+                            mechanic.label, EvidenceState.MISSING,
+                            "The selected implementation is not a matching brush/staff item class."))
                     .toList();
         }
 
@@ -453,7 +682,8 @@ public final class ItemMechanicValidator {
                 {"underwater breathing", "waterbreathing", "underwaterbreathing", "дыханиеподводой"},
                 {"vacuum or suction", "vacuum", "suction", "сосание", "всасыв"},
                 {"pumping", "pump", "pumping", "насос", "перекач"},
-                {"plant growth", "plantgrowth", "fertilizer", "fertiliser", "growthaccelerator", "ускорениероста"}
+                {"plant growth", "plantgrowth", "fertilizer", "fertiliser", "growthaccelerator", "ускорениероста"},
+                {"scythe harvesting", "scythe", "reaper", "коса"}
         };
         for (String[] intent : intents) {
             for (int i = 1; i < intent.length; i++) {
@@ -539,6 +769,9 @@ public final class ItemMechanicValidator {
                 "хранилищ", "контейнер", "инвентар", "рюкзак")) {
             requirements.add(Mechanic.STORAGE);
         }
+        if (containsAny(concept, "fluid", "tank", "canister", "жидк", "резервуар", "бак")) {
+            requirements.add(Mechanic.FLUID_STORAGE);
+        }
         if (containsAny(concept,
                 "food", "edible", "consumable", "eat", "drink",
                 "еда", "пищ", "съедоб", "есть", "куш", "пить")) {
@@ -546,6 +779,8 @@ public final class ItemMechanicValidator {
         }
         if (containsAny(concept,
                 "armor", "armour", "equipment", "equip", "wear",
+                "helmet", "chestplate", "leggings", "boots",
+                "шлем", "нагрудник", "понож", "ботин",
                 "брон", "экип", "надет", "снаряж")) {
             requirements.add(Mechanic.EQUIPMENT);
         }
@@ -558,8 +793,24 @@ public final class ItemMechanicValidator {
         }
         if (containsAny(concept,
                 "placeable", "placeblock", "place", "block", "structure",
-                "ставить", "размест", "блок")) {
+                "stake", "stakes", "post", "pillar", "pylon", "marker",
+                "door", "trapdoor", "gate", "fence", "wall", "slab", "stairs",
+                "barrier", "grate", "bars", "sign", "panel", "platform",
+                "ставить", "размест", "блок", "кол", "стойк", "столб", "опор",
+                "двер", "люк", "ворот", "забор", "стен", "плит", "ступен",
+                "барьер", "решет", "решёт", "таблич", "панел", "платформ")) {
             requirements.add(Mechanic.PLACEABLE);
+        }
+        if (containsAny(concept,
+                "door", "trapdoor", "fencegate", "doorhinge", "openabledoor",
+                "двер", "дверца", "люк", "ворот")) {
+            requirements.add(Mechanic.DOOR_INTERACTION);
+        }
+        if (containsAny(concept, "brush", "archaeology", "кисть", "щетка", "щётка")) {
+            requirements.add(Mechanic.BRUSH_INTERACTION);
+        }
+        if (containsAny(concept, "staff", "wand", "scepter", "посох", "жезл")) {
+            requirements.add(Mechanic.STAFF_INTERACTION);
         }
 
         return requirements;
@@ -602,6 +853,7 @@ public final class ItemMechanicValidator {
             case AXE_MINING -> features.contains("Can mine with axe rules");
             case HOE_TILLING -> features.contains("Can till hoe-compatible blocks");
             case STORAGE -> features.contains("Stores item contents");
+            case FLUID_STORAGE -> features.stream().anyMatch(feature -> feature.startsWith("Has real fluid storage ("));
             case CONSUMABLE -> features.stream()
                     .anyMatch(feature -> feature.startsWith("Has real food/consumption behavior")
                             || feature.startsWith("Can be consumed as generated food/drink"));
@@ -609,6 +861,13 @@ public final class ItemMechanicValidator {
             case ATTRIBUTE_MODIFIERS -> features.stream()
                     .anyMatch(feature -> feature.startsWith("Has active gameplay attribute modifiers ("));
             case PLACEABLE -> features.contains("Can be placed as a block");
+            case DOOR_INTERACTION -> features.contains("Has working door open/close state");
+            // A generic use/useOn override is not proof of archaeology brushing.
+            // Non-vanilla brush implementations require a trusted adapter.
+            case BRUSH_INTERACTION -> features.contains("Implements Minecraft BrushItem interaction semantics");
+            // A generic custom interaction is not proof of a staff's claimed action.
+            // Require an explicit trusted adapter for this capability.
+            case STAFF_INTERACTION -> features.contains("Has verified staff action");
         };
     }
 
@@ -618,6 +877,12 @@ public final class ItemMechanicValidator {
         }
         if (mechanic == Mechanic.ENERGY_STORAGE || mechanic == Mechanic.ENERGY_CHARGED) {
             return inspection.features().contains("Energy capability is UNKNOWN in this context");
+        }
+        if (mechanic == Mechanic.STORAGE) {
+            return inspection.features().contains("Item storage capability is UNKNOWN in this context");
+        }
+        if (mechanic == Mechanic.FLUID_STORAGE) {
+            return inspection.features().contains("Fluid storage capability is UNKNOWN in this context");
         }
         return false;
     }
@@ -633,11 +898,17 @@ public final class ItemMechanicValidator {
                     case AXE_MINING -> feature.equals("Can mine with axe rules");
                     case HOE_TILLING -> feature.equals("Can till hoe-compatible blocks");
                     case STORAGE -> feature.equals("Stores item contents");
+                    case FLUID_STORAGE -> feature.startsWith("Has real fluid storage (");
                     case CONSUMABLE -> feature.startsWith("Has real food/consumption behavior")
                             || feature.startsWith("Can be consumed as generated food/drink");
                     case EQUIPMENT -> feature.equals("Can be equipped");
                     case ATTRIBUTE_MODIFIERS -> feature.startsWith("Has active gameplay attribute modifiers (");
                     case PLACEABLE -> feature.equals("Can be placed as a block");
+                    case DOOR_INTERACTION -> feature.equals("Has working door open/close state");
+                    case BRUSH_INTERACTION -> feature.contains("custom block-use interaction")
+                            || feature.contains("custom use interaction");
+                    case STAFF_INTERACTION -> feature.contains("custom use interaction")
+                            || feature.contains("custom block-use interaction");
                 })
                 .findFirst()
                 .orElse("runtime behavior");
@@ -704,10 +975,14 @@ public final class ItemMechanicValidator {
         AXE_MINING("Axe mining"),
         HOE_TILLING("Hoe tilling"),
         STORAGE("Storage"),
+        FLUID_STORAGE("Fluid storage"),
         CONSUMABLE("Consumption"),
         EQUIPMENT("Equipment"),
         ATTRIBUTE_MODIFIERS("Active attribute modifiers"),
-        PLACEABLE("Block placement");
+        PLACEABLE("Block placement"),
+        DOOR_INTERACTION("Door open/close behavior"),
+        BRUSH_INTERACTION("Brush interaction"),
+        STAFF_INTERACTION("Staff interaction");
 
         private final String label;
 
