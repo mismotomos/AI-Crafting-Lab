@@ -30,6 +30,16 @@
 - `main` — frozen. Do not modify, merge into, rebase, or clean up without explicit owner approval.
 - `archive/project-memory` — this branch; canonical long-term AI memory only.
 
+## Canonical owner specifications and audit records
+These documents live only in this archive branch:
+- [Implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md)
+- [Stage 1 owner specification](docs/PHASE1_OWNER_SPEC.md)
+- [Owner clarification: battery state and Visual Architect](docs/OWNER_CLARIFICATION_2026-12-24.md)
+- [Development-stage roadmap](docs/ROADMAP_PHASES.md)
+- [Original 2.0.0 binary audit](docs/RESTART_BINARY_AUDIT.md)
+- [Class parity inventory](docs/CLASS_PARITY.md)
+- [Resource parity inventory](docs/RESOURCE_PARITY.md)
+
 ## Standard workflow
 1. Start with this index, then open the chosen branch's `BRANCH_STATUS.md`.
 2. Read owner requirements and engineering history here.
