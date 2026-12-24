@@ -222,3 +222,48 @@ The memory/archive move does not change the product contract:
 
 ### Next action
 Use `STAGE1_START_CHECKLIST.md` to prepare implementation. Begin only in the assigned code branch after reading the owner memory and posting a CLAIM in Issue #5. The first recommended contained coding task remains the source-confirmed adaptive item-texture issue `BUG-20261224-001`, preceded by re-reading the exact current baseline and checking parity implications.
+
+## DEC-20261224-003 — final owner-requirements and AI-memory consistency audit (2026-12-24)
+
+**Scope:** cross-check of the owner's latest restatement against the canonical archive, active branch records, coordination contract, master prompt, live Git refs and Control Room Issue #5. This is a documentation/consistency decision, not a code-completion claim.
+
+### Owner requirement coverage
+
+The canonical contract and Stage 1 checklist cover all of the owner's requirements:
+- preserve and extend the supplied AICraftingTable 2.0.0 foundation; use surgical changes and require evidence/parity/rollback before any subsystem rewrite;
+- create a fresh AICraft item/block with its own identity, name, data, mechanics, texture and provenance; registered vanilla/mod items/blocks are template/evidence only;
+- keep requested name, player intent, exact nine-slot layout, ingredient roles, material and state consistent;
+- classify tools, each armor piece, brush, staff/rod/wand, food, blocks and ordinary items separately; do not infer tool intent from any shaped recipe;
+- index all registered vanilla and currently loaded-mod Items/Blocks and inspect reachable classes/interfaces/properties/components/capabilities; preserve full local search/pagination and explicitly state the private-helper introspection limit;
+- enforce RED = confirmed missing/unsupported/incomplete mechanic; UNKNOWN/YELLOW = not verifiable; GREEN = all required mechanics working on the same fresh AICraft output and server-verified; NEUTRAL = ordinary item with no special mechanic requested;
+- transfer actual compatible stack charge/capacity semantics, enchants, durability, attributes, components and trusted mod data, distinguishing CHARGED/EMPTY/NO_CAPABILITY/UNKNOWN and recording APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN;
+- complete the one craft-time Stage 1 base-functionality design; keep post-creation Stage 2 gated on Stage 1 acceptance and Stage 3 unspecified; Just remains AI analysis quality, not a development stage;
+- have a strict Visual Architect choose 16x16 by default and a justified 24x24/other size when needed, with end-to-end dimension preservation and coherent Minecraft pixel art;
+- build traceable craft-example retrieval/data/evaluation toward a millions-example target without claiming training before real evidence;
+- offer same-concept variants for repeated crafts, persist full provenance, and provide permission-gated comprehensive debug commands.
+
+### Corrections made during this audit
+
+1. Corrected the owner-memory navigation sentence that incorrectly pointed missing project-wide docs to the implementation branch. The canonical location is archive/project-memory.
+2. Made OWNER_PROJECT_MEMORY.md the mandatory first read in the swarm continuity guide and canonical master prompt.
+3. Corrected stale master-prompt wording that conflated RED with UNKNOWN and asked for unrelated multiple ideas on repeated recipes. RED, UNKNOWN/YELLOW, GREEN and same-concept variations now match the canonical owner contract.
+4. Added an explicit current-state note so older pre-restart statements about the provider fallback and source status are treated as historical. The latest handoff remains the evidence source for implementation status.
+5. Clarified the branch-memory model: the full owner contract and project-wide notebook/handoff live only in archive/project-memory; each work branch keeps its own BRANCH_STATUS.md and task-specific history; coordination/ai-chief-charter keeps coordination rules. Do not re-mirror a full owner-memory copy into every branch.
+
+### Live Git verification
+
+At this audit:
+- repository branch listing contained 16 refs, including archive/project-memory and main;
+- archive/project-memory HEAD: 2555e901c70b8e478cef50e4285edf3ba650a5e5 before this documentation commit;
+- primary implementation HEAD: 9949f4ef616340afa999f47cd5e1303129d15b1f; PR #14 open/draft;
+- coordination branch HEAD before its follow-up: 24c2e0a1933776418bafd2c15b9aaca766a6a064;
+- current check found OWNER_PROJECT_MEMORY.md only on archive/project-memory plus the older historical copy on main; the other 14 non-archive work/coordination refs do not carry it. This matches the post-reorganization single-source policy. A prior Issue #5 mirror report predates that reorganization and must not be used as current branch topology.
+- the exact current primary HEAD had no reported commit-status checks at the time of this audit. Earlier CI on a different SHA does not verify this HEAD.
+
+### Validation boundary / remaining implementation work
+
+This audit found complete documentation coverage for the owner requirements; it did not implement or prove those features. Current source work and open items are detailed in the latest AI_SWARM_RESTART_HANDOFF.md and primary branch BRANCH_STATUS.md. In particular, armor adapters, adaptive texture resolution, craft-example retrieval/evaluation, same-concept variation persistence, the complete debug suite, fresh exact-HEAD CI and end-to-end client/server/modpack persistence/network tests remain open or unverified. Do not call Stage 1 complete from this audit.
+
+### Mandatory continuation
+
+Every future agent must read OWNER_PROJECT_MEMORY.md first, refresh all live refs/PR/Issue #5 status, claim an assigned branch, append branch-specific findings to that branch's BRANCH_STATUS.md, append project-wide findings here and in the handoff, and publish the update to Issue #5. Keep main untouched.
