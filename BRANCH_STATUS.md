@@ -2,7 +2,7 @@
 
 **Role:** ITEM-01 — live registry/stack-aware mechanics validation, red/unknown idea status, and compatible item state transfer.
 **Status:** ACTIVE REVIEW CANDIDATE — foundational feature PR.
-**PR:** [#2](https://github.com/mismotomos/AI-Crafting-Lab/pull/2), open draft, targets `main`.
+**PR:** [#2](https://github.com/mismotomos/AI-Crafting-Lab/pull/2), open and unmerged, targets `main`.
 **Audited HEAD before this status file:** `54d21a81708a91c71cb430e65e86ee022d8ed6db`.
 
 ## Why this branch exists
