@@ -27,4 +27,4 @@ It restores and ports the generated-block subsystem from the original AICrafting
 ## Validation boundary
 The PR describes source and fixture work. Full client/server runtime, resource parity, and end-to-end modpack behavior remain NOT TESTED / incomplete.
 ## Memory
-Canonical owner memory and full engineering journal: [primary branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original). Record this branch's changes in this file.
+Canonical owner memory and full engineering journal: [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory). Record this branch's changes in this file.
