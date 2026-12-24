@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.blockentities;
 
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.LegacyItemStackSerialization;
 import com.watermelon0117.aicraft.init.BlockEntityInit;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
@@ -52,14 +53,20 @@ public class AICraftingTableBlockEntity extends BlockEntity implements MenuProvi
     protected void loadAdditional(CompoundTag nbt, HolderLookup.Provider registries) {
         super.loadAdditional(nbt, registries);
         var tag = nbt.getCompound(AICraftingTable.MODID);
-        this.inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
+        CompoundTag inventoryTag = tag.getCompound("Inventory");
+        boolean legacyInventory = LegacyItemStackSerialization.hasLegacyItemHandler(inventoryTag);
+        this.inventory.deserializeNBT(registries,
+                LegacyItemStackSerialization.upgradeItemHandler(inventoryTag));
+        if (legacyInventory) {
+            setChanged();
+        }
         this.progress=tag.getInt("Progress");
         ItemStack loadedResult = this.inventory.getStackInSlot(0);
         ItemStackArray loadedRecipe = copyInputGrid();
         if (level != null && level.isClientSide) {
             clearResultAuthorization();
             if (this.progress == RESULT_READY_PROGRESS && MainItem.isMainItem(loadedResult) && !loadedRecipe.isEmpty()) {
-                this.authorizedResult = loadedResult.copyWithCount(1);
+                this.authorizedResult = loadedResult.copy();
                 this.readyRecipe = loadedRecipe;
             } else if (this.progress == RESULT_READY_PROGRESS) {
                 this.inventory.setStackInSlot(0, ItemStack.EMPTY);
@@ -72,9 +79,9 @@ public class AICraftingTableBlockEntity extends BlockEntity implements MenuProvi
             this.progress = 0;
             clearResultAuthorization();
         } else {
-            this.authorizedResult = loadedResult.copyWithCount(1);
+            this.authorizedResult = loadedResult.copy();
             this.readyRecipe = loadedRecipe;
-            if (loadedResult.getCount() != 1) {
+            if (!ItemStack.matches(loadedResult, this.authorizedResult)) {
                 this.inventory.setStackInSlot(0, this.authorizedResult.copy());
             }
         }
@@ -183,7 +190,10 @@ public class AICraftingTableBlockEntity extends BlockEntity implements MenuProvi
         if (!isGenerationActive(expectedTaskID, snapshot) || result.isEmpty() || !MainItem.isMainItem(result)) {
             return false;
         }
-        authorizedResult = result.copyWithCount(1);
+        if (result.getCount() < 1 || result.getCount() > result.getMaxStackSize()) {
+            return false;
+        }
+        authorizedResult = result.copy();
         readyRecipe = ItemStackArray.deepCopy(snapshot);
         inventory.setStackInSlot(0, authorizedResult.copy());
         progress = RESULT_READY_PROGRESS;
@@ -208,7 +218,7 @@ public class AICraftingTableBlockEntity extends BlockEntity implements MenuProvi
     public boolean isGeneratedResultReady() {
         ItemStack output = inventory.getStackInSlot(0);
         return progress == RESULT_READY_PROGRESS && readyRecipe != null && !readyRecipe.isEmpty()
-                && inputGridMatches(readyRecipe) && MainItem.isMainItem(output) && output.getCount() == 1
+                && inputGridMatches(readyRecipe) && MainItem.isMainItem(output)
                 && ItemStack.matches(output, authorizedResult);
     }
 

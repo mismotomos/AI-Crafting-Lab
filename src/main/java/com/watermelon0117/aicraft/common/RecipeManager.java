@@ -134,8 +134,9 @@ public final class RecipeManager {
                 stored[i].setCount(1);        // …then force stack-size to 1
             }
         }
-        ItemStack resCopy=result.copy();
-        resCopy.setCount(1);
+        ItemStack resCopy = result.copy();
+        // Keep generated block output_count (and any legitimate stack size)
+        // in SavedData and client sync. Craft input slots remain count=1.
         Recipe replacement = new Recipe(resCopy, stored, shapeless);
         List<Recipe> recipes = backing();
         for (int i = 0; i < recipes.size(); i++) {
@@ -156,6 +157,48 @@ public final class RecipeManager {
             return Objects.equals(MainItem.getID(first), MainItem.getID(second));
         }
         return ItemStack.isSameItemSameComponents(first, second);
+    }
+
+    /**
+     * Replaces the stored result stack of every learned recipe for this exact
+     * generated ID while preserving its ingredients, output count and shape.
+     * This is used when a generated item is regenerated outside the crafting
+     * table (for example through /aicraft generateItem).
+     */
+    public void updateItem(ItemStack updatedStack) {
+        checkServer();
+        if (updatedStack == null || updatedStack.isEmpty()) {
+            throw new IllegalArgumentException("Cannot update learned recipes with an empty result.");
+        }
+        String id = MainItem.getID(updatedStack);
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("The updated item has no generated item ID.");
+        }
+
+        List<Recipe> recipes = backing();
+        boolean changed = false;
+        for (int i = 0; i < recipes.size(); i++) {
+            Recipe existing = recipes.get(i);
+            if (!MainItem.isMainItem(existing.result)
+                    || !id.equals(MainItem.getID(existing.result))) {
+                continue;
+            }
+
+            ItemStack result = updatedStack.copyWithCount(existing.result.getCount());
+            ItemStack[] ingredients = Arrays.stream(existing.grid)
+                    .map(ItemStack::copy)
+                    .toArray(ItemStack[]::new);
+            recipes.set(i, new Recipe(result, ingredients, existing.shapeless));
+            changed = true;
+        }
+
+        // Match the original public API: even if no recipe exists yet, the
+        // manager is marked/synchronized so any existing client state is fresh.
+        if (changed) {
+            dirtyAndSync();
+        } else {
+            dirtyAndSync();
+        }
     }
 
     public void removeItem(String id) {
@@ -200,7 +243,7 @@ public final class RecipeManager {
     private void dirtyAndSync() {
         if (isServer()) {
             ServerSide.data().setDirty();
-            PacketHandler.sendToAllClients(new CSyncRecipesPacket(ServerSide.data().recipes));
+            PacketHandler.sendRecipesToAllClients(ServerSide.data().recipes);
         }
     }
 
@@ -216,7 +259,11 @@ public final class RecipeManager {
         public static final List<RecipeManager.Recipe> CACHE = new ArrayList<>();
         /* Packet handler fills the cache */
         public static void refill(List<RecipeManager.Recipe> fresh) {
-            CACHE.clear();
+            applySync(fresh, true);
+        }
+
+        public static void applySync(List<RecipeManager.Recipe> fresh, boolean replace) {
+            if (replace) CACHE.clear();
             CACHE.addAll(fresh);
         }
     }

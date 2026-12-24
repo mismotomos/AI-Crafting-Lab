@@ -16,6 +16,9 @@ public class ItemResult {
     public boolean requires_mechanic;
     public String mechanic_description;
 
+    /** none, preserve, open_book, or seal_book; accepted only for the tagged special book modifier. */
+    public String special_book_operation;
+
     public boolean is_tool;
     public String tier;
     public boolean is_suitable_for_breaking_stone;

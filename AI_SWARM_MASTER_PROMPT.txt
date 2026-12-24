@@ -674,3 +674,24 @@ SYSTEM REGRESSION:
 - Все решения, затрагивающие других агентов, согласуй с Главорём через Control Room.
 
 КОНЕЦ ЕДИНОГО MASTER PROMPT.
+
+
+====================================================================
+RESTART PROGRESS UPDATE — 2026-12-24
+====================================================================
+The clean restart branch is chief/restart-2.0.0-from-original, PR #14. See AI_SWARM_RESTART_HANDOFF.md and docs/RESTART_BINARY_AUDIT.md for the owner contract and independently measured binary comparison.
+
+The PR #11 source snapshot is used only as a porting candidate because it restores generated-block sources and has a successful exact-HEAD Java 21 build. It is not accepted as a working implementation. Do not copy its behavior blindly.
+
+The restart's first critical implementation tasks are:
+1. Change candidate selection to a template/descriptor only. Never return or copy the selected registered vanilla/mod item or block as the result. Build a separate AICraft output via trusted adapters.
+2. Fix pickaxe recipe matching to permit three distinct top-row material identities while retaining exact center-handle slots and rejecting invalid layouts. Add negative fixtures so ordinary arrangements are not called tools.
+3. Restore and test recipe-specific crafting remainder behavior lost by the current candidate.
+4. Add slot-accurate armor classification and a new AICraft armor output adapter; if no trusted adapter/equipment slot behavior is available, mark the candidate red/UNKNOWN.
+5. Add an end-to-end stack-state transfer contract for actual input energy capability, durability, compatible enchantments, attributes and CustomData; unknown reads remain UNKNOWN. The generated item must expose its own working output capability where energy is required.
+6. Enforce native 16x16 item textures by default; maintain alpha/pixel style and test visible object bounds.
+7. Persist recipe slots, stable IDs, selected template/adapter, evidence, ingredient state snapshots, and variation IDs.
+8. Extend permission-gated diagnostics for stack, recipe, candidate evidence, block, texture, state persistence and parity.
+
+Exact baseline candidate build: PR #11 HEAD 13fe733c5c9e427af4fb241760b259ba5d699880, run 51137176380 SUCCESS. It is not an in-game PASS. Client, server and target modpack remain NOT TESTED.
+====================================================================

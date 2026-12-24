@@ -3,6 +3,12 @@ package com.watermelon0117.aicraft.network;
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.BlockFaces;
+import com.watermelon0117.aicraft.common.FileUtil;
+import com.watermelon0117.aicraft.common.ShapedBlockRecipe;
+import com.watermelon0117.aicraft.gpt.GeneratedBlock;
+import com.watermelon0117.aicraft.gpt.GenerationException;
+import com.watermelon0117.aicraft.common.AIBlockInstaller;
 import com.watermelon0117.aicraft.common.RateLimitManager;
 import com.watermelon0117.aicraft.common.RecipeManager;
 import com.watermelon0117.aicraft.common.SpecialItemManager;
@@ -13,6 +19,8 @@ import com.watermelon0117.aicraft.gpt.delegate.ItemGenerator;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -21,6 +29,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -33,35 +42,83 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
     private final BlockPos pos;
     private final String id;
     private final String name;
+    private final String candidateImplementationId;
     private final ItemStack[] recipe;
     private final boolean override;
+    private final BlockFaces copiedFaces;
+    private static final int MAX_FACE_BYTES = 16_384;
 
     public SSelectIdeaPacket(BlockPos pos, String id, String name, ItemStack[] recipe, boolean override) {
+        this(pos, id, name, "", recipe, override, null);
+    }
+
+    public SSelectIdeaPacket(
+            BlockPos pos, String id, String name, String candidateImplementationId,
+            ItemStack[] recipe, boolean override) {
+        this(pos, id, name, candidateImplementationId, recipe, override, null);
+    }
+
+    public SSelectIdeaPacket(
+            BlockPos pos, String id, String name, String candidateImplementationId,
+            ItemStack[] recipe, boolean override, BlockFaces copiedFaces) {
         this.pos = pos;
         this.id = id == null ? "" : id;
         this.name = name == null ? "" : name;
+        this.candidateImplementationId = candidateImplementationId == null ? "" : candidateImplementationId;
         this.recipe = new ItemStackArray(recipe).items;
         this.override = override;
+        this.copiedFaces = copyAndBound(copiedFaces);
+    }
+
+    private static BlockFaces copyAndBound(BlockFaces faces) {
+        if (faces == null) {
+            return null;
+        }
+        byte[] top = faces.top().clone();
+        byte[] front = faces.front().clone();
+        byte[] side = faces.side().clone();
+        if (top.length == 0 || front.length == 0 || side.length == 0
+                || top.length > MAX_FACE_BYTES || front.length > MAX_FACE_BYTES || side.length > MAX_FACE_BYTES) {
+            throw new IllegalArgumentException("Copied block face payload is outside the allowed size.");
+        }
+        return BlockFaces.ofShaped(top, front, side).validated();
+    }
+
+    private static BlockFaces readFaces(RegistryFriendlyByteBuf buf) {
+        byte[] top = buf.readByteArray(MAX_FACE_BYTES);
+        byte[] front = buf.readByteArray(MAX_FACE_BYTES);
+        byte[] side = buf.readByteArray(MAX_FACE_BYTES);
+        return copyAndBound(BlockFaces.ofShaped(top, front, side));
     }
 
     private SSelectIdeaPacket(RegistryFriendlyByteBuf buf) {
         this.pos = buf.readBlockPos();
         this.id = buf.readUtf(256);
         this.name = buf.readUtf(512);
+        this.candidateImplementationId = buf.readUtf(256);
         ItemStack[] recipe = new ItemStack[9];
         for (int i = 0; i < 9; i++)
             recipe[i] = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
         this.recipe = recipe;
         this.override = buf.readBoolean();
+        this.copiedFaces = buf.readBoolean() ? readFaces(buf) : null;
     }
 
     private void encode(RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(pos);
         buf.writeUtf(id, 256);
         buf.writeUtf(name, 512);
+        buf.writeUtf(candidateImplementationId, 256);
         for (int i = 0; i < 9; i++)
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, recipe[i]);
         buf.writeBoolean(override);
+        buf.writeBoolean(copiedFaces != null);
+        if (copiedFaces != null) {
+            BlockFaces bounded = copyAndBound(copiedFaces);
+            buf.writeByteArray(bounded.top());
+            buf.writeByteArray(bounded.front());
+            buf.writeByteArray(bounded.side());
+        }
     }
 
     public void handle(IPayloadContext context) {
@@ -81,6 +138,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             }
             String selectedID;
             String selectedName;
+            String selectedCandidateImplementationId = "";
             ItemStack resultBeingRegenerated = ItemStack.EMPTY;
 
             if (override) {
@@ -97,13 +155,15 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                     sendRequestError(player, pos, serverRecipe, "The AI crafting table is busy.");
                     return;
                 }
-                AICraftingTableMenu.IdeaSelection selection = menu.consumePendingIdea(id, name);
+                AICraftingTableMenu.IdeaSelection selection = menu.consumePendingIdea(
+                        id, name, candidateImplementationId);
                 if (selection == null || !selection.recipe().equals(serverRecipe)) {
                     sendRequestError(player, pos, serverRecipe, "The generated choices are no longer valid.");
                     return;
                 }
                 selectedID = selection.id();
                 selectedName = selection.name();
+                selectedCandidateImplementationId = selection.candidateImplementationId();
                 serverRecipe = selection.recipe();
             }
 
@@ -120,13 +180,33 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             }
 
             ServerLevel level = player.serverLevel();
-            if (SpecialItemManager.get(level).hasItem(selectedID) && !override) {
-                ItemStack stack = SpecialItemManager.get(level).getItem(selectedID).copyWithCount(1);
+            if (SpecialItemManager.get(level).hasItem(selectedID)
+                    && !override && selectedCandidateImplementationId.isBlank()
+                    && !serverRecipe.hasBookModifierWithTarget()) {
+                ItemStack stack = SpecialItemManager.get(level).getItem(selectedID);
                 RecipeManager.get().addRecipe(stack, serverRecipe.items, RecipeManager.get().itemIsShapeless(stack));
                 if (be.armGeneratedResult(taskID, stack, serverRecipe)) {
                     menu.syncResultSlot(player);
                 }
                 return;
+            }
+
+            // Restore the original direct full-block -> slab/stairs/wall/fence
+            // path. The server independently re-matches the authoritative grid;
+            // it never trusts the client's claimed recipe shape.
+            if (!override && selectedCandidateImplementationId.isBlank()) {
+                var shaped = ShapedBlockRecipe.match(serverRecipe.items, selectedID)
+                        .filter(found -> found.copiedBlock() == null || copiedFaces != null);
+                if (shaped.isPresent()) {
+                    try {
+                        GeneratedBlock block = shaped.get().block(FileUtil.getBlockTextureFolder(), copiedFaces);
+                        applyShapedBlockResult(level, player, menu, pos, selectedID, selectedName,
+                                serverRecipe, taskID, block);
+                    } catch (java.io.IOException | RuntimeException shapedError) {
+                        applyGeneratedFailure(level, player, pos, serverRecipe, taskID, shapedError);
+                    }
+                    return;
+                }
             }
 
             MinecraftServer server = player.getServer();
@@ -137,14 +217,16 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
 
             ItemStackArray recipeSnapshot = ItemStackArray.deepCopy(serverRecipe);
             String resultID = selectedID;
-            new ItemGenerator().generate(resultID, selectedName, recipeSnapshot, player.getStringUUID())
+            new ItemGenerator().generate(
+                    resultID, selectedName, recipeSnapshot, player.getStringUUID(),
+                    selectedCandidateImplementationId)
                     .whenComplete((generatedItem, error) -> server.execute(() -> {
                         if (error != null) {
                             applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, error);
                             return;
                         }
                         try {
-                            applyGeneratedResult(level, player, menu, pos, resultID, recipeSnapshot, taskID, generatedItem);
+                            applyGeneratedResult(level, player, menu, pos, resultID, selectedName, recipeSnapshot, taskID, generatedItem);
                         } catch (Throwable applyError) {
                             applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, applyError);
                         }
@@ -157,8 +239,30 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         return TYPE;
     }
 
+    private static void applyShapedBlockResult(
+            ServerLevel level, ServerPlayer player, AICraftingTableMenu menu,
+            BlockPos pos, String id, String name, ItemStackArray recipe,
+            int taskID, GeneratedBlock block) throws java.io.IOException {
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (!(blockEntity instanceof AICraftingTableBlockEntity be)
+                || !be.isGenerationActive(taskID, recipe)) {
+            return;
+        }
+
+        ItemStack generatedStack = AIBlockInstaller.install(id, name, block);
+        generatedStack.setCount(block.count());
+        SpecialItemManager.get(level).put(generatedStack);
+
+        ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id);
+        RecipeManager.get().addRecipe(canonicalStack, recipe.items, block.shapeless());
+        if (be.armGeneratedResult(taskID, canonicalStack, recipe)
+                && player.containerMenu == menu && menu.blockEntity == be) {
+            menu.syncResultSlot(player);
+        }
+    }
+
     private static void applyGeneratedResult(ServerLevel level, ServerPlayer player, AICraftingTableMenu menu,
-                                             BlockPos pos, String id, ItemStackArray recipe, int taskID,
+                                             BlockPos pos, String id, String name, ItemStackArray recipe, int taskID,
                                              GeneratedItem generatedItem) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (!(blockEntity instanceof AICraftingTableBlockEntity be)) {
@@ -168,16 +272,54 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             return;
         }
 
-        ItemStack itemStack = generatedItem.itemStack().copyWithCount(1);
-        byte[] processedTexture = generatedItem.rawTexture() == null
-                ? null
-                : TextureManager.applyTexture(generatedItem.rawTexture(), id);
+        ItemStack itemStack;
+        byte[] processedTexture = null;
+        String processedTextureId = id;
+        if (generatedItem.generatedBlock() != null) {
+            try {
+                itemStack = AIBlockInstaller.install(id, name, generatedItem.generatedBlock());
+                itemStack.setCount(generatedItem.generatedBlock().count());
+            } catch (java.io.IOException error) {
+                throw new IllegalStateException("Could not save generated block texture data.", error);
+            }
+        } else {
+            itemStack = generatedItem.itemStack().copy();
+            if (generatedItem.rawTexture() != null) {
+                processedTexture = TextureManager.applyTexture(generatedItem.rawTexture(), id);
+            } else if (MainItem.isMainItem(itemStack)) {
+                CompoundTag currentData = MainItem.getAICraftData(itemStack);
+                String bookState = currentData.getString("bookState");
+                if (bookState.equals("OPEN") || bookState.equals("SEALED")) {
+                    String sourceTextureId = currentData.getString("baseTextureId");
+                    if (sourceTextureId == null || sourceTextureId.isBlank()) {
+                        sourceTextureId = currentData.getString("textureId");
+                    }
+                    if (sourceTextureId == null || sourceTextureId.isBlank()) {
+                        sourceTextureId = MainItem.getID(itemStack);
+                    }
+                    processedTextureId = TextureManager.bookStateTextureId(id, bookState);
+                    processedTexture = TextureManager.applyBookStateVariant(
+                            sourceTextureId, processedTextureId, bookState);
+
+                    CompoundTag root = itemStack.getOrDefault(
+                            DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+                    CompoundTag aicraftData = root.getCompound("aicraft");
+                    if (!aicraftData.contains("baseTextureId")
+                            || aicraftData.getString("baseTextureId").isBlank()) {
+                        aicraftData.putString("baseTextureId", sourceTextureId);
+                    }
+                    aicraftData.putString("textureId", processedTextureId);
+                    root.put("aicraft", aicraftData);
+                    itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+                }
+            }
+        }
         SpecialItemManager.get(level).put(itemStack);
-        ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id).copyWithCount(1);
+        ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id);
         RecipeManager.get().addRecipe(canonicalStack, recipe.items, generatedItem.shapeless());
         if (be.armGeneratedResult(taskID, canonicalStack, recipe)) {
             if (processedTexture != null) {
-                PacketHandler.sendToAllClients(new CAddTexturePacket(id, processedTexture));
+                PacketHandler.sendToAllClients(new CAddTexturePacket(processedTextureId, processedTexture));
             }
             if (player.containerMenu == menu && menu.blockEntity == be) {
                 menu.syncResultSlot(player);

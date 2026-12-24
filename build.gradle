@@ -103,6 +103,29 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+// Keep lightweight, dependency-free regression checks separate from the JUnit
+// test source set: this project intentionally has no external test framework.
+sourceSets {
+    verification {
+        java.srcDir 'src/verification/java'
+        compileClasspath += sourceSets.main.output + configurations.runtimeClasspath
+        runtimeClasspath += output + compileClasspath
+    }
+}
+
+tasks.register('verifyModLogic', JavaExec) {
+    group = 'verification'
+    description = 'Runs focused regression checks for restored recipe and save compatibility logic.'
+    dependsOn tasks.named('verificationClasses')
+    classpath = sourceSets.verification.runtimeClasspath
+    mainClass.set('com.watermelon0117.aicraft.common.VerificationSuite')
+    enableAssertions = true
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('verifyModLogic')
+}
+
 idea {
     module {
         downloadSources = true

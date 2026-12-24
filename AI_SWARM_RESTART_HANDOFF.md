@@ -63,3 +63,14 @@ The current `GeneratedItemClassRegistry.resolve()` returns `new ItemStack(item)`
 ## First task status
 
 The branch was created from the exact current `main` SHA. The Build workflow is temporarily configured to include the untouched original reference JAR in its CI artifact so it can be extracted and audited byte-for-byte; this is for baseline inspection, not a change to the original JAR.
+
+
+## Import and independent audit — 2026-12-24
+
+The restart branch uses the PR #11 source snapshot at exact SHA 13fe733c5c9e427af4fb241760b259ba5d699880 as a porting candidate, not as accepted functionality. Its CI build passed on run 51137176380. We downloaded its exact build artifact, compared its compiled JAR with the original JAR, and wrote the result to docs/RESTART_BINARY_AUDIT.md.
+
+The exact original JAR SHA matches 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971. Original paths for all 47 asset files and all 17 data files are present in the candidate; 12 asset files and 5 data files differ byte-for-byte, so their intended changes still need review. The candidate contains 235 compiled classes; 154 original class paths match exactly, 24 GPT classes are relocated from openai to opanai, two packets use replacement payload flows, and three nested/synthetic classes have structural changes requiring review.
+
+Confirmed blocking defects are listed in the binary audit and must be fixed in this restart branch: template item/block is still reused as output; top-row pickaxe materials must currently be identical instead of distinct; the original recipe-remainder helper is missing; and armor/energy/output adapters, 16x16 texture enforcement, variation persistence and complete diagnostics remain incomplete. No in-game testing is claimed.
+
+This import is a source restoration step only. Every future commit must record: exact SHA, files changed, idea behind each change, original behavior preserved, exact tests, CI run, and remaining gaps. Main and the historical PR branches remain untouched.
