@@ -312,7 +312,7 @@ An example should connect where available:
 - provenance: vanilla/mod data, owner-approved example, opt-in player example or synthetic example;
 - correctness/evaluation and whether the output was verified.
 
-Owner's illustrative example: a recipe context with gold, gold and rails should teach reusable visual relationships. For a similar future craft, gold may contribute a harmonious golden/metallic palette and rail-like ingredients may contribute suitable structural/geometric motifs **when they fit the intended item**. It must not copy a rail sprite literally, paste ingredient icons together, or hardcode a special-case gold+rail rule.
+Owner's illustrative example: **gold + gold + rails** should teach reusable visual relationships. For a similar future craft, gold may contribute a harmonious golden/metallic palette and rail-like ingredients may contribute suitable structural/geometric motifs **when they fit the intended item**. It must not copy a rail sprite literally, paste ingredient icons together, or hardcode a special-case gold+rail rule.
 
 Build an honest path:
 1. collect and normalize vanilla and loaded-mod recipe data;
