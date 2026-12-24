@@ -141,7 +141,7 @@ The supplemental [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS) applies only to origin
 
 ## Latest owner clarification — charged state + adaptive visual architecture (2026-12-24)
 
-This section is binding and is further specified in [OWNER_CLARIFICATION_2026-12-24.md](OWNER_CLARIFICATION_2026-12-24.md). It supersedes older strict-16×16 wording.
+This section is binding and is further specified in [OWNER_CLARIFICATION_2026-12-24.md](docs/OWNER_CLARIFICATION_2026-12-24.md). It supersedes older strict-16×16 wording.
 
 - **Real state transfer:** a charged battery ingredient must produce a new AICraft output that starts with the compatible transferred charge and capacity semantics, not an item reset to zero. Read the actual source ItemStack/capability. Distinguish EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN; never treat missing/unreadable capability as zero. Apply state to a real output capability, record APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN, and verify save/load/network/stack movement.
 - **Visual Architect:** a separate strict visual-architecture role chooses composition *and final resolution*. 16×16 is the default, not a hard ceiling. It may choose 24×24 or another justified size when the item's silhouette/detail needs it. Preserve transparent Minecraft pixel art and do not force a valid non-16 result back to 16×16.
