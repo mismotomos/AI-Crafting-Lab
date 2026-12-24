@@ -32,3 +32,17 @@ Documentation and source inspection are recorded; they do not prove full parity 
 
 ## Memory rule
 The canonical AI memory and full engineering journal live only in [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory). This branch keeps source code and a branch-specific work checklist; the canonical implementation specifications are in the archive. Append branch-local work here and project-wide evidence to the archive.
+ 
+## Owner requirements / documentation audit cross-reference — 2026-12-24
+
+The full owner requirement audit was recorded in the canonical archive:
+- [Owner contract](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/OWNER_PROJECT_MEMORY.md)
+- [Engineering decision DEC-20261224-003](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ENGINEERING_NOTEBOOK.md)
+- [Latest restart handoff](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_RESTART_HANDOFF.md)
+- [Stage 1 acceptance checklist](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/STAGE1_START_CHECKLIST.md)
+
+The audit made no Java/source changes and does not mark Stage 1 complete. At implementation HEAD 9949f4ef616340afa999f47cd5e1303129d15b1f, PR #14 remains open/draft and no current commit-status checks were returned. Exact-HEAD CI and Minecraft runtime validation must be refreshed.
+
+Confirmed still-open or unverified from the latest handoff: complete AI-facing template pagination; armor/equipment adapters; end-to-end charged-state persistence/sync; adaptive Visual Architect dimensions; craft-example retrieval/evaluation; same-concept variation persistence; full debug surface; client/dedicated-server/multiplayer/modpack tests. Do not mark GREEN or Stage 1 acceptance without exact server-side mechanic evidence on each fresh AICraft output and test results.
+
+The full owner memory/project-wide notebook/handoff remain canonical only in archive/project-memory. This branch stores its source and this branch-specific work status; do not mirror the full memory here. Preserve main.
