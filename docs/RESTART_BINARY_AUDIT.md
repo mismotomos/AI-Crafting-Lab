@@ -152,3 +152,16 @@ The first EnergyStorage commit did not compile because it referenced `DataCompon
 ## Original recipe-remainder behavior restored for AICraft outputs (2026-12-24)
 
 Binary inspection of the original `ResultSlotItemHandler` showed that it called `RecipeManager.getRemainingItemsFor` on a `TransientCraftingContainer`, then mapped the compact shaped input's `left`/`top` offsets back to the player's 3x3 grid. The current source had only used each input item's own `getCraftingRemainingItem()`, losing recipe-specific remainder behavior. The restart now restores the original recipe-aware remainder lookup and position mapping **while keeping the crafted output exclusively as a new AICraft result**. If the current grid has no vanilla recipe match (the normal case for saved AI recipes), per-item remainders remain the fallback. Added `ResultSlotItemHandler.selfTestRemainingItemMapping()` and included it in `/aicraft debug selftest`. Standard existing vanilla items are not made outputs by this change; the AICraft-only result authorization remains intact.
+## Later restart follow-up — status correction (2026-12-24)
+
+The restart paragraph above describing the proxy fallback as "not yet restored" was accurate only at its earlier audit point. It is superseded by the later compatibility-restoration entry in archive/project-memory/AI_SWARM_RESTART_HANDOFF.md: the original no-local-key ProxyIdeaGenerator/ProxyItemGenerator fallback has since been restored in the primary restart work. Do not repeat the older sentence as current status.
+
+At primary branch HEAD 9949f4ef616340afa999f47cd5e1303129d15b1f (PR #14 open/draft):
+- per-stack AICraft EnergyStorage and transfer logic are present in source, but exact-HEAD CI and in-game charging/persistence/network/modpack validation remain pending;
+- the Minecraft 1.21.1 enchantment path uses native enchantable tags after removal of the invalid DataComponents.ENCHANTABLE reference; exact-HEAD verification remains pending;
+- recipe-aware remainder lookup and shaped-grid offset mapping have been restored with a self-test, which still needs execution on current HEAD;
+- armor/equipment adapters remain incomplete;
+- adaptive item resolution, full AI-facing template pagination, craft-example retrieval/evaluation, variation persistence and complete debug coverage remain open or unverified;
+- client, dedicated-server, multiplayer, save/load, reconnect and third-party modpack runtime tests are NOT TESTED.
+
+The earlier binary comparison still applies only to its explicitly named candidate HEAD and artifact. It is not a fresh build/parity result for HEAD 9949f4ef. Recheck exact-HEAD CI and rebuild the current artifact before making release claims.
