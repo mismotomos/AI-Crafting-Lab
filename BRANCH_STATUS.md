@@ -27,4 +27,4 @@ It implements the item-side mechanic and recipe-context layer: understand the ac
 ## Validation boundary
 The PR describes source and deterministic verification coverage. Actual in-game execution and full arbitrary-mod capability behavior are not established by this branch description.
 ## Memory
-Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original).
+Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory).
