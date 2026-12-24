@@ -14,6 +14,8 @@ This branch is the **read-only archive of the project's long-term AI memory**. I
 9. [Owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md) — batteries, Visual Architect and craft examples.
 10. [Stage roadmap](docs/ROADMAP_PHASES.md) — Stage 1/2/3 and Just.
 11. [Original JAR audit](docs/RESTART_BINARY_AUDIT.md), [class parity](docs/CLASS_PARITY.md), and [resource parity](docs/RESOURCE_PARITY.md).
+12. [Original 2.0.0 parity baseline](AICRAFT_2_0_PARITY_BASELINE.txt) — detailed original-vs-port inventory.
+13. [Agent assignments and coordination](https://github.com/mismotomos/AI-Crafting-Lab/blob/coordination/ai-chief-charter/AI_COORDINATION_MASTER.txt) and [live Control Room](https://github.com/mismotomos/AI-Crafting-Lab/issues/5).
 11. [Branch index](BRANCH_INDEX.md) — what every branch is for and where to work.
 
 ## Where actual work happens
