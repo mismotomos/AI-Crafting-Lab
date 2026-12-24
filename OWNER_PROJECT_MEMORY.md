@@ -525,7 +525,7 @@ Rules:
 - Every non-main working branch must have its own `BRANCH_STATUS.md`; append branch-specific completed work, bugs, decisions, test results, and remaining tasks there. Link exact commits and the canonical notebook. Do not copy `OWNER_PROJECT_MEMORY.md` or the full engineering notebook into feature branches.
 - Never edit a specialist agent's production files without checking ownership and posting a handoff. `main` is frozen and must not be used for documentation cleanup.
 
-The goal is that after a chat reset, the next AI can read GitHub and immediately understand what the project is, what the owner explicitly wants, why the architecture works this way, which bugs were found and under what conditions, which solutions were chosen, what was tested, what is still missing, and what to do next — without asking the owner to repeat the whole project.
+The goal is that after a chat reset, the next AI starts at `archive/project-memory`, reads this owner contract, the engineering notebook, the restart handoff, the master prompt and branch index, then opens the selected branch's `BRANCH_STATUS.md`. This recovers the full owner intent, architecture, bugs, decisions, tests, missing work and next step without asking the owner to repeat the project.
 
 ---
 
