@@ -28,7 +28,7 @@ Phase 1 includes:
 - designing the base behavior and base properties;
 - transferring compatible state from actual input stacks;
 - creating the new AICraft item/block;
-- generating a native Minecraft inventory texture at 16×16;
+- generating a native Minecraft inventory texture whose resolution is selected by the Visual Architect (16×16 by default; 24×24 or another justified size is allowed);
 - saving the exact recipe, selected template, adapter, evidence, and output provenance;
 - validating the result and displaying its mechanic status.
 
@@ -79,7 +79,7 @@ The primary reasoning and design work belongs to **AICraft-AI**. Minecraft code 
 - select the output adapter and describe only the behavior it can actually support;
 - design base properties and a context-correct name;
 - produce distinct variants of the same requested concept when the same recipe is repeated;
-- generate a visual plan for a Minecraft 16×16 inventory icon;
+- generate a visual plan and recommend a justified final inventory-icon resolution to the strict Visual Architect (16×16 by default, not fixed);
 - use deeper review/critique passes at higher quality settings;
 - return structured provenance, candidate references, confidence, and unknown reasons.
 
@@ -232,21 +232,21 @@ Read charge from the real source stack chosen by the recipe. Preserve exact capa
 ### Enchantments and durability
 If an already-enchanted pickaxe is used as a crafting ingredient and the requested output should preserve its enchantments, transfer compatible enchantments to the new AICraft output. Preserve compatible durability, attributes, and CustomData. Never replace the output with the source pickaxe. Anything that cannot be applied must be explicitly recorded as PRESERVED_NOT_APPLIED / MISSING / UNKNOWN rather than silently discarded.
 
-## 10. Minecraft-native 16×16 texture requirement
+## 10. Minecraft-native adaptive-resolution texture requirement
 
-The final inventory icon must be exactly **16×16 pixels** by default, not 16–32 and not visibly out of scale beside normal Minecraft items.
+The final inventory icon is **16×16 pixels by default**, but 16×16 is not a hard maximum. The strict Visual Architect chooses the final dimensions for each item; 24×24 or another justified resolution is allowed when needed for a clear, harmonious silhouette.
 
-- Transparent ARGB 16×16 canvas.
+- Transparent ARGB canvas at the architect-selected dimensions (16×16 by default; 24×24 is a valid justified choice).
 - Whole item silhouette centered, completely visible, and aspect-preserving.
 - Native pixel clusters only; nearest-neighbor; crisp edges; limited readable palette.
 - Design follows requested item name, visual description, actual materials, and ingredient positions.
 - No photorealism, 3D render, scenery, background, checkerboard, watermark, UI, text, gradients, blur, or glow halo.
 - Keep one visual style consistent with the original AICraftingTable.
 - If the original modifier-book workflow requires preservation, preserve the original texture ID and base silhouette.
-- Use only one final pixel-grid recovery and one 16×16 normalization pass. Never pixelize an already pixelized sprite a second time; double processing degrades the image.
+- Use one deliberate pixel-grid recovery/normalization pass at the architect-selected dimensions. Never force a valid non-16×16 result back to 16×16 or pixelize an already pixelized sprite a second time.
 - A failed image request must not silently become a blank or unrelated image. Use the original safe fallback or surface a clear generation failure.
 
-Higher quality may improve the visual plan, but the final image remains 16×16.
+Higher quality may improve the visual plan. The Visual Architect, not a hardcoded global constant, chooses the final resolution; 16×16 remains the default.
 
 ## 11. Repeat recipes and variants
 
@@ -425,3 +425,14 @@ A successful Java build is not gameplay PASS. Label every result PASS / FAIL / N
 - A previous CI failure on commit `7bc09067e78068a68ac70da2c4839ea62fd66553` was caused by an invalid Java character literal (`'\\\\n'`) in `GPTItemGenerator`; it was corrected in `100101a4f0089106b7b040a6f3a0550d2cda64b8`. Do not hide the failed run; use the later successful exact-SHA runs.
 - AICraft-AI endpoint, protocol, supported model tiers, and real training corpus are not yet established in this repository. Do not claim integration/training until proven.
 - No client/server/modpack or live third-party capability test is claimed.
+
+
+## Latest owner clarification — charged state + adaptive visual architecture (2026-12-24)
+
+This section is binding and is further specified in [OWNER_CLARIFICATION_2026-12-24.md](OWNER_CLARIFICATION_2026-12-24.md). It supersedes older strict-16×16 wording.
+
+- **Real state transfer:** a charged battery ingredient must produce a new AICraft output that starts with the compatible transferred charge and capacity semantics, not an item reset to zero. Read the actual source ItemStack/capability. Distinguish EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN; never treat missing/unreadable capability as zero. Apply state to a real output capability, record APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN, and verify save/load/network/stack movement.
+- **Visual Architect:** a separate strict visual-architecture role chooses composition *and final resolution*. 16×16 is the default, not a hard ceiling. It may choose 24×24 or another justified size when the item's silhouette/detail needs it. Preserve transparent Minecraft pixel art and do not force a valid non-16 result back to 16×16.
+- **Craft-learning for visuals:** the architect must reason from actual crafting examples—ingredient identities, exact slots, materials, recipe shape, output concept and resulting art. For example, gold + gold + rails should teach reusable golden/metallic and rail-like visual associations for similar recipes, not literal sprite collage or a hardcoded gold/rail rule. Build a traceable dataset/retrieval/training path; never claim model training until a real dataset, run, model and evaluation exist.
+- All of this remains inside the **single craft-time Phase 1**. No item evolution or later progression stage.
+- Record these requirements in the canonical addendum and update the handoff for future agents. Requirements are not proof that the features are already implemented.
