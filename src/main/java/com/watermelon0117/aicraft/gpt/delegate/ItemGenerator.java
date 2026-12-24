@@ -24,6 +24,8 @@ import java.util.concurrent.CompletableFuture;
 public class ItemGenerator {
     private final GPTItemGenerator gptItemGenerator = new GPTItemGenerator();
     private final GPTBlockGenerator gptBlockGenerator = new GPTBlockGenerator();
+    private final com.watermelon0117.aicraft.gpt.ProxyItemGenerator proxyItemGenerator =
+            new com.watermelon0117.aicraft.gpt.ProxyItemGenerator();
 
     public CompletableFuture<GeneratedItem> generate(String id, String name, ItemStackArray recipe, String user) {
         return generate(id, name, recipe, user, "");
@@ -32,10 +34,20 @@ public class ItemGenerator {
     public CompletableFuture<GeneratedItem> generate(
             String id, String name, ItemStackArray recipe, String user,
             String requiredImplementationId) {
-        // A remote legacy proxy does not receive live registry and stack evidence.
+        // Preserve the original 2.0.0 provider fallback when no local key is
+        // configured. Local mechanic analysis still runs on the real recipe,
+        // and any evidence-backed candidate is enforced through the same
+        // server-side template resolver. Unsupported mechanics remain red.
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Verified item generation requires a local OpenAI API key. Set it in the aicraft common config."));
+            return proxyItemGenerator.generate(id, name, recipe, user, requiredImplementationId)
+                    .thenApply(generated -> {
+                        byte[] texture = generated.rawTexture();
+                        if (texture != null) {
+                            texture = pixelizeGeneratedItemTexture(texture);
+                        }
+                        return new GeneratedItem(
+                                generated.itemStack(), texture, generated.shapeless(), generated.generatedBlock());
+                    });
         }
 
         return gptItemGenerator.generate(id, recipe, user, requiredImplementationId).thenCompose(response -> {

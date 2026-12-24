@@ -9,14 +9,21 @@ import java.util.concurrent.CompletableFuture;
 
 public class IdeaGenerator {
     private final GPTIdeaGenerator gptIdeaGenerator = new GPTIdeaGenerator();
+    private final com.watermelon0117.aicraft.gpt.ProxyIdeaGenerator proxyIdeaGenerator =
+            new com.watermelon0117.aicraft.gpt.ProxyIdeaGenerator();
 
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
-        // The legacy proxy only receives display names. It cannot inspect
-        // live components from every installed mod, so it must not be used
-        // when accurate state-aware suggestions are requested.
+        // Keep the 2.0.0 public-provider fallback for the original idea list.
+        // Mechanic validation is then performed locally against the actual
+        // ItemStack recipe, so the proxy cannot claim a mechanic is verified.
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "State-aware idea generation requires a local OpenAI API key. Set it in the aicraft common config."));
+            return proxyIdeaGenerator.generate(recipe, lang, user).thenApply(ideas -> {
+                if (ideas == null) {
+                    throw new IllegalArgumentException("The configured AICraft provider returned no ideas.");
+                }
+                ideas.analyzeMechanics(recipe);
+                return ideas;
+            });
         }
         return gptIdeaGenerator.generate(recipe, lang, user);
     }

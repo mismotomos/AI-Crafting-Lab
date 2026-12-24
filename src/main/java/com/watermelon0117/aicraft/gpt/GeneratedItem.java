@@ -51,8 +51,24 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
     }
 
     public static GeneratedItem fromJson(String rawJson, String id, String name, byte[] rawTexture) {
+        return fromJson(rawJson, id, name, rawTexture, null);
+    }
+
+    /**
+     * Backwards-compatible provider response path. The original 2.0.0 proxy
+     * returns the legacy item_class field, so parse it into the same validated
+     * AICraft output pipeline and include the actual crafting stack snapshot.
+     */
+    public static GeneratedItem fromJson(
+            String rawJson, String id, String name, byte[] rawTexture, ItemStackArray ingredients) {
+        if (rawJson == null || rawJson.isBlank()) {
+            throw new IllegalArgumentException("The item provider returned an empty JSON result.");
+        }
         ItemResult json = gson.fromJson(rawJson, ItemResult.class);
-        return GeneratedItem.fromJson(json, id, name, rawTexture);
+        if (json == null) {
+            throw new IllegalArgumentException("The item provider returned an invalid item result.");
+        }
+        return GeneratedItem.fromJson(json, id, name, rawTexture, ingredients);
     }
 
     public static ItemStack makeItem(ItemResult json, String id, String name) {
@@ -127,9 +143,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     "Special book operations require an exact item registered in aicraft:special_book_modifiers.");
         }
 
-        // Reusing the exact registered item instance keeps all of its actual
-        // components and mod-specific state (charge, battery data, durability,
-        // custom model data, and existing enchantments).
+        // A book modifier may preserve an existing AICraft target. Ordinary
+        // crafts always keep the fresh output adapter selected above.
         String preservedTextureId = "";
         if (ingredients != null) {
             if (ingredients.hasBookModifierWithTarget()) {

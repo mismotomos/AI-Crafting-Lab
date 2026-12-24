@@ -204,6 +204,12 @@ public final class GeneratedItemClassRegistry {
         }
 
         String requestedType = normalizeKey(result.implementation_type);
+        // Original 2.0.0 provider responses predate implementation_type and
+        // carry only item_class. Treat those as trusted legacy AICraft output
+        // factories, never as registry Item/Block outputs.
+        if (requestedType.isBlank()) {
+            requestedType = "legacy";
+        }
         String requestedId = result.implementation_id == null ? "" : result.implementation_id.trim();
 
         if ("item".equals(requestedType)) {

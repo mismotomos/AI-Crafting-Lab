@@ -125,3 +125,10 @@ The restart branch's current implementation work reverses the central `cbb2805` 
 ### Latest test correction
 
 The helmet test had an invalid grid: it placed the center ingredient in slot 4. A vanilla helmet pattern uses occupied slots 0,1,2,3,5. The fixture has been corrected; this was a verification-test setup error, not evidence that the game runtime had crashed.
+
+
+## Compatibility restoration slice — original provider fallback (2026-12-24)
+
+The original 2.0.0 bytecode contains `ProxyIdeaGenerator` and `ProxyItemGenerator`, and the original delegate chooses them when local OpenAI use is disabled. A later source change replaced that with an immediate API-key error, which made the crafting table unusable in the original no-key mode. This restart restores that fallback while running local mechanic inspection on the actual ItemStack recipe and resolving any evidence-backed template through the same server-side AICraft output path. Older provider JSON without `implementation_type` is mapped to the legacy AICraft output factories, never to an external registered ItemStack. Remote-provider mechanics remain subject to local validation; the proxy cannot turn an unknown mechanic green.
+
+The CI artifact packaging step now copies the original JAR from its actual tracked path under `reference/`; the earlier workflow build itself succeeded, but artifact packaging failed because it attempted to copy from the repository root.

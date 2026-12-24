@@ -727,3 +727,16 @@ Other regressions:
 
 Restart requirement: keep registry discovery but make it TEMPLATE ONLY; create a fresh AICraft result through a trusted adapter. No external ItemStack or BlockItem can be used as output. Preserve the 2.0.0 creation/sprite/data flow and add supported adapters around it. WIP status: armor/EnergyStorage output adapters incomplete; proxy compatibility not yet restored; client/server/modpack tests NOT TESTED.
 ====================================================================
+
+
+RESTART IMPLEMENTATION NOTE — RESTORE ORIGINAL PROVIDER FALLBACK
+Files changed:
+- src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java
+- src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java
+- src/main/java/com/watermelon0117/aicraft/gpt/ProxyItemGenerator.java
+- src/main/java/com/watermelon0117/aicraft/gpt/delegate/ItemGenerator.java
+- src/main/java/com/watermelon0117/aicraft/gpt/delegate/IdeaGenerator.java
+- .github/workflows/build.yml
+Idea: preserve original 2.0.0 no-local-key ProxyIdeaGenerator/ProxyItemGenerator fallback. Old result JSON with no implementation_type now resolves through a legacy AICraft output factory. Proxy-generated texture and output are sent through the current ItemStack/texture/mechanic path; local idea validation still uses actual ingredient stacks. Any evidence-backed item template ID is enforced by server-side GeneratedItemClassRegistry. The workflow reference JAR copy path now matches the tracked reference/ path.
+Preserved: local GPT provider branch, template discovery, local evidence validator, new AICraft ItemStack factory, server-side name/mechanic status, block-generation local path, rate limiting and recipe persistence.
+Verification pending on latest commit. No in-game run claimed.
