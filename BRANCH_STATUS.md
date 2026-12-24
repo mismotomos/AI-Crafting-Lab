@@ -8,6 +8,14 @@
 ## Why this branch exists
 It adds an offline AI distribution path and carries mod-compatibility and recipe-shape hardening on top of generated-block support. It is not the canonical memory branch or the primary integration branch.
 
+## Branch-specific task and engineering files
+This branch intentionally retains its detailed local work records; they are not duplicates of the global owner memory:
+- `AGENT_TASKS.md` — granular implementation checklist with completed and pending evidence.
+- `AI_HANDOFF.md` — detailed branch implementation architecture, current behavior and release expectations.
+- `PORTING_STATUS.md` — dated progress snapshot and exact historical CI/artifact notes; re-check the current branch HEAD before relying on old percentages or run results.
+- `AGENT_PROMPT.md` is owner-locked; do not edit it or its hash guard.
+The canonical owner contract in `archive/project-memory` has priority over any older wording in these branch-local files. Keep the local checklist aligned with it.
+
 ## Work recorded as done
 - Added a bundled Qwen3-4B Q4_K_M model path through a local llama.cpp server and an OpenAI-compatible local chat endpoint.
 - Added a Windows x64 one-click package path with CPU fallback when CUDA startup is unavailable.
