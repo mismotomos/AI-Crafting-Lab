@@ -87,7 +87,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         }
 
         RecipeShapeMatcher.Match recipeShape = ingredients == null
-                ? null : RecipeShapeMatcher.match(ingredients);
+                ? null : RecipeShapeMatcher.match(ingredients, name);
         String requiredToolFeature = recipeShape == null ? null : switch (recipeShape.shapeName()) {
             case "Pickaxe" -> "Can mine with pickaxe rules";
             case "Axe" -> "Can mine with axe rules";
@@ -141,10 +141,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 }
             }
             preservedTextureId = ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem());
-            // Never replace a new AICraft output with an ingredient template.
-            // Transfer only compatible, explicitly supported state.
-            transferCompatibleIngredientState(itemStack, ingredients);
-            transferEnchantments(itemStack, ingredients);
+            // Transfer is performed after the output's own item properties
+            // and durability have been configured below.
         }
 
         CompoundTag customData = itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
@@ -213,6 +211,14 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 itemStack.set(DataComponents.MAX_DAMAGE, tier.getUses());
                 itemStack.set(DataComponents.DAMAGE, itemStack.getDamageValue());
             }
+        }
+
+        // Configure the output first, then transfer only compatible state.
+        if (ingredients != null && !specialBookModifier) {
+            transferCompatibleIngredientState(itemStack, ingredients);
+        }
+        if (ingredients != null) {
+            transferEnchantments(itemStack, ingredients);
         }
 
         String mechanicConcept = name + " "
@@ -365,11 +371,6 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
         }
 
-        ItemEnchantments incoming = source.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
-        if (!incoming.isEmpty() && !target.has(DataComponents.ENCHANTABLE)) {
-            target.set(DataComponents.ENCHANTABLE, 15);
-        }
-
         try {
             IEnergyStorage energy = source.getCapability(Capabilities.EnergyStorage.ITEM);
             if (energy != null) {
@@ -407,10 +408,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
     }
 
     private static void mergeCompatibleEnchantments(ItemStack target, ItemEnchantments incoming) {
-        if (incoming == null || incoming.isEmpty()) return;
-        if (!EnchantmentHelper.canStoreEnchantments(target)) {
-            target.set(DataComponents.ENCHANTABLE, 15);
-        }
+        if (incoming == null || incoming.isEmpty()
+                || !EnchantmentHelper.canStoreEnchantments(target)) return;
         ItemEnchantments.Mutable merged = new ItemEnchantments.Mutable(
                 target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
         boolean changed = false;

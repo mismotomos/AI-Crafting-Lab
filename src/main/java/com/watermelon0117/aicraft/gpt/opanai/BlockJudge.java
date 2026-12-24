@@ -69,7 +69,7 @@ public final class BlockJudge {
         }
         if (templateRegistryId != null && !templateRegistryId.isBlank()) {
             var template = com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog
-                    .findBlockDescriptor(templateRegistryId)
+                    .findBlock(templateRegistryId)
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Selected block template disappeared from the live registry: " + templateRegistryId));
             prompt.append("\nSELECTED BLOCK TEMPLATE (reference only; never output this registered block):\n")
