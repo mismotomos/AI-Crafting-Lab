@@ -26,9 +26,8 @@ For detailed engineering history and handoff, read the files beside this documen
 - [Implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) — intended technical architecture.
 - [Owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md) — charge transfer, Visual Architect and craft-example learning.
 - [Original binary audit](docs/RESTART_BINARY_AUDIT.md), [class parity](docs/CLASS_PARITY.md), and [resource parity](docs/RESOURCE_PARITY.md) — evidence about the exact 2.0.0 reference and gaps.
-- [Restart binary audit](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/RESTART_BINARY_AUDIT.md) — source/binary parity findings.
 - `AI_SWARM_MASTER_PROMPT.txt` — agent roles and restrictions.
-- `README.md` and `docs/RESTART_BINARY_AUDIT.md` — current implementation and binary parity status.
+- [Implementation branch README](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/README.md) — current code-branch summary; `docs/RESTART_BINARY_AUDIT.md` — original JAR parity findings.
 
 If a detailed document is absent from another branch, open its canonical copy on `chief/restart-2.0.0-from-original`; do not duplicate the file or assume its absence means the requirement was cancelled. The archive branch is the only owner-memory and engineering-journal source.
 
