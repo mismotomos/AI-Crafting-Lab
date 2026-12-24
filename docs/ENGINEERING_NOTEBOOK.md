@@ -13,7 +13,7 @@ This is the project's single, append-only durable engineering memory. It is stor
 
 ## Mandatory rule: record every meaningful discovery
 
-Whenever any AI/agent discovers an error, regression, limitation, root cause, workaround, or solution, it MUST append a note to this file on `archive/project-memory`, update `AI_SWARM_RESTART_HANDOFF.md` in this archive branch, and update the code branch's `BRANCH_STATUS.md`. When the discovery changes shared agent behavior or ownership, mirror the process rule to the coordination branch's notebook, continuity guide and `AI_COORDINATION_MASTER.txt`.
+Whenever any AI/agent discovers an error, regression, limitation, root cause, workaround, or solution, it MUST append a note to this file on `archive/project-memory`, update `AI_SWARM_RESTART_HANDOFF.md` in this archive branch, and update the code branch's `BRANCH_STATUS.md`. When the discovery changes shared agent behavior or ownership, update the coordination branch's `AI_COORDINATION_MASTER.txt` and Control Room Issue #5. Do not copy this notebook into coordination or feature branches.
 
 ### Bug record template
 
