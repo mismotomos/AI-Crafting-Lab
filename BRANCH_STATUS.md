@@ -1,0 +1,30 @@
+# Branch status — `chief/restart-2.0.0-from-original`
+
+**Role:** the single canonical owner-memory branch and the primary implementation/integration branch.
+**Status:** ACTIVE — primary workstream.
+**PR:** [#14](https://github.com/mismotomos/AI-Crafting-Lab/pull/14), open draft, targets `main`.
+**Audited HEAD before this status file:** `2ace19428e5495a1e892a4df52d2d68f59a7ed62`.
+
+## Why this branch exists
+This is the clean restart based on the original AICraftingTable 2.0.0 product foundation. All shared owner intent, the canonical engineering journal, implementation architecture, restart notes, and integration decisions live here. Future chats should start here. Do not copy the full owner memory or engineering notebook into feature branches.
+
+## Work recorded as done
+- Established the clean restart/integration line and retained the original 2.0.0 JAR as the behavioral reference; its SHA-256 is recorded in `OWNER_PROJECT_MEMORY.md`.
+- Added the canonical owner contract and technical documentation: implementation blueprint, staged roadmap, Stage 1 owner specification, 2026-12-24 clarification, restart binary audit, resource/class parity notes, and agent continuity guide.
+- Added the append-only `docs/ENGINEERING_NOTEBOOK.md` and `AI_SWARM_RESTART_HANDOFF.md`.
+- Recorded `BUG-20261224-001`: source-confirmed 16×16 final texture fitter and 16×16 image prompt block adaptive item dimensions. It is a static source finding, not a live runtime reproduction and not yet a fix.
+- Clarified that Stage 1 improves the original mod, Stage 2 starts only after Stage 1 acceptance, Stage 3 remains undefined, and Just is the lowest analysis-quality setting.
+- Integrated the active restart implementation baseline; this branch includes generated-block foundations and descriptor/runtime work, but the original binary parity audit and release gates are not complete.
+
+## Open work / next actions
+- Implement adaptive item texture resolution surgically (16×16 default; preserve a justified 24×24/other supported selection end-to-end).
+- Continue the original 2.0.0 parity audit and fix only evidence-backed gaps.
+- Complete fresh AICraft output identity, trusted mechanics, actual ItemStack state transfer, provenance, and persistence/sync acceptance gates.
+- Run exact-HEAD CI and then live client, dedicated-server, multiplayer, save/reload, and modpack checks. Do not mark runtime items complete without logs.
+- Keep PR #14 draft until all owner release gates pass.
+
+## Validation boundary
+Documentation and source inspection are recorded; they do not prove full parity or runtime behavior. The adaptive texture root cause is confirmed by source, but the fix and live rendering/sync are NOT TESTED.
+
+## Memory rule
+This is the only branch containing `OWNER_PROJECT_MEMORY.md` and the full `docs/ENGINEERING_NOTEBOOK.md`. Every other branch records its own task history in its own `BRANCH_STATUS.md` and links here.
