@@ -3,6 +3,7 @@
 **Owner:** mismotomos  
 **Last consolidated:** 2026-12-24  
 **Repository:** https://github.com/mismotomos/AI-Crafting-Lab  
+**Canonical memory archive branch:** `archive/project-memory`  
 **Primary implementation branch:** `chief/restart-2.0.0-from-original`  
 **Implementation PR:** https://github.com/mismotomos/AI-Crafting-Lab/pull/14 (draft; do not merge without owner approval)  
 **Coordination branch:** `coordination/ai-chief-charter`  
@@ -12,9 +13,9 @@
 
 > **THE MAIN RULE:** This project is an extension and improvement of the original AICraftingTable 2.0.0 idea. It is an AI-powered item/block crafting and design mod. Do not turn it into a different mod, a fixed vanilla recipe picker, a generic progression system, or a conventional simulator. Preserve the original player's crafting experience and improve the intelligence and reliability behind it.
 
-This is the single canonical owner-memory file. It lives only on `chief/restart-2.0.0-from-original`; do not copy it into other branches. Every other working branch has its own root `BRANCH_STATUS.md` with that branch's purpose, completed work, open tasks, tests, and a link back here. This file is a memory/contract, not proof that every requirement is already implemented.
+This is the single canonical owner-memory file. It lives only on `archive/project-memory`; do not copy it into implementation or coordination branches. Every working branch has its own root `BRANCH_STATUS.md` with that branch's purpose, completed work, open tasks, tests, and a link back here. This file is a memory/contract, not proof that every requirement is already implemented.
 
-For detailed engineering history on the primary branch, also read:
+For detailed engineering history and handoff, read the files beside this document in the archive branch:
 - `docs/ENGINEERING_NOTEBOOK.md` — append-only bug/decision journal, exact trigger conditions, evidence, fixes and test status.
 - `AI_SWARM_RESTART_HANDOFF.md` — restart history and next safe tasks.
 - `docs/AI_SWARM_CONTINUITY.md` — required read order and swarm protocol.
@@ -491,7 +492,7 @@ When this document was consolidated, the repository had 15 branches. Branch purp
 
 This is an explicit owner requirement.
 
-Every AI session/agent must record each meaningful discovery, error, decision, fix, workaround and new idea in GitHub **in the branch where that work was performed**, inside that branch's `BRANCH_STATUS.md` append-only work log. Do not rely on chat history or model memory. The primary branch's `docs/ENGINEERING_NOTEBOOK.md` is the only full cross-project engineering journal; add a concise linked summary there as well for cross-branch issues.
+Every AI session/agent must record each meaningful discovery, error, decision, fix, workaround and new idea in GitHub **in the branch where that work was performed**, inside that branch's `BRANCH_STATUS.md` append-only work log. Do not rely on chat history or model memory. The `archive/project-memory` branch holds the one full cross-project engineering journal; add a concise linked summary there as well for cross-branch issues.
 
 For every bug, record a unique `BUG-YYYYMMDD-NNN`:
 1. exact branch and starting/fixed commit SHA;
@@ -519,8 +520,8 @@ Rules:
 - Distinguish PASS / FAIL / NOT TESTED and name the exact commit.
 - Before changing shared files, post `[CLAIM]` to Control Room Issue #5 with agent, role, branch, exact HEAD, files owned, objective and test plan.
 - After work, post `[UPDATE]` or `[HANDOFF]` with commit SHA, files, preserved behavior, tests, CI and gaps.
-- Update `AI_SWARM_RESTART_HANDOFF.md` in the primary implementation workstream. Keep the coordination branch focused on coordination rules and assignments, not copies of owner memory or implementation notebooks.
-- Every non-main branch must have its own `BRANCH_STATUS.md`; append branch-specific completed work, bugs, decisions, test results, and remaining tasks there. Link exact commits and the canonical notebook. Do not copy `OWNER_PROJECT_MEMORY.md` or the full engineering notebook into feature branches.
+- Update `AI_SWARM_RESTART_HANDOFF.md` in `archive/project-memory` whenever an implementation workstream changes. Keep coordination branch focused on agent ownership and assignments.
+- Every non-main working branch must have its own `BRANCH_STATUS.md`; append branch-specific completed work, bugs, decisions, test results, and remaining tasks there. Link exact commits and the canonical notebook. Do not copy `OWNER_PROJECT_MEMORY.md` or the full engineering notebook into feature branches.
 - Never edit a specialist agent's production files without checking ownership and posting a handoff. `main` is frozen and must not be used for documentation cleanup.
 
 The goal is that after a chat reset, the next AI can read GitHub and immediately understand what the project is, what the owner explicitly wants, why the architecture works this way, which bugs were found and under what conditions, which solutions were chosen, what was tested, what is still missing, and what to do next — without asking the owner to repeat the whole project.

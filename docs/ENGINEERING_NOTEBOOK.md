@@ -3,16 +3,17 @@
 **Owner:** mismotomos  
 **Maintainer / integration lead:** Chief (ChatGPT coordination chat)  
 **Last updated:** 2026-12-24  
+**Canonical memory archive:** `archive/project-memory`  
 **Implementation branch:** `chief/restart-2.0.0-from-original`  
 **Integration PR:** [#14](https://github.com/mismotomos/AI-Crafting-Lab/pull/14) — draft  
 **Coordination branch:** `coordination/ai-chief-charter`  
 **Control Room:** [GitHub Issue #5](https://github.com/mismotomos/AI-Crafting-Lab/issues/5)
 
-This is the project's durable engineering memory. It is intentionally append-oriented: future agents must record discoveries and decisions here rather than leaving them only in chat. Requirements, hypotheses, source-confirmed facts, test results and completed fixes must always be clearly distinguished.
+This is the project's single, append-only durable engineering memory. It is stored only on `archive/project-memory`; code is developed in the named working branches. It is intentionally append-oriented: future agents must record discoveries and decisions here rather than leaving them only in chat. Requirements, hypotheses, source-confirmed facts, test results and completed fixes must always be clearly distinguished.
 
 ## Mandatory rule: record every meaningful discovery
 
-Whenever any AI/agent discovers an error, regression, limitation, root cause, workaround, or solution, it MUST append a note to this file in the implementation branch and update `AI_SWARM_RESTART_HANDOFF.md` in the same workstream. When the discovery changes shared agent behavior or ownership, mirror the process rule to the coordination branch's notebook, continuity guide and `AI_COORDINATION_MASTER.txt`.
+Whenever any AI/agent discovers an error, regression, limitation, root cause, workaround, or solution, it MUST append a note to this file on `archive/project-memory`, update `AI_SWARM_RESTART_HANDOFF.md` in this archive branch, and update the code branch's `BRANCH_STATUS.md`. When the discovery changes shared agent behavior or ownership, mirror the process rule to the coordination branch's notebook, continuity guide and `AI_COORDINATION_MASTER.txt`.
 
 ### Bug record template
 
@@ -49,7 +50,7 @@ Use a unique ID: `DEC-YYYYMMDD-NNN`. Each decision must record: question/problem
 ### Baseline and preservation
 - The original `AICraftingTable-1.21.1-2.0.0 (1).jar` in `reference/` is the immutable behavioral reference. Recorded SHA-256: `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
 - Editable source is an imported NeoForge 1.2.0 baseline and is NOT an exact source reconstruction of the separate 2.0.0 JAR. Binary parity must be proven, not assumed.
-- `main` is frozen for this restart. Work only on `chief/restart-2.0.0-from-original` through draft PR #14. Do not merge or alter `main`.
+- `main` is frozen for this restart. Do implementation work on `chief/restart-2.0.0-from-original` through draft PR #14. Keep this archive branch documentation-only. Do not merge or alter `main`.
 - Preserve the original table/menu, idea flow, generation/selection, dynamic item/food/brush/block outputs, texture pipeline, recipe book/ghost recipes, recipes, save/load, networking, data and user experience wherever they work.
 - Prefer small adapters, validators, data fields and wrappers. Rewrite an existing subsystem only for a demonstrated architectural defect, with parity tests, migration and rollback.
 - Ordinary crafting returns a fresh AICraft item/block with its own stable ID. A vanilla/mod registry Item or Block is a template/evidence source only, never the ordinary output. Existing AICraft special-book modification is a narrow compatibility exception.
@@ -137,7 +138,7 @@ Implement only the adaptive item-texture path in a focused additive patch on `ch
 - Distinguish source-confirmed fact, hypothesis, owner requirement, planned change and implemented/tested behavior.
 - Do not erase history; append a correction referencing the earlier note.
 - Never claim build/runtime verification without exact evidence.
-- Update the implementation notebook and handoff, then mirror the shared protocol to coordination docs.
+- Update this archive notebook and handoff, then update the relevant working branch's `BRANCH_STATUS.md`; coordinate shared agent rules through the coordination branch.
 - Preserve the original AICraftingTable 2.0.0 base and keep `main` untouched.
 
 **Implementation status:** this notebook and the process-rule mirrors are being committed now. Adaptive texture code is still unimplemented.

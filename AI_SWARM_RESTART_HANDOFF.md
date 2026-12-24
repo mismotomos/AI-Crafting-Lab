@@ -1,5 +1,7 @@
 # AI Swarm Restart Handoff — Original AICraftingTable 2.0.0
 
+> **ARCHIVE COPY:** This document is kept in `archive/project-memory`. Source code changes belong on the active implementation/feature branches; append project-wide history here and branch-specific work in each branch's `BRANCH_STATUS.md`.
+
 **Owner directive:** latest user request in the main coordination chat, 2026-12-24. This document supersedes earlier assumptions that PR #2, #11, or #13 are a working final implementation. Those branches remain untouched and are read-only references unless the owner explicitly reassigns them.
 
 ## Clean baseline
@@ -214,7 +216,7 @@ New canonical documents:
 
 The weakest AI analysis setting is **Just**. It is independent of stage number. Even Just retains mandatory server-side schema, identity, mechanics, and state validation.
 
-The owner also asked that other AI chats can resume without repeating settled questions. The canonical Control Room is GitHub Issue #5. A coordination update was posted there (comment ID `8037846984`) with the current branch links, requirements and verification state. The coordination contract and mirrored documents are on `coordination/ai-chief-charter`; historical implementation branches remain read-only.
+The owner also asked that other AI chats can resume without repeating settled questions. The canonical project-memory archive is `archive/project-memory`. The Control Room is GitHub Issue #5. A coordination update was posted there (comment ID `8037846984`) with the current branch links, requirements and verification state. The coordination contract and mirrored documents are on `coordination/ai-chief-charter`; historical implementation branches remain read-only.
 
 ### Documentation commit record
 Implementation branch:

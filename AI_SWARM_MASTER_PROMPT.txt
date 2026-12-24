@@ -844,7 +844,7 @@ Tests: added a focused position-mapping self-test and included it in /aicraft de
 ========================================================================
 MANDATORY ENGINEERING NOTEBOOK — OWNER REQUIREMENT (2026-12-24)
 ========================================================================
-Before editing code, read docs/ENGINEERING_NOTEBOOK.md. Append every meaningful bug,
+Before editing code, read `docs/ENGINEERING_NOTEBOOK.md` on `archive/project-memory`. Append every meaningful bug,
 root-cause discovery, workaround, fix and design decision. A bug note MUST include
 exact trigger conditions, expected vs observed behavior, evidence (source/method/log),
 confirmed root cause vs hypothesis, smallest compatible fix, regression coverage,
@@ -852,14 +852,13 @@ exact tested SHA and workflow IDs, runtime gaps, compatibility/rollback, and nex
 A decision note MUST include the problem, evidence, chosen/rejected options, preserved
 invariants, changed files/interfaces, tests, implementation status and unresolved risks.
 Do not invent reproduction conditions or claim a proposed fix is implemented. Keep the
-journal append-only; corrections reference earlier IDs. Update the restart handoff in
-the same workstream. Mirror shared rules to coordination/ai-chief-charter and Issue #5.
+journal append-only; corrections reference earlier IDs. Update `AI_SWARM_RESTART_HANDOFF.md` on `archive/project-memory`, and append the branch-specific checklist to that working branch's `BRANCH_STATUS.md`. Mirror assignments/coordination rules to `coordination/ai-chief-charter` and Issue #5.
 The owner requires future AIs to understand the full context directly from GitHub.
 
 CURRENT CONFIRMED BUG:
 BUG-20261224-001: adaptive item texture resolution is blocked by a 16x16-only prompt
 and unconditional TextureManager -> SpritePixelizer.fitNativeInventoryIcon 16x16 final fit.
 Base SHA: 711cdd520f78eb73798785e5f3c2e3151d6e7bff.
-See docs/ENGINEERING_NOTEBOOK.md and AI_SWARM_RESTART_HANDOFF.md for evidence and fix plan.
+See `archive/project-memory/docs/ENGINEERING_NOTEBOOK.md` and `archive/project-memory/AI_SWARM_RESTART_HANDOFF.md` for evidence and fix plan.
 It is a static source finding, not yet fixed or live-runtime reproduced.
 ========================================================================
