@@ -1,7 +1,5 @@
 # AI Crafting Lab — Project Memory Archive
 
-<badge not applicable> 
-
 This branch is the **read-only archive of the project's long-term AI memory**. It contains the owner contract, technical history, agent handoff, and branch map. Do not develop mod code here.
 
 ## Start here
