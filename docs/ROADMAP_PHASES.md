@@ -2,9 +2,9 @@
 
 **Owner-confirmed:** 2026-12-24. This document supersedes earlier statements that the entire project has only Phase 1 and no later stages. It does not change the order of work: Stage 1 must be completed before Stage 2 begins.
 
-## Stage 1 — create the base item during crafting
+## Stage 1 — improve the original AICraftingTable 2.0.0 creation system
 
-The player crafts a new AICraft item/block. This stage establishes the item's identity and foundational implementation:
+Stage 1 is an upgrade of the original 2.0.0 crafting experience, not a replacement system. Preserve the existing table/menu, idea flow, result selection, item/food/brush/block generation, texture pipeline, recipes, persistence, synchronization and other working behavior. Add better understanding, validation, state transfer and visual design through focused extensions. The player still crafts through the familiar original flow, but the result is a more capable new AICraft item/block. This stage establishes the item's identity and foundational implementation:
 - interpret the request and all nine ingredient slots;
 - discover and select compatible implementation templates/adapters;
 - create a new AICraft output with its own stable ID;
