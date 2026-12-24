@@ -2,6 +2,8 @@
 
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
+**Current owner roadmap:** [staged item development](docs/ROADMAP_PHASES.md). Stage 1 is initial craft-time creation; Stage 2 begins after it is complete and handles refinement/balancing, settings for Stage 3, and may add particles or a 3D model. Stage 3 remains unspecified. **Just** is the weakest AI analysis-quality setting, separate from the development stages.
+
 **Latest owner requirements:** [battery state preservation and adaptive Visual Architect](docs/OWNER_CLARIFICATION_2026-12-24.md).
 
 ## Current implementation
@@ -51,7 +53,7 @@ Requires permission level 2 (operator/cheats):
 
 ## Pixel-art generation
 
-Generated dynamic item art uses transparent Minecraft-style pixel art and crisp clusters. 16×16 is the default, not a hard limit: a strict Visual Architect may choose 24×24 or another justified size, and the selected dimensions must survive the full rendering/resource/synchronization pipeline. The architect uses the exact craft and prior craft examples to choose a harmonious palette, silhouette and visual motifs.
+Generated dynamic item art uses transparent Minecraft-style pixel art and crisp clusters. 16×16 is the default, not a hard limit: a strict Visual Architect may choose 24×24 or another justified size, and the selected dimensions must survive the full rendering/resource/synchronization pipeline. The architect uses the exact craft and prior craft examples to choose a harmonious palette, silhouette and visual motifs. Stage 2 may later add particles and a 3D item model after Stage 1 is complete.
 
 The image endpoint returns a larger source image; the mod's existing image post-processing converts it into the dynamic item texture used in-game. Visual appearance is never used as evidence that an item has working mechanics.
 
