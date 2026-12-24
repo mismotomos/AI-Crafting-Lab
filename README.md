@@ -6,7 +6,7 @@ Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 ## Owner specification
 
-Read [docs/PHASE1_OWNER_SPEC.md](docs/PHASE1_OWNER_SPEC.md), the [latest owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md), the [staged development roadmap](docs/ROADMAP_PHASES.md), and the [implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) before changing architecture or generation behavior. For AI handoff protocol, read [AI_SWARM_CONTINUITY.md](docs/AI_SWARM_CONTINUITY.md). The original AICraftingTable 2.0.0 JAR is the foundation. Extend its existing generation, texture, recipe, item/block, and persistence systems with focused changes; do not rewrite working subsystems without a demonstrated defect and parity plan. Only Phase 1 (base functionality design during crafting) exists.
+Read [docs/PHASE1_OWNER_SPEC.md](docs/PHASE1_OWNER_SPEC.md), the [latest owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md), the [staged development roadmap](docs/ROADMAP_PHASES.md), and the [implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) before changing architecture or generation behavior. For AI handoff protocol, read [AI_SWARM_CONTINUITY.md](docs/AI_SWARM_CONTINUITY.md). The original AICraftingTable 2.0.0 JAR is the foundation. Extend its existing generation, texture, recipe, item/block, and persistence systems with focused changes; do not rewrite working subsystems without a demonstrated defect and parity plan. Stage 1 is the current implementation milestone: improve the original AICraftingTable 2.0.0 creation system. Stage 2 begins only after Stage 1 is complete; Stage 3 remains undefined. See `docs/ROADMAP_PHASES.md`.
 
 ## Restart status
 
