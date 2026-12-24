@@ -488,7 +488,7 @@ These notes are grounded in the primary restart branch and should be rechecked a
 - Separate command compilation from actual execution in a Minecraft world.
 
 ### Current branch history reference
-When this document was consolidated, the repository had 15 branches. Branch purposes, active PRs, and exact heads are tracked in the root `BRANCH_STATUS.md` on each non-main branch. Always fetch current refs before writing; never modify `main` unless the owner explicitly authorizes it.
+When the owner-memory contract was first mirrored, the repository had 15 branches. The dedicated `archive/project-memory` branch was added later; the current audited set has 16 refs including `main` and this archive. Branch purposes and PR tracking live in `BRANCH_INDEX.md`; each working branch has its own `BRANCH_STATUS.md`. Always fetch current refs before writing; never modify `main` unless the owner explicitly authorizes it.
 
 ---
 
