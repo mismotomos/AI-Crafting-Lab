@@ -524,3 +524,6 @@ Interpretation guardrails
 2. A missing asset/data path needs an explanation: intentionally obsolete, equivalent replacement, or regression. Do not ignore generated block models, blockstates, textures, loot tables, recipes, and tags.
 3. Both candidate JARs still identify as mod version 1.2.0 and require NeoForge 21.1.241, unlike the user's 2.0.0 reference (21.1.244 minimum).
 4. This is a structural binary inventory only. It is not a runtime test.
+ 
+COUNTING NOTE (2026-12-24):
+The original JAR totals above are not contradictory: "47 asset files / 17 data files" in the ZIP audit counts non-directory files, while "63 assets entries / 28 data entries" in this baseline counts ZIP paths including directory entries. Keep the 299 total ZIP entries and 183 .class entries as separately measured archive-wide counts. Do not mix path-entry counts with file-only counts when comparing future artifacts.
