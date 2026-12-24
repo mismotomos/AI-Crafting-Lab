@@ -22,4 +22,4 @@ It preserves the branch created for the original CORE-02 runtime descriptor assi
 ## Validation boundary
 This is a historical code snapshot and assignment record. It is not proof of a completed standalone immutable descriptor/index API or of runtime performance.
 ## Memory
-Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original). Control Room: [Issue #5](https://github.com/mismotomos/AI-Crafting-Lab/issues/5).
+Canonical owner memory: [memory archive](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory). Control Room: [Issue #5](https://github.com/mismotomos/AI-Crafting-Lab/issues/5).
