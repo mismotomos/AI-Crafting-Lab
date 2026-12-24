@@ -3,6 +3,8 @@ package com.watermelon0117.aicraft.common;
 import com.watermelon0117.aicraft.crafting.RepairDurability;
 import com.watermelon0117.aicraft.gpt.CraftIntentClassifier;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -31,6 +33,11 @@ public final class VerificationSuite {
     }
 
     public static void main(String[] args) throws Exception {
+        // Verification runs in a plain JVM rather than a launched game process.
+        // Bootstrap vanilla registries before constructing ItemStacks or reading Items.
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+
         verifyRepairDurabilityFormula();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
