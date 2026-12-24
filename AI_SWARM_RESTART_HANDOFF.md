@@ -17,7 +17,7 @@ The source currently on `main` is not a complete source-equivalent of that JAR. 
 
 ## Non-negotiable design from the owner
 
-Read `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md` for the staged development sequence. Stage 1 must complete and validate base creation first. Stage 2 then refines/balances the created item, prepares settings for Stage 3, and can add features such as particles or a 3D item model. Stage 3 is not yet specified. `Just` is the weakest analysis-quality profile and is separate from the development stages.
+Read `docs/ROADMAP_PHASES.md` for the staged development sequence. Stage 1 must complete and validate base creation first. Stage 2 then refines/balances the created item, prepares settings for Stage 3, and can add features such as particles or a 3D item model. Stage 3 is not yet specified. `Just` is the weakest analysis-quality profile and is separate from the development stages.
 
 1. Preserve the original AI Crafting Table workflow, UI, idea generation, recipe book/ghost recipes, persistence, texture pipeline, networking, data, and generated block features. Do not replace the mod with a different crafting system.
 2. **Generate a new custom item or block. Never use a pre-existing vanilla/mod item or block as the crafting output.** A registered Item/Block is only a behavior/class template and evidence source. The output must have its own AICraft ID, name, stack, data, and registered generated implementation. Do not copy the template's registry ID as the output.
@@ -71,7 +71,7 @@ The branch was created from the exact current `main` SHA. The Build workflow is 
 
 ## Import and independent audit — 2026-12-24
 
-The restart branch uses the PR #11 source snapshot at exact SHA 13fe733c5c9e427af4fb241760b259ba5d699880 as a porting candidate, not as accepted functionality. Its CI build passed on run 51137176380. We downloaded its exact build artifact, compared its compiled JAR with the original JAR, and wrote the result to https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/RESTART_BINARY_AUDIT.md.
+The restart branch uses the PR #11 source snapshot at exact SHA 13fe733c5c9e427af4fb241760b259ba5d699880 as a porting candidate, not as accepted functionality. Its CI build passed on run 51137176380. We downloaded its exact build artifact, compared its compiled JAR with the original JAR, and wrote the result to docs/RESTART_BINARY_AUDIT.md.
 
 The exact original JAR SHA matches 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971. Original paths for all 47 asset files and all 17 data files are present in the candidate; 12 asset files and 5 data files differ byte-for-byte, so their intended changes still need review. The candidate contains 235 compiled classes; 154 original class paths match exactly, 24 GPT classes are relocated from openai to opanai, two packets use replacement payload flows, and three nested/synthetic classes have structural changes requiring review.
 
@@ -167,7 +167,7 @@ Verification status at handoff update:
 
 ## Latest owner clarification — charged state + adaptive visual architecture (2026-12-24)
 
-This section is binding and is further specified in [OWNER_CLARIFICATION_2026-12-24.md](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/OWNER_CLARIFICATION_2026-12-24.md). It supersedes older strict-16×16 wording.
+This section is binding and is further specified in [OWNER_CLARIFICATION_2026-12-24.md](docs/OWNER_CLARIFICATION_2026-12-24.md). It supersedes older strict-16×16 wording.
 
 - **Real state transfer:** a charged battery ingredient must produce a new AICraft output that starts with the compatible transferred charge and capacity semantics, not an item reset to zero. Read the actual source ItemStack/capability. Distinguish EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN; never treat missing/unreadable capability as zero. Apply state to a real output capability, record APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN, and verify save/load/network/stack movement.
 - **Visual Architect:** a separate strict visual-architecture role chooses composition *and final resolution*. 16×16 is the default, not a hard ceiling. It may choose 24×24 or another justified size when the item's silhouette/detail needs it. Preserve transparent Minecraft pixel art and do not force a valid non-16 result back to 16×16.
@@ -182,21 +182,21 @@ The owner clarified that battery characteristics must be carried into the newly 
 
 The owner also assigned resolution and composition decisions to a strict Visual Architect. 16×16 is only the default; 24×24 is allowed when a particular item benefits from the extra pixels. The architect must design a harmonious output based on the exact craft and learn/retrieve associations from crafting examples. Gold + gold + rails is the owner's illustrative example: similar crafts should inherit fitting golden/metallic and rail-like visual cues, not a copied ingredient collage.
 
-Recorded in `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/OWNER_CLARIFICATION_2026-12-24.md`; supersedes old strict-16×16 wording. Implementation remains pending: current texture pipeline still has a 16×16 normalization baseline; no complete Visual Architect/training system or end-to-end third-party energy state transfer is claimed.
+Recorded in `docs/OWNER_CLARIFICATION_2026-12-24.md`; supersedes old strict-16×16 wording. Implementation remains pending: current texture pipeline still has a 16×16 normalization baseline; no complete Visual Architect/training system or end-to-end third-party energy state transfer is claimed.
 
 
 ## Handoff log — owner clarified staged roadmap (2026-12-24)
 
 The owner replaced the earlier one-stage-only assumption. Stage 1 creates the base AICraft item during crafting. Only after Stage 1 is complete does Stage 2 begin: refine/balance the existing item, add/configure settings for Stage 3, and introduce new possibilities such as particles or a 3D item model. Stage 3 is not yet specified, so agents must not invent its scope. The analysis profile **Just** is the weakest quality setting and is independent of stage number.
 
-Canonical source: `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md`. This is a requirements update only; it does not claim Stage 1/2/3 are implemented.
+Canonical source: `docs/ROADMAP_PHASES.md`. This is a requirements update only; it does not claim Stage 1/2/3 are implemented.
 
 
 ## Handoff log — implementation blueprint and continuity (2026-12-24)
 
 The owner explicitly clarified that Stage 1 must be an **improved version of the original AICraftingTable 2.0.0 system**. It is not a clean replacement, a new table/menu, or an unrelated generator. Keep the original table/menu/recipe/idea/result/texture/output/persistence/network flow wherever it works. Use the original JAR as immutable behavioral reference; restore/verify parity before declaring Stage 1 complete; prefer adapters and localized extensions over rewrites.
 
-Created canonical architecture guide: `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/IMPLEMENTATION_BLUEPRINT.md`. Created swarm continuity guide: `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/AI_SWARM_CONTINUITY.md`. These record read order, branch ownership, exact CLAIM/UPDATE/HANDOFF/BLOCKER/REPORT formats, Control Room Issue #5 usage, implementation architecture, tests, and current stage gates.
+Created canonical architecture guide: `docs/IMPLEMENTATION_BLUEPRINT.md`. Created swarm continuity guide: `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/AI_SWARM_CONTINUITY.md`. These record read order, branch ownership, exact CLAIM/UPDATE/HANDOFF/BLOCKER/REPORT formats, Control Room Issue #5 usage, implementation architecture, tests, and current stage gates.
 
 The quality ladder includes **Just as the weakest analysis setting**, separate from development stages. Just still performs mandatory server-side identity/mechanic/state validation. The owner roadmap remains: Stage 1 improved 2.0.0 creation system; Stage 2 post-creation balancing/refinement including possible particles and 3D models plus Stage 3 settings; Stage 3 is undefined until the owner specifies it.
 
@@ -208,11 +208,11 @@ This documentation update does not claim that full original parity, all Stage 1 
 The owner clarified that **Stage 1 is an improved version of the original AICraftingTable 2.0.0 system**. It is not a replacement mod or a from-scratch table. Preserve the familiar original table/menu, idea flow, result selection, item/food/brush/block outputs, texture pipeline, recipes, persistence, synchronization and all other verified original behavior. The 2.0.0 JAR remains immutable and is the behavioral reference. Restore/prove parity first, then extend through focused adapters, wrappers, validators and data fields. Do not rewrite entire working subsystems for architectural neatness.
 
 New canonical documents:
-- `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/IMPLEMENTATION_BLUEPRINT.md` — full architecture for Stage 1, input/catalogue/intent analysis, template → trusted adapter → new AICraft output, actual state transfer, mechanics validation, Visual Architect, craft-example retrieval, stage gates and tests.
+- `docs/IMPLEMENTATION_BLUEPRINT.md` — full architecture for Stage 1, input/catalogue/intent analysis, template → trusted adapter → new AICraft output, actual state transfer, mechanics validation, Visual Architect, craft-example retrieval, stage gates and tests.
 - `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/AI_SWARM_CONTINUITY.md` — mandatory read order, branch ownership, Control Room communication, and exact CLAIM / UPDATE / HANDOFF / BLOCKER / REPORT formats.
-- `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md` — Stage 1 improved original system; Stage 2 post-creation balancing/refinement, settings for Stage 3, possible particles and 3D model; Stage 3 unspecified.
-- `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/PHASE1_OWNER_SPEC.md` — detailed Stage 1 spec; its filename is historical and does not mean the project stops at Stage 1.
-- `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/OWNER_CLARIFICATION_2026-12-24.md` — charged battery transfer, adaptive Visual Architect and crafting-example visual learning.
+- `docs/ROADMAP_PHASES.md` — Stage 1 improved original system; Stage 2 post-creation balancing/refinement, settings for Stage 3, possible particles and 3D model; Stage 3 unspecified.
+- `docs/PHASE1_OWNER_SPEC.md` — detailed Stage 1 spec; its filename is historical and does not mean the project stops at Stage 1.
+- `docs/OWNER_CLARIFICATION_2026-12-24.md` — charged battery transfer, adaptive Visual Architect and crafting-example visual learning.
 
 The weakest AI analysis setting is **Just**. It is independent of stage number. Even Just retains mandatory server-side schema, identity, mechanics, and state validation.
 
