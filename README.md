@@ -2,6 +2,8 @@
 
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
+**Latest owner requirements:** [battery state preservation and adaptive Visual Architect](docs/OWNER_CLARIFICATION_2026-12-24.md).
+
 ## Current implementation
 
 - Minecraft 1.21.1
@@ -20,7 +22,7 @@ The AI receives the exact registry ID, Java implementation class, and default it
 
 The crafting prompt includes data from the actual input `ItemStack`: registry ID, implementation class, count, durability, item components, and custom NBT. This is text data; the model is instructed not to infer state from pictures.
 
-When the result reuses an ingredient's exact registered item, its complete stack is copied first. That preserves mod-specific components and stored state such as charge, battery data, durability, custom data, and existing enchantments. Enchanted books can transfer their stored enchantments onto compatible enchantable results.
+Ordinary crafting creates a new AICraft output, not a copy of an external ingredient/template item. Compatible stack state—including a battery's actual stored charge/capacity, durability, enchantments, attributes, components and CustomData/NBT—must be explicitly transferred from the real source ItemStack through a trusted adapter. A charged battery must not silently become a zero-charge output; missing/unreadable capability is not zero. Enchanted books can transfer compatible enchantments to the new output.
 
 Mixed-material pickaxe recipes are recognized when the top row contains three material-like items and the two handle slots contain stick/rod/shaft/handle-like items. The idea list guarantees at least one pickaxe suggestion for this detected shape.
 
@@ -49,7 +51,7 @@ Requires permission level 2 (operator/cheats):
 
 ## Pixel-art generation
 
-Generated dynamic item art is requested as a Minecraft-style pixel sprite with a 16x16 target grid, transparent background, crisp pixel clusters, and preservation of the source silhouette/palette when a book or state modifier changes an existing concept.
+Generated dynamic item art uses transparent Minecraft-style pixel art and crisp clusters. 16×16 is the default, not a hard limit: a strict Visual Architect may choose 24×24 or another justified size, and the selected dimensions must survive the full rendering/resource/synchronization pipeline. The architect uses the exact craft and prior craft examples to choose a harmonious palette, silhouette and visual motifs.
 
 The image endpoint returns a larger source image; the mod's existing image post-processing converts it into the dynamic item texture used in-game. Visual appearance is never used as evidence that an item has working mechanics.
 
