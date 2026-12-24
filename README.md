@@ -2,9 +2,9 @@
 
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
-**Current owner roadmap:** [staged item development](docs/ROADMAP_PHASES.md). Stage 1 is initial craft-time creation; Stage 2 begins after it is complete and handles refinement/balancing, settings for Stage 3, and may add particles or a 3D model. Stage 3 remains unspecified. **Just** is the weakest AI analysis-quality setting, separate from the development stages.
+**Current owner roadmap:** [staged item development](docs/ROADMAP_PHASES.md). Stage 1 is an improvement of the original AICraftingTable 2.0.0 craft-time creation system, not a replacement; Stage 2 begins after it is complete and handles refinement/balancing, settings for Stage 3, and may add particles or a 3D model. Stage 3 remains unspecified. **Just** is the weakest AI analysis-quality setting, separate from the development stages.
 
-**Latest owner requirements:** [battery state preservation and adaptive Visual Architect](docs/OWNER_CLARIFICATION_2026-12-24.md).
+**Latest owner requirements:** [battery state preservation and adaptive Visual Architect](docs/OWNER_CLARIFICATION_2026-12-24.md). Read the [implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) and [AI swarm continuity guide](docs/AI_SWARM_CONTINUITY.md) before resuming work.
 
 ## Current implementation
 
@@ -18,7 +18,7 @@ Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 The local OpenAI generation provider builds a live catalogue from the Minecraft item and block registries when generating a result. It includes all registered entries from vanilla and currently loaded mods, without manually listing mod IDs.
 
-The AI receives the exact registry ID, Java implementation class, and default item-component information. Selected blocks are returned as their registered `BlockItem`, so they remain placeable and retain their real behavior.
+The AI receives exact registry IDs, Java implementation classes, stack data, and relevant implementation evidence. Registered vanilla/mod items and blocks are templates/evidence only; the ordinary crafting result must be a new AICraft item/block built through a trusted adapter, not the registered source `BlockItem`.
 
 ## State-aware crafting
 
@@ -40,7 +40,7 @@ This check is conservative. For arbitrary mod classes, detecting an overridden h
 
 ## AI provider requirement
 
-The state-aware features require an OpenAI API key in the mod's common config. The legacy remote proxy only receives ingredient display names and cannot inspect the local registry or live ItemStack data. To avoid silently guessing, AI suggestion and item generation requests return a clear error when no local key is configured.
+AICraft-AI is the intended primary reasoning service, but its endpoint/protocol is not yet confirmed in the repository. Do not invent its URL or claim it is integrated. Preserve the original AICraftingTable 2.0.0 provider flow as an interim fallback where available; all providers must still pass through server-side template, mechanic, output-identity and state validation.
 
 ## Debug commands
 
