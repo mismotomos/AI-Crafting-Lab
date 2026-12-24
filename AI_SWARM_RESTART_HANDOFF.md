@@ -188,3 +188,14 @@ Recorded in `docs/OWNER_CLARIFICATION_2026-12-24.md`; supersedes old strict-16×
 The owner replaced the earlier one-stage-only assumption. Stage 1 creates the base AICraft item during crafting. Only after Stage 1 is complete does Stage 2 begin: refine/balance the existing item, add/configure settings for Stage 3, and introduce new possibilities such as particles or a 3D item model. Stage 3 is not yet specified, so agents must not invent its scope. The analysis profile **Just** is the weakest quality setting and is independent of stage number.
 
 Canonical source: `docs/ROADMAP_PHASES.md`. This is a requirements update only; it does not claim Stage 1/2/3 are implemented.
+
+
+## Handoff log — implementation blueprint and continuity (2026-12-24)
+
+The owner explicitly clarified that Stage 1 must be an **improved version of the original AICraftingTable 2.0.0 system**. It is not a clean replacement, a new table/menu, or an unrelated generator. Keep the original table/menu/recipe/idea/result/texture/output/persistence/network flow wherever it works. Use the original JAR as immutable behavioral reference; restore/verify parity before declaring Stage 1 complete; prefer adapters and localized extensions over rewrites.
+
+Created canonical architecture guide: `docs/IMPLEMENTATION_BLUEPRINT.md`. Created swarm continuity guide: `docs/AI_SWARM_CONTINUITY.md`. These record read order, branch ownership, exact CLAIM/UPDATE/HANDOFF/BLOCKER/REPORT formats, Control Room Issue #5 usage, implementation architecture, tests, and current stage gates.
+
+The quality ladder includes **Just as the weakest analysis setting**, separate from development stages. Just still performs mandatory server-side identity/mechanic/state validation. The owner roadmap remains: Stage 1 improved 2.0.0 creation system; Stage 2 post-creation balancing/refinement including possible particles and 3D models plus Stage 3 settings; Stage 3 is undefined until the owner specifies it.
+
+This documentation update does not claim that full original parity, all Stage 1 enhancements, or later-stage functionality is implemented. Always inspect current code and exact-head CI before resuming.
