@@ -685,7 +685,7 @@ The PR #11 source snapshot is used only as a porting candidate because it restor
 
 The restart's first critical implementation tasks are:
 1. Change candidate selection to a template/descriptor only. Never return or copy the selected registered vanilla/mod item or block as the result. Build a separate AICraft output via trusted adapters.
-2. Fix pickaxe recipe matching to permit three distinct top-row material identities while retaining exact center-handle slots and rejecting invalid layouts. Add negative fixtures so ordinary arrangements are not called tools.
+2. Keep the existing early mixed-material pickaxe branch (three distinct Item identities in slots 0, 1, 2 and handles in slots 4, 7); add explicit positive/negative fixtures for modded materials, duplicates, excluded tools/food/wearables, and misplaced handles.
 3. Restore and test recipe-specific crafting remainder behavior lost by the current candidate.
 4. Add slot-accurate armor classification and a new AICraft armor output adapter; if no trusted adapter/equipment slot behavior is available, mark the candidate red/UNKNOWN.
 5. Add an end-to-end stack-state transfer contract for actual input energy capability, durability, compatible enchantments, attributes and CustomData; unknown reads remain UNKNOWN. The generated item must expose its own working output capability where energy is required.

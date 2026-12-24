@@ -6,7 +6,7 @@ This is a clean-restart status banner. The older status report below describes t
 - Current work is tracked in PR #14 (draft).
 - Exact original JAR and binary comparison: docs/RESTART_BINARY_AUDIT.md.
 - Original JAR SHA-256: 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971.
-- Candidate PR #11 build passed, but it contains confirmed unmet requirements: template items are still used/copied as outputs; three distinct pickaxe materials are rejected by the current matcher; the original recipe-remainder helper is absent; the generated energy output capability, armor adapter, strict 16x16 pipeline, variation persistence, and full debug suite remain unverified or incomplete.
+- Candidate PR #11 build passed, but it contains confirmed unmet requirements: template items are still used/copied as outputs; mixed-material pickaxe matching exists but still needs explicit regression fixtures; the original recipe-remainder helper is absent; the generated energy output capability, armor adapter, strict 16x16 pipeline, variation persistence, and full debug suite remain unverified or incomplete.
 - Client, dedicated-server and full modpack runtime tests: NOT TESTED.
 
 No percentage-complete estimate is carried forward. The earlier 68% estimate was subjective and is not a test result.

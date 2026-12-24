@@ -215,8 +215,46 @@ public final class GeneratedItemClassRegistry {
             if (!isAllowedItemImplementation(item)) {
                 throw new IllegalArgumentException("Selected implementation is outside the safe generation catalogue: " + requestedId);
             }
-            return new ResolvedImplementation("item", id.toString(),
-                    new ItemStack(item), item.getClass().getName());
+            ItemStack templateProbe = new ItemStack(item);
+            ItemStack output;
+            String adapterId;
+            boolean adapterVerified = true;
+            String adapterFailureReason = "";
+
+            if (item instanceof net.minecraft.world.item.ArmorItem) {
+                output = new ItemStack(ItemInit.MAIN_ITEM.get());
+                adapterId = "aicraft:unimplemented_armor_placeholder";
+                adapterVerified = false;
+                adapterFailureReason = "MISSING — no trusted AICraft armor adapter is registered for this equipment slot.";
+            } else if (item instanceof net.minecraft.world.item.BrushItem) {
+                output = new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get());
+                adapterId = "aicraft:brush";
+            } else if (templateProbe.has(net.minecraft.core.component.DataComponents.FOOD)) {
+                output = new ItemStack(ItemInit.MAIN_FOOD_ITEM.get());
+                adapterId = "aicraft:food";
+            } else if (item instanceof BlockItem) {
+                throw new IllegalArgumentException(
+                        "A BlockItem is a block template, not an item output. Select its exact BLOCK registry entry.");
+            } else {
+                output = new ItemStack(ItemInit.MAIN_ITEM.get());
+                adapterId = "aicraft:dynamic_item";
+                try {
+                    if (templateProbe.getCapability(
+                            net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM) != null) {
+                        adapterVerified = false;
+                        adapterId = "aicraft:dynamic_item_without_energy_adapter";
+                        adapterFailureReason = "MISSING — the selected template exposes EnergyStorage, but no trusted AICraft output EnergyStorage adapter is registered.";
+                    }
+                } catch (RuntimeException error) {
+                    adapterVerified = false;
+                    adapterId = "aicraft:dynamic_item_unknown_capability";
+                    adapterFailureReason = "UNKNOWN — the selected template capability could not be inspected safely.";
+                }
+            }
+
+            return new ResolvedImplementation("template_item", id.toString(),
+                    output, item.getClass().getName(), id.toString(), adapterId,
+                    adapterVerified, adapterFailureReason);
         }
 
         if ("block".equals(requestedType)) {
@@ -232,8 +270,11 @@ public final class GeneratedItemClassRegistry {
             if (!(blockItem instanceof BlockItem) || blockItem == Items.AIR) {
                 throw new IllegalArgumentException("Selected block has no registered placeable BlockItem: " + requestedId);
             }
-            return new ResolvedImplementation("block", id.toString(),
-                    new ItemStack(blockItem), block.getClass().getName());
+            // The registered block is descriptive template data only.
+            // GPTBlockGenerator creates a distinct AICraft AIBlock/AIBlockItem.
+            return new ResolvedImplementation("template_block", id.toString(),
+                    ItemStack.EMPTY, block.getClass().getName(), id.toString(),
+                    "aicraft:dynamic_block", true, "");
         }
 
         if (!"legacy".equals(requestedType)) {
@@ -258,14 +299,15 @@ public final class GeneratedItemClassRegistry {
             throw new IllegalStateException("Generated item implementation returned an empty stack: " + legacyId);
         }
         return new ResolvedImplementation("legacy", legacyId, stack,
-                stack.getItem().getClass().getName());
+                stack.getItem().getClass().getName(), "", "aicraft:" + legacyId, true, "");
     }
 
-    /** True only for this mod's trusted AI-generated block adapter. */
+    /**
+     * Every registered BLOCK selection is a template for an AICraft-generated
+     * block. No external Block or BlockItem can become the crafting output.
+     */
     public static boolean isGeneratedBlockAdapter(ItemResult result) {
-        if (result == null || !"block".equalsIgnoreCase(result.implementation_type)) return false;
-        String id = result.implementation_id == null ? "" : result.implementation_id.trim();
-        return "aicraft:ai_block".equals(id);
+        return result != null && "block".equalsIgnoreCase(result.implementation_type);
     }
 
     public static boolean usesGeneratedTexture(ItemResult result) {
@@ -307,11 +349,30 @@ public final class GeneratedItemClassRegistry {
     ) {
     }
 
+    /**
+     * A registry selection is a template identity. stack is always a fresh
+     * AICraft output adapter, except the dedicated generated-item factories.
+     * For a block template, stack is EMPTY because the block generator creates
+     * the new AICraft block result.
+     */
     public record ResolvedImplementation(
             String type,
             String id,
             ItemStack stack,
-            String javaClass
+            String javaClass,
+            String templateRegistryId,
+            String adapterId,
+            boolean adapterMechanicsVerified,
+            String adapterFailureReason
     ) {
+        public ResolvedImplementation {
+            type = type == null ? "" : type;
+            id = id == null ? "" : id;
+            stack = stack == null ? ItemStack.EMPTY : stack;
+            javaClass = javaClass == null ? "" : javaClass;
+            templateRegistryId = templateRegistryId == null ? "" : templateRegistryId;
+            adapterId = adapterId == null ? "" : adapterId;
+            adapterFailureReason = adapterFailureReason == null ? "" : adapterFailureReason;
+        }
     }
 }
