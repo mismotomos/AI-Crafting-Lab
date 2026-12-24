@@ -199,3 +199,38 @@ Created canonical architecture guide: `docs/IMPLEMENTATION_BLUEPRINT.md`. Create
 The quality ladder includes **Just as the weakest analysis setting**, separate from development stages. Just still performs mandatory server-side identity/mechanic/state validation. The owner roadmap remains: Stage 1 improved 2.0.0 creation system; Stage 2 post-creation balancing/refinement including possible particles and 3D models plus Stage 3 settings; Stage 3 is undefined until the owner specifies it.
 
 This documentation update does not claim that full original parity, all Stage 1 enhancements, or later-stage functionality is implemented. Always inspect current code and exact-head CI before resuming.
+
+
+## Handoff log — improved original 2.0.0 implementation blueprint + swarm memory (2026-12-24)
+
+The owner clarified that **Stage 1 is an improved version of the original AICraftingTable 2.0.0 system**. It is not a replacement mod or a from-scratch table. Preserve the familiar original table/menu, idea flow, result selection, item/food/brush/block outputs, texture pipeline, recipes, persistence, synchronization and all other verified original behavior. The 2.0.0 JAR remains immutable and is the behavioral reference. Restore/prove parity first, then extend through focused adapters, wrappers, validators and data fields. Do not rewrite entire working subsystems for architectural neatness.
+
+New canonical documents:
+- `docs/IMPLEMENTATION_BLUEPRINT.md` — full architecture for Stage 1, input/catalogue/intent analysis, template → trusted adapter → new AICraft output, actual state transfer, mechanics validation, Visual Architect, craft-example retrieval, stage gates and tests.
+- `docs/AI_SWARM_CONTINUITY.md` — mandatory read order, branch ownership, Control Room communication, and exact CLAIM / UPDATE / HANDOFF / BLOCKER / REPORT formats.
+- `docs/ROADMAP_PHASES.md` — Stage 1 improved original system; Stage 2 post-creation balancing/refinement, settings for Stage 3, possible particles and 3D model; Stage 3 unspecified.
+- `docs/PHASE1_OWNER_SPEC.md` — detailed Stage 1 spec; its filename is historical and does not mean the project stops at Stage 1.
+- `docs/OWNER_CLARIFICATION_2026-12-24.md` — charged battery transfer, adaptive Visual Architect and crafting-example visual learning.
+
+The weakest AI analysis setting is **Just**. It is independent of stage number. Even Just retains mandatory server-side schema, identity, mechanics, and state validation.
+
+The owner also asked that other AI chats can resume without repeating settled questions. The canonical Control Room is GitHub Issue #5. A coordination update was posted there (comment ID `8037846984`) with the current branch links, requirements and verification state. The coordination contract and mirrored documents are on `coordination/ai-chief-charter`; historical implementation branches remain read-only.
+
+### Documentation commit record
+Implementation branch:
+- Blueprint: `ccf68d917b220b827a9f8470c0e19caaa030942e`
+- Swarm continuity: `bcbacdb8e9379d340fcdb0adac1d8dc5b1f9f4ab`
+- Stage 1 owner spec improvements and Just profile were added in subsequent commits, latest spec commit before this handoff: `daa0125bf32b9ff5e67918cc1b64234cedfaeaa8`.
+- Stage roadmap explicitly aligned with original 2.0.0 foundation: `b288a301ca5dc97962b34946cb3992e71988927b`.
+- README no longer claims the project has only one stage: `13490f3480913f891a994dbc229c9085c56712e1`.
+- Master swarm prompt clarifies Stage 1 is the improved original system: `3db7d103b316e487100cac49bf3fe802549f05a3`.
+
+Coordination branch:
+- Mirrored blueprint: `a00b364d36f852fefeee2c25f71f6fedbb7b8fac`.
+- Mirrored swarm continuity: `e34b91623b65e69a8febbb0a9ac8652f8be0ccdc`.
+- Coordination contract and current Stage 1 original-system wording updated in `642a07e1ca98a42bfc051ec43f2f92f6a942cbed`.
+- Coordination README updated in `420247b574c212aaeef943488ba4cd7cf9fcbba1`.
+- Coordination roadmap explicitly aligned with original 2.0.0 in `e4b0750bbcc23ff999ec681338fe0f6c3a8ea8a8`.
+
+### Verification boundary
+These commits add owner requirements, technical plan and AI continuity instructions; they do not implement every described feature. Full 2.0.0 parity, adaptive texture resolution, craft-example learning, end-to-end charged-state persistence, Stage 1 acceptance and all Stage 2/3 features remain separate engineering/test gates. Check the latest exact branch HEAD and workflow result before making any status claim.
