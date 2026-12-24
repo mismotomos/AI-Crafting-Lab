@@ -39,7 +39,7 @@ There must be no hardcoded short whitelist of vanilla templates and no manual mo
 7. Verify the mechanics on the new AICraft output.
 8. Save recipe, template, adapter, state-transfer, variation, texture, and mechanic provenance.
 
-There is only one item-development stage: base design while crafting. Quality levels add more analysis and checking within this same flow.
+The current implementation target is Stage 1: base design while crafting. After Stage 1 is complete, Stage 2 will refine/balance the created item and may add particles or a 3D model while preparing settings for Stage 3. Stage 3 remains undefined. Analysis quality profiles (Just, FAST, STANDARD, HIGH, MAXIMUM) are separate from development stages. See `ROADMAP_PHASES.md`.
 
 ## Existing original factories
 
