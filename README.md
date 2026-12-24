@@ -8,7 +8,12 @@ This branch is the **read-only archive of the project's long-term AI memory**. I
 3. [Restart handoff](AI_SWARM_RESTART_HANDOFF.md) — current continuation state and next safe tasks.
 4. [Agent master prompt](AI_SWARM_MASTER_PROMPT.txt) — instructions and restrictions for AI agents.
 5. [Swarm continuity guide](docs/AI_SWARM_CONTINUITY.md) — how branches, ownership, and handoffs work.
-6. [Branch index](BRANCH_INDEX.md) — what every branch is for and where to work.
+6. [Implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) — how the system is extended without replacing the original mod.
+7. [Stage 1 owner specification](docs/PHASE1_OWNER_SPEC.md) — full craft-time design rules.
+8. [Owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md) — batteries, Visual Architect and craft examples.
+9. [Stage roadmap](docs/ROADMAP_PHASES.md) — Stage 1/2/3 and Just.
+10. [Original JAR audit](docs/RESTART_BINARY_AUDIT.md), [class parity](docs/CLASS_PARITY.md), and [resource parity](docs/RESOURCE_PARITY.md).
+11. [Branch index](BRANCH_INDEX.md) — what every branch is for and where to work.
 
 ## Where actual work happens
 - **Implementation and integration:** [`chief/restart-2.0.0-from-original`](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original), PR #14 (draft).
