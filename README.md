@@ -4,7 +4,8 @@ Minecraft 1.21.1 · NeoForge 21.1.244+ · Java 21 · Mod ID: `aicraft`
 
 ## Start here
 - **[Branch status](BRANCH_STATUS.md)** — what this branch is for, what is done, and what remains.
-- **[Project memory archive](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory)** — single source of owner requirements, engineering notebook, AI handoff, and all-branch index.
+- **[Project memory archive](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory)** — single authoritative source of owner requirements, engineering notebook, AI handoff, Stage 1 checklist, and all-branch index.
+- **[Stage 1 start checklist](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/STAGE1_START_CHECKLIST.md)** — ordered implementation packages and acceptance gate.
 - **[Engineering notebook](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ENGINEERING_NOTEBOOK.md)** — bugs, decisions, exact evidence, tests, and known gaps.
 - **[Control Room](https://github.com/mismotomos/AI-Crafting-Lab/issues/5)** — claims, assignments, updates, handoffs, and blockers.
 
