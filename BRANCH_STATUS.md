@@ -26,4 +26,4 @@ Commit history records:
 ## Validation boundary
 This branch's commit messages and source diff establish recorded changes, not live verification. No current open PR or exact-HEAD runtime report is associated with this branch.
 ## Memory
-Use the canonical owner memory on [the restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original). Keep this branch's own findings and checklist here.
+Use the canonical owner memory on [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory). Keep this branch's own findings and checklist here.
