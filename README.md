@@ -4,6 +4,10 @@
 
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
+## Owner specification
+
+Read [docs/PHASE1_OWNER_SPEC.md](docs/PHASE1_OWNER_SPEC.md) before changing architecture or generation behavior. The original AICraftingTable 2.0.0 JAR is the foundation. Extend its existing generation, texture, recipe, item/block, and persistence systems with focused changes; do not rewrite working subsystems without a demonstrated defect and parity plan. Only Phase 1 (base functionality design during crafting) exists.
+
 ## Restart status
 
 The active restart branch and forensic root-cause analysis are tracked in [PR #14](https://github.com/mismotomos/AI-Crafting-Lab/pull/14) and `docs/RESTART_BINARY_AUDIT.md`. The original 2.0.0 JAR is the functional reference; the imported source baseline is 1.2.0 and is not an exact source match.
@@ -24,7 +28,7 @@ The local OpenAI generation provider builds a live catalogue from the Minecraft 
 
 The crafting prompt includes data from the actual input `ItemStack`: registry ID, implementation class, count, durability, the component snapshot, effective stack attribute modifiers, default attributes, active and stored enchantments, block properties, custom NBT, and live NeoForge energy capability values. Energy state is separately identified as CHARGED, EMPTY, NO_ENERGY_CAPABILITY, or UNKNOWN. This is text data; the model is instructed not to infer state from pictures.
 
-When the result reuses an ingredient's exact registered item, its complete stack is copied first. That preserves mod-specific components and stored state such as charge, battery data, durability, custom data, and existing enchantments. Enchanted books can transfer their stored enchantments onto compatible enchantable results.
+Ordinary crafting always produces a fresh AICraft output; an external vanilla/mod template is never returned as the result. Compatible state is extracted from actual ingredient stacks and applied through the selected trusted AICraft output adapter. Compatible enchantments can be transferred to a new AICraft output. The narrow original special-book modifier flow may use an existing AICraft item as its modification target, but it still records a new result identity and provenance.
 
 Mixed-material pickaxe recipes use the actual 3x3 ItemStacks: the top row must contain three different registered Item identities, and the center and bottom-center slots must contain stick/rod/shaft/handle-like items. Material recognition does not depend on an item display name or a mod namespace; eligible untagged modded items can be used. The idea list guarantees at least one pickaxe suggestion for this detected shape.
 
@@ -44,7 +48,7 @@ This check is conservative. For arbitrary mod classes, detecting an overridden h
 
 ## AI provider requirement
 
-The state-aware features require an OpenAI API key in the mod's common config. The legacy remote proxy only receives ingredient display names and cannot inspect the local registry or live ItemStack data. To avoid silently guessing, AI suggestion and item generation requests return a clear error when no local key is configured.
+AICraft-AI is the intended primary reasoning service for the full-catalog, context-aware design workflow. The repository does not yet establish a confirmed AICraft-AI endpoint/protocol/model contract; do not assume one or claim it is integrated. Preserve the original AICraftingTable 2.0.0 provider flow as an interim compatibility fallback. Regardless of provider, server-side template, mechanic, output-identity, and state validation remain mandatory. Quality settings are intended to deepen Phase 1 analysis (FAST/STANDARD/HIGH/MAXIMUM), not create later item-development stages.
 
 
 
@@ -73,7 +77,7 @@ Requires permission level 2 (operator/cheats):
 
 ## Pixel-art generation
 
-Generated dynamic item art is requested as a Minecraft-style pixel sprite. The local pipeline recovers a 16x16 grid when possible and bounds other sprites to 16–32 pixels. It then encodes the sprite through the legacy image processor and verifies that the old processor reconstructs the exact pixels before the texture is accepted.
+Generated dynamic item art must end as an exact transparent 16x16 Minecraft inventory icon. The local pipeline performs one pixel-grid recovery and one final 16x16 normalization pass; an already processed sprite must not be pixelized a second time. Where the original legacy texture transport is used, retain its reconstruction checks and verify that the client displays the same 16x16 sprite.
 
 The image endpoint supplies a larger source image, so the visual result still needs client testing. Visual appearance is never used as evidence that an item has working mechanics.
 
