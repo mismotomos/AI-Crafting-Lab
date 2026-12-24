@@ -102,9 +102,10 @@ public class TextureManager {
             if (!output.usable()) {
                 throw new IOException("Generated item image could not be converted into a bounded sprite.");
             }
-            BufferedImage canonicalSprite = output.sprite();
+            BufferedImage canonicalSprite = SpritePixelizer.fitNativeInventoryIcon(output.sprite());
             LOGGER.info("Processed item texture " + id + " via " + output.route()
-                    + " (" + output.contentWidth() + "x" + output.contentHeight() + " content).");
+                    + " (" + output.contentWidth() + "x" + output.contentHeight()
+                    + " recovered pixels -> native 16x16 inventory canvas).");
 
             ImageGridProcessor.saveImage(canonicalSprite, new File(FileUtil.getTextureFolder(), id + ".png"));
             return toBytes(canonicalSprite);
