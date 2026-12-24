@@ -1,3 +1,18 @@
+========================================================================
+LATEST OWNER CLARIFICATION — CHARGED STATE + VISUAL ARCHITECT (2026-12-24)
+========================================================================
+
+Read `docs/OWNER_CLARIFICATION_2026-12-24.md` before implementing state transfer or textures. This binding owner clarification supersedes older wording that makes 16×16 the only final resolution.
+
+- A battery with stored charge used as an ingredient must create a NEW AICraft output that starts with the compatible transferred charge/capacity semantics. It must not reset to zero. Read the actual ItemStack/capability. EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN are distinct; missing or unreadable capability is never zero. Configure a real capability on the new output and verify the state survives save/load, reconnect, stack movement, and synchronization.
+- The strict **Visual Architect** owns the visual composition and final texture dimensions. 16×16 is the default, not a hard maximum. It may choose 24×24 or another justified size when the item's silhouette/details need it. Do not force a valid non-16 result back to 16×16. Preserve transparent, crisp Minecraft pixel art and the original visual direction.
+- The Visual Architect must learn/retrieve relationships from crafting examples: exact ingredient slots/identities/materials + recipe context + resulting visual design. Owner example: gold + gold + rails should teach reusable golden/metallic and rail-like motifs for similar crafts, not a literal collage and not a hardcoded special case. Build traceable example data/retrieval/training and evaluate it; do not claim training exists without dataset, run, model and metrics.
+- These remain part of the one craft-time Phase 1. No item evolution, upgrade stage, or later progression.
+- Requirements are not implementation evidence. The current pipeline has a 16×16 normalization baseline; adaptive resolution, full Visual Architect decisions, learned craft-visual examples, and end-to-end state transfer require implementation and tests.
+- Keep this clarification in the owner spec, README, this master prompt, and `AI_SWARM_RESTART_HANDOFF.md`.
+
+========================================================================
+
 ====================================================================
 LATEST OWNER CLARIFICATION — PRESERVE THE ORIGINAL MOD AS THE FOUNDATION
 ====================================================================
