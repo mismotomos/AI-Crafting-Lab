@@ -21,4 +21,4 @@ It preserves an earlier generated-block restoration experiment. Its historical f
 ## Validation boundary
 This is a historical snapshot, not evidence that the full generated-block system is complete or passes current runtime checks.
 ## Memory
-Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original).
+Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory).
