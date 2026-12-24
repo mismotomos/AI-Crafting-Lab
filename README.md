@@ -6,7 +6,7 @@ Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 ## Owner specification
 
-Read [docs/PHASE1_OWNER_SPEC.md](docs/PHASE1_OWNER_SPEC.md) before changing architecture or generation behavior. The original AICraftingTable 2.0.0 JAR is the foundation. Extend its existing generation, texture, recipe, item/block, and persistence systems with focused changes; do not rewrite working subsystems without a demonstrated defect and parity plan. Only Phase 1 (base functionality design during crafting) exists.
+Read [docs/PHASE1_OWNER_SPEC.md](docs/PHASE1_OWNER_SPEC.md) and the [latest owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md) before changing architecture or generation behavior. The original AICraftingTable 2.0.0 JAR is the foundation. Extend its existing generation, texture, recipe, item/block, and persistence systems with focused changes; do not rewrite working subsystems without a demonstrated defect and parity plan. Only Phase 1 (base functionality design during crafting) exists.
 
 ## Restart status
 
@@ -77,7 +77,7 @@ Requires permission level 2 (operator/cheats):
 
 ## Pixel-art generation
 
-Generated dynamic item art must end as an exact transparent 16x16 Minecraft inventory icon. The local pipeline performs one pixel-grid recovery and one final 16x16 normalization pass; an already processed sprite must not be pixelized a second time. Where the original legacy texture transport is used, retain its reconstruction checks and verify that the client displays the same 16x16 sprite.
+Generated dynamic item art uses transparent Minecraft-style pixel art. 16×16 is the default, but the strict Visual Architect may choose 24×24 or another justified resolution when the item's silhouette or detail needs it. The selected dimensions must survive texture storage, resource/model/atlas registration, synchronization, reload, and rendering; a valid 24×24 sprite must not be forced back to 16×16. Use one deliberate pixel-art recovery/normalization pass and do not pixelize an already processed sprite again. The current implementation still has a 16×16 normalization baseline, so adaptive dimensions remain a requirement to implement and test, not a completed feature.
 
 The image endpoint supplies a larger source image, so the visual result still needs client testing. Visual appearance is never used as evidence that an item has working mechanics.
 
@@ -137,3 +137,14 @@ You may create, modify, publish, and redistribute unofficial forks, including co
 ## Licensing and attribution
 
 The supplemental [LICENSE-MISMOTOMOS](LICENSE-MISMOTOMOS) applies only to original contributions owned by mismotomos. It does not replace the existing [LICENSE](LICENSE) for contributions by Peacefull02 (AKA softboundless), the upstream [MIT license notice](LICENSE-UPSTREAM), or any third-party license. Every fork must retain applicable notices and visibly identify the original project and author as described in [ATTRIBUTION.md](ATTRIBUTION.md). The mismotomos license is a custom attribution license and is not OSI-approved.
+
+
+## Latest owner clarification — charged state + adaptive visual architecture (2026-12-24)
+
+This section is binding and is further specified in [OWNER_CLARIFICATION_2026-12-24.md](OWNER_CLARIFICATION_2026-12-24.md). It supersedes older strict-16×16 wording.
+
+- **Real state transfer:** a charged battery ingredient must produce a new AICraft output that starts with the compatible transferred charge and capacity semantics, not an item reset to zero. Read the actual source ItemStack/capability. Distinguish EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN; never treat missing/unreadable capability as zero. Apply state to a real output capability, record APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN, and verify save/load/network/stack movement.
+- **Visual Architect:** a separate strict visual-architecture role chooses composition *and final resolution*. 16×16 is the default, not a hard ceiling. It may choose 24×24 or another justified size when the item's silhouette/detail needs it. Preserve transparent Minecraft pixel art and do not force a valid non-16 result back to 16×16.
+- **Craft-learning for visuals:** the architect must reason from actual crafting examples—ingredient identities, exact slots, materials, recipe shape, output concept and resulting art. For example, gold + gold + rails should teach reusable golden/metallic and rail-like visual associations for similar recipes, not literal sprite collage or a hardcoded gold/rail rule. Build a traceable dataset/retrieval/training path; never claim model training until a real dataset, run, model and evaluation exist.
+- All of this remains inside the **single craft-time Phase 1**. No item evolution or later progression stage.
+- Record these requirements in the canonical addendum and update the handoff for future agents. Requirements are not proof that the features are already implemented.
