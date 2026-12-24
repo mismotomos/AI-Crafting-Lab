@@ -750,3 +750,16 @@ Files changed:
 Idea: keep every loaded mod's item/block in the full immutable runtime registry, but replace the unbounded all-entries prompt with a deterministic ranked candidate query using target name, exact grid item IDs/classes/tags, recipe shape, implementation class hierarchy, components, attributes and mechanic evidence. Send up to 80 item + 48 block candidates; always include an evidence-backed required candidate. The server continues resolving against the complete registry, not just the prompt subset.
 Preserved: complete registry discovery, trusted adapters, exact ID resolution, server-side mechanics validation, and all prior AICraft creation paths.
 Verification pending CI.
+
+
+RESTART IMPLEMENTATION NOTE — REAL PER-STACK ENERGY OUTPUT
+Files changed:
+- src/main/java/com/watermelon0117/aicraft/common/AICraftEnergyStorage.java (new)
+- src/main/java/com/watermelon0117/aicraft/AICraftingTable.java
+- src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java
+- src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java
+- src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java
+Idea: make energy an operational capability on the NEW generated AICraft ItemStack, backed by saved per-stack CustomData. Register it on MAIN_ITEM / MAIN_FOOD_ITEM / MAIN_BRUSH_ITEM via RegisterCapabilitiesEvent. Only stacks with energyEnabled=true expose it. The generator transfers exact capacity/stored/canReceive/canExtract from the exact selected template ingredient, otherwise from one unambiguous energy ingredient; when multiple unrelated sources exist, it marks UNKNOWN. If no ingredient has EnergyStorage, the selected template's default stack may supply capacity only, never fabricated charge. compatible enchantments are now merged into the new output after setting ENCHANTABLE and compatible book modifiers preserve target enchants plus stored book enchants.
+Preserved: original AICraft item factory, template/output separation, full template provenance, original provider fallback, texture pipeline, shape matching, red/green validation, custom data storage, block output pipeline.
+Debug: new /aicraft debug energytest plus added to /aicraft debug selftest.
+Verification: previous prompt build succeeded (CI 51578068413); this energy implementation is not yet built or runtime-tested. Do not mark complete until fresh CI and in-game capability transfer tests pass.

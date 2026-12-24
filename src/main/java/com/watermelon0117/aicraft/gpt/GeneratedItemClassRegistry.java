@@ -244,13 +244,15 @@ public final class GeneratedItemClassRegistry {
                         "A BlockItem is a block template, not an item output. Select its exact BLOCK registry entry.");
             } else {
                 output = new ItemStack(ItemInit.MAIN_ITEM.get());
-                adapterId = "aicraft:dynamic_item";
+                adapterId = "aicraft:dynamic_item+optional_energy_storage";
                 try {
                     if (templateProbe.getCapability(
                             net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM) != null) {
-                        adapterVerified = false;
-                        adapterId = "aicraft:dynamic_item_without_energy_adapter";
-                        adapterFailureReason = "MISSING — the selected template exposes EnergyStorage, but no trusted AICraft output EnergyStorage adapter is registered.";
+                        // The generic AICraft output item now exposes a real,
+                        // NBT-backed per-stack EnergyStorage capability.
+                        adapterVerified = true;
+                        adapterId = "aicraft:dynamic_item+energy_storage";
+                        adapterFailureReason = "";
                     }
                 } catch (RuntimeException error) {
                     adapterVerified = false;

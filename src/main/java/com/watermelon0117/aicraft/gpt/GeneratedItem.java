@@ -4,6 +4,7 @@ import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.items.MainFoodItem;
@@ -11,6 +12,7 @@ import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BrushItem;
@@ -230,7 +232,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         // Configure the output first, then transfer only compatible state.
         if (ingredients != null && !specialBookModifier) {
-            transferCompatibleIngredientState(itemStack, ingredients);
+            transferCompatibleIngredientState(itemStack, ingredients, resolved.templateRegistryId());
         }
         if (ingredients != null) {
             transferEnchantments(itemStack, ingredients);
@@ -352,79 +354,184 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
      * Foreign capability data remains provenance only until an output adapter
      * explicitly implements the same capability.
      */
-    private static void transferCompatibleIngredientState(ItemStack target, ItemStackArray ingredients) {
+    private static void transferCompatibleIngredientState(
+            ItemStack target, ItemStackArray ingredients, String templateRegistryId) {
         if (target == null || target.isEmpty() || ingredients == null) return;
 
-        ItemStack source = ItemStack.EMPTY;
-        for (ItemStack candidate : ingredients.items) {
-            if (candidate == null || candidate.isEmpty()) continue;
-            boolean hasState = candidate.getDamageValue() > 0
-                    || !candidate.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty()
-                    || candidate.has(DataComponents.CUSTOM_DATA)
-                    || candidate.has(DataComponents.ATTRIBUTE_MODIFIERS);
-            if (hasState) {
-                source = candidate;
-                break;
+        ItemStack source = findTemplateIngredient(ingredients, templateRegistryId);
+        if (source.isEmpty()) {
+            for (ItemStack candidate : ingredients.items) {
+                if (candidate == null || candidate.isEmpty()) continue;
+                boolean hasState = candidate.getDamageValue() > 0
+                        || !candidate.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty()
+                        || candidate.has(DataComponents.CUSTOM_DATA)
+                        || candidate.has(DataComponents.ATTRIBUTE_MODIFIERS);
+                if (hasState) {
+                    source = candidate;
+                    break;
+                }
             }
         }
-        if (source.isEmpty()) return;
 
-        if (source.getMaxDamage() > 0 && target.getMaxDamage() > 0) {
-            double remaining = (double) Math.max(0, source.getMaxDamage() - source.getDamageValue())
-                    / source.getMaxDamage();
-            int targetDamage = (int) Math.round(target.getMaxDamage() * (1.0 - remaining));
-            target.set(DataComponents.DAMAGE, Math.max(0, Math.min(target.getMaxDamage(), targetDamage)));
-        }
+        if (!source.isEmpty()) {
+            if (source.getMaxDamage() > 0 && target.getMaxDamage() > 0) {
+                double remaining = (double) Math.max(0, source.getMaxDamage() - source.getDamageValue())
+                        / source.getMaxDamage();
+                int targetDamage = (int) Math.round(target.getMaxDamage() * (1.0 - remaining));
+                target.set(DataComponents.DAMAGE, Math.max(0, Math.min(target.getMaxDamage(), targetDamage)));
+            }
 
-        if (source.has(DataComponents.CUSTOM_DATA)) {
-            CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-            CompoundTag targetAicraft = root.getCompound("aicraft").copy();
-            CompoundTag sourceSnapshot = source.getOrDefault(
-                    DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-            targetAicraft.put("sourceCustomData", sourceSnapshot);
-            root.put("aicraft", targetAicraft);
-            target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
-        }
-
-        try {
-            IEnergyStorage energy = source.getCapability(Capabilities.EnergyStorage.ITEM);
-            if (energy != null) {
+            if (source.has(DataComponents.CUSTOM_DATA)) {
                 CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
                 CompoundTag targetAicraft = root.getCompound("aicraft").copy();
-                CompoundTag snapshot = new CompoundTag();
-                snapshot.putInt("stored", Math.max(0, energy.getEnergyStored()));
-                snapshot.putInt("capacity", Math.max(0, energy.getMaxEnergyStored()));
-                snapshot.putBoolean("canReceive", energy.canReceive());
-                snapshot.putBoolean("canExtract", energy.canExtract());
-                targetAicraft.put("sourceEnergySnapshot", snapshot);
-                targetAicraft.putBoolean("sourceEnergyOperationallyTransferred", false);
+                CompoundTag sourceSnapshot = source.getOrDefault(
+                        DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+                targetAicraft.put("sourceCustomData", sourceSnapshot);
                 root.put("aicraft", targetAicraft);
                 target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
             }
-        } catch (RuntimeException error) {
-            CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-            CompoundTag targetAicraft = root.getCompound("aicraft").copy();
-            targetAicraft.putString("sourceEnergyState", "UNKNOWN");
-            targetAicraft.putBoolean("sourceEnergyOperationallyTransferred", false);
-            root.put("aicraft", targetAicraft);
-            target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+
+            if (source.has(DataComponents.ATTRIBUTE_MODIFIERS)) {
+                CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+                CompoundTag targetAicraft = root.getCompound("aicraft").copy();
+                targetAicraft.putString("sourceAttributeModifiers",
+                        String.valueOf(source.get(DataComponents.ATTRIBUTE_MODIFIERS)));
+                root.put("aicraft", targetAicraft);
+                target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+            }
         }
 
-        // Raw attributes and mod-owned components are retained for audit only;
-        // never apply foreign modifiers to an incompatible output item class.
-        if (source.has(DataComponents.ATTRIBUTE_MODIFIERS)) {
-            CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-            CompoundTag targetAicraft = root.getCompound("aicraft").copy();
-            targetAicraft.putString("sourceAttributeModifiers",
-                    String.valueOf(source.get(DataComponents.ATTRIBUTE_MODIFIERS)));
-            root.put("aicraft", targetAicraft);
-            target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        transferEnergyState(target, ingredients, templateRegistryId);
+    }
+
+    private static ItemStack findTemplateIngredient(ItemStackArray ingredients, String templateRegistryId) {
+        if (ingredients == null || templateRegistryId == null || templateRegistryId.isBlank()) {
+            return ItemStack.EMPTY;
+        }
+        for (ItemStack candidate : ingredients.items) {
+            if (candidate == null || candidate.isEmpty()) continue;
+            var key = BuiltInRegistries.ITEM.getKey(candidate.getItem());
+            if (key != null && templateRegistryId.equals(key.toString())) return candidate;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * Selects energy only from the exact selected template stack, or from the
+     * sole energy-bearing ingredient. Multiple unrelated energy inputs are
+     * ambiguous and therefore UNKNOWN rather than silently summed.
+     */
+    private static void transferEnergyState(
+            ItemStack target, ItemStackArray ingredients, String templateRegistryId) {
+        ItemStack selectedStack = findTemplateIngredient(ingredients, templateRegistryId);
+        IEnergyStorage selectedStorage = null;
+        boolean inspectionUnknown = false;
+
+        if (!selectedStack.isEmpty()) {
+            try {
+                selectedStorage = selectedStack.getCapability(Capabilities.EnergyStorage.ITEM);
+            } catch (RuntimeException error) {
+                inspectionUnknown = true;
+            }
+        }
+
+        if (selectedStorage == null) {
+            ItemStack onlyStack = ItemStack.EMPTY;
+            IEnergyStorage onlyStorage = null;
+            int energySourceCount = 0;
+            for (ItemStack candidate : ingredients.items) {
+                if (candidate == null || candidate.isEmpty()) continue;
+                try {
+                    IEnergyStorage candidateStorage = candidate.getCapability(Capabilities.EnergyStorage.ITEM);
+                    if (candidateStorage != null) {
+                        energySourceCount++;
+                        onlyStack = candidate;
+                        onlyStorage = candidateStorage;
+                    }
+                } catch (RuntimeException error) {
+                    inspectionUnknown = true;
+                }
+            }
+            if (energySourceCount == 1) {
+                selectedStack = onlyStack;
+                selectedStorage = onlyStorage;
+            } else if (energySourceCount > 1) {
+                AICraftEnergyStorage.markUnknown(target,
+                        "More than one energy-bearing ingredient was present and none matched the selected template.");
+                writeEnergyProvenance(target, "UNKNOWN", "Ambiguous multiple energy inputs.", false);
+                return;
+            }
+        }
+
+        // If the selected template itself exposes EnergyStorage but is not in
+        // the recipe, use only its empty default capability to establish the
+        // adapter's capacity. It never supplies a fabricated charge.
+        if (selectedStorage == null && templateRegistryId != null && !templateRegistryId.isBlank()) {
+            var templateKey = net.minecraft.resources.ResourceLocation.tryParse(templateRegistryId);
+            var templateItem = templateKey == null ? null
+                    : BuiltInRegistries.ITEM.getOptional(templateKey).orElse(null);
+            if (templateItem != null) {
+                try {
+                    ItemStack templateProbe = new ItemStack(templateItem);
+                    selectedStorage = templateProbe.getCapability(Capabilities.EnergyStorage.ITEM);
+                    if (selectedStorage != null) selectedStack = templateProbe;
+                } catch (RuntimeException error) {
+                    inspectionUnknown = true;
+                }
+            }
+        }
+
+        if (selectedStorage == null) {
+            if (inspectionUnknown) {
+                AICraftEnergyStorage.markUnknown(target, "EnergyStorage capability inspection threw an exception.");
+                writeEnergyProvenance(target, "UNKNOWN", "EnergyStorage capability inspection failed.", false);
+            } else {
+                AICraftEnergyStorage.markMissing(target, "No selected template or unambiguous recipe ingredient exposes EnergyStorage.");
+                writeEnergyProvenance(target, "NO_CAPABILITY", "No EnergyStorage source was found.", false);
+            }
+            return;
+        }
+
+        try {
+            int capacity = Math.max(0, selectedStorage.getMaxEnergyStored());
+            int stored = Math.max(0, Math.min(capacity, selectedStorage.getEnergyStored()));
+            if (capacity <= 0) {
+                AICraftEnergyStorage.markMissing(target, "The selected EnergyStorage reports zero capacity.");
+                writeEnergyProvenance(target, "MISSING", "EnergyStorage capacity is zero.", false);
+                return;
+            }
+            AICraftEnergyStorage.configure(
+                    target, capacity, stored, selectedStorage.canReceive(), selectedStorage.canExtract());
+            writeEnergyProvenance(target, "TRANSFERRED",
+                    "Transferred from " + BuiltInRegistries.ITEM.getKey(selectedStack.getItem()),
+                    true);
+        } catch (RuntimeException error) {
+            AICraftEnergyStorage.markUnknown(target,
+                    "EnergyStorage values could not be read: " + error.getClass().getSimpleName());
+            writeEnergyProvenance(target, "UNKNOWN",
+                    "Source capability value read failed.", false);
         }
     }
 
+    private static void writeEnergyProvenance(ItemStack target, String state, String source, boolean operational) {
+        CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft").copy();
+        aicraft.putString("sourceEnergyState", state);
+        aicraft.putString("sourceEnergyDescription", source == null ? "" : source);
+        aicraft.putBoolean("sourceEnergyOperationallyTransferred", operational);
+        root.put("aicraft", aicraft);
+        target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
     private static void mergeCompatibleEnchantments(ItemStack target, ItemEnchantments incoming) {
-        if (incoming == null || incoming.isEmpty()
-                || !EnchantmentHelper.canStoreEnchantments(target)) return;
+        if (incoming == null || incoming.isEmpty()) return;
+        // AICraft outputs are generated items. Enable compatible enchantment
+        // storage on the new stack before merging; the source tool is never
+        // reused as the result.
+        if (!target.has(DataComponents.ENCHANTABLE)) {
+            target.set(DataComponents.ENCHANTABLE, 15);
+        }
+        if (!EnchantmentHelper.canStoreEnchantments(target)) return;
         ItemEnchantments.Mutable merged = new ItemEnchantments.Mutable(
                 target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
         boolean changed = false;
@@ -444,11 +551,17 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (target == null || target.isEmpty() || ingredients == null) return;
 
         if (ingredients.hasBookModifierWithTarget()) {
+            ItemStack baseTarget = ingredients.getBookModifierTarget();
+            if (!baseTarget.isEmpty()) {
+                mergeCompatibleEnchantments(target,
+                        baseTarget.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+            }
             ItemStack book = ingredients.getEnchantedBookModifier();
-            if (book.isEmpty()) return;
-            ItemEnchantments stored = book.getOrDefault(
-                    DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-            mergeCompatibleEnchantments(target, stored);
+            if (!book.isEmpty()) {
+                ItemEnchantments stored = book.getOrDefault(
+                        DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+                mergeCompatibleEnchantments(target, stored);
+            }
             return;
         }
 

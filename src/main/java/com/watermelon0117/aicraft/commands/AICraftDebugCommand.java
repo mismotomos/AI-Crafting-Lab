@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.google.gson.JsonParser;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
@@ -104,6 +105,8 @@ public final class AICraftDebugCommand {
                                         StringArgumentType.getString(context, "concept")))))
                 .then(literal("selftest").executes(context ->
                         runSelfTests(context.getSource())))
+                .then(literal("energytest").executes(context ->
+                        runEnergySelfTest(context.getSource())))
                 .then(literal("audit").executes(context ->
                         runFullAudit(context.getSource())))
                 .then(literal("resourceaudit").executes(context ->
@@ -494,6 +497,14 @@ public final class AICraftDebugCommand {
         return 1;
     }
 
+    private static int runEnergySelfTest(CommandSourceStack source) {
+        boolean passed = AICraftEnergyStorage.selfTest();
+        source.sendSuccess(() -> Component.literal(
+                "AICraft per-stack EnergyStorage adapter: " + (passed ? "PASS" : "FAIL"))
+                .withStyle(passed ? ChatFormatting.GREEN : ChatFormatting.RED), false);
+        return passed ? 1 : 0;
+    }
+
     private static int runSelfTests(CommandSourceStack source) {
         ItemStack[] mixedPickaxe = {
                 new ItemStack(Items.IRON_INGOT), new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.DIAMOND),
@@ -710,6 +721,7 @@ public final class AICraftDebugCommand {
         boolean adapterChargeScopePassed = RuntimeImplementationCatalog.selfTestAdapterChargeScope();
         boolean adapterDispatchPassed = RuntimeImplementationCatalog.selfTestAdapterDispatch();
         boolean blockStateIdentityPassed = RuntimeImplementationCatalog.selfTestBlockStateIdentity();
+        boolean energyAdapterPassed = AICraftEnergyStorage.selfTest();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
@@ -722,7 +734,8 @@ public final class AICraftDebugCommand {
                 bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
-                adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed
+                adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed,
+                energyAdapterPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -754,7 +767,8 @@ public final class AICraftDebugCommand {
                 "Default-stack energy is never treated as proof of live charged ingredient",
                 "Trusted adapter charge evidence is UNKNOWN for default probes and usable for actual stacks",
                 "Trusted Item/Block adapters receive the exact supplied stack/state and bind evidence to its candidate ID",
-                "A BlockState from another registered block cannot satisfy the selected block candidate"
+                "A BlockState from another registered block cannot satisfy the selected block candidate",
+                "New AICraft item exposes a live EnergyStorage; charge/receive/extract values survive stack copy"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
