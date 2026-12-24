@@ -278,7 +278,8 @@ Quality is a configurable server-side setting. A higher quality setting adds mor
 
 | Profile | Required reasoning depth | Purpose |
 |---|---|---|
-| FAST | one plan + mandatory local validation | Quick base item |
+| JUST (display label: Just) | weakest setting: one minimal bounded analysis pass; mandatory local validation | Lowest-cost/minimum-depth analysis |
+| FAST | one bounded plan, relevant template ranking, mandatory local validation | Quick base item |
 | STANDARD | intent classification → template search → base plan/self-check | Default quality |
 | HIGH | richer catalog search → multiple candidate comparison → mechanic critique → revised plan → consistency check | More accurate template and mechanics |
 | MAXIMUM | independent plan candidates → additional catalog pages → candidate comparison → mechanic/state/pattern critique → final plan → name/texture/provenance checks → bounded visual retry if needed | Strongest available quality |
