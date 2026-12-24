@@ -256,3 +256,27 @@ The owner explicitly requires detailed durable notes in GitHub branches so the n
 - See full entry `BUG-20261224-001` in `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ENGINEERING_NOTEBOOK.md`.
 
 **Important:** this note is a finding and an implementation plan, not a claim that adaptive textures or Visual Architect are implemented.
+
+
+---
+
+## Repository structure and Stage 1 readiness — 2026-12-24
+
+The owner asked for the repository to be organized so each branch has one clear purpose and the next AI can recover the full context immediately.
+
+### Canonical layout
+- `archive/project-memory` — only canonical long-term memory, owner requirements, technical history, engineering notebook, AI handoff/master prompt, Stage 1 checklist, original JAR parity evidence and all-branch index.
+- `chief/restart-2.0.0-from-original` — primary source-code implementation/integration branch; PR #14 remains draft.
+- `coordination/ai-chief-charter` — shared agent contract, ownership and coordination; no duplicate implementation notebook/specs.
+- Every other non-main work/coordination branch has its own `BRANCH_STATUS.md` and README navigation to this archive.
+- `main` remains frozen. This cleanup did not alter its ref.
+
+### Owner requirements verified in the canonical memory
+The full owner contract covers: red missing-mechanic placeholder semantics; fresh custom AICraft output vs template-only registered items; craft intent/name/context; nine-slot recipe pattern recognition for tools/armor/brushes/staffs/food/blocks; full loaded registry catalogue and pagination; real ItemStack charge/state transfer; compatible enchantment retention; trusted adapter classes; Stage 1 craft-time base functionality only; original 2.0.0 preservation; 16×16 default with justified adaptive resolution; craft-example visual retrieval (gold + gold + rails); same-concept variations; full provenance; complete debug suite; and honest training/integration claims.
+
+### Stage 1 execution preparation
+Read `STAGE1_START_CHECKLIST.md`. It separates partial foundations, open implementation, static defects, test requirements and the final acceptance gate. Do not mark requirements complete just because they are written down.
+The first recommended code task remains a focused adaptive item-texture fix for `BUG-20261224-001`, after inspecting the exact current code HEAD and checking original-JAR parity impact. Preserve the 16×16 default and old provider compatibility; prove 24×24/32×32 dimensions survive processing with deterministic fixtures before claiming runtime support.
+
+### Validation limits
+This was a documentation/navigation reorganization. It did not modify Minecraft source code, does not complete Stage 1, does not prove full original-JAR parity, does not add custom model training, and does not provide in-game client/server verification. Exact code and runtime tests remain open.
