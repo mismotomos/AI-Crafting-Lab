@@ -18,7 +18,7 @@ It is the control-plane branch for coordinating parallel work. Its one primary a
 ## Open work / next actions
 - Keep `AI_COORDINATION_MASTER.txt` focused on agent coordination, ownership, and communication; link to canonical technical specs instead of copying them.
 - Use [Issue #5](https://github.com/mismotomos/AI-Crafting-Lab/issues/5) for current claims, updates, blockers, and reports.
-- Keep only the coordination contract and branch-specific coordination status here. Canonical project memory is [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory); technical specs live on [the implementation branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original).
+- Keep only the coordination contract and branch-specific coordination status here. Canonical project memory is [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory); technical specs live on [the implementation branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory).
 - Check current owners and exact SHAs before allowing any agent to edit a specialist's files.
 
 ## Validation boundary
