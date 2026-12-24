@@ -7,7 +7,7 @@ Repo: https://github.com/mismotomos/AI-Crafting-Lab
 0. ОБЯЗАТЕЛЬНЫЙ ПРИОРИТЕТ
 ================================================================
 1) Последние прямые требования владельца.
-2) `docs/ROADMAP_PHASES.md`, `docs/IMPLEMENTATION_BLUEPRINT.md`, `docs/AI_SWARM_CONTINUITY.md` and the latest owner clarification docs on the active restart branch.
+2) `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md`, `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/IMPLEMENTATION_BLUEPRINT.md`, `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/AI_SWARM_CONTINUITY.md` and the latest owner clarification docs on the active restart branch.
 3) Этот файл; изменения в нём координирует Главорём.
 4) Оригинальный загруженный AICraftingTable 2.0.0 JAR — бинарный эталон.
 5) AlexLee1235/AICraftingTable (dev) — source lineage/reference Forge 1.20.1 / Java 17, который надо портировать, а не копировать вслепую.
@@ -25,7 +25,7 @@ LATEST OWNER REQUIREMENTS — BATTERY STATE + VISUAL ARCHITECT (2026-12-24)
 4) Stage 1 is an improvement of the original AICraftingTable 2.0.0, not a replacement. Preserve the existing table/menu/ideas/output/texture/persistence/network flow and extend it surgically.
 5) Stage 1 must finish and pass its acceptance gate before Stage 2 starts. Stage 2 refines/balances an existing Stage 1 item, prepares settings for Stage 3, and may add particles/3D item models. Stage 3 is undefined until the owner specifies it.
 6) `Just` is the weakest AI analysis quality. Quality is independent of stage number; Just still performs mandatory server-side validation.
-7) Full implementation design: `docs/IMPLEMENTATION_BLUEPRINT.md`; swarm/handoff protocol: `docs/AI_SWARM_CONTINUITY.md`; owner detail: `docs/OWNER_CLARIFICATION_2026-12-24.md`. Requirements are not proof of implementation.
+7) Full implementation design: `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/IMPLEMENTATION_BLUEPRINT.md`; swarm/handoff protocol: `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/AI_SWARM_CONTINUITY.md`; owner detail: `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/OWNER_CLARIFICATION_2026-12-24.md`. Requirements are not proof of implementation.
 
 ================================================================
 
@@ -33,7 +33,7 @@ LATEST OWNER REQUIREMENTS — BATTERY STATE + VISUAL ARCHITECT (2026-12-24)
 ================================================================
 LATEST OWNER REQUIREMENTS — STAGED DEVELOPMENT (2026-12-24)
 ================================================================
-Последнее уточнение владельца отменяет прежнее предположение, что проект заканчивается на Phase 1. Читать `docs/ROADMAP_PHASES.md`:
+Последнее уточнение владельца отменяет прежнее предположение, что проект заканчивается на Phase 1. Читать `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md`:
 
 - Stage 1: improve the ORIGINAL AICraftingTable 2.0.0 crafting flow, preserving its familiar table/menu/ideas/result/output/texture/save/sync behavior while adding a new AICraft output with verified base mechanics, compatible real ingredient-state transfer, adaptive Visual Architect visuals, and provenance. Stage 1 должен быть завершён и проверен до начала Stage 2.
 - Stage 2: post-creation refinement and balancing of an existing Stage 1 item; tune properties/behavior; prepare settings for Stage 3; new features may include particles and a 3D item model. Не добавлять эти функции преждевременно в Stage 1.
@@ -267,5 +267,5 @@ PLANNER — роль read-only в Control Room #5.
 ====================================================================
 ОБЯЗАТЕЛЬНЫЙ ЖУРНАЛ ОШИБОК И РЕШЕНИЙ (24.12.2026)
 ====================================================================
-Перед изменением кода читать `docs/ENGINEERING_NOTEBOOK.md` на coordination branch и полный canonical notebook на implementation branch. Все найденные ошибки документировать BUG ID: точные условия, expected/observed, доказательства (файлы/методы/логи), подтверждённая причина отдельно от гипотезы, минимальное исправление, regression tests, exact SHA/CI, непроверенные runtime-гейты, совместимость/rollback и следующий шаг. Решения документировать DEC ID: проблема, evidence, выбранный/отвергнутые варианты, причины, сохранённые инварианты, файлы/API, тесты, статус и риски. Записи append-only: корректировки со ссылкой на исходную запись, ничего не стирать. Не выдумывать воспроизведение или PASS. Обновлять handoff реализации и Issue #5. Владелец требует, чтобы следующий ИИ понял всю историю из GitHub.
+Перед изменением кода читать `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ENGINEERING_NOTEBOOK.md` на coordination branch и полный canonical notebook на implementation branch. Все найденные ошибки документировать BUG ID: точные условия, expected/observed, доказательства (файлы/методы/логи), подтверждённая причина отдельно от гипотезы, минимальное исправление, regression tests, exact SHA/CI, непроверенные runtime-гейты, совместимость/rollback и следующий шаг. Решения документировать DEC ID: проблема, evidence, выбранный/отвергнутые варианты, причины, сохранённые инварианты, файлы/API, тесты, статус и риски. Записи append-only: корректировки со ссылкой на исходную запись, ничего не стирать. Не выдумывать воспроизведение или PASS. Обновлять handoff реализации и Issue #5. Владелец требует, чтобы следующий ИИ понял всю историю из GitHub.
 ====================================================================
