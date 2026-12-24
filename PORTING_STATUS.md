@@ -12,3 +12,8 @@ The primary historical regression has been identified and documented in docs/RES
 Current restart PR #14 reverses the output-template conflation, but remains WIP. Armor and operational EnergyStorage adapters are incomplete; original proxy compatibility is not restored; gameplay tests are NOT TESTED.
 
 Historical candidate compile/test status is superseded by the latest restart head. Check the latest PR #14 Actions run before claiming any build status.
+
+
+## Latest correction — enchantments and 1.21.1 API
+
+The latest energy-adapter build attempt exposed one invalid API reference: `DataComponents.ENCHANTABLE` does not exist on Minecraft 1.21.1. It has been removed. Generated AICraft tools use their normal durability/single-stack configuration, and supported mining/durability enchantments are granted by the vanilla item tags `enchantable/mining`, `enchantable/mining_loot`, and `enchantable/durability`. Incompatible enchantments remain recorded as provenance, not activated. New debug fixtures verify book enchant transfer and transfer from an already-enchanted input tool. The resource audit now checks all three tag files. Awaiting CI.

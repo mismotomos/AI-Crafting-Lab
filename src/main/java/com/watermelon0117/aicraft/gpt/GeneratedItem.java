@@ -14,6 +14,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.ItemStack;
@@ -524,27 +525,61 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
     }
 
     private static void mergeCompatibleEnchantments(ItemStack target, ItemEnchantments incoming) {
-        if (incoming == null || incoming.isEmpty()) return;
-        // AICraft outputs are generated items. Enable compatible enchantment
-        // storage on the new stack before merging; the source tool is never
-        // reused as the result.
-        if (!target.has(DataComponents.ENCHANTABLE)) {
-            target.set(DataComponents.ENCHANTABLE, 15);
+        if (target == null || target.isEmpty() || incoming == null || incoming.isEmpty()) return;
+
+        // Minecraft 1.21.1 has no ENCHANTABLE data component. A generated
+        // AICraft tool becomes enchantable through its real tool flag,
+        // MAX_STACK_SIZE=1 and MAX_DAMAGE set earlier in this method. If this
+        // particular output cannot store enchants, retain provenance only.
+        if (!EnchantmentHelper.canStoreEnchantments(target)) {
+            storeEnchantmentsAsProvenance(target, incoming,
+                    "Output adapter is not a damageable, single-stack enchantable item.");
+            return;
         }
-        if (!EnchantmentHelper.canStoreEnchantments(target)) return;
+
         ItemEnchantments.Mutable merged = new ItemEnchantments.Mutable(
                 target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
         boolean changed = false;
         for (Holder<Enchantment> enchantment : incoming.keySet()) {
             int level = incoming.getLevel(enchantment);
-            if (level > 0
-                    && target.supportsEnchantment(enchantment)
+            if (level > 0 && target.supportsEnchantment(enchantment)
                     && EnchantmentHelper.isEnchantmentCompatible(merged.keySet(), enchantment)) {
                 merged.upgrade(enchantment, level);
                 changed = true;
+            } else if (level > 0) {
+                storeSingleEnchantmentAsProvenance(target, enchantment, level,
+                        "The generated output does not support this enchantment.");
             }
         }
         if (changed) target.set(DataComponents.ENCHANTMENTS, merged.toImmutable());
+    }
+
+    private static void storeEnchantmentsAsProvenance(
+            ItemStack target, ItemEnchantments enchantments, String reason) {
+        if (enchantments == null || enchantments.isEmpty()) return;
+        for (Holder<Enchantment> enchantment : enchantments.keySet()) {
+            int level = enchantments.getLevel(enchantment);
+            if (level > 0) storeSingleEnchantmentAsProvenance(target, enchantment, level, reason);
+        }
+    }
+
+    private static void storeSingleEnchantmentAsProvenance(
+            ItemStack target, Holder<Enchantment> enchantment, int level, String reason) {
+        CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft").copy();
+        ListTag snapshot = aicraft.getList("sourceEnchantments", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        CompoundTag entry = new CompoundTag();
+        String id = enchantment.unwrapKey()
+                .map(key -> key.location().toString()).orElse("UNKNOWN");
+        entry.putString("id", id);
+        entry.putInt("level", level);
+        entry.putString("status", "PRESERVED_NOT_APPLIED");
+        entry.putString("reason", reason == null ? "" : reason);
+        snapshot.add(entry);
+        aicraft.put("sourceEnchantments", snapshot);
+        aicraft.putBoolean("sourceEnchantmentsOperational", false);
+        root.put("aicraft", aicraft);
+        target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
     }
 
     private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {

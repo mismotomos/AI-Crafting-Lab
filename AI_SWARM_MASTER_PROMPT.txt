@@ -763,3 +763,15 @@ Idea: make energy an operational capability on the NEW generated AICraft ItemSta
 Preserved: original AICraft item factory, template/output separation, full template provenance, original provider fallback, texture pipeline, shape matching, red/green validation, custom data storage, block output pipeline.
 Debug: new /aicraft debug energytest plus added to /aicraft debug selftest.
 Verification: previous prompt build succeeded (CI 51578068413); this energy implementation is not yet built or runtime-tested. Do not mark complete until fresh CI and in-game capability transfer tests pass.
+
+
+RESTART IMPLEMENTATION NOTE — ENCHANTMENT API CORRECTION FOR MC 1.21.1
+Files changed:
+- src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java
+- src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java
+- data/minecraft/tags/item/enchantable/mining.json (new)
+- data/minecraft/tags/item/enchantable/mining_loot.json (new)
+- data/minecraft/tags/item/enchantable/durability.json (new)
+Reason: DataComponents.ENCHANTABLE does not exist in Minecraft 1.21.1; remove the invalid API. A generated mining tool has MAX_STACK_SIZE=1 and MAX_DAMAGE, and AICraft metadata advertises exact tool actions. Vanilla enchantment compatibility is added only through the matching mining/mining_loot/durability tags for aicraft:meta_item. An output that cannot store an enchantment keeps it in sourceEnchantments provenance with PRESERVED_NOT_APPLIED; it does not pretend the enchantment is active.
+Tests added/updated: book-modifier enchantment fixture explicitly selects a real generated pickaxe configuration; new fixture checks that a pre-enchanted pickaxe as an ingredient transfers compatible enchantments to a different fresh AICraft output. Both require CI and runtime execution.
+====================================================================
