@@ -186,7 +186,7 @@ public class GPTItemGenerator {
             if (!detail.isBlank() && !detail.equals(name)) {
                 context.append(" | stack details: ").append(detail);
             }
-            context.append('\\n');
+            context.append('\n');
         }
         return context.toString();
     }
