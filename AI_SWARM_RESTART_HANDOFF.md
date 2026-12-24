@@ -234,3 +234,23 @@ Coordination branch:
 
 ### Verification boundary
 These commits add owner requirements, technical plan and AI continuity instructions; they do not implement every described feature. Full 2.0.0 parity, adaptive texture resolution, craft-example learning, end-to-end charged-state persistence, Stage 1 acceptance and all Stage 2/3 features remain separate engineering/test gates. Check the latest exact branch HEAD and workflow result before making any status claim.
+
+
+---
+
+## Engineering notebook and latest verified finding — 2026-12-24
+
+The owner explicitly requires detailed durable notes in GitHub branches so the next AI can resume without repeating investigation. Read `docs/ENGINEERING_NOTEBOOK.md` before editing. For every error, record exact trigger conditions, expected/observed behavior, source/log evidence, proven root cause versus hypothesis, smallest safe fix, tests/CI tied to exact SHA, runtime gaps, compatibility and next action. For each solution/decision, record rationale, rejected alternatives, invariants, files/interfaces, tests, status and unresolved risks. Append corrections; never erase earlier evidence.
+
+**BUG-20261224-001 — adaptive texture size hard-coded to 16×16 (static source finding, not yet fixed).**
+- Observed at implementation HEAD before this documentation commit: `711cdd520f78eb73798785e5f3c2e3151d6e7bff`.
+- Trigger path: selected idea returns a non-null raw PNG → `SSelectIdeaPacket.applyGeneratedResult` → `TextureManager.applyTexture` → `SpritePipeline.process` → unconditional `SpritePixelizer.fitNativeInventoryIcon`.
+- Expected: Visual Architect chooses 16×16 by default or justified 24×24/32×32, and the chosen dimensions survive processing/storage/sync/render.
+- Observed: `TextureManager.applyTexture` always invokes the fitter that allocates exactly 16×16, and `GPTImageGenerator` prompt also commands exactly 16×16. Therefore 24×24 is currently impossible end-to-end.
+- Additional evidence: recovered sprite pipeline accepts square 16–32; final fitter defeats that range. Dynamic item renderer already allocates using actual square image dimensions, but runtime rendering is not tested.
+- Root cause is confirmed by source inspection; it has not been runtime-reproduced.
+- Minimal next fix: add backward-compatible architect resolution + reason schema (legacy default 16), validated size, target-size final fitter, prompt contract, output provenance dimensions, and fixtures for 16/24/32. Keep old 16 path unchanged. Do not touch block texture pipeline.
+- Required gates: build/verification suite and exact-head CI; live client rendering, texture packet sync, save/reload and older texture compatibility remain NOT TESTED.
+- See full entry `BUG-20261224-001` in `docs/ENGINEERING_NOTEBOOK.md`.
+
+**Important:** this note is a finding and an implementation plan, not a claim that adaptive textures or Visual Architect are implemented.

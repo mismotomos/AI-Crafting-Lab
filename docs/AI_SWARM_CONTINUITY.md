@@ -184,3 +184,14 @@ Use PASS / FAIL / NOT TESTED and include exact SHA. A CI pass on an earlier comm
 9. Do not invent Stage 3.
 
 This handoff is a memory/coordination artifact, not proof that the listed engineering work is complete.
+
+
+## 9. Mandatory engineering notebook — owner requirement (2026-12-24)
+
+Read `docs/ENGINEERING_NOTEBOOK.md` before taking code ownership. This is a hard handoff requirement, not optional documentation.
+
+Every meaningful bug/discovery must be recorded with a unique BUG ID, exact branch/base SHA, exact trigger conditions, expected versus observed behavior, evidence (file/method/log), confirmed root cause versus hypothesis, minimal fix, regression tests, exact CI SHA/run IDs, runtime NOT TESTED status, compatibility/rollback and next owner/action.
+
+Every meaningful solution/architecture choice must be recorded with a unique DEC ID: original problem, evidence, chosen approach, rejected alternatives and reasons, preserved invariants, affected files/interfaces, tests, implementation status and unresolved risks.
+
+Append corrections; do not erase history. Never invent reproduction conditions, root causes, passing tests or runtime verification. Requirements and proposed solutions are not completed functionality. Update `AI_SWARM_RESTART_HANDOFF.md` in the same implementation workstream. Mirror process-wide rules in `coordination/ai-chief-charter` and Control Room Issue #5. The owner explicitly wants the next AI to understand exactly what happened and why directly from the branches.
