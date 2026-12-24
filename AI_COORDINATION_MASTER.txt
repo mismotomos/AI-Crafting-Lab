@@ -6,9 +6,22 @@ Repo: https://github.com/mismotomos/AI-Crafting-Lab
 ================================================================
 0. ОБЯЗАТЕЛЬНЫЙ ПРИОРИТЕТ
 ================================================================
+ПЕРВЫЙ ОБЯЗАТЕЛЬНЫЙ ШАГ НОВОГО AI-ЧАТА:
+Прочитать OWNER_PROJECT_MEMORY.md из archive/project-memory. Это единственный актуальный полный контракт владельца. Старые чаты, snapshot'ы, встроенные исторические промпты и BRANCH_STATUS не заменяют его.
+
+После owner memory читать:
+- docs/AI_SWARM_CONTINUITY.md;
+- docs/ENGINEERING_NOTEBOOK.md;
+- AI_SWARM_RESTART_HANDOFF.md;
+- STAGE1_START_CHECKLIST.md;
+- актуальные BRANCH_INDEX.md и BRANCH_STATUS.md;
+- последние сообщения Issue #5 и PR/review текущей ветки.
+
+Полный OWNER_PROJECT_MEMORY.md и проектный журнал намеренно не копируются в каждую ветку. В рабочих ветках остаются локальные BRANCH_STATUS.md и записи своей работы; в coordination/ai-chief-charter остаётся контракт координации. Полная память/ТЗ/журнал/handoff находятся только в archive/project-memory. main содержит исторический устаревший snapshot и не редактируется без прямого разрешения владельца.
+
 1) Последние прямые требования владельца.
 2) `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ROADMAP_PHASES.md`, `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/IMPLEMENTATION_BLUEPRINT.md`, `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/AI_SWARM_CONTINUITY.md` and the latest owner clarification docs on the active restart branch.
-3) Этот файл; изменения в нём координирует Главорём.
+3) Этот файл; изменения в нём координирует Главорём. Он задаёт процесс, но не переопределяет полный owner contract в archive/project-memory.
 4) Оригинальный загруженный AICraftingTable 2.0.0 JAR — бинарный эталон.
 5) AlexLee1235/AICraftingTable (dev) — source lineage/reference Forge 1.20.1 / Java 17, который надо портировать, а не копировать вслепую.
 6) Текущий AI-Crafting-Lab — база улучшений, которые нужно сохранить.
@@ -269,3 +282,22 @@ PLANNER — роль read-only в Control Room #5.
 ====================================================================
 Перед изменением кода читать `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ENGINEERING_NOTEBOOK.md` в единственном архиве `archive/project-memory`. Все найденные ошибки документировать BUG ID: точные условия, expected/observed, доказательства (файлы/методы/логи), подтверждённая причина отдельно от гипотезы, минимальное исправление, regression tests, exact SHA/CI, непроверенные runtime-гейты, совместимость/rollback и следующий шаг. Решения документировать DEC ID: проблема, evidence, выбранный/отвергнутые варианты, причины, сохранённые инварианты, файлы/API, тесты, статус и риски. Записи append-only: корректировки со ссылкой на исходную запись, ничего не стирать. Не выдумывать воспроизведение или PASS. Обновлять handoff реализации и Issue #5. Владелец требует, чтобы следующий ИИ понял всю историю из GitHub.
 ====================================================================
+
+================================================================
+OWNER REQUIREMENT STATUS SEMANTICS — CLARIFIED 2026-12-24
+================================================================
+- RED = requested/clearly implied mechanic is confirmed missing, unsupported or incomplete on the new AICraft output; identify the exact missing mechanic in name/tooltip.
+- UNKNOWN/YELLOW = evidence cannot be read or verified. It is not RED (confirmed absence) and must never be shown as GREEN.
+- GREEN = every required mechanic is actually working on the same fresh AICraft output and server-verified through trusted compiled adapters.
+- NEUTRAL = ordinary basic item with no special mechanic requested or implied.
+- Repeating the same/similar craft must offer same-concept variations, not unrelated random ideas.
+- During crafting there is one item-development stage: Stage 1 creates the item's base functionality. Stage 2 is post-creation refinement after Stage 1 acceptance; Stage 3 remains undefined. Just is AI analysis quality, not a stage.
+- Existing registered mod/vanilla Items/Blocks are template/evidence sources only. The output is a new AICraft object with its own identity and data.
+- Preserve the original AICraftingTable 2.0.0 creation flow; no wholesale rewrite without a demonstrated defect, compatibility/parity tests and rollback plan.
+- Requirements in this contract do not prove implementation. Follow the Stage 1 acceptance gate and exact-SHA evidence.
+
+Canonical details:
+https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/OWNER_PROJECT_MEMORY.md
+https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ENGINEERING_NOTEBOOK.md
+https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_RESTART_HANDOFF.md
+
