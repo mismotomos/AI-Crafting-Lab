@@ -1,0 +1,271 @@
+AI CRAFTING LAB — MASTER COORDINATION / AGENT CONTRACT
+Главорём проекта: основной координационный чат
+Дата: 22.12.2026
+Repo: https://github.com/mismotomos/AI-Crafting-Lab
+
+================================================================
+0. ОБЯЗАТЕЛЬНЫЙ ПРИОРИТЕТ
+================================================================
+1) Последние прямые требования владельца.
+2) `docs/ROADMAP_PHASES.md`, `docs/IMPLEMENTATION_BLUEPRINT.md`, `docs/AI_SWARM_CONTINUITY.md` and the latest owner clarification docs on the active restart branch.
+3) Этот файл; изменения в нём координирует Главорём.
+4) Оригинальный загруженный AICraftingTable 2.0.0 JAR — бинарный эталон.
+5) AlexLee1235/AICraftingTable (dev) — source lineage/reference Forge 1.20.1 / Java 17, который надо портировать, а не копировать вслепую.
+6) Текущий AI-Crafting-Lab — база улучшений, которые нужно сохранить.
+
+
+================================================================
+LATEST OWNER REQUIREMENTS — BATTERY STATE + VISUAL ARCHITECT (2026-12-24)
+================================================================
+Эти прямые требования владельца обязательны для всех агентов и имеют приоритет над прежними формулировками в этом контракте:
+
+1) Заряженная батарея в рецепте должна передавать свой реальный заряд/совместимую ёмкость в НОВЫЙ AICraft output. Новый предмет не должен начинать с нуля. Читать фактический ItemStack/capability; EMPTY, CHARGED, NO_CAPABILITY и UNKNOWN различать. Отсутствующая capability — не нулевой заряд. Реальная capability должна быть на новом output и пройти проверку save/load, reconnect, stack movement и sync. Неперенесённые значения явно маркировать, не терять молча.
+2) Строгий Visual Architect выбирает композицию и финальное разрешение. 16×16 — default, но не потолок. 24×24 и другие обоснованные размеры разрешены, если они лучше подходят силуэту/деталям. Валидный не-16 размер нельзя насильно уменьшать до 16×16; сохранить dimensions через atlas/resources/network/reload/render.
+3) Визуальный архитектор использует примеры крафтов: реальные слоты, registry IDs, материалы, роли и рецепт связываются с палитрой, формой и мотивами готового результата. Пример владельца: gold + gold + rails может обучить применять гармоничные золотые/металлические и rail-like мотивы к похожим крафтам, а не копировать иконки и не создавать collage. Нужен проверяемый retrieval/dataset/training путь; не утверждать факт обучения без dataset, training run, model/version и оценки.
+4) Stage 1 is an improvement of the original AICraftingTable 2.0.0, not a replacement. Preserve the existing table/menu/ideas/output/texture/persistence/network flow and extend it surgically.
+5) Stage 1 must finish and pass its acceptance gate before Stage 2 starts. Stage 2 refines/balances an existing Stage 1 item, prepares settings for Stage 3, and may add particles/3D item models. Stage 3 is undefined until the owner specifies it.
+6) `Just` is the weakest AI analysis quality. Quality is independent of stage number; Just still performs mandatory server-side validation.
+7) Full implementation design: `docs/IMPLEMENTATION_BLUEPRINT.md`; swarm/handoff protocol: `docs/AI_SWARM_CONTINUITY.md`; owner detail: `docs/OWNER_CLARIFICATION_2026-12-24.md`. Requirements are not proof of implementation.
+
+================================================================
+
+
+================================================================
+LATEST OWNER REQUIREMENTS — STAGED DEVELOPMENT (2026-12-24)
+================================================================
+Последнее уточнение владельца отменяет прежнее предположение, что проект заканчивается на Phase 1. Читать `docs/ROADMAP_PHASES.md`:
+
+- Stage 1: improve the ORIGINAL AICraftingTable 2.0.0 crafting flow, preserving its familiar table/menu/ideas/result/output/texture/save/sync behavior while adding a new AICraft output with verified base mechanics, compatible real ingredient-state transfer, adaptive Visual Architect visuals, and provenance. Stage 1 должен быть завершён и проверен до начала Stage 2.
+- Stage 2: post-creation refinement and balancing of an existing Stage 1 item; tune properties/behavior; prepare settings for Stage 3; new features may include particles and a 3D item model. Не добавлять эти функции преждевременно в Stage 1.
+- Stage 3: пока не определён владельцем. Не придумывать его задачи и не начинать реализацию без утверждённой спецификации.
+- `Just` — самый слабый профиль качества AI-анализа. Профиль анализа независим от номера этапа и не должен включать функции будущих этапов. Более высокие профили FAST/STANDARD/HIGH/MAXIMUM могут оставаться выше Just, пока владелец не изменит порядок.
+- Требования не являются доказательством реализации. Текущий код/PR не считать завершёнными по одному факту наличия roadmap.
+
+================================================================
+
+Нельзя удалять или упрощать существующие механики; заменять проект урезанным портом; объявлять готовность по одному Gradle build; переписывать чужую ветку/force-push/merge без Главорёма; выдавать имя/картинку/догадку модели за доказательство механики. Все изменения — добавления/восстановления/исправления с сохранением поведения.
+
+================================================================
+1. ПОДТВЕРЖДЁННЫЙ ЭТАЛОН И ТЕКУЩИЙ РАЗРЫВ
+================================================================
+Оригинальный JAR AICraftingTable-1.21.1-2.0.0:
+SHA-256 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971
+299 ZIP entries; 183 classes; 63 assets entries; 28 data entries.
+Minecraft 1.21.1; mod version 2.0.0; NeoForge minimum [21.1.244,).
+
+Предыдущий неполный AI-Crafting-Lab JAR:
+200 entries; 126 classes; 32 assets; 18 data; mod version 1.2.0; NeoForge minimum [21.1.241,).
+Сравнение: отсутствуют 106 оригинальных классов и 47 оригинальных assets/data записей; в неполной сборке есть 49 дополнительных классов — не удалять их автоматически. Предыдущий JAR — НЕ полноценная замена 2.0.0.
+
+Главная отсутствующая система — generated blocks:
+AIBlockEntity; AIBlock / AIBlockAttach / AIBlockHardness / AIBlockLight / AIBlockShape / AIBlockSound / AIBlockTool / AIBlockTransparency; AIPlacedBlock / AICrossBlock / AIFenceBlock / AISlabBlock / AIStairBlock / AIWallBlock / PlantBounds; AIBlockInstaller / GeneratedInstaller; BlockFaces / BlockSheet / BlockTextureStore / CreationOrder / CrossTexture / FaceImages / SpritePipeline / SpritePixelizer; AIBlockModel / AIShapedBlockModel / AICrossItemModel / BlockFaceReader / BlockTileAtlas / ClientBlockModelEvents / ClientBlockPackets / InnerFaces / SeeThroughItems / ShapeTemplate / TileAllocator; GeneratedBlock / GPTBlockGenerator / BlockJudge / BlockImagePrompts; GenerateCommand; AIToolRepairRecipe; block packets; models/blockstates/textures/loot/recipes/tags.
+
+Сохранить также весь исходный item/food/brush pipeline, custom recipe book + ghost recipes, RecipeManager/RecipeSavedData/SpecialItemManager, persistence, repair, textures/atlas/sync, commands, networking, particles, config/rate limits, fluids/tags и все прочие оригинальные функции. Сохранить и новые AI-Crafting-Lab функции. Список — минимальная контрольная карта, не полный список разрешённых к удалению функций.
+
+================================================================
+2. ТЕКУЩЕЕ СОСТОЯНИЕ PR #2
+================================================================
+PR: https://github.com/mismotomos/AI-Crafting-Lab/pull/2
+Branch: feat/idea-mechanic-status-stack-state
+HEAD на 22.12.2026: ed31617444bb3eef66311a8b459057cbe69f3181
+PR открыт, не объединён; последний найденный CI run 51039542401 = success.
+Успешная компиляция не означает проверку в настоящем Minecraft.
+
+Полезное в PR #2: реальные ItemStack snapshots (registry ID, class, count, durability, components, attributes, block properties, CustomData/NBT), попытка считывания EnergyStorage, смешанные материалы для кирки, красный статус механики + tooltip, перенос enchantments и сохранение base item/texture alias, debug команды.
+
+Но текущая проверка исходников выявила:
+A) hasBookModifierWithTarget() считает любой предмет со словом "book"/«книг» модификатором. Обычная книга и writable book не должны включать modifier mode. Проверять STORED_ENCHANTMENTS или фактический marker/ID специальной бирюзовой книги.
+B) inspectIdea() возвращает результат после flight check и может не проверить energy в идее Powered Wings. Все требования проверять AND.
+C) regex нормализации удаляет русскую «ё». Нормализовать ё→е до поиска.
+D) поиск кандидата по словам wing/flight/battery/pickaxe в registry ID/class name не доказывает механику; проверять настоящие runtime capabilities, actions, components, attributes и hooks по всем загруженным реализациям.
+E) GeneratedItemClassRegistry перечисляет Item/Block всех реестров, но каталог в основном отправляет ID/class/name_key. Нужно richer mechanic descriptors, а не только названия.
+F) В SSelectIdeaPacket не найден вызов CraftingDataTransfer. ItemStack.copy() не считать доказательством копирования внешнего capability state; проверить/реализовать перенос для того же Item implementation и покрыть тестом. Не копировать foreign components на другой класс.
+G) Для бирюзовой книги сохранять base item и исходный textureId; проверить, что applyGeneratedResult() не создаёт лишнюю текстуру.
+H) gradle.properties всё ещё содержит mod_version=1.2.0 и neo_version=21.1.241. Финальная сборка должна быть версии проекта 2.x (точное значение согласовать) и требовать NeoForge минимум 21.1.244.
+I) Старая compile ошибка OptionsComponent.withStyle на переменной Component исправлена через var; текущий workflow на HEAD ed316 success. Не возвращать регрессию.
+
+================================================================
+3. ТРЕБОВАНИЯ ВЛАДЕЛЬЦА
+================================================================
+MECHANIC DISCOVERY
+- Автоматически находить все зарегистрированные ITEM и BLOCK всех загруженных модов, даже если пользователь не назвал мод.
+- Выбирать любую подходящую реальную реализацию: brush, tools, devices, containers, charged items, equipment, blocks.
+- Проверять поведение, а не ID/name/image. Собирать registry ID, modid, Java class hierarchy, DataComponents, CustomData/NBT, attributes, durability, enchantments, tool actions, capabilities, hooks, block properties/tags/shapes/sound/light/strength и другие реально доступные признаки.
+- Любая новая реализация должна быть реальным Item/Block из registry или trusted mod-code factory/adapter. Не исполнять Java-код, присланный GPT; не создавать случайные classes через reflection. «Любой класс» = любая реальная зарегистрированная implementation либо доверенный зарегистрированный adapter.
+- Если механики нет, не выдумывать её. Нужен безопасный adapter/кодовая реализация; иначе статус missing.
+
+RED STATUS
+- Идея, требующая механику, которой нет, подсвечивается красным; tooltip называет конкретную отсутствующую функцию и сообщает, что проверено.
+- Крылья без реального flight behavior — красные, даже если выглядят как крылья. Декорация не заменяет функцию.
+- Батарея проверяется по настоящей EnergyStorage. Нулевой заряд не считается заряженной батареей.
+- UNKNOWN (capability не удалось прочитать) не считать VERIFIED.
+- Несколько требований проверять все вместе (AND): Powered Wings требуют и полёт, и энергию.
+- Идея без обещанной активной функции может быть обычной декоративной идеей.
+
+PICKAXE RECIPE
+- Верхний ряд: три материала, в том числе три разных modded materials с произвольными названиями.
+- Центр среднего и центр нижнего ряда: два любых stick/rod/shaft/handle-подобных предмета.
+- Поддержать неизвестные modded materials без жёсткого whitelist по vanilla names; учитывать tags/classes/components/material/tier API.
+- Правильная форма должна предлагать как минимум одну осмысленную функциональную кирку; добавить тесты на invalid layouts и supported variants.
+
+STACK STATE / BOOK
+- Анализировать реальные stack data, не изображение: charge/capacity, durability, attributes, enchantments, components, NBT и состояние предмета.
+- Если книга модифицирует предмет, сам предмет остаётся output base. Сохранять точную реализацию, компоненты, атрибуты, заряд, прочность, NBT и старые зачарования.
+- Переносить только зачарования, которые target поддерживает и которые совместимы.
+- Обычная книга/writable book без нужного marker/Stored Enchantments не запускает modifier mode.
+- Бирюзовая special book: выяснить её фактический ID/components; не придумывать ID. При операции открыть/запечатать/модифицировать сохранить исходный base texture почти без изменений и не создавать stale texture aliases.
+
+TEXTURES
+- Minecraft modded pixel art; базовая цель 16x16, больше только при необходимости.
+- Читаемый силуэт, пиксельная структура, прозрачность, ограниченная палитра.
+- Картинка не источник информации о механике.
+- При модификации, сохраняющей внешний вид, переиспользовать textureId.
+
+PRESERVE EVERYTHING
+Никаких удалений item/food/brush/tool/armor, generated blocks, recipe book, ghost recipes, repair, fluids/tags, texture pipeline, atlas, save/load, SavedData, commands, networking, client/server sync, particles, configs, rate limits и прочих оригинальных функций. Новые функции только добавляются без регрессий.
+
+================================================================
+4. РОЛИ И РАБОЧИЕ ПРОМТЫ
+================================================================
+ГЛАВОРЁМ (главный координатор, этот чат):
+управляет планом, разруливает пересечения, проверяет parity, принимает результаты, обновляет контракт и GitHub PR comments. Не говорит «готово» без release gate.
+
+АГЕНТ 1 — ITEM CORE / PR #2
+Промт:
+«Ты — разработчик item subsystem. Главный руководитель — Главорём. Сначала прочитай этот файл, получи актуальный HEAD feat/idea-mechanic-status-stack-state и прочитай PR #2 comments/reviews. Доведи item generation, ItemStack snapshots, registry descriptors, mechanic validator, recipe geometry, red labels, tooltip, book modifier, energy/charge transfer и texture alias. Исправь пункты A–I выше. Проверь обычную книгу, enchanted book, special turquoise book, Powered Wings (AND), русскую ё, реальные модовые классы с непрозрачными именами, zero/non-zero charge, enchant compatibility, preservation of base item. Не трогай generated-block port. Не меняй main и не merge PR. Каждый этап — commit, CI на точном HEAD, тесты, отчёт Главорёму. Не удаляй старые функции.»
+
+АГЕНТ 2 — RESTORE GENERATED BLOCKS 2.0.0
+Промт:
+«Ты — портировщик оригинальной block-generation subsystem 2.0.0. Главный руководитель — Главорём. Прочитай этот файл. Работай в отдельной ветке feat/restore-2.0-generated-blocks от актуальной main. Восстанови AIBlockEntity, AIBlock family, AIBlockInstaller/GeneratedInstaller, GeneratedBlock/GPTBlockGenerator/BlockJudge/BlockImagePrompts, model/render/atlas/face/texture pipeline, block packets, generated-block save/load, GenerateCommand, AIToolRepairRecipe и все block assets/data. Переноси Forge 1.20.1 source на NeoForge 1.21.1 / Java 21 аккуратно, не копируй .class и не упрощай поведение. Сохрани текущие item/recipe/network/texture/persistence улучшения. Перед изменением общих registration files (AICraftingTable, BlockInit, BlockEntityInit, PacketHandler) сообщи Главорёму нужные интеграционные hunk'и. Добавь GameTests/CI, таблицу original class/resource → target implementation → status. Не меняй main и не merge без Главорёма.»
+
+АГЕНТ 3 — QA / BINARY PARITY
+Промт:
+«Ты — независимый QA. Прочитай этот файл. Не меняй production code. Сверь исходный JAR и результат по классам/assets/data/metadata и по поведению; проверяй generated blocks, items, recipe book, ghost recipes, repair, fluids/tags, texture pipeline, energy, durability, enchantments, book modifier, red statuses, unknown mod implementations, pickaxe recipe, save/load, reconnect, networking и debug commands. На каждый тест укажи предусловия, шаги, ожидаемое/фактическое, PASS/FAIL/NOT TESTED и evidence. Отделяй compile от unit tests, GameTests, client test и dedicated-server test. Не объявляй in-game test, если игра не запускалась. Найденный баг передавай владельцу подсистемы и Главорёму.»
+
+АГЕНТ 4 — READ-ONLY ARCHITECTURE REVIEW
+Промт:
+«Ты — независимый ревьюер, не редактируй production files. Прочитай этот файл и проверь, что registry catalogue действительно раскрывает реальные механики любого загруженного мода; что capabilities, ItemAbilities, components, attributes, enchantments, block properties и hooks проверяются по факту; что UNKNOWN не становится VERIFIED; что stack transfer безопасен; что произвольный GPT Java-код не исполняется; что сервер повторно валидирует выбранный registry ID. Каждое замечание снабди file/method, сценарием сбоя, минимальным исправлением и уровнем уверенности. Отчёт Главорёму.»
+
+================================================================
+5. ПРОТОКОЛ ОБЩЕНИЯ
+================================================================
+Все чаты напрямую друг с другом не связаны. Общение фиксируется через GitHub PR comments и обновления этого файла.
+
+Каждый отчёт Главорёму:
+АГЕНТ / РОЛЬ:
+ВЕТКА / PR:
+ПРОВЕРЕННЫЙ HEAD SHA:
+ИЗМЕНЁННЫЕ ФАЙЛЫ:
+ЧТО СДЕЛАНО:
+ЧТО СОХРАНЕНО ИЗ ОРИГИНАЛА:
+ЧТО ОСТАЛОСЬ:
+ТЕСТЫ (команды + результаты):
+CI RUN / LINK:
+ИГРОВОЙ ТЕСТ (клиент/сервер/моды):
+ИЗВЕСТНЫЕ РИСКИ:
+ОБЩИЕ ФАЙЛЫ / НУЖНАЯ ИНТЕГРАЦИЯ:
+СЛЕДУЮЩИЙ ШАГ:
+
+Перед работой читать актуальный HEAD, PR comments и этот файл. При пересечении файлов остановиться и передать конфликт Главорёму; не force-push и не перезаписывать изменения. План меняет только Главорём с явной записью, что добавлено/изменено и какие ветки затронуты.
+
+================================================================
+6. DEBUG И RELEASE GATE
+================================================================
+Сохранить: /aicraft debug held, grid, registry, selftest, concept <name>.
+Добавить/спроектировать без удаления старых:
+- debug stack — components/NBT/attributes/durability/enchantments/capabilities/energy;
+- debug mechanics <name> — найденные/отсутствующие механики и источники;
+- debug block <id> — class/state/tags/shape/sound/light/hardness/loot/model/texture;
+- debug recipe — геометрия, материалы, ручки и выбранная реализация;
+- debug parity — версии, registries, статусы подсистем;
+- debug texture <id> — ID, alias, файл и sync.
+
+RELEASE GATE — РЕЛИЗ НЕ ГОТОВ, ПОКА:
+[ ] Все функции оригинального JAR 2.0.0 восстановлены или имеют доказанный эквивалент.
+[ ] Все новые текущие AI-Crafting-Lab системы сохранены.
+[ ] Generated blocks реально генерируются, размещаются, отображаются, сохраняются и синхронизируются.
+[ ] Recipe book, ghost recipes, repair, fluids/tags, items/food, texture pipeline, persistence, commands, network, rate limits работают.
+[ ] Все modded ITEM/BLOCK реализации входят в каталог и проверяются по фактическому поведению.
+[ ] Red labels/tooltips корректны для всех обязательных механик и UNKNOWN.
+[ ] Рецепт кирки с тремя разными материалами и двумя ручками выдаёт функциональную идею.
+[ ] Charge/durability/enchantments/attributes/CustomData не теряются.
+[ ] Книга модифицирует base item; исходная текстура сохраняется; обычная книга не включает modifier mode.
+[ ] Текстуры — Minecraft pixel art, обычно 16x16.
+[ ] Все debug commands работают.
+[ ] CI проходит на итоговом общем HEAD.
+[ ] Unit/GameTests пройдены.
+[ ] Minecraft 1.21.1 client + dedicated server + save/reload/reconnect проверены.
+[ ] JAR SHA/metadata/assets/data проверены; Java 21; NeoForge минимум 21.1.244; версия мода 2.x.
+[ ] Главорём сообщил владельцу, что именно реально тестировалось.
+
+Если хотя бы один пункт не выполнен, статус — НЕ ГОТОВО с конкретным объяснением. Успешный compile сам по себе не означает работоспособность.
+
+ТЕКУЩИЙ СТАТУС:
+PR #2 HEAD ed31617444bb3eef66311a8b459057cbe69f3181; workflow 51039542401 success. Известные замечания item-core — обычная книга false positive, проверка всех механик cumulative, русская «ё», поиск по реальным mechanics, capability transfer. PR branch config всё ещё показывал version 1.2.0 / NeoForge 21.1.241. Полное восстановление generated blocks и полного 2.0.0 parity ещё НЕ подтверждено. Ни один текущий JAR не объявлять финальным только по CI.
+
+
+================================================================
+7. АКТУАЛЬНЫЙ CONTROL ROOM И РАСПРЕДЕЛЕНИЕ АГЕНТОВ (22.12.2026)
+================================================================
+Единая доска сообщений: https://github.com/mismotomos/AI-Crafting-Lab/issues/5
+
+Обязательное первое действие любого агента: опубликовать CLAIM в issue #5 с agent-id, ролью, веткой, точным HEAD SHA и планируемыми файлами. Без CLAIM не начинать изменения. Прочитать последний комментарий Главорёма в issue #5 — он имеет более высокий приоритет, чем локальный план агента.
+
+Текущая карта задач:
+- ITEM-01: PR #2, https://github.com/mismotomos/AI-Crafting-Lab/pull/2 — предметный генератор, красный статус/tooltip, shape matching, книги, enchantments, stack/capability state, сохранение texture ID. Ветка уже существует, не менять ownership.
+- BLOCK-01: Issue #4, https://github.com/mismotomos/AI-Crafting-Lab/issues/4 — восстановление всей block-generation подсистемы оригинала 2.0.0. Ветка feat/restore-2.0-generated-blocks создана, но исходное состояние было идентично main; агент должен сначала сообщить CLAIM и затем внести реальный порт.
+- QA-01: Issue #6, https://github.com/mismotomos/AI-Crafting-Lab/issues/6 — независимая 183-class/63-assets/28-data parity matrix и тест-план, без изменений production code.
+- CORE-02: Issue #7, https://github.com/mismotomos/AI-Crafting-Lab/issues/7 — универсальный каталог реально проверяемых runtime mechanics из всех загруженных модов, descriptors, adapters и performance.
+- Главорём/CHIEF: владелец интеграции, принимает handoff общих registration files, проверяет PR и release gate. Не переписывает ветку агента без согласования.
+
+Границы подсистем:
+1) ITEM-01 отвечает за текущие изменения PR #2.
+2) BLOCK-01 отвечает за generated block классы/ресурсы и предлагает handoff для общих регистрационных файлов; не меняет item-core.
+3) CORE-02 работает в отдельной ветке и не изменяет files, owned ITEM-01/BLOCK-01. Он передаёт API/adapter contracts обоим.
+4) QA-01 только проверяет и фиксирует PASS/FAIL/NOT TESTED; не правит production code.
+5) Только Главорём объединяет архитектурные изменения и принимает merge/release решение.
+
+Протокол CLAIM/UPDATE/HANDOFF/BLOCKER/REPORT опубликован в issue #5. Любые общие файлы: AICraftingTable.java, BlockInit.java, BlockEntityInit.java, PacketHandler.java, EventHandler.java, build.gradle, gradle.properties, client texture/atlas registration и lang registration — изменять только после handoff Главорёму.
+
+Эталон оригинала был повторно подтверждён из пользовательского вложения:
+SHA-256 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971; 299 ZIP entries; 183 .class; 63 assets entries; 28 data entries. Metadata: Minecraft 1.21.1; mod 2.0.0; NeoForge minimum [21.1.244,).
+
+На момент данного обновления: main всё ещё содержит неполный порт 1.2.0 / NeoForge 21.1.241. PR #2 не влит, branch block restore была пустой относительно main, полная parity и игровой прогон не подтверждены. Этот статус должен быть обновлён каждым агентом в отчёте с точными SHA/run IDs; никогда не заменять его формулировкой «почти готово» без evidence.
+
+
+================================================================
+8. АКТУАЛЬНОЕ РАСПРЕДЕЛЕНИЕ ВЛАДЕНИЯ (22.12.2026, Главорём)
+================================================================
+Control Room: https://github.com/mismotomos/AI-Crafting-Lab/issues/5
+
+ITEM-01 — PR #2, feat/idea-mechanic-status-stack-state.
+Владеет: ItemMechanicValidator.java, ItemStackArray.java, GeneratedItem.java, ItemIdeas.java, OptionsComponent.java, RecipeShapeMatcher.java, CraftingDataTransfer/SSelectIdeaPacket integration. Не владеет GPTItemGenerator/GPTIdeaGenerator и GeneratedItemClassRegistry. MASTER PROMPT требуется; parity baseline не нужен на начальном этапе. Задачи: обычная книга не включает modifier mode; найти настоящий turquoise-book marker/ID; state transfer; совместимые enchantments; texture preservation; pickaxe geometry; красная подсветка/tooltip; сохранить все исходные поля и функции (включая ранее удалённые combat/gameplay fields, если они присутствуют в эталоне).
+
+BLOCK-01 — Issue #4, feat/restore-2.0-generated-blocks.
+Владеет: generated block classes, AIBlockEntity, Block models/render/atlas/texture pipeline/resources, block packets/client sync, GenerateCommand, AIToolRepairRecipe. MASTER PROMPT + AICRAFT_2_0_PARITY_BASELINE + original JAR (если его нет в AI-чате, попросить пользователя прикрепить). Upstream reference: https://github.com/AlexLee1235/AICraftingTable/tree/dev. Общие registration файлы — только через Главорём handoff.
+
+QA-01 — Issue #6.
+Владеет только audit matrix/tests/reports; production files не меняет. MASTER PROMPT + AICRAFT_2_0_PARITY_BASELINE + original JAR (если недоступен в чате, запросить у пользователя). Должен сопоставить все 183 исходных класса, 63 assets entries и 28 data entries с реальными эквивалентами/статусами.
+
+CORE-02 — Issue #7, feat/registry-mechanic-descriptors.
+Владеет: GeneratedItemClassRegistry.java и новые registry descriptor/index/adapter classes. MASTER PROMPT + current NeoForge source + shared contract. Parity baseline не обязателен. Создаёт evidence-backed descriptors/adapter API для всех loaded ITEM/BLOCK registrations; не редактирует ITEM-01 runtime validator/GUI/stack files, PROMPT-01 GPT files или BLOCK-01 generated block classes. UNKNOWN != VERIFIED; all requirements cumulative AND.
+
+PROMPT-01 — Issue #8, feat/ai-prompt-policy (base SHA 2bdf331860148894c7b8359d2cc046b32b56f9b4).
+Владеет: GPTItemGenerator.java, GPTIdeaGenerator.java, BaseGPTIdeaGeneratorwParser.java (if needed), prompt/schema docs. MASTER PROMPT + current generator code/docs. Parity baseline не обязателен. Задача: передавать в GPT реальные stack details/catalogue descriptors, обеспечить идею функциональной кирки по точной форме, не смешивать image generation и mechanics validation, распознавать special book по доказанному ID/marker, сохранить pixel art 16x16 guidance, документировать API key/proxy truth. Не редактировать runtime stack/validator/registry.
+
+PLANNER — роль read-only в Control Room #5.
+Владеет только integration dependency graph, safe merge order, test sequence и rollback plan. MASTER PROMPT + shared contract + PR/issues. Не изменяет код и не создаёт production branch.
+
+Каждый агент уже получил индивидуальный comment с перечнем своих файлов, запрещённых зон и нужных вложений в соответствующем issue/PR. Если отдельный AI-чат не имеет доступа к GitHub, пользователь должен передать ему copy-paste задание из issue. Не утверждать, что GitHub comment автоматически отправил сообщение в другую сессию.
+
+КОНЕЦ ДОПОЛНИТЕЛЬНОГО РАСПРЕДЕЛЕНИЯ
+
+КОНЕЦ КОНТРАКТА
+
+
+
+====================================================================
+ОБЯЗАТЕЛЬНЫЙ ЖУРНАЛ ОШИБОК И РЕШЕНИЙ (24.12.2026)
+====================================================================
+Перед изменением кода читать `docs/ENGINEERING_NOTEBOOK.md` на coordination branch и полный canonical notebook на implementation branch. Все найденные ошибки документировать BUG ID: точные условия, expected/observed, доказательства (файлы/методы/логи), подтверждённая причина отдельно от гипотезы, минимальное исправление, regression tests, exact SHA/CI, непроверенные runtime-гейты, совместимость/rollback и следующий шаг. Решения документировать DEC ID: проблема, evidence, выбранный/отвергнутые варианты, причины, сохранённые инварианты, файлы/API, тесты, статус и риски. Записи append-only: корректировки со ссылкой на исходную запись, ничего не стирать. Не выдумывать воспроизведение или PASS. Обновлять handoff реализации и Issue #5. Владелец требует, чтобы следующий ИИ понял всю историю из GitHub.
+====================================================================

@@ -4,6 +4,10 @@
 
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
+**Current owner roadmap:** [staged item development](docs/ROADMAP_PHASES.md). Stage 1 is an improvement of the original AICraftingTable 2.0.0 craft-time creation system, not a replacement; Stage 2 begins after it is complete and handles refinement/balancing, settings for Stage 3, and may add particles or a 3D model. Stage 3 remains unspecified. **Just** is the weakest AI analysis-quality setting, separate from the development stages.
+
+**Engineering journal:** read [the append-only bug/decision notebook](docs/ENGINEERING_NOTEBOOK.md) before editing; the detailed implementation journal is linked from that page. Every finding needs exact trigger/evidence/root cause/tests/status.\n\n**Latest owner requirements:** [battery state preservation and adaptive Visual Architect](docs/OWNER_CLARIFICATION_2026-12-24.md). Read the [implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) and [AI swarm continuity guide](docs/AI_SWARM_CONTINUITY.md) before resuming work.
+
 ## Current implementation
 
 - Minecraft 1.21.1
@@ -16,13 +20,13 @@ Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 The local OpenAI generation provider builds a live catalogue from the Minecraft item and block registries when generating a result. It includes all registered entries from vanilla and currently loaded mods, without manually listing mod IDs.
 
-The AI receives the exact registry ID, Java implementation class, and default item-component information. Selected blocks are returned as their registered `BlockItem`, so they remain placeable and retain their real behavior.
+The AI receives exact registry IDs, Java implementation classes, stack data, and relevant implementation evidence. Registered vanilla/mod items and blocks are templates/evidence only; the ordinary crafting result must be a new AICraft item/block built through a trusted adapter, not the registered source `BlockItem`.
 
 ## State-aware crafting
 
 The crafting prompt includes data from the actual input `ItemStack`: registry ID, implementation class, count, durability, item components, and custom NBT. This is text data; the model is instructed not to infer state from pictures.
 
-When the result reuses an ingredient's exact registered item, its complete stack is copied first. That preserves mod-specific components and stored state such as charge, battery data, durability, custom data, and existing enchantments. Enchanted books can transfer their stored enchantments onto compatible enchantable results.
+Ordinary crafting creates a new AICraft output, not a copy of an external ingredient/template item. Compatible stack state—including a battery's actual stored charge/capacity, durability, enchantments, attributes, components and CustomData/NBT—must be explicitly transferred from the real source ItemStack through a trusted adapter. A charged battery must not silently become a zero-charge output; missing/unreadable capability is not zero. Enchanted books can transfer compatible enchantments to the new output.
 
 Mixed-material pickaxe recipes are recognized when the top row contains three material-like items and the two handle slots contain stick/rod/shaft/handle-like items. The idea list guarantees at least one pickaxe suggestion for this detected shape.
 
@@ -38,7 +42,7 @@ This check is conservative. For arbitrary mod classes, detecting an overridden h
 
 ## AI provider requirement
 
-The state-aware features require an OpenAI API key in the mod's common config. The legacy remote proxy only receives ingredient display names and cannot inspect the local registry or live ItemStack data. To avoid silently guessing, AI suggestion and item generation requests return a clear error when no local key is configured.
+AICraft-AI is the intended primary reasoning service, but its endpoint/protocol is not yet confirmed in the repository. Do not invent its URL or claim it is integrated. Preserve the original AICraftingTable 2.0.0 provider flow as an interim fallback where available; all providers must still pass through server-side template, mechanic, output-identity and state validation.
 
 ## Debug commands
 
@@ -51,7 +55,7 @@ Requires permission level 2 (operator/cheats):
 
 ## Pixel-art generation
 
-Generated dynamic item art is requested as a Minecraft-style pixel sprite with a 16x16 target grid, transparent background, crisp pixel clusters, and preservation of the source silhouette/palette when a book or state modifier changes an existing concept.
+Generated dynamic item art uses transparent Minecraft-style pixel art and crisp clusters. 16×16 is the default, not a hard limit: a strict Visual Architect may choose 24×24 or another justified size, and the selected dimensions must survive the full rendering/resource/synchronization pipeline. The architect uses the exact craft and prior craft examples to choose a harmonious palette, silhouette and visual motifs. Stage 2 may later add particles and a 3D item model after Stage 1 is complete.
 
 The image endpoint returns a larger source image; the mod's existing image post-processing converts it into the dynamic item texture used in-game. Visual appearance is never used as evidence that an item has working mechanics.
 
