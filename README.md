@@ -4,7 +4,7 @@ Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 **Current owner roadmap:** [staged item development](docs/ROADMAP_PHASES.md). Stage 1 is an improvement of the original AICraftingTable 2.0.0 craft-time creation system, not a replacement; Stage 2 begins after it is complete and handles refinement/balancing, settings for Stage 3, and may add particles or a 3D model. Stage 3 remains unspecified. **Just** is the weakest AI analysis-quality setting, separate from the development stages.
 
-**Latest owner requirements:** [battery state preservation and adaptive Visual Architect](docs/OWNER_CLARIFICATION_2026-12-24.md). Read the [implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) and [AI swarm continuity guide](docs/AI_SWARM_CONTINUITY.md) before resuming work.
+**Engineering journal:** read [the append-only bug/decision notebook](docs/ENGINEERING_NOTEBOOK.md) before editing; the detailed implementation journal is linked from that page. Every finding needs exact trigger/evidence/root cause/tests/status.\n\n**Latest owner requirements:** [battery state preservation and adaptive Visual Architect](docs/OWNER_CLARIFICATION_2026-12-24.md). Read the [implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) and [AI swarm continuity guide](docs/AI_SWARM_CONTINUITY.md) before resuming work.
 
 ## Current implementation
 

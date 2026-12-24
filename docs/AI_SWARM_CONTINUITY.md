@@ -184,3 +184,16 @@ Use PASS / FAIL / NOT TESTED and include exact SHA. A CI pass on an earlier comm
 9. Do not invent Stage 3.
 
 This handoff is a memory/coordination artifact, not proof that the listed engineering work is complete.
+
+
+## 9. Mandatory append-only engineering notebook — owner requirement (2026-12-24)
+
+Before any code change, every agent must read `docs/ENGINEERING_NOTEBOOK.md` on this coordination branch and the canonical detailed journal on `chief/restart-2.0.0-from-original`. The journal is mandatory project memory, not optional commentary.
+
+For every discovered bug, record a unique BUG ID and exact branch/base SHA; the conditions that trigger it; expected versus observed behavior; precise file/class/method/log evidence; confirmed root cause separately from hypotheses; smallest fix that preserves original AICraftingTable 2.0.0 behavior; regression tests and exact CI run/SHA; runtime checks marked NOT TESTED where not run; compatibility/rollback; and next action/owner.
+
+For every solution or design decision, record a unique DEC ID, problem/evidence, chosen and rejected alternatives with reasons, invariants preserved, affected files/APIs, test evidence, implementation status and unresolved risks. The journal is append-only: corrections must refer to the earlier ID; do not erase history.
+
+Never invent reproduction conditions, root causes, successful tests, training, or runtime verification. A requirement, plan, or code patch is not proof of a fixed/working feature. Update `AI_SWARM_RESTART_HANDOFF.md` on the implementation branch during the same implementation workstream. Keep process rules mirrored in both active branches and Control Room Issue #5.
+
+The owner explicitly requires the next AI to understand exactly what happened, under which conditions, why a fix was chosen, what was tested, and what remains without asking the owner to repeat the context.
