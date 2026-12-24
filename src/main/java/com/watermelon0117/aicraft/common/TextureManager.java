@@ -80,17 +80,28 @@ public class TextureManager {
     }
 
     private static byte[] toBytes(BufferedImage txt) throws IOException {
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        ImageIO.write(txt, "png", baos);
-        baos.flush(); // ensure all bytes are written
-        byte[] bytes2 = baos.toByteArray();
-        baos.close();
-        return bytes2;
+        if (txt == null) throw new IOException("Cannot encode a null texture image.");
+        try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+            if (!ImageIO.write(txt, "png", baos)) {
+                throw new IOException("PNG writer is unavailable.");
+            }
+            return baos.toByteArray();
+        }
     }
 
+    private static final Pattern SAFE_TEXTURE_FILE_NAME =
+            Pattern.compile("[\\p{L}\\p{N}_ .()'!-]{1,80}");
+
     public static byte[] applyTexture(byte[] bytes, String id) {
-        if (bytes == null || bytes.length == 0) {
-            throw new IllegalArgumentException("Generated item image is empty.");
+        // Generated idea IDs can be human-readable ("Oak Axe") or localized.
+        // Keep spaces and Unicode letters; reject only path/OS-reserved characters.
+        if (id == null || !SAFE_TEXTURE_FILE_NAME.matcher(id).matches()
+                || id.contains("..") || id.startsWith(".") || id.endsWith(".")) {
+            throw new IllegalArgumentException("Generated item texture ID is null or unsafe.");
+        }
+        if (bytes == null || bytes.length == 0
+                || bytes.length > CAddTexturePacket.MAX_TEXTURE_BYTES) {
+            throw new IllegalArgumentException("Generated item image is empty or exceeds the supported texture size.");
         }
         try {
             Files.write(FileUtil.getArchiveFolder(id + "_" + getCurrentDateTime() + ".png").toPath(), bytes);

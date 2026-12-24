@@ -65,6 +65,9 @@ public final class MinecraftPixelItemArt {
             drawShovel(base, palette);
         } else if (containsAny(normalized, "hoe", "мотыг")) {
             drawHoe(base, palette);
+        } else if (containsAny(normalized, "board", "boards", "plank", "planks", "timber",
+                "доск", "дощеч", "плаш", "планк")) {
+            drawBoardBlock(base, palette);
         } else if (containsAny(normalized, "door", "stake", "post", "pillar",
                 "двер", "кол", "стойк", "столб")) {
             drawBlockToken(base, palette, normalized);
@@ -258,8 +261,84 @@ public final class MinecraftPixelItemArt {
         px(image, 10, 6, p.highlight);
     }
 
+    private static void drawBoardBlock(BufferedImage image, Palette p) {
+        // Compact wooden block with native Minecraft plank grain and outline.
+        rect(image, 3, 3, 12, 12, p.outline);
+        rect(image, 4, 4, 11, 11, p.cover());
+        rect(image, 5, 5, 10, 10, p.coverShade());
+        rect(image, 4, 4, 11, 5, p.highlight);
+        rect(image, 4, 8, 11, 8, p.accent);
+        rect(image, 4, 11, 11, 11, p.coverShade());
+        px(image, 6, 6, p.highlight);
+        px(image, 9, 9, p.accent);
+    }
+
+    /**
+     * Full-coverage 16x16 face texture for the built-in block renderer. Unlike
+     * an inventory icon, this fills the entire tile so BlockSheet can safely
+     * upscale it to three 512px panels and recover a native 16x16 block face.
+     */
+    public static BufferedImage createBlockFace(
+            String concept, ItemStackArray recipe, int face, boolean seeThrough) {
+        Palette p = palette(recipe, concept);
+        StringBuilder material = new StringBuilder(normalize(concept));
+        if (recipe != null && recipe.items != null) {
+            for (ItemStack stack : recipe.items) {
+                if (stack == null || stack.isEmpty()) continue;
+                ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                if (key != null) material.append(' ').append(key.getPath());
+            }
+        }
+        boolean wood = containsAny(material.toString(),
+                "wood", "plank", "log", "oak", "spruce", "birch", "дерев", "дуб", "ель", "берез");
+        int seed = recipeSeed(recipe, concept == null ? "" : concept) + face * 37;
+        double brightness = face == 0 ? 1.0 : face == 1 ? 0.90 : 0.80;
+        BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        int base = scaleRgb(p.cover(), brightness);
+        int shade = scaleRgb(p.coverShade(), brightness);
+        int edge = p.outline();
+        int highlight = p.highlight;
+        int grain = p.handleShade();
+
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                boolean border = x == 0 || y == 0 || x == 15 || y == 15;
+                int color = border ? edge : base;
+                if (wood) {
+                    int axis = face == 2 ? x : y;
+                    int band = Math.floorMod(axis + face, 5);
+                    if (!border && band == 0) color = shade;
+                    if (!border && band == 1 && ((x + y + seed) & 7) == 0) color = grain;
+                    if (!border && band == 3 && ((x * 3 + y + seed) & 15) == 0) color = highlight;
+                } else {
+                    int pattern = x * 7 + y * 11 + seed;
+                    if (!border && (pattern & 15) == 0) color = highlight;
+                    else if (!border && (pattern & 31) == 1) color = shade;
+                }
+                // BlockSheet stores the median alpha per recovered cell. Half
+                // the source pixels must be clear for a true transparent cell.
+                if (seeThrough && !border && Math.floorMod(x + y + face, 2) == 0) {
+                    color = 0;
+                }
+                image.setRGB(x, y, color);
+            }
+        }
+        return image;
+    }
+
+    private static int scaleRgb(int argb, double factor) {
+        int alpha = argb >>> 24 & 0xFF;
+        int red = Math.max(0, Math.min(255, (int) Math.round((argb >> 16 & 0xFF) * factor)));
+        int green = Math.max(0, Math.min(255, (int) Math.round((argb >> 8 & 0xFF) * factor)));
+        int blue = Math.max(0, Math.min(255, (int) Math.round((argb & 0xFF) * factor)));
+        return alpha << 24 | red << 16 | green << 8 | blue;
+    }
+
     private static void drawBlockToken(BufferedImage image, Palette p, String concept) {
-        if (containsAny(concept, "door", "двер")) {
+        if (containsAny(concept, "board", "boards", "plank", "planks", "timber",
+                "доск", "дощеч", "плаш", "планк")) {
+            drawBoardBlock(image, p);
+        } else if (containsAny(concept, "door", "двер")) {
             rect(image, 4, 1, 11, 14, p.outline);
             rect(image, 5, 2, 10, 13, p.cover());
             rect(image, 6, 3, 9, 12, p.coverShade());

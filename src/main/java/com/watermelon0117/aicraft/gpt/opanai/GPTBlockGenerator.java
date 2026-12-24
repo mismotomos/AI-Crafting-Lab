@@ -50,13 +50,14 @@ public final class GPTBlockGenerator {
             }
             LOGGER.info("AI block plan for {}: model={}, kind={}, tool={}, hardness={}",
                     name, plan.model(), plan.kind(), plan.tool(), plan.hardness());
-            return draw(name, plan).thenApply(Optional::of);
+            return draw(name, recipe, plan).thenApply(Optional::of);
         });
     }
 
-    private CompletableFuture<GeneratedBlock> draw(String name, BlockJudge.Plan plan) {
+    private CompletableFuture<GeneratedBlock> draw(
+            String name, ItemStackArray recipe, BlockJudge.Plan plan) {
         if (plan.isCross()) {
-            return images.generateBlockCross(name, BlockImagePrompts.cross(name, plan))
+            return images.generateBlockCross(name, BlockImagePrompts.cross(name, plan), recipe)
                     .thenApply(encoded -> {
                         byte[] raw = decode(encoded);
                         byte[] texture = CrossTexture.process(raw, "above".equals(plan.attach()), true);
@@ -65,7 +66,8 @@ public final class GPTBlockGenerator {
                     });
         }
 
-        return images.generateBlockSheet(name, BlockImagePrompts.sheet(name, plan))
+        return images.generateBlockSheet(
+                        name, BlockImagePrompts.sheet(name, plan), recipe, plan.seeThrough())
                 .thenApply(encoded -> {
                     var faces = BlockSheet.process(decode(encoded), plan.seeThrough());
                     if (faces.size() != 3) {

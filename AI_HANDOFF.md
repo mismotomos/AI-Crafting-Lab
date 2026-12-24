@@ -180,3 +180,17 @@ This section supersedes earlier notes which described item templates but did not
 ### Follow-up correction — 2026-12-23
 
 - The first exact-head build caught that GPTItemGenerator's public overload accepted the player prompt but its private `generateInternal` signature did not. The internal method now receives the same bounded prompt from both legacy and modern overloads; prompt forwarding is no longer dropped at the final item-planning call.
+
+
+## Texture sizing, null safety, and stricter category routing — 2026-12-23
+
+- Runtime log evidence from the user's modpack showed that item texture round-trips succeeded but some images had only 5×5 visible pixels inside a 16×16 canvas. The recovered pixel grid is now fitted to a centered transparent 16×16 inventory icon with a 12–14 px alpha-bound using nearest-neighbor sampling. It preserves aspect ratio, exact palette clusters, transparency and the Minecraft pixel-art edge style.
+- Built-in Qwen texture rendering now receives the real ordered nine-slot ItemStack snapshot for both item and block sprites. The remote image stage also receives row-major slot snapshots, including material IDs and state, rather than only the concept string. Board/plank fallback art has an explicit wood-board silhouette and restrained grain.
+- A placeable board/plank concept is now classified as a block before item-template selection. It must use the new AICraft block adapter (implementation_type=block, aicraft:ai_block); a BlockItem such as minecraft:oak_planks is never an item behavior template or a direct output.
+- If the model selects a BlockItem as an item template, server validation now returns an explicit reason. The one correction attempt receives that failure text and the rule to select the AICraft block adapter for placeable boards/planks.
+- Tool/armor recipe detection is stricter. Arbitrary stackable items and food are no longer accepted as untagged tool-head materials merely because their positions match a silhouette. Unknown mod materials must be supported by material tags, block mining tags, or material identity/class tokens. Food, tools, wearables and containers stay excluded.
+- Model shape metadata now explicitly distinguishes mining tools, farming tools, armor, placeable blocks and ordinary items. Armor verification requires an Equipable template in the exact native equipment slot; a helmet template cannot pass a chestplate recipe. Unsupported pattern-bound shapes stay red/MISSING.
+- Null guards now cover missing ItemStackArray objects, backing arrays, individual ingredient slots, registry IDs, malformed image base64/PNG, null images and invalid texture IDs. A corrupt remote image is replaced with the recipe-aware local pixel-art renderer instead of allowing a null texture to continue.
+- Regression fixtures were added for valid/invalid axe materials, exact helmet/chestplate/boots silhouettes, board block routing/name preservation, 5×5-to-16×16 icon sizing, null slot snapshots and invalid texture inputs. Exact-head Gradle/CI execution and actual modpack retest are still pending at this source snapshot.
+- The pasted log contained no explicit NullPointerException stack trace. These null guards address identified unsafe code paths; they should not be described as a confirmed null stack trace from the log.
+- Live client rendering, Qwen3 inference, the Oak Board block result, all third-party tool/armor templates, save/reload and dedicated-server behavior still require an in-game test.

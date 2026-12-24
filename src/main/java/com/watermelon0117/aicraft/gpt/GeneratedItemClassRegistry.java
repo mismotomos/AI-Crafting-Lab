@@ -184,8 +184,12 @@ public final class GeneratedItemClassRegistry {
             if (template == null || template == Items.AIR) {
                 throw new IllegalArgumentException("AI selected an unknown item template: " + requestedId);
             }
+            if (template instanceof BlockItem) {
+                throw new IllegalArgumentException("Selected template " + requestedId
+                        + " is a BlockItem, not an item behavior template. "
+                        + "For a new placeable result use implementation_type=block and implementation_id=aicraft:ai_block.");
+            }
             if (!isAllowedItemImplementation(template) || template instanceof MainItem
-                    || template instanceof BlockItem
                     || "aicraft".equals(templateId.getNamespace())) {
                 throw new IllegalArgumentException("Selected item template is not an allowed external implementation: " + requestedId);
             }
@@ -193,11 +197,10 @@ public final class GeneratedItemClassRegistry {
             // Always create a new AICraft item stack. The registered template is
             // stored only as a behavior reference; its ItemStack is never output.
             Item generatedBase;
-            if (result.is_edible) {
-                generatedBase = ItemInit.MAIN_FOOD_ITEM.get();
-            } else if (template instanceof BrushItem) {
+            Equipable equipable = equipmentTemplate(template);
+            if (template instanceof BrushItem) {
                 generatedBase = ItemInit.MAIN_BRUSH_ITEM.get();
-            } else if (template instanceof Equipable equipable) {
+            } else if (equipable != null) {
                 EquipmentSlot slot = equipable.getEquipmentSlot();
                 generatedBase = switch (slot) {
                     case HEAD -> ItemInit.MAIN_HELMET_ITEM.get();
@@ -206,6 +209,8 @@ public final class GeneratedItemClassRegistry {
                     case FEET -> ItemInit.MAIN_BOOTS_ITEM.get();
                     default -> ItemInit.MAIN_ITEM.get();
                 };
+            } else if (result.is_edible) {
+                generatedBase = ItemInit.MAIN_FOOD_ITEM.get();
             } else {
                 generatedBase = ItemInit.MAIN_ITEM.get();
             }
@@ -262,6 +267,12 @@ public final class GeneratedItemClassRegistry {
         }
         return new ResolvedImplementation("legacy", legacyId, stack,
                 stack.getItem().getClass().getName());
+    }
+
+    private static Equipable equipmentTemplate(Item template) {
+        if (template == null) return null;
+        return template instanceof Equipable direct
+                ? direct : Equipable.get(new ItemStack(template));
     }
 
     /** True only for this mod's trusted AI-generated block adapter. */

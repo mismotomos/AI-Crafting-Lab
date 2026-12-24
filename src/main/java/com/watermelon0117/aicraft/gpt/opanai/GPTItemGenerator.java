@@ -96,7 +96,10 @@ public class GPTItemGenerator {
                     ? "" : " " + requiredImplementationId.trim());
         payload.addProperty("implementation_catalogue", GeneratedItemClassRegistry.promptDescription(catalogueFocus));
         payload.addProperty("catalogue_evidence_status",
-                "This catalogue lists real registered IDs/classes; it is not itself proof of gameplay mechanics.");
+                "This catalogue lists real registered IDs/classes; it is not itself proof of gameplay mechanics. "
+                        + "The block property catalogue contains block_item IDs as cross-references only: "
+                        + "a BlockItem is NEVER a valid item template_id. For any placeable block result, "
+                        + "select implementation_type=block and implementation_id=aicraft:ai_block only.");
         payload.addProperty("live_recipe_knowledge", liveRecipeKnowledge == null ? "" : liveRecipeKnowledge);
         payload.addProperty("player_custom_prompt", sanitizeCustomPrompt(customPrompt));
         payload.addProperty("custom_prompt_rule",
@@ -135,13 +138,45 @@ public class GPTItemGenerator {
             JsonObject detectedShape = new JsonObject();
             detectedShape.addProperty("shape_name", shape.shapeName());
             detectedShape.addProperty("material_summary", shape.material());
-            if ("Pickaxe".equals(shape.shapeName())) {
-                detectedShape.addProperty("required_result_type", "functional_pickaxe");
-                detectedShape.addProperty("top_row_slots", "0,1,2");
-                detectedShape.addProperty("top_row_requires_distinct_materials", true);
-                detectedShape.addProperty("handle_slots", "4,7");
-                detectedShape.addProperty("handle_items_may_be", "any registered stick, rod, shaft, or handle implementation");
-                detectedShape.addProperty("mechanic_evidence_required", "actual pickaxe mining behavior on the selected implementation");
+            switch (shape.shapeName()) {
+                case "Pickaxe" -> {
+                    detectedShape.addProperty("result_category", "mining_tool");
+                    detectedShape.addProperty("required_result_type", "functional_pickaxe");
+                    detectedShape.addProperty("head_slots", "0,1,2");
+                    detectedShape.addProperty("head_materials", "three distinct material identities");
+                    detectedShape.addProperty("handle_slots", "4,7");
+                    detectedShape.addProperty("handle_items_may_be", "registered stick, rod, shaft, or handle implementation");
+                    detectedShape.addProperty("required_behavior", "real pickaxe mining/tool action");
+                }
+                case "Axe" -> {
+                    detectedShape.addProperty("result_category", "mining_tool");
+                    detectedShape.addProperty("required_result_type", "functional_axe");
+                    detectedShape.addProperty("required_behavior", "real axe mining/tool action");
+                }
+                case "Shovel" -> {
+                    detectedShape.addProperty("result_category", "mining_tool");
+                    detectedShape.addProperty("required_result_type", "functional_shovel");
+                    detectedShape.addProperty("required_behavior", "real shovel mining/tool action");
+                }
+                case "Hoe" -> {
+                    detectedShape.addProperty("result_category", "farming_tool");
+                    detectedShape.addProperty("required_result_type", "functional_hoe");
+                    detectedShape.addProperty("required_behavior", "real hoe till/dig action");
+                }
+                case "Helmet", "Chestplate", "Leggings", "Boots" -> {
+                    detectedShape.addProperty("result_category", "wearable_armor");
+                    detectedShape.addProperty("required_result_type", "wearable_armor");
+                    detectedShape.addProperty("required_equipment_slot", switch (shape.shapeName()) {
+                        case "Helmet" -> "HEAD";
+                        case "Chestplate" -> "CHEST";
+                        case "Leggings" -> "LEGS";
+                        default -> "FEET";
+                    });
+                    detectedShape.addProperty("required_behavior", "registered Equipable implementation for the exact slot");
+                }
+                default -> detectedShape.addProperty("result_category",
+                        com.watermelon0117.aicraft.gpt.CraftIntentClassifier.isBlockRecipeShape(shape.shapeName())
+                                ? "placeable_block" : "ordinary_item");
             }
             payload.add("detected_recipe_shape", detectedShape);
         }
@@ -205,11 +240,16 @@ public class GPTItemGenerator {
     public CompletableFuture<GPTItemGeneratorResult> generate(
             String id, String conceptName, ItemStackArray recipe, String user,
             String requiredImplementationId, String liveRecipeKnowledge, String customPrompt) {
-        String[] names = recipe.getDisplayNames();
-        String[] details = recipe.getPromptDescriptions();
-        String effectiveConcept = conceptName == null || conceptName.isBlank() ? id : conceptName;
-        return generateInternal(effectiveConcept, names, details, String.join(", ", names),
-                recipe, user, requiredImplementationId, liveRecipeKnowledge, customPrompt);
+        ItemStackArray safeRecipe = recipe == null ? new ItemStackArray() : recipe;
+        String[] names = safeRecipe.getDisplayNames();
+        String[] details = safeRecipe.getPromptDescriptions();
+        String effectiveConcept = conceptName == null || conceptName.isBlank()
+                ? (id == null || id.isBlank() ? "Crafted item" : id.trim())
+                : conceptName.trim();
+        String visualContext = String.join("\n", details);
+        return generateInternal(effectiveConcept, names, details, visualContext,
+                safeRecipe, user == null ? "" : user, requiredImplementationId,
+                liveRecipeKnowledge, customPrompt);
     }
 
     private CompletableFuture<GPTItemGeneratorResult> generateInternal(
@@ -271,7 +311,7 @@ public class GPTItemGenerator {
 
             CompletableFuture<String> texture = GeneratedItemClassRegistry.usesGeneratedTexture(json)
                     && !keepOriginalTexture
-                    ? imgClient.generateItem(id, json.visual_description, visualContext)
+                    ? imgClient.generateItem(id, json.visual_description, recipe, visualContext)
                     : CompletableFuture.completedFuture(null);
 
             return texture.thenApply(textureB64 ->
@@ -311,6 +351,9 @@ public class GPTItemGenerator {
                         + "with every required field, an exact template_id from the supplied catalogue, "
                         + "or implementation_type=block with implementation_id=aicraft:ai_block for a new block. "
                         + "Never return an existing mod Item or Block as the output stack. "
+                        + "A BlockItem is not a valid item behavior template; for a placeable board/plank/block, "
+                        + "select implementation_type=block with implementation_id=aicraft:ai_block. "
+                        + "Previous server validation error: " + compactValidationError(validationError) + ". "
                         + (requiredImplementationId == null || requiredImplementationId.isBlank()
                         ? "" : "The exact required implementation_id is " + requiredImplementationId
                         + " and implementation_type must be template. ")
@@ -319,6 +362,13 @@ public class GPTItemGenerator {
                         correctionPrompt, user, retriesRemaining - 1, requiredImplementationId);
             }
         });
+    }
+
+    private static String compactValidationError(RuntimeException error) {
+        String message = error == null ? "unknown validation error" : error.getMessage();
+        if (message == null || message.isBlank()) message = error.getClass().getSimpleName();
+        message = message.replace('\n', ' ').replace('\r', ' ').trim();
+        return message.length() > 350 ? message.substring(0, 349) + "…" : message;
     }
 
     private static void validateResponseShape(String rawJson) {

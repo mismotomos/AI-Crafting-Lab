@@ -161,3 +161,16 @@ No neural weights were trained on millions of crafting examples. RecipeManager r
 ### Internal item-prompt forwarding correction — 2026-12-23
 
 A compile failure in the first CI run identified a missing `customPrompt` parameter in `GPTItemGenerator.generateInternal`. The internal signature and both call sites have been aligned; the selected player prompt now reaches the final structured item-planning payload. An exact-head rebuild is required after this fix.
+
+
+## User-reported texture, BlockItem, null and recipe-category corrections — 2026-12-23
+
+- Log diagnosis: Oak Axe/Pickaxe completed item sprite conversion, but one recovered image had a 5×5 visible region on a 16×16 canvas. Added a nearest-neighbor alpha-bound fitting stage that expands small sprites to a 12–14 px visible silhouette on a transparent 16×16 canvas before the legacy encoder/texture sync.
+- Qwen's local item/block renderer now receives the actual ordered 3×3 recipe snapshot. Remote item-image requests also receive the material/state snapshot. Added a wooden board/plank icon fallback.
+- Oak Board routing now goes to the generated AICraft block pipeline. BlockItem IDs are explicitly excluded from item-template candidates and the server gives a targeted validation error if the model nevertheless selects one. The correction prompt includes that exact validation error.
+- Replaced the unconditional “any non-excluded stack is material” branch in RecipeShapeMatcher with a conservative set of material tags, block mining tags and registry/class identity clues. Food and wearable items can no longer become axe/pickaxe heads from shape alone.
+- Added explicit tool/armor category metadata to the structured planner prompt. The selected armor template must implement Equipable for the exact expected slot; an incompatible armor template is marked MISSING/red.
+- Added null handling for ItemStackArray/deep copy/name/details, recipe arguments, malformed base64/image payloads, null sprites, PNG writing and unsafe texture IDs. Invalid remote images fall back to the recipe-aware local sprite.
+- Added regression code for tool-vs-food material selection, axe/helmet/chestplate/boots silhouettes, board block routing/name preservation, icon sizing and null/texture input handling. These fixtures need exact-head CI execution before being called test-passed.
+- No explicit NullPointerException trace was included in the supplied excerpt. The patch protects identified null-sensitive paths, not a confirmed stack trace.
+- Remaining runtime checks: install the resulting exact-head JAR, verify the item/block sprite side-by-side in inventory and JEI, craft Oak Board, rerun Oak Axe/Pickaxe, verify armor slots, and inspect server/client logs. CI alone does not establish texture appearance in the real target modpack.

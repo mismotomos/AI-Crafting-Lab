@@ -24,7 +24,12 @@ public final class RecipeShapeMatcher {
             "c:gems", "forge:gems", "c:raw_materials", "forge:raw_materials",
             "c:nuggets", "forge:nuggets", "c:dusts", "forge:dusts",
             "c:storage_blocks", "forge:storage_blocks", "c:plates", "forge:plates",
-            "c:materials", "forge:materials", "c:stones", "forge:stones"
+            "c:materials", "forge:materials", "c:stones", "forge:stones",
+            "c:leathers", "forge:leathers", "c:leather", "forge:leather",
+            "c:fabrics", "forge:fabrics", "c:wool", "forge:wool",
+            "c:scales", "forge:scales",
+            "c:rubber", "forge:rubber", "c:plastic", "forge:plastic",
+            "c:glass", "forge:glass"
     };
 
     private static final List<Map.Entry<String, String>> PATTERNS = List.of(
@@ -196,9 +201,25 @@ public final class RecipeShapeMatcher {
             }
         }
 
-        // The real 3x3 silhouette is strong enough evidence to accept
-        // untagged materials from mods with arbitrary registry names.
-        return true;
+        // For untagged modded materials, use the registered ID and class
+        // hierarchy. A shaped silhouette alone is NOT enough to turn food,
+        // decorative items, machinery or arbitrary stackables into tool heads.
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String identity = id == null ? "" : normalize(id.getPath());
+        for (Class<?> type = stack.getItem().getClass();
+             type != null && type != Item.class; type = type.getSuperclass()) {
+            identity += " " + normalize(type.getSimpleName());
+        }
+        return containsAny(identity,
+                "ingot", "ore", "gem", "crystal", "raw", "nugget", "dust", "plate",
+                "alloy", "metal", "material", "fragment", "shard", "stone", "rock",
+                "wood", "plank", "log", "leather", "hide", "scale", "shell", "bone",
+                "fiber", "fibre", "cloth", "wool", "silk", "resin", "rubber", "plastic",
+                "glass", "flint", "quartz", "coal", "charcoal", "copper", "iron", "gold",
+                "silver", "steel", "bronze", "titanium", "cobalt", "nickel", "zinc",
+                "желез", "мед", "сталь", "камень", "дерев", "руд", "слиток", "самоцвет",
+                "кристалл", "алмаз", "золот", "бронз", "титан", "серебр", "олов",
+                "кож", "чешу", "кость", "шерст", "стекл", "угол");
     }
 
     private static boolean isWoodMaterialCandidate(ItemStack stack) {
@@ -218,7 +239,8 @@ public final class RecipeShapeMatcher {
     }
 
     private static boolean isExcludedMaterialStack(ItemStack stack) {
-        if (stack.getMaxDamage() > 0 || stack.has(DataComponents.TOOL)
+        if (stack.getMaxDamage() > 0 || stack.getItem() instanceof net.minecraft.world.item.Equipable
+                || stack.has(DataComponents.TOOL)
                 || stack.has(DataComponents.FOOD)
                 || stack.has(DataComponents.CONTAINER)
                 || stack.has(DataComponents.BUNDLE_CONTENTS)

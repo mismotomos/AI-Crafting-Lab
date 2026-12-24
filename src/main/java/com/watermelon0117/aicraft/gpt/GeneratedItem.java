@@ -17,6 +17,8 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BrushItem;
+import net.minecraft.world.item.Equipable;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.Tiers;
@@ -81,11 +83,14 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         };
         boolean pickaxeShape = recipeShape != null && "Pickaxe".equals(recipeShape.shapeName());
         boolean requiredToolShape = requiredToolFeature != null;
+        String templateId = "template".equals(resolved.type()) ? resolved.id() : "";
+        EquipmentSlot requiredArmorSlot = requiredArmorSlot(recipeShape);
+        boolean unsupportedArmorTemplate = requiredArmorSlot != null
+                && !matchesArmorTemplate(templateId, requiredArmorSlot);
 
         boolean specialBookModifier = ingredients != null && ingredients.hasSpecialBookModifierWithTarget();
         String specialBookOperation = json == null || json.special_book_operation == null
                 ? "none" : json.special_book_operation.trim().toLowerCase(java.util.Locale.ROOT);
-        String templateId = "template".equals(resolved.type()) ? resolved.id() : "";
         if (specialBookModifier) {
             ItemStack target = ingredients.getBookModifierTarget();
             if (target.isEmpty()
@@ -233,7 +238,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean hasDeclaredMechanicDescription = mechanicDescription != null
                 && !mechanicDescription.isBlank() && !mechanicConcept.equals(name);
         boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
-                || unsupportedPatternBoundConcept
+                || unsupportedPatternBoundConcept || unsupportedArmorTemplate
                 || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible))
                 || hasDeclaredMechanicDescription;
         // A generic custom use/tick hook cannot prove an unrecognized capability.
@@ -241,7 +246,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // ones remain UNKNOWN/red instead of being silently dropped.
         boolean unknownMechanicRequest = hasDeclaredMechanicDescription
                 && !conceptInspection.mechanicRequired();
-        boolean verified = !unsupportedPatternBoundConcept && !unknownMechanicRequest
+        boolean verified = !unsupportedPatternBoundConcept && !unsupportedArmorTemplate && !unknownMechanicRequest
                 && (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
                 && (!declaredToolMechanic || hasToolAction)
@@ -260,6 +265,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.putString("mechanicFailureReason", requiresMechanic && !verified
                 ? (unsupportedPatternBoundConcept
                     ? "MISSING — the 3x3 layout does not match a supported recipe silhouette for this tool/armor category."
+                    : unsupportedArmorTemplate
+                    ? "MISSING — the selected template is not Equipable for the required " + requiredArmorSlot + " slot."
                     : unknownMechanicRequest
                     ? "UNKNOWN — this capability is not covered by the runtime mechanic validators; a generic class hook is not proof."
                     : conceptInspection.mechanicRequired() ? conceptInspection.description()
@@ -294,6 +301,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
                     : unsupportedPatternBoundConcept
                         ? "MISSING — the 3x3 layout does not match a supported recipe silhouette for this tool/armor category."
+                        : unsupportedArmorTemplate
+                        ? "MISSING — the selected template is not Equipable for the required " + requiredArmorSlot + " slot."
                         : unknownMechanicRequest
                         ? "UNKNOWN — this capability is not covered by the runtime mechanic validators; a generic class hook is not proof."
                         : (conceptInspection.mechanicRequired() ? conceptInspection.description()
@@ -362,6 +371,26 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             }
         }
         return best;
+    }
+
+    private static EquipmentSlot requiredArmorSlot(RecipeShapeMatcher.Match shape) {
+        if (shape == null) return null;
+        return switch (shape.shapeName()) {
+            case "Helmet" -> EquipmentSlot.HEAD;
+            case "Chestplate" -> EquipmentSlot.CHEST;
+            case "Leggings" -> EquipmentSlot.LEGS;
+            case "Boots" -> EquipmentSlot.FEET;
+            default -> null;
+        };
+    }
+
+    private static boolean matchesArmorTemplate(String templateId, EquipmentSlot requiredSlot) {
+        if (templateId == null || templateId.isBlank()) return false;
+        net.minecraft.world.item.Item template = GeneratedItemClassRegistry.getTemplateItem(templateId);
+        if (template == null) return false;
+        Equipable equipable = template instanceof Equipable direct
+                ? direct : Equipable.get(new ItemStack(template));
+        return equipable != null && equipable.getEquipmentSlot() == requiredSlot;
     }
 
     private static String sourceTemplateId(ItemStack stack) {

@@ -20,6 +20,8 @@ public final class CraftIntentClassifier {
             "pylon", "marker", "door", "trapdoor", "gate", "fence", "wall",
             "slab", "stairs", "stair", "step", "barrier", "grate", "bars",
             "sign", "panel", "platform", "tile", "lantern", "lamp",
+            "board", "boards", "plank", "planks", "wooden_board", "timber",
+            "доска", "доски", "дощечка", "дощечки", "плашка", "планка",
             "блок", "блоки", "размещаемый", "конструкция", "кол", "стойка",
             "столб", "опора", "дверь", "дверца", "люк", "ворота", "забор",
             "стена", "плита", "ступени", "ступень", "барьер", "решетка",
@@ -51,6 +53,8 @@ public final class CraftIntentClassifier {
         return normalized.contains("blockplacement")
                 || normalized.contains("placeblock")
                 || normalized.contains("canbeplaced")
+                || normalized.contains("woodenboard")
+                || normalized.contains("деревяннаядоска")
                 || normalized.contains("ставитьблок")
                 || normalized.contains("разместитьблок");
     }

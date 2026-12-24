@@ -51,23 +51,30 @@ public class ItemGenerator {
             String requiredImplementationId, ServerLevel level, String customPrompt) {
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
-                    "The bundled Qwen3 model/runtime is missing. Install the complete AI bundle beside the mods folder."));
-        }
-        // A remote legacy proxy does not receive live registry and stack evidence.
-        if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Item generation requires the bundled Qwen3 AI package or a configured remote provider."));
+                    "The configured AI provider is unavailable. Check the bundled Qwen3 package or remote provider settings."));
         }
 
-        String generatedName = RecipeNameResolver.resolve(name, recipe);
-        String liveRecipeKnowledge = CraftingKnowledgeBase.describe(level, recipe);
+        ItemStackArray safeRecipe;
+        try {
+            safeRecipe = recipe == null ? new ItemStackArray() : ItemStackArray.deepCopy(recipe);
+        } catch (RuntimeException error) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException(
+                    "The crafting grid is null or malformed; expected exactly nine ItemStack slots.", error));
+        }
+        String requestedName = name == null || name.isBlank() ? "Crafted item" : name.trim();
+        String generatedId = id == null || id.isBlank()
+                ? requestedName.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]+", "_")
+                : id.trim();
+        String safeUser = user == null ? "" : user;
+        String generatedName = RecipeNameResolver.resolve(requestedName, safeRecipe);
+        String liveRecipeKnowledge = CraftingKnowledgeBase.describe(level, safeRecipe);
 
         // Route placeable construction concepts and supported block silhouettes
         // directly into the AICraft block pipeline. Do not send a BlockItem
         // template through the ordinary meta-item generator.
         if ("aicraft:ai_block".equals(requiredImplementationId)
-                || CraftIntentClassifier.requiresGeneratedBlock(generatedName, recipe, "")) {
-            return gptBlockGenerator.generate(generatedName, recipe, user, liveRecipeKnowledge, customPrompt)
+                || CraftIntentClassifier.requiresGeneratedBlock(generatedName, safeRecipe, "")) {
+            return gptBlockGenerator.generate(generatedName, safeRecipe, safeUser, liveRecipeKnowledge, customPrompt)
                     .thenApply(optional -> {
                         GeneratedBlock block = optional.orElseThrow(() -> new IllegalArgumentException(
                                 "The AI classified this requested generated block as an item. "
@@ -77,13 +84,18 @@ public class ItemGenerator {
         }
 
         return gptItemGenerator.generate(
-                        id, generatedName, recipe, user, requiredImplementationId, liveRecipeKnowledge, customPrompt)
+                        generatedId, generatedName, safeRecipe, safeUser,
+                        requiredImplementationId, liveRecipeKnowledge, customPrompt)
                 .thenCompose(response -> {
+            if (response == null || response.json() == null) {
+                return CompletableFuture.failedFuture(new IllegalStateException(
+                        "The AI returned a null item-generation result or missing structured item data."));
+            }
             if (GeneratedItemClassRegistry.isGeneratedBlockAdapter(response.json())) {
                 // Keep planning and image generation separate from world mutation.
                 // SSelectIdeaPacket installs the resulting block on the server thread.
                 return gptBlockGenerator.generate(
-                        generatedName, recipe, user, liveRecipeKnowledge, customPrompt).thenApply(optional -> {
+                        generatedName, safeRecipe, safeUser, liveRecipeKnowledge, customPrompt).thenApply(optional -> {
                     GeneratedBlock block = optional.orElseThrow(() -> new IllegalArgumentException(
                             "The block adapter was selected, but the block judge classified the result as an item. "
                                     + "Regenerate and choose an actual item implementation for this recipe."));
@@ -91,23 +103,38 @@ public class ItemGenerator {
                 });
             }
 
-            byte[] texture = response.b64Tex() == null || response.b64Tex().isBlank()
-                    ? null
-                    : Base64.getDecoder().decode(response.b64Tex());
+            byte[] texture = null;
+            if (response.b64Tex() != null && !response.b64Tex().isBlank()) {
+                try {
+                    texture = Base64.getDecoder().decode(response.b64Tex());
+                    if (texture.length == 0) texture = null;
+                } catch (IllegalArgumentException invalidTexture) {
+                    System.err.println("[AICraft] AI returned invalid texture base64; using native pixel-art fallback: "
+                            + invalidTexture.getClass().getSimpleName());
+                }
+            }
             if (texture != null) {
-                texture = pixelizeGeneratedItemTexture(texture);
-            } else if (GeneratedItemClassRegistry.usesGeneratedTexture(response.json())
-                    && !(recipe != null && recipe.hasBookModifierWithTarget())) {
+                try {
+                    texture = pixelizeGeneratedItemTexture(texture);
+                } catch (RuntimeException invalidImage) {
+                    System.err.println("[AICraft] Generated image could not be decoded/pixelized; "
+                            + "using recipe-aware native sprite fallback: "
+                            + invalidImage.getClass().getSimpleName());
+                    texture = null;
+                }
+            }
+            if (texture == null && GeneratedItemClassRegistry.usesGeneratedTexture(response.json())
+                    && !safeRecipe.hasBookModifierWithTarget()) {
                 // A new dynamic AICraft item must never reach the renderer
                 // without a unique per-result sprite. Use the local pixel-art
                 // renderer only as a deterministic fallback when image output
                 // was not provided by the configured visual stage.
                 texture = Base64.getDecoder().decode(BuiltInCraftingAI.generateLocalSpriteBase64(
-                        generatedName + " " + response.json().visual_description, recipe, true));
+                        generatedName + " " + response.json().visual_description, safeRecipe, true));
                 texture = pixelizeGeneratedItemTexture(texture);
             }
             return CompletableFuture.completedFuture(
-                    GeneratedItem.fromJson(response.json(), id, generatedName, texture, recipe));
+                    GeneratedItem.fromJson(response.json(), generatedId, generatedName, texture, safeRecipe));
         });
     }
 
@@ -117,20 +144,37 @@ public class ItemGenerator {
      * in-game item texture.
      */
     private static byte[] pixelizeGeneratedItemTexture(byte[] sourcePng) {
+        if (sourcePng == null || sourcePng.length == 0) {
+            throw new IllegalArgumentException("The generated item PNG is null or empty.");
+        }
         try {
             BufferedImage source = ImageIO.read(new ByteArrayInputStream(sourcePng));
             if (source == null) {
                 throw new IllegalArgumentException("The generated item image is not a readable PNG.");
             }
-            BufferedImage sprite = SpritePixelizer.pixelizeGuaranteed(source);
-            LegacyModEncoder.Encoded encoded = LegacyModEncoder.encode(sprite)
-                    .orElseThrow(() -> new IllegalStateException(
-                            "Could not safely encode the pixel-art sprite for the existing texture pipeline."));
-            System.out.println("[AICraft] Item sprite pixelized to "
-                    + encoded.playerTexture().getWidth() + "x" + encoded.playerTexture().getHeight()
-                    + " and verified through the legacy image processor"
-                    + " (cell=" + encoded.cellSize() + ", seams=" + encoded.seams() + ")");
-            return encoded.png();
+            BufferedImage recovered = SpritePixelizer.pixelizeGuaranteed(source);
+            BufferedImage sprite = SpritePixelizer.fitNativeInventoryIcon(recovered);
+            java.util.Optional<LegacyModEncoder.Encoded> legacy = LegacyModEncoder.encode(sprite);
+            if (legacy.isPresent()) {
+                LegacyModEncoder.Encoded encoded = legacy.get();
+                int[] content = LegacyModEncoder.contentBox(encoded.playerTexture());
+                System.out.println("[AICraft] Item sprite normalized to "
+                        + encoded.playerTexture().getWidth() + "x" + encoded.playerTexture().getHeight()
+                        + " with " + content[2] + "x" + content[3] + " visible pixels; legacy round-trip verified"
+                        + " (cell=" + encoded.cellSize() + ", seams=" + encoded.seams() + ")");
+                return encoded.png();
+            }
+
+            // The current dynamic renderer accepts the direct native sprite.
+            // If legacy colour-key encoding cannot reproduce an unusual palette,
+            // keep the readable 16x16 texture rather than failing the whole craft.
+            try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                if (!ImageIO.write(sprite, "png", output)) {
+                    throw new IOException("PNG writer is unavailable for the normalized item sprite.");
+                }
+                System.out.println("[AICraft] Item sprite normalized to 16x16; direct renderer fallback used.");
+                return output.toByteArray();
+            }
         } catch (IOException error) {
             throw new IllegalStateException("Could not pixelize the generated item texture.", error);
         }

@@ -51,6 +51,15 @@ This file is the persistent checklist of the owner's requirements. Update status
 
 ## Names, textures and output quality
 
+- [x] Normalize tiny recovered model textures to a readable centered 16x16 pixel-art icon without smoothing or changing aspect ratio.
+- [x] Pass ordered crafting ingredient state into local and remote image generation.
+- [x] Route placeable boards/planks to a new AICraft block and reject BlockItem as an item behavior template.
+- [x] Reject arbitrary food/decorative stackables as tool-head materials unless supported by registered material identity/tags.
+- [x] Verify armor template equipment slot matches the recipe category; otherwise mark MISSING/red.
+- [x] Add null guards for crafting arrays/slots, registry IDs, image payloads, PNG conversion and texture IDs.
+- [x] Add regressions for valid/invalid tool shapes, armor patterns, board routing, icon sizing and null inputs.
+- [ ] Run exact-head build and focused regression checks for these new changes.
+- [ ] Test textures, Oak Board, tools and armor in the actual target modpack.
 - [x] Preserve the default Minecraft-style 16x16 pixel-art target and a bounded higher resolution only when the shape requires it.
 - [ ] Check that generated icons look native beside vanilla/mod items, not like smooth AI paintings.
 - [ ] Ensure generated item names match the detected craft intent and material roles.

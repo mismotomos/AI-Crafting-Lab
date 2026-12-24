@@ -50,6 +50,12 @@ public final class RecipeNameResolver {
 
     public static String resolve(String proposedName, RecipeShapeMatcher.Match match, boolean russian) {
         if (match == null) return clean(proposedName);
+        String concept = proposedName == null ? "" : proposedName.toLowerCase(Locale.ROOT).replace('ё', 'е');
+        if ("Block".equals(match.shapeName())
+                && (concept.contains("board") || concept.contains("plank")
+                    || concept.contains("доск") || concept.contains("дощеч") || concept.contains("плаш"))) {
+            return clean(proposedName);
+        }
         String category = match.shapeName();
         String material = materialLabel(match.material());
         boolean mixed = match.material() != null && match.material().contains(" + ");

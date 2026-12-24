@@ -38,6 +38,10 @@ public final class BlockJudge {
                 cube_material is a solid cube with the same texture on all faces; cube_natural has a different top and side;
                 cube_machine has a visually distinct front; slab/stairs/fence/wall are those exact vanilla shapes;
                 cross is a small upright plant/object that fits within one block; otherwise choose item.
+                A requested placeable board/plank/timber is ALWAYS a block, not a held item. Use cube_material
+                for a solid board block or slab only when the recipe/concept clearly asks for a thin half-height board.
+                Its generated face texture must visibly read as wood/planks with restrained horizontal grain.
+                Use axe as its required breaking tool and a wood sound/material. Never return the existing vanilla BlockItem.
                 tool: pickaxe, axe, shovel, hoe, none. hardness: instant, soft, normal, hard, unbreakable.
                 light: none, dim, bright. sound: stone, deepslate, netherrack, nether_bricks, bone, metal, copper,
                 netherite, amethyst, glass, wood, wool, grass, gravel, sand, mud, snow, slime, honey, coral, wart, sculk.

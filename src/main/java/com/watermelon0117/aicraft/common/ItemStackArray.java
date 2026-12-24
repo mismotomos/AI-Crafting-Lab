@@ -58,20 +58,25 @@ public class ItemStackArray {
 
     public static ItemStackArray deepCopy(ItemStackArray other) {
         ItemStackArray copy = new ItemStackArray();
-        for (int i = 0; i < 9; i++) copy.items[i] = other.items[i].copy();
+        if (other == null || other.items == null || other.items.length != 9) return copy;
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = other.items[i];
+            copy.items[i] = stack == null ? ItemStack.EMPTY : stack.copy();
+        }
         return copy;
     }
 
     public String[] getDisplayNames() {
         String[] list = new String[9];
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = items[i];
-            if (stack.isEmpty()) {
+            ItemStack stack = items == null || i >= items.length ? ItemStack.EMPTY : items[i];
+            if (stack == null || stack.isEmpty()) {
                 list[i] = "empty";
             } else if (MainItem.isMainItem(stack)) {
                 list[i] = MainItem.getID(stack);
             } else {
-                list[i] = toTitleCase(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
+                ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                list[i] = itemId == null ? "unknown item" : toTitleCase(itemId.getPath());
             }
         }
         return list;
@@ -85,13 +90,14 @@ public class ItemStackArray {
     public String[] getDetailedDescriptions() {
         String[] descriptions = new String[9];
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = items[i];
-            if (stack.isEmpty()) {
+            ItemStack stack = items == null || i >= items.length ? ItemStack.EMPTY : items[i];
+            if (stack == null || stack.isEmpty()) {
                 descriptions[i] = "Slot " + i + ": EMPTY";
                 continue;
             }
 
-            String registryId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            ResourceLocation itemKey = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            String registryId = itemKey == null ? "unknown" : itemKey.toString();
             StringBuilder details = new StringBuilder(512);
             details.append("Slot ").append(i)
                     .append(": id=").append(registryId)

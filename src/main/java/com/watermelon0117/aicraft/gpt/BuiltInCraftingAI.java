@@ -423,6 +423,31 @@ public final class BuiltInCraftingAI {
         return java.util.Base64.getEncoder().encodeToString(image);
     }
 
+    /**
+     * Builds the exact 1536x512 three-face sheet consumed by BlockSheet.
+     * Text planning is still performed by Qwen; this stage only renders the
+     * three native pixel-art faces from the real crafting materials.
+     */
+    public static String generateLocalBlockSheetBase64(
+            String concept, ItemStackArray recipe, boolean seeThrough) {
+        BufferedImage sheet = new BufferedImage(1536, 512, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D graphics = sheet.createGraphics();
+        try {
+            graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                    java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            graphics.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_ANTIALIAS_OFF);
+            for (int face = 0; face < 3; face++) {
+                BufferedImage tile = MinecraftPixelItemArt.createBlockFace(
+                        concept, recipe, face, seeThrough);
+                graphics.drawImage(tile, face * 512, 0, 512, 512, null);
+            }
+        } finally {
+            graphics.dispose();
+        }
+        return java.util.Base64.getEncoder().encodeToString(png(sheet));
+    }
+
     /** Creates the existing safe block-face payload after the neural planner selects the block adapter. */
     public static GeneratedBlock generateBlockForNeural(String name, ItemStackArray recipe) {
         return generateBlock(name, recipe);
