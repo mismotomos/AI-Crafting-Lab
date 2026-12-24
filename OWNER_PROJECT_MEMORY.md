@@ -17,6 +17,7 @@ This is the single canonical owner-memory file. It lives only on `archive/projec
 
 For detailed engineering history and handoff, read the files beside this document in the archive branch:
 - `docs/ENGINEERING_NOTEBOOK.md` — append-only bug/decision journal, exact trigger conditions, evidence, fixes and test status.
+- `STAGE1_START_CHECKLIST.md` — ordered Stage 1 work packages, first coding sequence and final acceptance gate.
 - `AI_SWARM_RESTART_HANDOFF.md` — restart history and next safe tasks.
 - `docs/AI_SWARM_CONTINUITY.md` — required read order and swarm protocol.
 - [Agent role/ownership contract](https://github.com/mismotomos/AI-Crafting-Lab/blob/coordination/ai-chief-charter/AI_COORDINATION_MASTER.txt) and [historical task assignments](https://github.com/mismotomos/AI-Crafting-Lab/tree/coordination/agent-task-assignments-2026-12-22) — the swarm's responsibility map.
