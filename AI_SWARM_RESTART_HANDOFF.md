@@ -280,3 +280,26 @@ The first recommended code task remains a focused adaptive item-texture fix for 
 
 ### Validation limits
 This was a documentation/navigation reorganization. It did not modify Minecraft source code, does not complete Stage 1, does not prove full original-JAR parity, does not add custom model training, and does not provide in-game client/server verification. Exact code and runtime tests remain open.
+
+## Final owner-requirements audit and restart status — 2026-12-24
+
+The owner's latest full restatement was checked point-by-point against OWNER_PROJECT_MEMORY.md and STAGE1_START_CHECKLIST.md. No requirement category is missing from the canonical contract. The binding requirements include: fresh AICraft-only output; template-only discovery; correct name/intent and exact slot-aware pattern classification; registered vanilla+loaded-mod catalogue; real compiled adapters; RED/UNKNOWN/GREEN/NEUTRAL semantics; actual-stack charge/enchantment/durability/component transfer; one craft-time Stage 1; strict Visual Architect (16x16 default, justified adaptive sizes); traceable craft-example learning toward millions without false training claims; same-concept repeat variations; complete provenance; and operator debug coverage. Preserve original 2.0.0 behavior and do not rewrite whole subsystems without proof and a compatibility/rollback plan.
+
+### Documentation consistency repairs
+- OWNER_PROJECT_MEMORY.md now points all missing project-wide documents to archive/project-memory, not the implementation branch.
+- AI_SWARM_CONTINUITY.md and AI_SWARM_MASTER_PROMPT.txt now require OWNER_PROJECT_MEMORY.md as the first read.
+- The master prompt's stale RED/UNKNOWN wording and repeat-recipe wording were aligned with the canonical owner contract.
+- Full project-wide memory is intentionally centralized. Current working branches have their own BRANCH_STATUS.md; do not repopulate duplicate owner-memory copies across branches. main retains an obsolete historical snapshot and remains untouched.
+
+### Current implementation snapshot at primary HEAD 9949f4ef616340afa999f47cd5e1303129d15b1f
+PR #14 is open/draft. The latest exact HEAD has no reported commit-status checks. Do not claim CI success for it by referring to earlier SHAs.
+
+- Original no-local-key ProxyIdeaGenerator/ProxyItemGenerator fallback restoration is present in the restart work; older handoff/audit statements that said it was still removed describe an earlier point and are superseded.
+- The full loaded-mod runtime registry is indexed locally; prompt selection is ranked and bounded to up to 80 item and 48 block candidates. The complete AI-facing search/pagination path remains a separate open requirement.
+- A per-stack AICraft EnergyStorage implementation and real source-state transfer path are in the source. It still needs exact-HEAD build/CI and in-game charge, capacity, receive/extract, copy, save/load, reconnect, sync and modpack verification.
+- Enchantment compatibility moved to Minecraft 1.21.1 native item-tag rules after removal of the invalid DataComponents.ENCHANTABLE reference. Fixtures exist; exact-HEAD CI/runtime verification remains pending.
+- Original recipe-aware remainder lookup and shaped-grid offset mapping have been restored, with ResultSlotItemHandler.selfTestRemainingItemMapping() included in debug selftest. Run it on the current exact HEAD.
+- Armor/equipment adapters remain incomplete. Adaptive item texture resolution remains open: 16x16 stays default; the selected justified 24x24/other size must survive the entire pipeline. Craft-example retrieval/evaluation, same-concept variant persistence and the full debug surface remain incomplete/unverified.
+- Client startup/GUI, dedicated server, multiplayer, save/reload/reconnect, third-party capability interoperability and representative modpack tests remain NOT TESTED unless a newer exact-SHA evidence record proves otherwise.
+
+This is a documentation audit and source-status summary, not a Stage 1 completion certificate. Follow STAGE1_START_CHECKLIST.md and its acceptance gate before declaring Stage 1 ready.
