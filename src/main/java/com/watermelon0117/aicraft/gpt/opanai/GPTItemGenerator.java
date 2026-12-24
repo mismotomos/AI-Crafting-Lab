@@ -156,7 +156,7 @@ public class GPTItemGenerator {
                     + " (no ItemStack data available)";
         }
         return generateInternal(id, recipe, details,
-                recipe == null ? "" : String.join(", ", recipe), null, user, "");
+                buildVisualContext(recipe, details), null, user, "");
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(String id, ItemStackArray recipe, String user) {
@@ -167,8 +167,28 @@ public class GPTItemGenerator {
             String id, ItemStackArray recipe, String user, String requiredImplementationId) {
         String[] names = recipe.getDisplayNames();
         String[] details = recipe.getDetailedDescriptions();
-        return generateInternal(id, names, details, String.join(", ", names),
+        return generateInternal(id, names, details, buildVisualContext(names, details),
                 recipe, user, requiredImplementationId);
+    }
+
+    /**
+     * Preserve exact 3x3 position context for the visual stage. Each ingredient
+     * is data only; the planner's visual description remains the primary design.
+     */
+    private static String buildVisualContext(String[] names, String[] details) {
+        StringBuilder context = new StringBuilder("Exact 3x3 crafting grid (row-major):\\n");
+        for (int i = 0; i < SLOT_POSITIONS.length; i++) {
+            String name = names != null && i < names.length ? safe(names[i]) : "";
+            String detail = details != null && i < details.length ? safe(details[i]) : "";
+            if (detail.length() > 500) detail = detail.substring(0, 500);
+            context.append(SLOT_POSITIONS[i]).append(" [slot ").append(i).append("]: ")
+                    .append(name);
+            if (!detail.isBlank() && !detail.equals(name)) {
+                context.append(" | stack details: ").append(detail);
+            }
+            context.append('\\n');
+        }
+        return context.toString();
     }
 
     private CompletableFuture<GPTItemGeneratorResult> generateInternal(
