@@ -21,10 +21,11 @@ For detailed engineering history and handoff, read the files beside this documen
 - `docs/AI_SWARM_CONTINUITY.md` — required read order and swarm protocol.
 - [Agent role/ownership contract](https://github.com/mismotomos/AI-Crafting-Lab/blob/coordination/ai-chief-charter/AI_COORDINATION_MASTER.txt) and [historical task assignments](https://github.com/mismotomos/AI-Crafting-Lab/tree/coordination/agent-task-assignments-2026-12-22) — the swarm's responsibility map.
 - [Control Room Issue #5](https://github.com/mismotomos/AI-Crafting-Lab/issues/5) — current live assignment and handoff log.
-- [Stage 1 owner specification](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/PHASE1_OWNER_SPEC.md) — detailed craft-time creation requirements.
-- [Stage roadmap](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md) — development stages vs AI analysis quality.
-- [Implementation blueprint](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/IMPLEMENTATION_BLUEPRINT.md) — intended technical architecture.
-- [Owner clarification](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/OWNER_CLARIFICATION_2026-12-24.md) — charge transfer, Visual Architect and craft-example learning.
+- [Stage 1 owner specification](docs/PHASE1_OWNER_SPEC.md) — detailed craft-time creation requirements.
+- [Stage roadmap](docs/ROADMAP_PHASES.md) — development stages vs AI analysis quality.
+- [Implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) — intended technical architecture.
+- [Owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md) — charge transfer, Visual Architect and craft-example learning.
+- [Original binary audit](docs/RESTART_BINARY_AUDIT.md), [class parity](docs/CLASS_PARITY.md), and [resource parity](docs/RESOURCE_PARITY.md) — evidence about the exact 2.0.0 reference and gaps.
 - [Restart binary audit](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/RESTART_BINARY_AUDIT.md) — source/binary parity findings.
 - `AI_SWARM_MASTER_PROMPT.txt` — agent roles and restrictions.
 - `README.md` and `docs/RESTART_BINARY_AUDIT.md` — current implementation and binary parity status.
