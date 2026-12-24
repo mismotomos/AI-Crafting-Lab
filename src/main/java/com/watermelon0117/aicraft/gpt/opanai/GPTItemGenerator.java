@@ -143,7 +143,10 @@ public class GPTItemGenerator {
                     detectedShape.addProperty("result_category", "mining_tool");
                     detectedShape.addProperty("required_result_type", "functional_pickaxe");
                     detectedShape.addProperty("head_slots", "0,1,2");
-                    detectedShape.addProperty("head_materials", "three distinct material identities");
+                    detectedShape.addProperty("head_materials",
+                            shape.material() != null && shape.material().contains(" + ")
+                                    ? "three distinct registered material identities, exactly as observed in slots 0,1,2"
+                                    : "the same registered material identity repeated in slots 0,1,2; preserve the observed material");
                     detectedShape.addProperty("handle_slots", "4,7");
                     detectedShape.addProperty("handle_items_may_be", "registered stick, rod, shaft, or handle implementation");
                     detectedShape.addProperty("required_behavior", "real pickaxe mining/tool action");

@@ -76,6 +76,24 @@ public final class VerificationSuite {
         assert axeMatch != null && "Axe".equals(axeMatch.shapeName())
                 : "A real axe silhouette with registered wood materials must be detected.";
 
+        ItemStack[] pickaxe = emptyGrid();
+        for (int slot : new int[]{0, 1, 2}) pickaxe[slot] = new ItemStack(Items.IRON_INGOT);
+        pickaxe[4] = new ItemStack(Items.STICK);
+        pickaxe[7] = new ItemStack(Items.STICK);
+        RecipeShapeMatcher.Match normalPickaxe = RecipeShapeMatcher.match(pickaxe);
+        assert normalPickaxe != null && "Pickaxe".equals(normalPickaxe.shapeName())
+                : "A standard same-material pickaxe pattern must remain recognized.";
+
+        ItemStack[] mixedPickaxe = emptyGrid();
+        mixedPickaxe[0] = new ItemStack(Items.IRON_INGOT);
+        mixedPickaxe[1] = new ItemStack(Items.GOLD_INGOT);
+        mixedPickaxe[2] = new ItemStack(Items.DIAMOND);
+        mixedPickaxe[4] = new ItemStack(Items.STICK);
+        mixedPickaxe[7] = new ItemStack(Items.STICK);
+        RecipeShapeMatcher.Match mixedPickaxeMatch = RecipeShapeMatcher.match(mixedPickaxe);
+        assert mixedPickaxeMatch != null && "Pickaxe".equals(mixedPickaxeMatch.shapeName())
+                        && mixedPickaxeMatch.material().contains(" + ")
+                : "A mixed-material pickaxe must use the exact three different registered ingredients.";
         ItemStack[] fakeAxe = emptyGrid();
         fakeAxe[0] = new ItemStack(Items.APPLE);
         fakeAxe[1] = new ItemStack(Items.APPLE);
