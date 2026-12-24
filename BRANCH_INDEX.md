@@ -27,8 +27,11 @@
 | [`qwen/core-02-runtime-mechanic-descriptors`](https://github.com/mismotomos/AI-Crafting-Lab/tree/qwen/core-02-runtime-mechanic-descriptors) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/qwen/core-02-runtime-mechanic-descriptors/BRANCH_STATUS.md) | Original CORE-02 assignment and historical code lineage | handoff history |
 
 ## Protected
-- `main` — frozen. Do not modify, merge into, rebase, or clean up without explicit owner approval.
+- `main` — frozen. Do not modify, merge into, rebase, or clean up without explicit owner approval. It retains an older memory snapshot from the previous sync; it is not the active source of truth.
 - `archive/project-memory` — this branch; canonical long-term AI memory only.
+
+## Canonical owner specifications and Stage 1 plan
+- [Stage 1 start checklist](STAGE1_START_CHECKLIST.md) — implementation sequence, partial/open status and Stage 1 acceptance gate.
 
 ## Canonical owner specifications and audit records
 These documents live only in this archive branch:
