@@ -111,7 +111,11 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             case "Pickaxe" -> "Can mine with pickaxe rules";
             case "Axe" -> "Can mine with axe rules";
             case "Shovel" -> "Can mine with shovel rules";
-            case "Hoe" -> "Can mine with hoe rules";
+            case "Hoe" -> "Can mine with hoe-compatible blocks";
+            default -> null;
+        };
+        String requiredEquipmentFeature = recipeShape == null ? null : switch (recipeShape.shapeName()) {
+            case "Helmet", "Chestplate", "Leggings", "Boots" -> "Can be equipped";
             default -> null;
         };
         boolean pickaxeShape = recipeShape != null && "Pickaxe".equals(recipeShape.shapeName());
@@ -119,6 +123,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean shovelShape = recipeShape != null && "Shovel".equals(recipeShape.shapeName());
         boolean hoeShape = recipeShape != null && "Hoe".equals(recipeShape.shapeName());
         boolean requiredToolShape = requiredToolFeature != null;
+        boolean requiredEquipmentShape = requiredEquipmentFeature != null;
 
         String specialBookOperation = json == null || json.special_book_operation == null
                 ? "none" : json.special_book_operation.trim().toLowerCase(java.util.Locale.ROOT);
@@ -240,6 +245,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         }
 
         String mechanicConcept = name + " "
+                + (requiredEquipmentShape ? "equipment armor " : "")
                 + (json == null || json.mechanic_description == null ? "" : json.mechanic_description);
         ItemMechanicValidator.IdeaInspection conceptInspection =
                 ItemMechanicValidator.inspectIdeaOnStack(mechanicConcept, itemStack);
@@ -258,7 +264,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean hasDeclaredMechanicDescription = json != null
                 && json.mechanic_description != null && !json.mechanic_description.isBlank();
         boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
-                || !resolved.adapterMechanicsVerified()
+                || requiredEquipmentShape || !resolved.adapterMechanicsVerified()
                 || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible))
                 || hasDeclaredMechanicDescription;
         // A generic custom use/tick hook proves only that some custom behavior
@@ -271,6 +277,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 && !unknownMechanicRequest
                 && (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
+                && (requiredEquipmentFeature == null || inspection.features().contains(requiredEquipmentFeature))
                 && (!declaredToolMechanic || hasToolAction)
                 && (json == null || !json.is_edible || hasConsumableBehavior)
                 && (json == null || !json.requires_mechanic || inspection.hasMechanics());
