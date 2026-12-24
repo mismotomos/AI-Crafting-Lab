@@ -23,4 +23,4 @@ It is the first prototype for using real stack state and registered mechanics in
 ## Validation boundary
 The existence of code and the old PR description is not proof of current compatibility or end-to-end state persistence.
 ## Memory
-Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original).
+Canonical owner memory: [memory archive](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory).
