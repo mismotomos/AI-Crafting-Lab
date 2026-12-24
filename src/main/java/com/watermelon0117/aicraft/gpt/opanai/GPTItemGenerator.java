@@ -79,8 +79,8 @@ public class GPTItemGenerator {
     private final GPTImageGenerator imgClient = new GPTImageGenerator();
 
     private String buildPrompt(String name, String[] names, String[] details,
-                               BookModifier bookModifier, RecipeShapeMatcher.Match shape,
-                               String requiredImplementationId) {
+                               ItemStackArray recipe, BookModifier bookModifier,
+                               RecipeShapeMatcher.Match shape, String requiredImplementationId) {
         JsonObject payload = new JsonObject();
         payload.addProperty("request_type", "crafting_result");
         payload.addProperty("requested_result_concept", safe(name));
@@ -180,7 +180,7 @@ public class GPTItemGenerator {
                 : RecipeShapeMatcher.match(recipe, id);
         String enforcedImplementationId = bookModifier == null
                 ? (requiredImplementationId == null ? "" : requiredImplementationId.trim()) : "";
-        String prompt = buildPrompt(id, names, details, bookModifier, shape, enforcedImplementationId);
+        String prompt = buildPrompt(id, names, details, recipe, bookModifier, shape, enforcedImplementationId);
         System.out.println("[AICraft] Building structured live implementation request for: " + id);
 
         return requestValidatedItem(prompt, user, 1, enforcedImplementationId).thenCompose(response -> {
