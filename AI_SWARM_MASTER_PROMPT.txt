@@ -4,7 +4,7 @@ LATEST OWNER CLARIFICATION — STAGED DEVELOPMENT ROADMAP (2026-12-24)
 
 Read `docs/ROADMAP_PHASES.md`. This owner clarification supersedes earlier claims that the project has no Stage 2 or Stage 3.
 
-- Stage 1 creates the base new AICraft item during crafting: identity, base mechanics, compatible real ingredient-state transfer, initial visual identity and provenance.
+- Stage 1 improves the original AICraftingTable 2.0.0 creation system while preserving its existing table/menu/ideas/result/output/texture/recipe/persistence/network flow. It adds a new AICraft item with base mechanics, compatible real ingredient-state transfer, initial visual identity and provenance.
 - Stage 1 must be completed and validated before Stage 2 begins.
 - Stage 2 refines and balances the already-created item, tunes its properties, adds/configures settings for Stage 3, and may introduce particles or a 3D item model. These are Stage 2 additions, not requirements to rush into Stage 1.
 - Stage 3 is not yet specified. Do not invent its functionality; wait for an owner-approved Stage 3 specification before implementation.
