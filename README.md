@@ -6,7 +6,7 @@ Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
 ## Owner specification
 
-Read [docs/PHASE1_OWNER_SPEC.md](docs/PHASE1_OWNER_SPEC.md) and the [latest owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md) before changing architecture or generation behavior. The original AICraftingTable 2.0.0 JAR is the foundation. Extend its existing generation, texture, recipe, item/block, and persistence systems with focused changes; do not rewrite working subsystems without a demonstrated defect and parity plan. Only Phase 1 (base functionality design during crafting) exists.
+Read [docs/PHASE1_OWNER_SPEC.md](docs/PHASE1_OWNER_SPEC.md), the [latest owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md), and the [staged development roadmap](docs/ROADMAP_PHASES.md) before changing architecture or generation behavior. The original AICraftingTable 2.0.0 JAR is the foundation. Extend its existing generation, texture, recipe, item/block, and persistence systems with focused changes; do not rewrite working subsystems without a demonstrated defect and parity plan. Only Phase 1 (base functionality design during crafting) exists.
 
 ## Restart status
 
@@ -146,5 +146,10 @@ This section is binding and is further specified in [OWNER_CLARIFICATION_2026-12
 - **Real state transfer:** a charged battery ingredient must produce a new AICraft output that starts with the compatible transferred charge and capacity semantics, not an item reset to zero. Read the actual source ItemStack/capability. Distinguish EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN; never treat missing/unreadable capability as zero. Apply state to a real output capability, record APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN, and verify save/load/network/stack movement.
 - **Visual Architect:** a separate strict visual-architecture role chooses composition *and final resolution*. 16×16 is the default, not a hard ceiling. It may choose 24×24 or another justified size when the item's silhouette/detail needs it. Preserve transparent Minecraft pixel art and do not force a valid non-16 result back to 16×16.
 - **Craft-learning for visuals:** the architect must reason from actual crafting examples—ingredient identities, exact slots, materials, recipe shape, output concept and resulting art. For example, gold + gold + rails should teach reusable golden/metallic and rail-like visual associations for similar recipes, not literal sprite collage or a hardcoded gold/rail rule. Build a traceable dataset/retrieval/training path; never claim model training until a real dataset, run, model and evaluation exist.
-- All of this remains inside the **single craft-time Phase 1**. No item evolution or later progression stage.
+- These are Stage 1 requirements. Stage 2 and Stage 3 are separate later development stages described in `ROADMAP_PHASES.md`; Stage 3 is not yet specified.
 - Record these requirements in the canonical addendum and update the handoff for future agents. Requirements are not proof that the features are already implemented.
+
+
+## Development stages
+
+The current target is Stage 1: create a new AICraft item during crafting with verified base mechanics, transferred compatible ingredient state, and its initial visual identity. Stage 2 starts only after Stage 1 is complete; it refines/balances the item, prepares settings for Stage 3, and may add particles or a 3D item model. Stage 3 is not yet specified. The AI analysis profile **Just** is the weakest setting and is separate from the development-stage roadmap. See [ROADMAP_PHASES.md](docs/ROADMAP_PHASES.md).
