@@ -27,4 +27,4 @@ It collects cross-cutting runtime and release fixes that do not belong to the ge
 ## Validation boundary
 The PR description records remaining packet-boundary and runtime gaps. Large-cache, reconnect, dedicated-server, and real modpack tests remain NOT TESTED unless a later exact-SHA report is appended.
 ## Memory
-Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original). This file is the work log for this branch.
+Canonical owner memory and engineering notebook: [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory). This file is the work log for this branch.
