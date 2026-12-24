@@ -74,3 +74,8 @@ The exact original JAR SHA matches 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd448
 Confirmed blocking defects are listed in the binary audit and must be fixed in this restart branch: template item/block is still reused as output; top-row pickaxe materials must currently be identical instead of distinct; the original recipe-remainder helper is missing; and armor/energy/output adapters, 16x16 texture enforcement, variation persistence and complete diagnostics remain incomplete. No in-game testing is claimed.
 
 This import is a source restoration step only. Every future commit must record: exact SHA, files changed, idea behind each change, original behavior preserved, exact tests, CI run, and remaining gaps. Main and the historical PR branches remain untouched.
+
+
+## Block-template provenance slice (pending build)
+
+A block template registry ID now flows from the planner response through ItemGenerator -> GPTBlockGenerator -> BlockJudge -> GeneratedBlock -> AIBlockInstaller. The selected ID and Java class are written into the generated AICraft block item custom data. The block judge receives static properties, tags, light, render shape, and whether the selected template has a BlockEntity. A template with a BlockEntity is marked MISSING because AICraft's generic dynamic block does not implement that custom block-entity logic. The old GeneratedBlock constructor remains available through an overload. Build pending; runtime not tested.

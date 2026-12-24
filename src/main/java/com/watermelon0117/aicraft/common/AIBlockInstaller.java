@@ -10,6 +10,7 @@ import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.blocks.PlantBounds;
 import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
+import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import java.util.regex.Pattern;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.network.CAddBlockTexturePacket;
@@ -64,6 +65,17 @@ public final class AIBlockInstaller {
         List<String> verified = new ArrayList<>();
         List<String> missing = new ArrayList<>();
         boolean required = false;
+
+        String templateRegistryId = block.templateRegistryId() == null ? "" : block.templateRegistryId();
+        RuntimeImplementationCatalog.BlockDescriptor selectedTemplate = templateRegistryId.isBlank()
+                ? null : RuntimeImplementationCatalog.findBlock(templateRegistryId).orElse(null);
+        if (!templateRegistryId.isBlank() && selectedTemplate == null) {
+            required = true;
+            missing.add("UNKNOWN — selected block template is no longer present in the registry");
+        } else if (selectedTemplate != null && selectedTemplate.hasBlockEntity()) {
+            required = true;
+            missing.add("MISSING — the selected template uses a BlockEntity, but the AICraft dynamic block does not implement that template's block-entity logic");
+        }
 
         if (containsAny(concept, "light", "lamp", "glow", "illuminat", "свет", "ламп", "свеч")) {
             required = true;
@@ -133,6 +145,9 @@ public final class AIBlockInstaller {
 
         CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag data = root.getCompound(AIBlockEntity.DATA_KEY);
+        data.putString("templateRegistryId", templateRegistryId);
+        data.putString("templateJavaClass", selectedTemplate == null ? "" : selectedTemplate.javaClass());
+        data.putString("outputAdapterId", "aicraft:dynamic_block");
         data.putBoolean("mechanicRequired", required);
         data.putBoolean("mechanicVerified", mechanicVerified);
         data.putString("mechanicStatus", !required ? "not_required" : mechanicVerified ? "verified" : "missing");

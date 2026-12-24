@@ -695,3 +695,15 @@ The restart's first critical implementation tasks are:
 
 Exact baseline candidate build: PR #11 HEAD 13fe733c5c9e427af4fb241760b259ba5d699880, run 51137176380 SUCCESS. It is not an in-game PASS. Client, server and target modpack remain NOT TESTED.
 ====================================================================
+
+
+RESTART IMPLEMENTATION NOTE — BLOCK TEMPLATE PROVENANCE (work-in-progress commit)
+Files changed:
+- src/main/java/com/watermelon0117/aicraft/gpt/GeneratedBlock.java
+- src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTBlockGenerator.java
+- src/main/java/com/watermelon0117/aicraft/gpt/opanai/BlockJudge.java
+- src/main/java/com/watermelon0117/aicraft/gpt/delegate/ItemGenerator.java
+- src/main/java/com/watermelon0117/aicraft/common/AIBlockInstaller.java
+Idea: preserve a selected block template's exact registry ID/class from AI plan through BlockJudge and into the generated AICraft BlockItem custom data. The block judge receives static registry properties and is explicitly told the external block remains a template only. If the selected template owns a BlockEntity, the generic AICraft block is marked MISSING because it has not implemented that behavior.
+Preserved: existing dynamic AIBlock shape/texture generation, installation, network texture sync, block entity metadata, and old GeneratedBlock constructor via compatibility overload.
+Verification: Java build has not yet been rerun on this additional slice; no client or dedicated-server gameplay test is claimed.

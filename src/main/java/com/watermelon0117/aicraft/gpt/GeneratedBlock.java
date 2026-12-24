@@ -24,8 +24,23 @@ public record GeneratedBlock(
         int count,
         boolean shapeless,
         AIBlockAttach attach,
-        BlockFaces faces
+        BlockFaces faces,
+        String templateRegistryId
 ) implements GeneratedResult {
+
+    public GeneratedBlock(
+            AIBlockShape shape, AIBlockTool tool, AIBlockHardness hardness, AIBlockLight light,
+            AIBlockSound sound, String soundOf, boolean flammable, AIBlockTransparency transparency,
+            int count, boolean shapeless, AIBlockAttach attach, BlockFaces faces) {
+        this(shape, tool, hardness, light, sound, soundOf, flammable, transparency,
+                count, shapeless, attach, faces, "");
+    }
+
+    public GeneratedBlock withTemplateRegistryId(String registryId) {
+        return new GeneratedBlock(shape, tool, hardness, light, sound, soundOf, flammable,
+                transparency, count, shapeless, attach, faces,
+                registryId == null ? "" : registryId);
+    }
     private static final int MAX_COUNT = 64;
 
     public static GeneratedBlock fromResponse(GeneratedResult.Response response) {

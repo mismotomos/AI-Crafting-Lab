@@ -22,13 +22,18 @@ public final class GPTBlockGenerator {
 
     public CompletableFuture<Optional<GeneratedBlock>> generate(
             String name, ItemStackArray recipe, String user) {
+        return generate(name, recipe, user, "");
+    }
+
+    public CompletableFuture<Optional<GeneratedBlock>> generate(
+            String name, ItemStackArray recipe, String user, String templateRegistryId) {
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "Generated block creation requires a local OpenAI API key in the aicraft common config."));
         }
         String[] names = recipe == null ? new String[9] : recipe.getDisplayNames();
         String[] details = recipe == null ? new String[9] : recipe.getDetailedDescriptions();
-        String prompt = BlockJudge.buildPrompt(name, names, details);
+        String prompt = BlockJudge.buildPrompt(name, names, details, templateRegistryId);
 
         return judge.chat(prompt, "block", user).thenCompose(raw -> {
             BlockJudge.Plan plan = BlockJudge.parse(raw);
@@ -37,7 +42,8 @@ public final class GPTBlockGenerator {
             }
             LOGGER.info("AI block plan for {}: model={}, kind={}, tool={}, hardness={}",
                     name, plan.model(), plan.kind(), plan.tool(), plan.hardness());
-            return draw(name, plan).thenApply(Optional::of);
+            return draw(name, plan).thenApply(block ->
+                    Optional.of(block.withTemplateRegistryId(templateRegistryId)));
         });
     }
 

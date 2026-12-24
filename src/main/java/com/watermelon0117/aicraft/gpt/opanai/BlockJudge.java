@@ -34,7 +34,9 @@ public final class BlockJudge {
                 model, tool, hardness, light, sound, flammable, see_through, attach, output_count,
                 is_shapeless_crafting, description, top, front, side.
                 model must be one of cube_material, cube_natural, cube_machine, slab, stairs, fence, wall, cross, item.
-                Choose item if the result is held, worn, consumed, thrown, a tool, weapon, armor, food, or crafting component.
+                Choose item if the result is held, worn, consumed, a tool, armor, food, or crafting component.
+                A supplied registered block is a behavior template only. The output must be a NEW AICraft dynamic block.
+                Never return or imitate unimplemented BlockEntity, storage, energy, machine, automation, teleport, or other unsupported code behavior.
                 cube_material is a solid cube with the same texture on all faces; cube_natural has a different top and side;
                 cube_machine has a visually distinct front; slab/stairs/fence/wall are those exact vanilla shapes;
                 cross is a small upright plant/object that fits within one block; otherwise choose item.
@@ -51,6 +53,11 @@ public final class BlockJudge {
     }
 
     public static String buildPrompt(String name, String[] recipe, String[] stackDetails) {
+        return buildPrompt(name, recipe, stackDetails, "");
+    }
+
+    public static String buildPrompt(String name, String[] recipe, String[] stackDetails,
+                                     String templateRegistryId) {
         StringBuilder prompt = new StringBuilder(4096);
         prompt.append("Requested result: ").append(safe(name)).append("\nRecipe grid (top-left to bottom-right):\n");
         for (int i = 0; i < 9; i++) {
@@ -59,6 +66,23 @@ public final class BlockJudge {
                     .append(" | ")
                     .append(stackDetails != null && i < stackDetails.length ? safe(stackDetails[i]) : "no stack snapshot")
                     .append('\n');
+        }
+        if (templateRegistryId != null && !templateRegistryId.isBlank()) {
+            var template = com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog
+                    .findBlockDescriptor(templateRegistryId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Selected block template disappeared from the live registry: " + templateRegistryId));
+            prompt.append("\nSELECTED BLOCK TEMPLATE (reference only; never output this registered block):\n")
+                    .append("registry_id=").append(template.registryId()).append('\n')
+                    .append("java_class=").append(template.javaClass()).append('\n')
+                    .append("properties=").append(template.properties()).append('\n')
+                    .append("tags=").append(template.tagIds()).append('\n')
+                    .append("light_emission=").append(template.lightEmission()).append('\n')
+                    .append("render_shape=").append(template.renderShape()).append('\n')
+                    .append("has_block_entity=").append(template.hasBlockEntity()).append('\n')
+                    .append("placeable=").append(template.placeable()).append('\n')
+                    .append("generation_allowed=").append(template.generationAllowed()).append('\n')
+                    .append("Use this template to infer only supported shape/material properties; all unique mechanics require a trusted AICraft adapter.");
         }
         prompt.append("\nReturn the schema from the system instructions.");
         return prompt.toString();

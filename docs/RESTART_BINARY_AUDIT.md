@@ -74,14 +74,15 @@ Data:
 
 ## Confirmed functional blockers in the candidate source
 
-1. Template is still used as the output. GeneratedItemClassRegistry.resolve() resolves implementation_type=item into a stack of the selected registered item and block into a stack of block.asItem(). GeneratedItem.makeItem() further searches for a matching ingredient and copies it into the result. This directly violates the owner directive. A registered item/block must be template/evidence only; the result must be a separate AICraft dynamic item/block created by a trusted adapter.
+1. **Fixed on restart commit 8773985:** GeneratedItemClassRegistry now treats registered item/block IDs as template provenance and returns a fresh AICraft output adapter for item templates; all block template selections route through GPTBlockGenerator. GeneratedItem no longer replaces a fresh result with a same-identity ingredient stack. The explicit special-book exception is limited to an already-generated AICraft target. This is build-pending and requires client/server gameplay verification.
 2. Mixed-material pickaxe is rejected. RecipeShapeMatcher.tryMatch(...) stores the first material identity and rejects any later top-row material whose identity differs. This is the opposite of the required three-distinct-material top row.
 3. No complete armor output adapter. The current generated item registry exposes standard/food/brush legacy factories; a registered ArmorItem is not a new AICraft armor result. The restart needs its own slot-aware armor adapter and must not emit the original template stack. If adapter/slot behavior is not available, mark the idea red/UNKNOWN.
 4. Stack state does not yet have a general verified transfer contract. The candidate reads energy on actual recipe stacks, but no verified end-to-end output EnergyStorage implementation/registration has been demonstrated for the generated dynamic item. Unknown capability state must stay UNKNOWN; do not imply that copying an ItemStack preserves a foreign capability.
 5. Pattern semantics remain too narrow. Tool silhouettes need slot-accurate tests and material/handle-role recognition across arbitrary mod namespaces/classes. Armor patterns must be distinguished from tools and ordinary decorative recipes. Names/images alone are not evidence.
-6. Texture constraint is not yet strict. Candidate docs describe 16–32 px output; owner requires native 16×16 inventory texture by default, with a transparent 16×16 canvas and pixel art that fills the icon consistently.
-7. Variation provenance is incomplete. Three idea choices exist, but the selected variation/template/evidence and exact slot-state snapshot still need a durable, auditable record tied to the generated ID.
-8. Debug surface is incomplete for the owner request. Existing commands are a starting point, not yet full stack/energy/evidence/block/recipe/texture/persistence/network/parity diagnostics.
+6. Block-template provenance is now carried from the selected registry ID into BlockJudge and the GeneratedBlock/AIBlockItem save path. A selected BlockEntity template is marked MISSING because the dynamic AICraft block does not implement its custom block-entity behavior.
+7. Texture constraint is not yet strict. Candidate docs describe 16–32 px output; owner requires native 16×16 inventory texture by default, with a transparent 16×16 canvas and pixel art that fills the icon consistently.
+8. Variation provenance is incomplete. Three idea choices exist, but the selected variation/template/evidence and exact slot-state snapshot still need a durable, auditable record tied to the generated ID.
+9. Debug surface is incomplete for the owner request. Existing commands are a starting point, not yet full stack/energy/evidence/block/recipe/texture/persistence/network/parity diagnostics.
 
 ## What passed and what did not
 
