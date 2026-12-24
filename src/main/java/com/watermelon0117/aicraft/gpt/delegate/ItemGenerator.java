@@ -2,8 +2,6 @@ package com.watermelon0117.aicraft.gpt.delegate;
 
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.ItemStackArray;
-import com.watermelon0117.aicraft.common.LegacyModEncoder;
-import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
@@ -13,11 +11,6 @@ import com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.GPTItemGeneratorRe
 
 import net.minecraft.world.item.ItemStack;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.util.Base64;
 import java.util.concurrent.CompletableFuture;
 
@@ -41,12 +34,13 @@ public class ItemGenerator {
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return proxyItemGenerator.generate(id, name, recipe, user, requiredImplementationId)
                     .thenApply(generated -> {
-                        byte[] texture = generated.rawTexture();
-                        if (texture != null) {
-                            texture = pixelizeGeneratedItemTexture(texture);
+                        if (generated == null) {
+                            throw new IllegalStateException("The legacy item provider returned no generated result.");
                         }
-                        return new GeneratedItem(
-                                generated.itemStack(), texture, generated.shapeless(), generated.generatedBlock());
+                        // Preserve the provider's raw PNG. TextureManager owns the
+                        // single final pixel-grid recovery and 16x16 normalization pass.
+                        return new GeneratedItem(generated.itemStack(), generated.rawTexture(),
+                                generated.shapeless(), generated.generatedBlock());
                     });
         }
 
@@ -64,39 +58,16 @@ public class ItemGenerator {
                 });
             }
 
+            if (response == null || response.json() == null) {
+                throw new IllegalStateException("The item planner returned no validated result.");
+            }
             byte[] texture = response.b64Tex() == null || response.b64Tex().isBlank()
                     ? null
                     : Base64.getDecoder().decode(response.b64Tex());
-            if (texture != null) {
-                texture = pixelizeGeneratedItemTexture(texture);
-            }
             return CompletableFuture.completedFuture(
                     GeneratedItem.fromJson(response.json(), id, name, texture, recipe));
         });
     }
 
-    /**
-     * The dynamic item renderer consumes the PNG directly. Pixelize before
-     * storing/syncing it so the model's 1024px source never becomes a huge
-     * in-game item texture.
-     */
-    private static byte[] pixelizeGeneratedItemTexture(byte[] sourcePng) {
-        try {
-            BufferedImage source = ImageIO.read(new ByteArrayInputStream(sourcePng));
-            if (source == null) {
-                throw new IllegalArgumentException("The generated item image is not a readable PNG.");
-            }
-            BufferedImage sprite = SpritePixelizer.pixelizeGuaranteed(source);
-            LegacyModEncoder.Encoded encoded = LegacyModEncoder.encode(sprite)
-                    .orElseThrow(() -> new IllegalStateException(
-                            "Could not safely encode the pixel-art sprite for the existing texture pipeline."));
-            System.out.println("[AICraft] Item sprite pixelized to "
-                    + encoded.playerTexture().getWidth() + "x" + encoded.playerTexture().getHeight()
-                    + " and verified through the legacy image processor"
-                    + " (cell=" + encoded.cellSize() + ", seams=" + encoded.seams() + ")");
-            return encoded.png();
-        } catch (IOException error) {
-            throw new IllegalStateException("Could not pixelize the generated item texture.", error);
-        }
-    }
+
 }
