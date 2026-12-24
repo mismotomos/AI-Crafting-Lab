@@ -1,4 +1,20 @@
 ========================================================================
+LATEST OWNER CLARIFICATION — STAGED DEVELOPMENT ROADMAP (2026-12-24)
+========================================================================
+
+Read `docs/ROADMAP_PHASES.md`. This owner clarification supersedes earlier claims that the project has no Stage 2 or Stage 3.
+
+- Stage 1 creates the base new AICraft item during crafting: identity, base mechanics, compatible real ingredient-state transfer, initial visual identity and provenance.
+- Stage 1 must be completed and validated before Stage 2 begins.
+- Stage 2 refines and balances the already-created item, tunes its properties, adds/configures settings for Stage 3, and may introduce particles or a 3D item model. These are Stage 2 additions, not requirements to rush into Stage 1.
+- Stage 3 is not yet specified. Do not invent its functionality; wait for an owner-approved Stage 3 specification before implementation.
+- **Just** is the weakest analysis-quality setting. Analysis-quality profiles are separate from development stages; Just does not mean Stage 1 and MAXIMUM does not mean Stage 3.
+- Preserve the charged-battery transfer and Visual Architect requirements from `docs/OWNER_CLARIFICATION_2026-12-24.md`; those belong to Stage 1.
+- This is a roadmap requirement, not evidence that these stages/features are implemented.
+
+========================================================================
+
+========================================================================
 LATEST OWNER CLARIFICATION — CHARGED STATE + VISUAL ARCHITECT (2026-12-24)
 ========================================================================
 
@@ -7,7 +23,7 @@ Read `docs/OWNER_CLARIFICATION_2026-12-24.md` before implementing state transfer
 - A battery with stored charge used as an ingredient must create a NEW AICraft output that starts with the compatible transferred charge/capacity semantics. It must not reset to zero. Read the actual ItemStack/capability. EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN are distinct; missing or unreadable capability is never zero. Configure a real capability on the new output and verify the state survives save/load, reconnect, stack movement, and synchronization.
 - The strict **Visual Architect** owns the visual composition and final texture dimensions. 16×16 is the default, not a hard maximum. It may choose 24×24 or another justified size when the item's silhouette/details need it. Do not force a valid non-16 result back to 16×16. Preserve transparent, crisp Minecraft pixel art and the original visual direction.
 - The Visual Architect must learn/retrieve relationships from crafting examples: exact ingredient slots/identities/materials + recipe context + resulting visual design. Owner example: gold + gold + rails should teach reusable golden/metallic and rail-like motifs for similar crafts, not a literal collage and not a hardcoded special case. Build traceable example data/retrieval/training and evaluate it; do not claim training exists without dataset, run, model and metrics.
-- These remain part of the one craft-time Phase 1. No item evolution, upgrade stage, or later progression.
+- These battery/visual requirements belong to Stage 1. Stage 2 begins after Stage 1 is complete; it refines/balances the item, prepares settings for Stage 3, and may add particles or a 3D model. Stage 3 remains undefined.
 - Requirements are not implementation evidence. The current pipeline has a 16×16 normalization baseline; adaptive resolution, full Visual Architect decisions, learned craft-visual examples, and end-to-end state transfer require implementation and tests.
 - Keep this clarification in the owner spec, README, this master prompt, and `AI_SWARM_RESTART_HANDOFF.md`.
 
@@ -26,7 +42,7 @@ The owner explicitly reaffirmed on 2026-12-24:
 - A subsystem rewrite is permitted only with a real, demonstrated reason that cannot be handled by a localized extension. Document the defect, original behavior, replacement behavior, parity tests, migration/rollback, and why the rewrite preserves the original idea.
 - The model's role is to design a NEW AICraft item/block using the selected class/template. Existing registry items/blocks are never ordinary crafting outputs.
 - Main intelligence is intended to be AICraft-AI. The mod provides the complete live registry/classes/stack context and enforces the result. Do not invent an AICraft-AI endpoint or claim it is integrated until the actual service contract is confirmed.
-- Exactly one item-development stage exists: base functionality design during crafting. Quality settings deepen this same stage; they are not progression or later item-upgrade stages.
+- Stage 1 is base functionality design during crafting and must finish before Stage 2. Stage 2 later refines/balances the created item, prepares settings for Stage 3, and may add particles or a 3D model. Stage 3 remains undefined. `Just` is the weakest analysis-quality setting; quality profiles are independent of development stages.
 - The catalog is generated by scanning every registered item/block/class available from all currently loaded mods. No short fixed list or manual mod-ID list may limit discovery.
 - Red name means requested mechanics are missing/unknown and the result would be a placeholder for its intended purpose. Green means every requested base mechanic is actually implemented and verified on the NEW AICraft output. Ordinary base items without a requested special mechanic keep ordinary name color.
 - Read docs/PHASE1_OWNER_SPEC.md before coding. It is the detailed binding owner specification. Update AI_SWARM_RESTART_HANDOFF.md with every idea, change, reason, test, exact commit and unresolved limitation.
