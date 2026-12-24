@@ -3,15 +3,15 @@
 **Role:** primary implementation and integration branch; shared long-term memory is stored separately.
 **Status:** ACTIVE — primary workstream.
 **PR:** [#14](https://github.com/mismotomos/AI-Crafting-Lab/pull/14), open draft, targets `main`.
-**Audited HEAD before this status file:** `2ace19428e5495a1e892a4df52d2d68f59a7ed62`.
+**Historical audit HEAD:** `2ace19428e5495a1e892a4df52d2d68f59a7ed62`. **This status page was later updated with documentation-only organization commits; read the current branch HEAD for code state.**
 
 ## Why this branch exists
-This is the clean restart based on the original AICraftingTable 2.0.0 product foundation. All shared owner intent, the canonical engineering journal, implementation architecture, restart notes, and integration decisions live here. Future chats should start here. Do not copy the full owner memory or engineering notebook into feature branches.
+This is the clean restart based on the original AICraftingTable 2.0.0 product foundation. Implementation source and code integration live here. Project-wide owner intent, detailed technical specifications, append-only engineering journal, and AI handoff live only in `archive/project-memory`. Start new AI sessions in the archive index, then open this branch for code work.
 
 ## Work recorded as done
 - Established the clean restart/integration line and retained the original 2.0.0 JAR as the behavioral reference; its SHA-256 is recorded in `OWNER_PROJECT_MEMORY.md`.
-- Added implementation documentation: implementation blueprint, staged roadmap, Stage 1 owner specification, 2026-12-24 clarification, restart binary audit, resource/class parity notes. The complete owner contract and AI handoff were moved into the dedicated archive branch.
-- Added the append-only `docs/ENGINEERING_NOTEBOOK.md` and `AI_SWARM_RESTART_HANDOFF.md`.
+- Authored the implementation blueprint, staged roadmap, Stage 1 owner specification, owner clarification, binary audit, and class/resource parity reports; their canonical copies are centralized in `archive/project-memory`.
+- Established the append-only engineering notebook and restart handoff; both are now centralized in `archive/project-memory`.
 - Recorded `BUG-20261224-001`: source-confirmed 16×16 final texture fitter and 16×16 image prompt block adaptive item dimensions. It is a static source finding, not a live runtime reproduction and not yet a fix.
 - Clarified that Stage 1 improves the original mod, Stage 2 starts only after Stage 1 acceptance, Stage 3 remains undefined, and Just is the lowest analysis-quality setting.
 - Integrated the active restart implementation baseline; this branch includes generated-block foundations and descriptor/runtime work, but the original binary parity audit and release gates are not complete.
