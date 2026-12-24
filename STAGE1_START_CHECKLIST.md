@@ -1,0 +1,177 @@
+# Stage 1 — implementation start checklist
+
+**Owner:** mismotomos  
+**Canonical memory:** `archive/project-memory`  
+**Code/integration branch:** `chief/restart-2.0.0-from-original`  
+**Tracking:** [PR #14](https://github.com/mismotomos/AI-Crafting-Lab/pull/14), draft  
+**Product baseline:** original `AICraftingTable-1.21.1-2.0.0 (1).jar`, SHA-256 `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`  
+**Scope:** Stage 1 only — create the new item's base functionality during the crafting operation.
+
+This checklist is an execution plan, not a feature-completion claim. All unchecked or partial items need source evidence and tests before they can be marked complete.
+
+## 0. Non-negotiable Stage 1 product contract
+
+- Improve the original AICraftingTable 2.0.0 crafting and AI-item idea. Do not replace it with a different mod or generic recipe picker.
+- Preserve the original table/menu, idea flow, result selection, item/food/brush/block outputs, texture pipeline, recipes, data, persistence, synchronization and user experience wherever they work.
+- One item-development stage during crafting: Stage 1 creates a useful base item/block, its initial working mechanics, compatible transferred state, first visual identity and provenance.
+- Stage 2 is later post-creation balancing/refinement and starts only after Stage 1 is accepted. Stage 3 remains undefined. `Just` is the weakest AI-analysis quality and does not disable server validation.
+- Do not rewrite whole existing subsystems unless a reproducible defect proves it necessary and a parity/compatibility/rollback plan exists.
+
+## 1. Stage 1 pipeline — required order
+
+```text
+3x3 CRAFT INPUT
+  → PLAYER INTENT + EXACT RECIPE CONTEXT
+  → SLOT / MATERIAL / ROLE / PATTERN CLASSIFICATION
+  → COMPLETE LIVE TEMPLATE CATALOGUE SEARCH
+  → TEMPLATE SELECTION (REFERENCE ONLY)
+  → TRUSTED COMPILED AICRAFT ADAPTER
+  → FRESH CUSTOM AICRAFT OUTPUT
+  → ACTUAL INGREDIENT STATE TRANSFER
+  → SERVER MECHANIC VALIDATION (RED / GREEN / UNKNOWN / ORDINARY)
+  → STRICT VISUAL ARCHITECT + INITIAL TEXTURE
+  → PROVENANCE / SAVE / SYNC
+  → SAME-CONCEPT VARIATION SUPPORT
+```
+
+A template is never an ordinary crafting result. No `new ItemStack(templateItem)`, no `block.asItem()` result, and no existing external stack returned as output. The new result has its own AICraft identity, name, saved data, texture identity and provenance.
+
+## 2. Implementation work packages and status
+
+Status labels are intentionally conservative:
+- **FOUNDATION EXISTS** — source implementation is present; its full acceptance may still be open.
+- **PARTIAL / VERIFY** — some code or fixtures exist, but required behavior is incomplete or unverified.
+- **OPEN** — implementation or evidence is not established by the current audit.
+- **STATIC BUG** — source-confirmed defect, not yet live-runtime reproduced.
+
+### A. Original 2.0.0 baseline and parity
+
+- [ ] **PARTIAL / VERIFY** — use the supplied 2.0.0 JAR as immutable behavioral reference; compare source classes, assets, data, UI, recipes, item/block types, persistence and packets.
+- [ ] Complete the class/resource parity matrix; each missing entry must be classified as intentionally absent, replaced by an equivalent, or a real regression.
+- [ ] Restore and test original behavior before calling the restart complete.
+- [ ] Record all parity claims against exact commit SHA and evidence.
+
+### B. Craft context and player intent
+
+- [ ] **PARTIAL / VERIFY** — capture all nine slots in row-major order, exact registry IDs, namespace, count, actual ItemStack components/state, Java classes/hierarchy, tags, properties and ingredient roles.
+- [ ] Make target name, player intent, recipe shape, ingredient roles and selected output concept mutually consistent.
+- [ ] Ensure result name describes the item the player is actually trying to create; do not make a misleading name for a non-functional object.
+- [ ] Keep ingredient names and serialized data untrusted; they must not override server evidence.
+
+### C. Pattern classification
+
+- [ ] **PARTIAL / VERIFY** — explicitly classify pickaxe, axe, shovel, hoe, armor pieces, brush, staff/rod/wand, food, block and ordinary-item patterns separately.
+- [ ] Do not classify every shaped recipe as a tool.
+- [ ] Check the actual arrangement and materials. The known mixed-material pickaxe shape uses three distinct head identities in slots 0/1/2 and compatible handle/shaft items in slots 4/7.
+- [ ] Add positive and negative fixtures for each supported pattern, including arbitrary modded materials and misleading non-tool shapes.
+- [ ] Add armor-slot/pattern fixtures; unsupported armor mechanics remain UNKNOWN/RED, never inferred from the name.
+
+### D. Complete template discovery
+
+- [ ] **FOUNDATION EXISTS / VERIFY** — automatically enumerate every registered vanilla and currently loaded-mod Item and Block; do not maintain a tiny whitelist or manual mod-ID list.
+- [ ] Keep a complete local index with registry ID, mod owner, class and hierarchy, tags, components, attributes, block properties and reachable mechanic evidence.
+- [ ] Add bounded retrieval with search and pagination/cursors so the AI can query the complete index without sending every entry in one prompt.
+- [ ] Keep entries with explicit unsupported/MISSING/UNKNOWN status; do not hide candidates because they are not currently selectable.
+- [ ] Be honest that private/unregistered helper classes hidden inside arbitrary mod JARs cannot be universally introspected without exposed APIs or trusted integrations.
+
+### E. Template → trusted adapter → new AICraft output
+
+- [ ] **PARTIAL / VERIFY** — template descriptors must remain references/evidence only.
+- [ ] Build the result as a fresh AICraft custom Item/Block with its own stable identity and saved state.
+- [ ] Add real, compiled trusted adapters for supported mechanics (for example tool actions, brush behavior, equipment slots, energy storage, placeable block behavior) where source evidence supports them.
+- [ ] Add new adapter classes only when a real mechanic is implemented and testable; do not create empty placeholder classes.
+- [ ] If an item needs a mechanic with no adapter, report the exact missing mechanic and show the result RED.
+
+### F. Mechanic status contract
+
+- [ ] **PARTIAL / VERIFY** — RED means the requested or semantically implied mechanic is absent, unsupported, or incomplete, so the result would be a hollow placeholder for its intended purpose.
+- [ ] GREEN only when every required mechanic actually works on the same fresh AICraft output and is validated by the server.
+- [ ] UNKNOWN when evidence cannot be read or verified; UNKNOWN is never green.
+- [ ] ORDINARY / NEUTRAL for basic items where no special mechanic is requested or implied.
+- [ ] Require cumulative AND semantics on a single output implementation; never combine flight from one candidate and energy from another.
+- [ ] The tooltip must state precisely which mechanic is missing or unverified.
+
+### G. Real ItemStack state transfer
+
+- [ ] **PARTIAL / VERIFY** — inspect the exact ingredient stack, not a default/new probe stack.
+- [ ] Charged batteries must produce a new AICraft output with compatible transferred charge/capacity semantics, not zero.
+- [ ] Distinguish CHARGED, EMPTY, NO_CAPABILITY and UNKNOWN. Missing capability is not the same as zero charge.
+- [ ] Register a real output energy capability/data implementation with correct stored energy, capacity, receive/extract behavior and per-stack persistence.
+- [ ] A pre-enchanted pickaxe used as an ingredient must transfer compatible enchantments to the new AICraft result.
+- [ ] Transfer compatible durability, damage, attributes, components, CustomData/NBT, fluid/container state and trusted mod-specific data where adapters exist.
+- [ ] Record each field as APPLIED / PRESERVED_NOT_APPLIED / MISSING / UNKNOWN, with source, values and reason.
+- [ ] Test copies/movement, save/load, restart, reconnect, server/client synchronization and multiplayer.
+
+### H. Visual Architect and textures
+
+- [ ] **STATIC BUG** — current source path forces item textures to 16×16: GPTImageGenerator prompt plus TextureManager → SpritePixelizer final fitter. See BUG-20261224-001 in the engineering notebook.
+- [ ] Keep 16×16 as the default so the result fits ordinary Minecraft inventory pixel art and does not look foreign.
+- [ ] A strict Visual Architect may choose 24×24 or another deliberately supported size only when it materially improves silhouette/readability/details; it must give a reason.
+- [ ] Preserve the selected final dimensions through prompt, validation, normalization, saved texture, resource/model registration, networking, reload and renderer.
+- [ ] Ensure centered full silhouette, transparent ARGB, crisp pixel clusters, nearest-neighbor and one deliberate pixel-art normalization pass.
+- [ ] Make the visual design reflect the recipe context, not a collage of ingredient icons.
+
+### I. Learn/retrieve craft examples
+
+- [ ] **OPEN** — build a traceable database/retrieval pipeline from exact slot positions, ingredient IDs/classes/materials/roles, recipe shape, intended output concept and resulting visuals.
+- [ ] Owner example: `gold + gold + rails` should teach reusable harmonious gold/metallic palette and rail-like geometry for suitable similar crafts, never a hard-coded exception or pasted sprite collage.
+- [ ] The long-term target is millions of craft examples. Do not claim a million-example dataset or model training until data, training pipeline/run, model/version and evaluation actually exist.
+- [ ] Separate retrieval from model training. Record dataset provenance, license/privacy, version and evaluation.
+
+### J. Same-concept variations
+
+- [ ] **OPEN / VERIFY** — when the same or very similar recipe is repeated, offer several variations of the same intended item, not unrelated suggestions.
+- [ ] Preserve concept identity and all required mechanics; vary composition, silhouette details, palette accents and decorations only where appropriate.
+- [ ] Save variation ID/seed and the relationship to the original recipe/design.
+
+### K. Provenance and persistence
+
+- [ ] **PARTIAL / VERIFY** — save all nine ingredient IDs/counts/positions/roles, stack snapshots, material/class/tag/component evidence, detected intent/pattern, selected template and adapter, required/verified mechanics and every state-transfer outcome.
+- [ ] Save output ID/name, provider/model/profile/quality (never secrets), craft-example refs/dataset version, visual plan/rationale/dimensions/texture ID/hash, variation seed, generator/schema versions and timestamp.
+- [ ] Confirm data survives world save/load, restart, inventory moves, packet synchronization and reconnect.
+
+### L. Full debug suite
+
+- [ ] **PARTIAL / VERIFY** — retain existing commands; all admin diagnostics are permission-gated (operator/permission level 2 or equivalent).
+- [ ] Cover status, grid, pattern, catalogue stats/refresh/search/pagination, template inspection, adapter list/inspection, analysis trace, quality passes/model/pages/budget, output/provenance, state/energy, enchantments/durability/attributes/components/CustomData, texture dimensions/hash/pipeline/sync, variations, persistence/network, self-test and parity audit.
+- [ ] Explain RED/UNKNOWN/GREEN precisely. Never expose API keys, auth headers or secrets.
+- [ ] Separate command compilation, command execution in a world, and actual multiplayer/server verification.
+
+## 3. First coding sequence on the implementation branch
+
+Do not start by rewriting large systems. Each step is a small, reviewable change with branch-specific work-log and exact-SHA tests.
+
+1. Re-read the current implementation HEAD, original JAR audit and relevant source files. Post a CLAIM to Issue #5 for exact files.
+2. Resolve `BUG-20261224-001` first with a minimal, backward-compatible adaptive item-texture change: default 16×16, justified 24×24/32×32 supported, old provider responses still default to 16×16. Do not touch block texture pipeline in this patch.
+3. Add deterministic image fixtures proving 16×16 default and 24×24/32×32 preservation; run compile/verification/build and report exact CI SHA. Live render/sync/save/reload remain separate runtime gates.
+4. Then audit the actual recipe-context → intent/pattern → template → fresh-output path and write exact source findings before making further changes.
+5. Close one work package at a time: patterns, fresh output adapters, mechanic validation, state transfer, provenance, variations and craft-example retrieval. Do not mix unrelated refactors.
+6. Run the Stage 1 acceptance matrix only after all required work packages have code and tests.
+
+## 4. Stage 1 acceptance gate
+
+Stage 1 is accepted only when all are true:
+- The original AICraftingTable 2.0.0 user experience has parity evidence and regression tests.
+- Every ordinary craft creates a new AICraft item/block, never a returned vanilla/mod template.
+- Context, naming and supported recipe patterns are accurately classified with positive and negative tests.
+- Full loaded registry discovery is queryable through bounded search/pagination.
+- All advertised mechanics are real and server-verified on the same output; RED/UNKNOWN/ordinary statuses are correct.
+- Compatible actual stack state, especially battery charge and existing enchantments, is applied and persists.
+- Chosen visual size survives the complete item texture pipeline; 16×16 remains the default.
+- Recipe/design provenance and same-concept variation data persist and synchronize.
+- Debug commands and deterministic tests cover the supported system.
+- Exact-head CI is green and client, dedicated-server, multiplayer and save/reload runtime gates have evidence.
+- Owner reviews and explicitly accepts Stage 1.
+
+Only after this gate may Stage 2 work begin. Stage 3 must not be invented.
+
+## 5. Evidence and status discipline
+
+Every completed item must link to the exact code commit, test command/output, workflow run, and runtime evidence where relevant. Use:
+- `PASS` — executed and passed on the stated SHA.
+- `FAIL` — executed and failed; record exact output.
+- `NOT TESTED` — not executed.
+- `SOURCE CONFIRMED` — verified by code inspection only.
+- `REQUIREMENT` / `PLAN` — owner intent or proposed work, not an implemented feature.
+
+Never mark a feature complete because a design document describes it, a build passes, or an AI says it worked.
