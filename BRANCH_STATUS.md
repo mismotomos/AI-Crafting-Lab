@@ -25,3 +25,9 @@ It is the control-plane branch for coordinating parallel work. Its one primary a
 Coordination documentation only. It makes no claim that any production feature is implemented or runtime-tested.
 ## Memory
 Canonical owner memory and engineering journal: [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory). The Control Room is [Issue #5](https://github.com/mismotomos/AI-Crafting-Lab/issues/5).
+ 
+## Owner-memory consistency update — 2026-12-24
+
+Updated AI_COORDINATION_MASTER.txt at coordination branch commit ffca0480584dbeec94c9e50b99ad5c37f959eedf to require OWNER_PROJECT_MEMORY.md on archive/project-memory as the first read for every new AI session. Added explicit distinctions for RED versus UNKNOWN/YELLOW versus GREEN versus NEUTRAL, same-concept repeat variations, the single craft-time Stage 1 boundary, fresh AICraft outputs and original-mod preservation.
+
+The full owner contract and project-wide engineering history remain centralized in archive/project-memory. This coordination branch keeps only agent roles, ownership and communication protocol. The complete owner audit and project-wide DEC-20261224-003 are linked from the archive engineering notebook. No production Java code was changed or tested by this documentation update.
