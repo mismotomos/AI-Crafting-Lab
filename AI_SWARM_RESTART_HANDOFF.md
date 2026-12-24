@@ -24,7 +24,7 @@ The source currently on `main` is not a complete source-equivalent of that JAR. 
 7. Make the displayed name describe the requested result. Keep display name separate from a stable machine ID. Do not silently rename an Oak/Turquoise/etc. board, book, tool, or block to a generic type.
 8. Preserve input data when compatible with the new implementation: enchantments (only compatible enchantments), durability, charge/energy, capacity, attributes, CustomData/NBT, data components, fluid/container state, and other modded state. Read state from the actual input ItemStack/capability. UNKNOWN is not zero. Do not copy incompatible components onto an unrelated class.
 9. Repeating the same ingredient arrangement may offer distinct ideas/variations; store the exact recipe snapshot, positions, state, selected design, template/adapter, and variation so it can be audited and reproduced.
-10. Generated inventory textures should normally be native Minecraft 16x16 pixel art, with transparent pixels and a restrained palette; no oversized foreign-looking art or post-hoc shrinking that makes the object tiny.
+10. Generated inventory textures use native Minecraft pixel art, transparent pixels, and a restrained palette. 16×16 is the default, not a hard maximum: a strict Visual Architect may choose 24×24 or another justified resolution when the item's silhouette/details need it. Never force a valid chosen resolution back to 16×16.
 11. Provide comprehensive permission-gated debug commands for grid/recipe, registry/templates, mechanics/evidence, a held stack's components/state/charge, selected candidate, generated ID, texture pipeline, persistence/network, and self-tests.
 12. The requested "millions of crafts" must be treated honestly. Do not claim a model has been trained on millions of examples unless a real dataset, training job, and resulting model are present and validated. Build a repeatable, extensible crafting-pattern dataset/generation/evaluation pipeline and measure its coverage; label synthetic examples as synthetic.
 13. Nulls, missing registries, inaccessible capabilities, malformed AI responses, invalid images, and stale menu/recipe state must fail safely and explain the cause. The server validates every chosen implementation.
@@ -36,7 +36,7 @@ The source currently on `main` is not a complete source-equivalent of that JAR. 
 - **Mechanic evidence:** per-mechanic VERIFIED/MISSING/UNKNOWN with provenance; stack-specific capability data is separate from class-level facts.
 - **Construction adapters:** trusted, namespaced, versioned factories that create a new AICraft output. They may wrap supported vanilla/modded mechanics; no GPT-generated Java, arbitrary class loading, or reusing the template ItemStack as output.
 - **Design plan:** requested output name/type, matched recipe context, template/adapter ID, required mechanics, evidence, output data-transfer plan, texture brief, and reason for any red status.
-- **Generation/persistence:** stable AICraft identity, custom name, 16x16 texture key, source recipe + slot positions + ingredient state snapshot + variant index + selected template/adapter + verification report.
+- **Generation/persistence:** stable AICraft identity, custom name, architect-selected texture dimensions/key, source recipe + slot positions + ingredient state snapshot + variant index + selected template/adapter + verification report.
 - **Validation/UI:** server-authoritative result validation; red/green labels and explicit tooltips; do not produce a supposedly working item if required mechanics are absent/unknown.
 
 ## Required implementation order
@@ -45,7 +45,7 @@ A. Read and verify the exact JAR from the GitHub repository; record its SHA-256 
 B. Build a binary parity matrix: every original class/resource -> current or restored source equivalent -> behavior evidence -> test -> PASS/FAIL/NOT VERIFIED.
 C. Restore missing original functionality/resources before adding new behavior. Use previous PR branches and upstream source only as read-only references; do not assume they are correct or complete.
 D. Establish a green CI baseline from the clean branch and runtime/GameTest plan.
-E. Implement Phase-1 item design as small testable slices: context/shape recognition; registry discovery; mechanics evidence; trusted adapters; new-item construction; state transfer; names/variants; 16x16 textures; diagnostics.
+E. Implement Phase-1 item design as small testable slices: context/shape recognition; registry discovery; mechanics evidence; trusted adapters; new-item construction; state transfer; names/variants; adaptive-resolution textures; diagnostics.
 F. Add tests for each slice and full build after meaningful changes. Run real Minecraft 1.21.1 client + dedicated server tests when environment is available. Report NOT TESTED honestly otherwise.
 
 ## Current concrete finding to fix
@@ -159,3 +159,23 @@ Verification status at handoff update:
 - No live Minecraft client, dedicated-server, or third-party energy-mod test is claimed.
 - The generic EnergyStorage capability registration and persisted per-stack storage are implemented, but remain runtime-unverified. The current adapter only transfers the standard NeoForge `EnergyStorage.ITEM` capability; other mod-specific charge systems require trusted adapters.
 - A real armor output adapter is not yet implemented. Correct behavior is intentionally red until one exists.
+
+
+## Latest owner clarification — charged state + adaptive visual architecture (2026-12-24)
+
+This section is binding and is further specified in [OWNER_CLARIFICATION_2026-12-24.md](OWNER_CLARIFICATION_2026-12-24.md). It supersedes older strict-16×16 wording.
+
+- **Real state transfer:** a charged battery ingredient must produce a new AICraft output that starts with the compatible transferred charge and capacity semantics, not an item reset to zero. Read the actual source ItemStack/capability. Distinguish EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN; never treat missing/unreadable capability as zero. Apply state to a real output capability, record APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN, and verify save/load/network/stack movement.
+- **Visual Architect:** a separate strict visual-architecture role chooses composition *and final resolution*. 16×16 is the default, not a hard ceiling. It may choose 24×24 or another justified size when the item's silhouette/detail needs it. Preserve transparent Minecraft pixel art and do not force a valid non-16 result back to 16×16.
+- **Craft-learning for visuals:** the architect must reason from actual crafting examples—ingredient identities, exact slots, materials, recipe shape, output concept and resulting art. For example, gold + gold + rails should teach reusable golden/metallic and rail-like visual associations for similar recipes, not literal sprite collage or a hardcoded gold/rail rule. Build a traceable dataset/retrieval/training path; never claim model training until a real dataset, run, model and evaluation exist.
+- All of this remains inside the **single craft-time Phase 1**. No item evolution or later progression stage.
+- Record these requirements in the canonical addendum and update the handoff for future agents. Requirements are not proof that the features are already implemented.
+
+
+## Handoff log — owner clarification captured (2026-12-24)
+
+The owner clarified that battery characteristics must be carried into the newly created AICraft item: a charged source must result in a crafted item that is already charged, not reset to zero. The actual source ItemStack/capability is authoritative; distinguish EMPTY from missing/unreadable capability and verify the resulting output's persistence.
+
+The owner also assigned resolution and composition decisions to a strict Visual Architect. 16×16 is only the default; 24×24 is allowed when a particular item benefits from the extra pixels. The architect must design a harmonious output based on the exact craft and learn/retrieve associations from crafting examples. Gold + gold + rails is the owner's illustrative example: similar crafts should inherit fitting golden/metallic and rail-like visual cues, not a copied ingredient collage.
+
+Recorded in `docs/OWNER_CLARIFICATION_2026-12-24.md`; supersedes old strict-16×16 wording. Implementation remains pending: current texture pipeline still has a 16×16 normalization baseline; no complete Visual Architect/training system or end-to-end third-party energy state transfer is claimed.
