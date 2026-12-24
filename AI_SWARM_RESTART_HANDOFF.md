@@ -138,3 +138,24 @@ The first EnergyStorage commit did not compile because it referenced `DataCompon
 ## Original recipe-remainder behavior restored for AICraft outputs (2026-12-24)
 
 Binary inspection of the original `ResultSlotItemHandler` showed that it called `RecipeManager.getRemainingItemsFor` on a `TransientCraftingContainer`, then mapped the compact shaped input's `left`/`top` offsets back to the player's 3x3 grid. The current source had only used each input item's own `getCraftingRemainingItem()`, losing recipe-specific remainder behavior. The restart now restores the original recipe-aware remainder lookup and position mapping **while keeping the crafted output exclusively as a new AICraft result**. If the current grid has no vanilla recipe match (the normal case for saved AI recipes), per-item remainders remain the fallback. Added `ResultSlotItemHandler.selfTestRemainingItemMapping()` and included it in `/aicraft debug selftest`. Standard existing vanilla items are not made outputs by this change; the AICraft-only result authorization remains intact.
+
+
+
+## Armor-shape validation correction — 2026-12-24
+
+The review found that `RecipeShapeMatcher` already recognized helmet/chestplate/leggings/boots patterns, but `GeneratedItem.makeItem` only enforced required gameplay validation for mining tools. An armor-shaped recipe could therefore avoid an equipment mechanic check unless the model independently declared one. This contradicted the owner's rule that the result must actually equip and must not be green merely because the name says "armor".
+
+Changes in commit `8599f4ed9985b6fdad72c23664384f5250830c10`:
+- Derive an explicit required equipment feature (`Can be equipped`) from the exact armor silhouette and requested output name.
+- Include equipment/armor intent in mechanic validation for these four silhouettes.
+- Require the generated output stack to expose the actual EQUIPPABLE behavior before it can be marked verified/green.
+- Missing equipment behavior remains red; unsupported inspection remains unknown/yellow. No fake armor stats or decorative-only success.
+
+Regression coverage in commit `9c7adc83ecc4d605ed3573f912d13984f1fdc703` adds separate exact-slot fixtures for helmet, chestplate, leggings, and boots, alongside the negative pickaxe/helmet mismatch checks.
+
+Verification status at handoff update:
+- Previous branch head `3daed2140d0ec3c78678750b6afe1565fc5c4a9f` passed CI build and focused verification (workflow run `51582648198`).
+- The armor enforcement and expanded fixtures were committed after that passing run. Their current-head CI is pending; do not treat the older green run as verification of these latest commits.
+- No live Minecraft client, dedicated-server, or third-party energy-mod test is claimed.
+- The generic EnergyStorage capability registration and persisted per-stack storage are implemented, but remain runtime-unverified. The current adapter only transfers the standard NeoForge `EnergyStorage.ITEM` capability; other mod-specific charge systems require trusted adapters.
+- A real armor output adapter is not yet implemented. Correct behavior is intentionally red until one exists.
