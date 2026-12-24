@@ -164,3 +164,61 @@ Implement only the adaptive item-texture path in a focused additive patch on `ch
 | Full runtime verification | Not claimed | Client, dedicated server, multiplayer, persistence, modpack tests |
 
 **Last note:** 2026-12-24. This document is the authoritative engineering journal; update it whenever a new bug, fix or decision is discovered.
+
+
+---
+
+## DEC-20261224-002 — separate canonical AI memory from code and coordination branches
+
+**Status:** DOCUMENTATION REORGANIZATION COMMITTED; REF VERIFICATION PASSED FOR THE CHECKED BRANCH SET.  
+**Date:** 2026-12-24.  
+**Owner request:** make the repository easy to navigate, keep long-term project memory in one dedicated branch, and give every other branch its own purpose/completed-work/open-task list. Keep `main` frozen.
+
+### Problem
+The same large `OWNER_PROJECT_MEMORY.md` had been mirrored into every branch. Some branches also carried duplicated copies of engineering notebooks, roadmaps and coordination documents. This made it unclear which copy was authoritative and caused stale links and conflicting branch roles.
+
+### Decision
+- Create `archive/project-memory` as the sole documentation-only canonical memory branch.
+- Store owner memory, engineering notebook, restart handoff, AI master prompt, swarm continuity guide, complete branch index, Stage 1 checklist, owner specifications, roadmap, parity baseline and audit evidence there.
+- Keep production code in implementation/feature branches; keep agent assignment/coordination rules in `coordination/ai-chief-charter`.
+- Give every non-main working/coordination branch a root `BRANCH_STATUS.md` recording its purpose, recorded work, open tasks, PR status and verification boundaries. Add README links back to the archive and branch index.
+- Remove duplicate owner-memory copies and duplicate full project-wide journals/specifications from feature/coordination branches. Do not remove source code, task-specific technical references, or historical commit history.
+- Keep `main` frozen; this cleanup did not move its ref or change its content.
+
+### Preserved owner invariants
+The memory/archive move does not change the product contract:
+- Improve the original AICraftingTable 2.0.0 idea, not replace it.
+- Crafting creates a fresh custom AICraft output; existing vanilla/mod Items/Blocks are templates/evidence only.
+- RED means a requested mechanic is absent/unsupported/incomplete and the output would be a hollow placeholder; GREEN requires server-verified mechanics on the same fresh output; UNKNOWN is never green; basic objects may remain neutral.
+- Understand intent, exact nine-slot layout, naming, materials, classes, tags, ItemStack state, and separate patterns for tools/armor/brushes/staffs/food/blocks/ordinary items.
+- Discover all registered vanilla and loaded-mod templates through a complete local index with search/pagination; do not claim access to private unavailable classes.
+- Transfer actual compatible charge/capacity semantics, enchantments, durability, attributes and components into the new output; missing capability is not zero.
+- Stage 1 is the only craft-time item-design stage. It creates base functionality/initial visual/provenance; Stage 2 is post-creation refinement after Stage 1 acceptance; Stage 3 remains undefined. `Just` is lowest AI analysis quality, separate from stage number.
+- 16×16 stays default; justified 24×24 or another supported size is allowed if the Visual Architect chooses it and the entire pipeline preserves it.
+- Craft examples (including `gold + gold + rails`) inform reusable visual associations; a millions-example dataset/training run must not be claimed without evidence.
+- Repeating a similar recipe offers same-concept variations.
+- Persist recipe/state/template/adapter/visual/variation provenance and provide comprehensive operator debug commands.
+- Preserve the original mod's existing working flow; do not rewrite whole subsystems without proven necessity.
+
+### Branches and files
+- New branch: `archive/project-memory`; canonical docs-only source of truth.
+- Implementation branch: `chief/restart-2.0.0-from-original`; code integration and Stage 1 implementation.
+- Coordination branch: `coordination/ai-chief-charter`; AI roles, ownership and coordination contract.
+- All other non-main working/coordination branches retain their source/task history and now have branch-specific status pages.
+- A `BRANCH_INDEX.md` lists all 16 refs present at this reorganization snapshot, including the protected `main` and archive branch.
+
+### Evidence and validation
+- GitHub branch listing showed 16 refs including `archive/project-memory` and `main`.
+- Owner-memory and full engineering-notebook copies were removed from working/coordination branches; the primary code branch no longer carries the full project-wide journal.
+- All 14 non-main code/coordination branches were checked for `BRANCH_STATUS.md`; each has a purpose and done/open-work sections. Branch README navigation was checked on the branch sets.
+- The archive tree is documentation-only; no mod source/build code is present.
+- The `main` ref remained `d3a7ca200c6831ecb138d1611afe615dc2a61721` during this cleanup.
+- No source code was changed by this reorganization. No build/CI or Minecraft runtime test was run or claimed.
+
+### Risks / remaining housekeeping
+- Historical branches and their open/closed PRs are intentionally retained. The branch index labels superseded/archival candidates; do not delete them without owner approval.
+- The coordination assignment record and live Control Room remain in their own locations and are linked from the archive; they are not duplicated as a second canonical source.
+- Branch heads can change after this record. Refresh refs and update the index/status files after future work.
+
+### Next action
+Use `STAGE1_START_CHECKLIST.md` to prepare implementation. Begin only in the assigned code branch after reading the owner memory and posting a CLAIM in Issue #5. The first recommended contained coding task remains the source-confirmed adaptive item-texture issue `BUG-20261224-001`, preceded by re-reading the exact current baseline and checking parity implications.
