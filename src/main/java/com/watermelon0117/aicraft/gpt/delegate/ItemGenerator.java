@@ -143,6 +143,26 @@ public class ItemGenerator {
      * storing/syncing it so the model's 1024px source never becomes a huge
      * in-game item texture.
      */
+    private static int[] visibleContentBounds(BufferedImage image) {
+        if (image == null) return new int[]{0, 0, 0, 0};
+        int minX = image.getWidth();
+        int minY = image.getHeight();
+        int maxX = -1;
+        int maxY = -1;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getRGB(x, y) >>> 24) == 0) continue;
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+        }
+        return maxX < minX || maxY < minY
+                ? new int[]{0, 0, 0, 0}
+                : new int[]{minX, minY, maxX - minX + 1, maxY - minY + 1};
+    }
+
     private static byte[] pixelizeGeneratedItemTexture(byte[] sourcePng) {
         if (sourcePng == null || sourcePng.length == 0) {
             throw new IllegalArgumentException("The generated item PNG is null or empty.");
@@ -157,7 +177,7 @@ public class ItemGenerator {
             java.util.Optional<LegacyModEncoder.Encoded> legacy = LegacyModEncoder.encode(sprite);
             if (legacy.isPresent()) {
                 LegacyModEncoder.Encoded encoded = legacy.get();
-                int[] content = LegacyModEncoder.contentBox(encoded.playerTexture());
+                int[] content = visibleContentBounds(encoded.playerTexture());
                 System.out.println("[AICraft] Item sprite normalized to "
                         + encoded.playerTexture().getWidth() + "x" + encoded.playerTexture().getHeight()
                         + " with " + content[2] + "x" + content[3] + " visible pixels; legacy round-trip verified"
