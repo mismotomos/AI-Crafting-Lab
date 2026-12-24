@@ -775,3 +775,14 @@ Files changed:
 Reason: DataComponents.ENCHANTABLE does not exist in Minecraft 1.21.1; remove the invalid API. A generated mining tool has MAX_STACK_SIZE=1 and MAX_DAMAGE, and AICraft metadata advertises exact tool actions. Vanilla enchantment compatibility is added only through the matching mining/mining_loot/durability tags for aicraft:meta_item. An output that cannot store an enchantment keeps it in sourceEnchantments provenance with PRESERVED_NOT_APPLIED; it does not pretend the enchantment is active.
 Tests added/updated: book-modifier enchantment fixture explicitly selects a real generated pickaxe configuration; new fixture checks that a pre-enchanted pickaxe as an ingredient transfers compatible enchantments to a different fresh AICraft output. Both require CI and runtime execution.
 ====================================================================
+
+
+RESTART IMPLEMENTATION NOTE — RECIPE-AWARE REMAINDERS
+Files changed:
+- src/main/java/com/watermelon0117/aicraft/menu/ResultSlotItemHandler.java
+- src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java
+- docs/RESTART_BINARY_AUDIT.md
+- AI_SWARM_RESTART_HANDOFF.md
+- AI_SWARM_MASTER_PROMPT.txt
+Idea: restore the original 2.0.0 behavior that builds a TransientCraftingContainer, gets the normalized/positioned CraftingInput, asks the live Minecraft RecipeManager for the recipe's exact remaining items, and maps compact remainder coordinates back into the original 3x3 grid. This is used only after a new AICraft result is taken; it does not permit an existing vanilla item to become the output. If there is no vanilla recipe match (normal for learned AICraft recipes), retain ItemStack.getCraftingRemainingItem() fallback. CommonHooks.setCraftingPlayer is bracketed in try/finally.
+Tests: added a focused position-mapping self-test and included it in /aicraft debug selftest. Fresh build and runtime test pending.

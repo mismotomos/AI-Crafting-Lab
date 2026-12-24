@@ -2,9 +2,15 @@ package com.watermelon0117.aicraft.menu;
 
 import com.watermelon0117.aicraft.common.RateLimitManager;
 import com.watermelon0117.aicraft.items.MainItem;
+import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import org.jetbrains.annotations.NotNull;
@@ -87,6 +93,7 @@ public class ResultSlotItemHandler extends SlotItemHandler {
         }
 
         this.checkTakeAchievements(p_150639_);
+        RemainingItems recipeRemainders = callRecipeManager();
         for (int i = 0; i < 9; i++) {
             int handlerSlot = i + 1;
             ItemStack ingredient = craftSlots.getStackInSlot(handlerSlot);
@@ -94,9 +101,11 @@ public class ResultSlotItemHandler extends SlotItemHandler {
                 continue;
             }
 
-            ItemStack craftingRemainder = ingredient.hasCraftingRemainingItem()
-                    ? ingredient.getCraftingRemainingItem()
-                    : ItemStack.EMPTY;
+            ItemStack craftingRemainder = recipeRemainders.forGridSlot(i);
+            if (!recipeRemainders.recipeMatched() && craftingRemainder.isEmpty()
+                    && ingredient.hasCraftingRemainingItem()) {
+                craftingRemainder = ingredient.getCraftingRemainingItem();
+            }
             ItemStack remainingIngredient = ingredient.copy();
             remainingIngredient.shrink(1);
             craftSlots.setStackInSlot(handlerSlot, remainingIngredient);
@@ -106,7 +115,7 @@ public class ResultSlotItemHandler extends SlotItemHandler {
                     craftSlots.setStackInSlot(handlerSlot, craftingRemainder);
                 } else if (ItemStack.isSameItemSameComponents(remainingIngredient, craftingRemainder)
                         && remainingIngredient.getCount() < remainingIngredient.getMaxStackSize()) {
-                    remainingIngredient.grow(1);
+                    remainingIngredient.grow(craftingRemainder.getCount());
                     craftSlots.setStackInSlot(handlerSlot, remainingIngredient);
                 } else if (!player.getInventory().add(craftingRemainder)) {
                     player.drop(craftingRemainder, false);
@@ -126,4 +135,69 @@ public class ResultSlotItemHandler extends SlotItemHandler {
     public void setChanged() {
         super.setChanged();
     }
+
+    /**
+     * Resolves the vanilla recipe's shaped remainder map for the submitted
+     * 3x3 grid. The crafted output remains the new AICraft result; this method
+     * only restores per-slot container/remainder behavior from the original
+     * 2.0.0 result-slot implementation.
+     *
+     * If there is no vanilla recipe, the caller falls back to each ingredient's
+     * regular crafting remainder (used by stored AICraft recipes).
+     */
+    private RemainingItems callRecipeManager() {
+        TransientCraftingContainer container = new TransientCraftingContainer(menu, 3, 3);
+        for (int i = 0; i < 9; i++) {
+            container.setItem(i, craftSlots.getStackInSlot(i + 1).copy());
+        }
+
+        CraftingInput.Positioned positioned = container.asPositionedCraftInput();
+        var level = player.level();
+        try {
+            CommonHooks.setCraftingPlayer(player);
+            var recipes = level.getRecipeManager();
+            var match = recipes.getRecipeFor(RecipeType.CRAFTING, positioned.input(), level);
+            NonNullList<ItemStack> remaining = match.isPresent()
+                    ? recipes.getRemainingItemsFor(RecipeType.CRAFTING, positioned.input(), level)
+                    : NonNullList.withSize(positioned.input().width() * positioned.input().height(),
+                            ItemStack.EMPTY);
+            return new RemainingItems(remaining, positioned.left(), positioned.top(),
+                    positioned.input().width(), positioned.input().height(), match.isPresent());
+        } finally {
+            CommonHooks.setCraftingPlayer(null);
+        }
+    }
+
+    /**
+     * Maps a compact positioned crafting input back to its original 3x3 slot.
+     */
+    private record RemainingItems(
+            NonNullList<ItemStack> items, int left, int top, int width, int height,
+            boolean recipeMatched) {
+        private ItemStack forGridSlot(int gridIndex) {
+            if (gridIndex < 0 || gridIndex >= 9) return ItemStack.EMPTY;
+            int column = gridIndex % 3;
+            int row = gridIndex / 3;
+            int localColumn = column - left;
+            int localRow = row - top;
+            if (localColumn < 0 || localRow < 0
+                    || localColumn >= width || localRow >= height) {
+                return ItemStack.EMPTY;
+            }
+            int index = localRow * width + localColumn;
+            return index >= 0 && index < items.size() ? items.get(index).copy() : ItemStack.EMPTY;
+        }
+    }
+
+    public static boolean selfTestRemainingItemMapping() {
+        NonNullList<ItemStack> items = NonNullList.withSize(4, ItemStack.EMPTY);
+        items.set(0, new ItemStack(Items.GLASS_BOTTLE));
+        items.set(3, new ItemStack(Items.BUCKET));
+        RemainingItems remaining = new RemainingItems(items, 1, 1, 2, 2, true);
+        return remaining.forGridSlot(4).is(Items.GLASS_BOTTLE)
+                && remaining.forGridSlot(8).is(Items.BUCKET)
+                && remaining.forGridSlot(0).isEmpty()
+                && remaining.forGridSlot(7).isEmpty();
+    }
+
 }

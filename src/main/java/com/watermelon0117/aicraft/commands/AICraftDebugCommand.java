@@ -28,6 +28,7 @@ import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.ImplementationDescriptor;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
+import com.watermelon0117.aicraft.menu.ResultSlotItemHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -722,6 +723,7 @@ public final class AICraftDebugCommand {
         boolean adapterDispatchPassed = RuntimeImplementationCatalog.selfTestAdapterDispatch();
         boolean blockStateIdentityPassed = RuntimeImplementationCatalog.selfTestBlockStateIdentity();
         boolean energyAdapterPassed = AICraftEnergyStorage.selfTest();
+        boolean remainingMapPassed = ResultSlotItemHandler.selfTestRemainingItemMapping();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
@@ -735,7 +737,7 @@ public final class AICraftDebugCommand {
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
                 adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed,
-                energyAdapterPassed
+                energyAdapterPassed, remainingMapPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -768,7 +770,8 @@ public final class AICraftDebugCommand {
                 "Trusted adapter charge evidence is UNKNOWN for default probes and usable for actual stacks",
                 "Trusted Item/Block adapters receive the exact supplied stack/state and bind evidence to its candidate ID",
                 "A BlockState from another registered block cannot satisfy the selected block candidate",
-                "New AICraft item exposes a live EnergyStorage; charge/receive/extract values survive stack copy"
+                "New AICraft item exposes a live EnergyStorage; charge/receive/extract values survive stack copy",
+                "Positioned recipe remainders map back to the correct 3x3 ingredient slots"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {

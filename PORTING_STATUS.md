@@ -17,3 +17,8 @@ Historical candidate compile/test status is superseded by the latest restart hea
 ## Latest correction — enchantments and 1.21.1 API
 
 The latest energy-adapter build attempt exposed one invalid API reference: `DataComponents.ENCHANTABLE` does not exist on Minecraft 1.21.1. It has been removed. Generated AICraft tools use their normal durability/single-stack configuration, and supported mining/durability enchantments are granted by the vanilla item tags `enchantable/mining`, `enchantable/mining_loot`, and `enchantable/durability`. Incompatible enchantments remain recorded as provenance, not activated. New debug fixtures verify book enchant transfer and transfer from an already-enchanted input tool. The resource audit now checks all three tag files. Awaiting CI.
+
+
+## Original recipe-remainder behavior restored for AICraft outputs (2026-12-24)
+
+Binary inspection of the original `ResultSlotItemHandler` showed that it called `RecipeManager.getRemainingItemsFor` on a `TransientCraftingContainer`, then mapped the compact shaped input's `left`/`top` offsets back to the player's 3x3 grid. The current source had only used each input item's own `getCraftingRemainingItem()`, losing recipe-specific remainder behavior. The restart now restores the original recipe-aware remainder lookup and position mapping **while keeping the crafted output exclusively as a new AICraft result**. If the current grid has no vanilla recipe match (the normal case for saved AI recipes), per-item remainders remain the fallback. Added `ResultSlotItemHandler.selfTestRemainingItemMapping()` and included it in `/aicraft debug selftest`. Standard existing vanilla items are not made outputs by this change; the AICraft-only result authorization remains intact.
