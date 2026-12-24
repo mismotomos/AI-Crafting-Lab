@@ -1,3 +1,6 @@
+> **Branch dashboard:** [Purpose, completed work and next tasks](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/mechanics-and-debug-fixes/BRANCH_STATUS.md) · [Central AI memory archive](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory) · [All branches](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/BRANCH_INDEX.md).  
+> This README may describe the branch's original implementation state; use `BRANCH_STATUS.md` and the archive for current status and owner requirements.
+
 # AI Crafting Lab
 
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
