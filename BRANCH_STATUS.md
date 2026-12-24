@@ -23,4 +23,4 @@ This is the earlier prompt-policy implementation branch. It was based on an olde
 ## Validation boundary
 The branch contains source changes and commit history; no separate current PR or runtime report is associated with this ref.
 ## Memory
-Canonical owner memory and engineering journal: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original).
+Canonical owner memory and engineering journal: [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory).
