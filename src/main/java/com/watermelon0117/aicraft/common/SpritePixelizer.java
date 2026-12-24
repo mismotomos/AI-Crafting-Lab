@@ -700,4 +700,56 @@ public final class SpritePixelizer {
             }
         }
     }
+
+    /**
+     * Canonicalizes a recovered item sprite to the native Minecraft inventory
+     * canvas. The alpha bounds are fitted into a 14x14 area on a transparent
+     * 16x16 canvas, preserving aspect ratio and using nearest-neighbor sampling.
+     *
+     * This is intentionally the final image step: callers must not pixelize the
+     * returned image again.
+     */
+    public static BufferedImage fitNativeInventoryIcon(BufferedImage source) {
+        if (source == null || source.getWidth() < 1 || source.getHeight() < 1) {
+            throw new IllegalArgumentException("Cannot create a native icon from an empty image.");
+        }
+
+        int minX = source.getWidth();
+        int minY = source.getHeight();
+        int maxX = -1;
+        int maxY = -1;
+        for (int y = 0; y < source.getHeight(); y++) {
+            for (int x = 0; x < source.getWidth(); x++) {
+                if ((source.getRGB(x, y) >>> 24) != 0) {
+                    minX = Math.min(minX, x);
+                    minY = Math.min(minY, y);
+                    maxX = Math.max(maxX, x);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) {
+            throw new IllegalArgumentException("Cannot create a native icon from a fully transparent image.");
+        }
+
+        int sourceWidth = maxX - minX + 1;
+        int sourceHeight = maxY - minY + 1;
+        double scale = 14.0 / Math.max(sourceWidth, sourceHeight);
+        int targetWidth = Math.max(1, Math.min(14, (int) Math.round(sourceWidth * scale)));
+        int targetHeight = Math.max(1, Math.min(14, (int) Math.round(sourceHeight * scale)));
+        int left = (16 - targetWidth) / 2;
+        int top = (16 - targetHeight) / 2;
+
+        BufferedImage result = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < targetHeight; y++) {
+            int sourceY = minY + Math.min(sourceHeight - 1, (int) ((long) y * sourceHeight / targetHeight));
+            for (int x = 0; x < targetWidth; x++) {
+                int sourceX = minX + Math.min(sourceWidth - 1, (int) ((long) x * sourceWidth / targetWidth));
+                result.setRGB(left + x, top + y, source.getRGB(sourceX, sourceY));
+            }
+        }
+        return result;
+    }
+
+
 }
