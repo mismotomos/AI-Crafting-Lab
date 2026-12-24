@@ -1,6 +1,7 @@
 package com.watermelon0117.aicraft.gpt;
 
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
+import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -327,6 +328,14 @@ public final class GeneratedItemClassRegistry {
      */
     public static String promptDescription() {
         return RuntimeImplementationCatalog.promptDescription(getImplementations());
+    }
+
+    public static String promptDescription(
+            String requestedResult, ItemStackArray recipe,
+            com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher.Match shape,
+            String requiredImplementationId) {
+        return RuntimeImplementationCatalog.promptDescription(
+                getImplementations(), requestedResult, recipe, shape, requiredImplementationId);
     }
 
     private static ItemStack createLegacyStack(String requestedClass, ItemResult result) {

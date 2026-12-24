@@ -1,5 +1,8 @@
 package com.watermelon0117.aicraft.gpt;
 
+import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -1036,57 +1039,95 @@ public final class RuntimeImplementationCatalog {
      * Provides the complete loaded-registry catalogue to the model. The
      * per-entry evidence is concise; server-side validation remains decisive.
      */
+    private static final int MAX_PROMPT_ITEM_TEMPLATES = 80;
+    private static final int MAX_PROMPT_BLOCK_TEMPLATES = 48;
+
+    /**
+     * Full registry catalogues remain available through items()/blocks() and
+     * debug commands. The LLM request receives a deterministic relevant slice
+     * so large modpacks do not exceed the model context window.
+     */
     public static String promptDescription(
             List<GeneratedItemClassRegistry.Implementation> legacyImplementations) {
-        Snapshot current = snapshot();
-        StringBuilder prompt = new StringBuilder(64_000);
-        prompt.append("LIVE REGISTERED IMPLEMENTATION CATALOGUE\n")
-                .append("Items and blocks from every loaded mod are listed automatically.\n")
-                .append("IDs and class names locate candidates; they are NOT proof of mechanics.\n")
-                .append("Only the attached runtime evidence may be used as evidence, and final output is revalidated server-side.\n")
-                .append("ITEMS (exact namespaced IDs; implementation_type=item):\n");
+        return promptDescription(legacyImplementations, "", null, null, "");
+    }
 
-        for (ItemDescriptor item : current.items) {
-            if (!item.generationAllowed()) {
-                continue;
+    public static String promptDescription(
+            List<GeneratedItemClassRegistry.Implementation> legacyImplementations,
+            String requestedResult, ItemStackArray recipe, RecipeShapeMatcher.Match shape,
+            String requiredImplementationId) {
+        Snapshot current = snapshot();
+        Set<String> tokens = searchTokens(requestedResult, recipe, shape);
+        List<ItemDescriptor> selectedItems = current.items.stream()
+                .filter(ItemDescriptor::generationAllowed)
+                .sorted(Comparator.<ItemDescriptor>comparingInt(item ->
+                                -itemRelevance(item, current, tokens, shape))
+                        .thenComparing(ItemDescriptor::registryId))
+                .limit(MAX_PROMPT_ITEM_TEMPLATES)
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+
+        if (requiredImplementationId != null && !requiredImplementationId.isBlank()
+                && selectedItems.stream().noneMatch(item -> item.registryId().equals(requiredImplementationId))) {
+            ItemDescriptor required = current.itemsById.get(requiredImplementationId);
+            if (required != null && required.generationAllowed()) {
+                if (selectedItems.size() >= MAX_PROMPT_ITEM_TEMPLATES) {
+                    selectedItems.remove(selectedItems.size() - 1);
+                }
+                selectedItems.add(required);
+                selectedItems.sort(Comparator.comparing(ItemDescriptor::registryId));
             }
+        }
+
+        List<BlockDescriptor> selectedBlocks = current.blocks.stream()
+                .filter(BlockDescriptor::generationAllowed)
+                .sorted(Comparator.<BlockDescriptor>comparingInt(block ->
+                                -blockRelevance(block, current, tokens, shape))
+                        .thenComparing(BlockDescriptor::registryId))
+                .limit(MAX_PROMPT_BLOCK_TEMPLATES)
+                .toList();
+
+        StringBuilder prompt = new StringBuilder(48_000);
+        prompt.append("LIVE REGISTERED IMPLEMENTATION CATALOGUE — RANKED CANDIDATES\n")
+                .append("Full local registry: ").append(current.items.size()).append(" item entries and ")
+                .append(current.blocks.size()).append(" block entries from all loaded mods.\n")
+                .append("This request contains a ranked candidate subset; the server retains and searches the complete registry.\n")
+                .append("Requested result: ").append(safePromptValue(requestedResult, 100)).append('\n')
+                .append("Detected recipe shape: ").append(shape == null ? "none" : shape.shapeName()).append('\n')
+                .append("IDs and class names locate candidates; they are NOT proof of mechanics.\n")
+                .append("Only attached runtime evidence may be used as evidence; final output is revalidated server-side.\n")
+                .append("ITEM CANDIDATES (").append(selectedItems.size()).append("; implementation_type=item):\n");
+
+        for (ItemDescriptor item : selectedItems) {
+            ImplementationDescriptor implementation = current.itemImplementationsById.get(item.registryId);
             prompt.append(item.registryId)
                     .append("|class=").append(item.javaClass)
-                    .append("|modid=").append(current.itemImplementationsById.get(item.registryId).modId())
-                    .append("|class_hierarchy=").append(String.join(">", current.itemImplementationsById.get(item.registryId).classHierarchy()))
-                    .append("|components=").append(item.components)
-                    .append("|item_tags=").append(item.tags)
-                    .append("|attributes=").append(item.attributes)
-                    .append("|static_evidence=").append(formatEvidence(current.itemImplementationsById.get(item.registryId).staticEvidence()))
-                    .append("|default_stack_probe=")
-                    .append("not the actual crafting stack; charge must be read from the real recipe ItemStack")
-                    .append("|evidence=").append(item.inspection.features().isEmpty()
-                            ? "none detected"
-                            : String.join(",", item.inspection.features()));
-            if (item.blockItem) {
-                prompt.append("|kind=block_item");
-            }
+                    .append("|modid=").append(implementation.modId())
+                    .append("|class_hierarchy=").append(String.join(">", implementation.classHierarchy()))
+                    .append("|components=").append(safePromptValue(item.components, 160))
+                    .append("|item_tags=").append(safePromptValue(item.tags, 120))
+                    .append("|attributes=").append(safePromptValue(item.attributes, 180))
+                    .append("|static_evidence=").append(safePromptValue(formatEvidence(implementation.staticEvidence()), 180))
+                    .append("|stack_evidence=inspect the actual recipe ItemStack; default probe does not prove charge");
+            if (item.blockItem) prompt.append("|kind=block_item");
             prompt.append('\n');
         }
 
-        prompt.append("BLOCKS (exact namespaced IDs; implementation_type=block; all registered blocks included):\n");
-        for (BlockDescriptor block : current.blocks) {
-            if (!block.generationAllowed()) {
-                continue;
-            }
-            ImplementationDescriptor blockImplementation = current.blockImplementationsById.get(block.registryId);
+        prompt.append("BLOCK CANDIDATES (").append(selectedBlocks.size())
+                .append("; implementation_type=block):\n");
+        for (BlockDescriptor block : selectedBlocks) {
+            ImplementationDescriptor implementation = current.blockImplementationsById.get(block.registryId);
             prompt.append(block.registryId)
-                    .append("|modid=").append(blockImplementation.modId())
+                    .append("|modid=").append(implementation.modId())
                     .append("|class=").append(block.javaClass)
-                    .append("|class_hierarchy=").append(String.join(">", blockImplementation.classHierarchy()))
-                    .append("|state=").append(block.properties)
-                    .append("|tags=").append(block.tags)
-                    .append("|all_tag_ids=").append(block.tagIds)
-                    .append("|static_evidence=").append(formatEvidence(blockImplementation.staticEvidence()))
-                    .append("|destroy_speed=").append(block.destroySpeed)
-                    .append("|fluid=").append(block.fluid)
-                    .append("|sound_type=").append(block.soundType)
-                    .append("|render_shape=").append(block.renderShape)
+                    .append("|class_hierarchy=").append(String.join(">", implementation.classHierarchy()))
+                    .append("|state=").append(safePromptValue(block.properties, 150))
+                    .append("|tags=").append(safePromptValue(block.tags, 100))
+                    .append("|all_tag_ids=").append(safePromptValue(block.tagIds, 120))
+                    .append("|static_evidence=").append(safePromptValue(formatEvidence(implementation.staticEvidence()), 180))
+                    .append("|destroy_speed=").append(safePromptValue(block.destroySpeed, 32))
+                    .append("|fluid=").append(safePromptValue(block.fluid, 48))
+                    .append("|sound_type=").append(safePromptValue(block.soundType, 48))
+                    .append("|render_shape=").append(safePromptValue(block.renderShape, 48))
                     .append("|light_emission=").append(block.lightEmission)
                     .append("|can_occlude=").append(block.canOcclude)
                     .append("|block_entity=").append(block.hasBlockEntity)
@@ -1095,22 +1136,116 @@ public final class RuntimeImplementationCatalog {
                     .append('\n');
         }
 
-        prompt.append("TRUSTED LEGACY FACTORIES (explicitly registered code only):\n");
+        prompt.append("TRUSTED LEGACY OUTPUT ADAPTERS (compiled AICraft code only):\n");
         for (GeneratedItemClassRegistry.Implementation implementation : legacyImplementations) {
             prompt.append(implementation.id())
-                    .append("|").append(implementation.description().replace('\n', ' '))
+                    .append("|").append(safePromptValue(implementation.description().replace('\n', ' '), 160))
                     .append('\n');
         }
 
         prompt.append("\nSELECTION RULES:\n")
-                .append("- Select only an exact Item or Block ID from this catalogue, or a listed trusted legacy factory.\n")
-                .append("- Prefer the implementation whose real evidence matches the requested mechanics.\n")
-                .append("- All requested mechanics must be present on the SAME output implementation.\n")
+                .append("- Select only an exact candidate ID shown above or a listed trusted legacy output adapter.\n")
+                .append("- The selected Item/Block is a behavior template only; output must be a new AICraft item/block.\n")
+                .append("- Prefer the implementation whose real class/evidence matches the requested base behavior.\n")
+                .append("- All requested mechanics must be supported by the SAME output adapter; never combine evidence across candidates.\n")
                 .append("- An absent/unknown evidence field is not verified. Do not invent capabilities, IDs, classes, or Java code.\n")
-                .append("- Energy values in the actual crafting stack override any default catalogue snapshot.\n")
-                .append("- Select implementation_type=item for an Item ID, block for a Block ID, or legacy for a trusted factory.\n")
-                .append("- For a block, select its Block ID, and ensure it is marked placeable when a placed result is required.\n");
+                .append("- Energy values in the actual crafting stack override catalogue defaults.\n")
+                .append("- Select implementation_type=item for an Item ID, block for a Block ID, or legacy for a trusted adapter.\n")
+                .append("- For a block, select its Block ID and require placeable=true when a placed result is requested.\n");
         return prompt.toString();
+    }
+
+    private static Set<String> searchTokens(
+            String requestedResult, ItemStackArray recipe, RecipeShapeMatcher.Match shape) {
+        StringBuilder context = new StringBuilder(256);
+        context.append(requestedResult == null ? "" : requestedResult).append(' ');
+        if (shape != null) {
+            context.append(shape.shapeName()).append(' ').append(shape.material()).append(' ');
+            switch (shape.shapeName()) {
+                case "Pickaxe" -> context.append("pickaxe mining digger tool ");
+                case "Axe" -> context.append("axe mining tool ");
+                case "Shovel" -> context.append("shovel spade mining tool ");
+                case "Hoe" -> context.append("hoe till farming tool ");
+                case "Helmet" -> context.append("armor helmet head equipment ");
+                case "Chestplate" -> context.append("armor chestplate chest equipment ");
+                case "Leggings" -> context.append("armor leggings legs equipment ");
+                case "Boots" -> context.append("armor boots feet equipment ");
+                default -> { }
+            }
+        }
+        if (recipe != null) {
+            for (int i = 0; i < Math.min(9, recipe.items.length); i++) {
+                ItemStack stack = recipe.items[i];
+                if (stack == null || stack.isEmpty()) continue;
+                ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                if (id != null) context.append(id.getPath()).append(' ');
+                context.append(stack.getItem().getClass().getSimpleName()).append(' ');
+                try {
+                    context.append(stack.getTags().map(tag -> tag.location().getPath())
+                            .collect(java.util.stream.Collectors.joining(" "))).append(' ');
+                } catch (RuntimeException ignored) {
+                    // Unknown tags remain absent; they never become positive evidence.
+                }
+            }
+        }
+        return java.util.Arrays.stream(context.toString().toLowerCase(Locale.ROOT)
+                        .replaceAll("[^\\p{L}\\p{N}]+", " ").trim().split("\\s+"))
+                .filter(token -> token.length() >= 3)
+                .filter(token -> !Set.of("minecraft", "aicraft", "item", "block", "tool", "the", "and").contains(token))
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private static int itemRelevance(
+            ItemDescriptor item, Snapshot current, Set<String> tokens, RecipeShapeMatcher.Match shape) {
+        ImplementationDescriptor implementation = current.itemImplementationsById.get(item.registryId);
+        String corpus = (item.registryId + " " + item.javaClass + " " + item.descriptionKey + " "
+                + implementation.classHierarchy() + " " + item.components + " " + item.tags + " "
+                + item.attributes + " " + formatEvidence(implementation.staticEvidence()) + " "
+                + item.inspection.features()).toLowerCase(Locale.ROOT);
+        int score = tokenScore(corpus, tokens);
+        if (shape != null) {
+            String type = shape.shapeName().toLowerCase(Locale.ROOT);
+            if (corpus.contains(type)) score += 12;
+            if (shape.shapeName().equals("Helmet") || shape.shapeName().equals("Chestplate")
+                    || shape.shapeName().equals("Leggings") || shape.shapeName().equals("Boots")) {
+                if (corpus.contains("armoritem") || corpus.contains("equipable")) score += 24;
+            }
+            if (shape.shapeName().equals("Pickaxe") && corpus.contains("pickaxeitem")) score += 24;
+            if (shape.shapeName().equals("Axe") && corpus.contains("axeitem")) score += 24;
+            if (shape.shapeName().equals("Shovel") && corpus.contains("shovelitem")) score += 24;
+            if (shape.shapeName().equals("Hoe") && corpus.contains("hoeitem")) score += 24;
+        }
+        return score;
+    }
+
+    private static int blockRelevance(
+            BlockDescriptor block, Snapshot current, Set<String> tokens, RecipeShapeMatcher.Match shape) {
+        ImplementationDescriptor implementation = current.blockImplementationsById.get(block.registryId);
+        String corpus = (block.registryId + " " + block.javaClass + " " + block.descriptionKey + " "
+                + implementation.classHierarchy() + " " + block.properties + " " + block.tags + " "
+                + block.tagIds + " " + block.fluid + " " + block.soundType + " " + block.renderShape
+                + " " + formatEvidence(implementation.staticEvidence())).toLowerCase(Locale.ROOT);
+        int score = tokenScore(corpus, tokens);
+        if (block.placeable) score += 1;
+        if (block.hasBlockEntity && tokens.stream().anyMatch(t ->
+                Set.of("storage", "machine", "battery", "energy", "container").contains(t))) score += 8;
+        if (shape != null && shape.shapeName().equalsIgnoreCase("Block")) score += 10;
+        return score;
+    }
+
+    private static int tokenScore(String corpus, Set<String> tokens) {
+        int score = 0;
+        for (String token : tokens) {
+            if (corpus.contains(token)) score += token.length() >= 6 ? 5 : 2;
+        }
+        return score;
+    }
+
+    private static String safePromptValue(String value, int maxLength) {
+        if (value == null) return "unknown";
+        String compact = value.replace('\n', ' ').replace('\r', ' ').trim();
+        return compact.length() <= maxLength
+                ? compact : compact.substring(0, Math.max(0, maxLength - 1)) + "…";
     }
 
     public record ItemDescriptor(
