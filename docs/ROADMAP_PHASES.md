@@ -2,9 +2,9 @@
 
 **Owner-confirmed:** 2026-12-24. This document supersedes earlier statements that the entire project has only Phase 1 and no later stages. Stage 1 must be completed before Stage 2 begins.
 
-## Stage 1 — create the base item during crafting
+## Stage 1 — improve the original AICraftingTable 2.0.0 creation system
 
-Create a new AICraft item/block with its own identity, verified base mechanics, actual compatible ingredient-state transfer (including battery charge), initial Visual Architect-designed appearance, and full recipe/design provenance. Use craft examples to inform harmonious material-aware design. 16×16 is the default texture resolution; 24×24 or another justified size is allowed.
+Stage 1 is an improvement of the original 2.0.0 crafting experience, not a replacement. Preserve the existing table/menu, idea flow, result selection, item/food/brush/block generation, texture pipeline, recipes, persistence and synchronization wherever they work. Add stronger ingredient understanding, live template discovery, trusted adapters, server validation, actual compatible ingredient-state transfer (including battery charge), an adaptive Visual Architect, craft-example reasoning, and provenance. The result is a new AICraft item/block with its own identity and verified base mechanics, created through the familiar original workflow. 16×16 is the default texture resolution; 24×24 or another justified size is allowed.
 
 Stage 1 must be completed and validated before the project moves to Stage 2.
 
