@@ -12,7 +12,7 @@ It records who was assigned to which workstream and how ownership changed. It is
 - Recorded Grok's read-only GH-OPS / CI / artifact / parity liaison assignment.
 - Recorded Qwen's original CORE-02 runtime descriptor assignment.
 - Recorded the later reassignment of Qwen to independent review after the original assignment did not produce the expected code handoff.
-- Recorded the historical swarm assignment rules; the canonical current agent master prompt is now stored only in [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory).
+- Preserved the historical `AI_SWARM_MASTER_PROMPT.txt` snapshot, including the original role/assignment context. The canonical current agent master prompt is maintained in [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory); do not treat the historical snapshot as the latest policy.
 
 ## Open work / next actions
 - Treat old assignments as historical; read Control Room Issue #5 and the current branch/PR status before assigning anyone again.
