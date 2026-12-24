@@ -194,3 +194,11 @@ This section supersedes earlier notes which described item templates but did not
 - Regression fixtures were added for valid/invalid axe materials, exact helmet/chestplate/boots silhouettes, board block routing/name preservation, 5×5-to-16×16 icon sizing, null slot snapshots and invalid texture inputs. Exact-head Gradle/CI execution and actual modpack retest are still pending at this source snapshot.
 - The pasted log contained no explicit NullPointerException stack trace. These null guards address identified unsafe code paths; they should not be described as a confirmed null stack trace from the log.
 - Live client rendering, Qwen3 inference, the Oak Board block result, all third-party tool/armor templates, save/reload and dedicated-server behavior still require an in-game test.
+
+
+## Stable generated identifiers — 2026-12-24
+
+- Keep the player's visible display name separate from the internal generated ID. For example, the visible name may be `Oak Board`, while the persisted item/block/texture key is `oak_board`.
+- `RecipeNameResolver.normalizeIdeas` must always convert idea IDs to lowercase filesystem-safe ASCII slugs before they reach `AIBlockInstaller`, `TextureManager`, `SpecialItemManager`, or recipe persistence.
+- Russian IDs are transliterated; unsupported scripts fall back to a deterministic hash-backed slug. The display name remains localized and unchanged.
+- Never pass a display name directly to `AIBlockInstaller.install`: that installer intentionally accepts only `[a-z0-9_]{1,64}`.

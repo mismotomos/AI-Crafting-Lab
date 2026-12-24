@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.common;
 
 import com.watermelon0117.aicraft.crafting.RepairDurability;
 import com.watermelon0117.aicraft.gpt.CraftIntentClassifier;
+import com.watermelon0117.aicraft.gpt.RecipeNameResolver;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
@@ -112,6 +113,10 @@ public final class VerificationSuite {
         assert "Oak Board".equals(com.watermelon0117.aicraft.gpt.RecipeNameResolver.resolve(
                 "Oak Board", new RecipeShapeMatcher.Match("Block", "minecraft:oak_planks"), false))
                 : "A precise board name must not be flattened to a generic Block name.";
+        assert "oak_board".equals(RecipeNameResolver.stableIdentifier("Oak Board"))
+                : "The internal generated-block ID must be a filesystem-safe slug, not its display name.";
+        assert RecipeNameResolver.stableIdentifier("Дубовая доска").matches("[a-z0-9_]{1,64}")
+                : "Russian display names must be transliterated into safe ASCII IDs.";
     }
 
     private static ItemStack[] emptyGrid() {

@@ -84,14 +84,98 @@ public final class RecipeNameResolver {
     }
 
     public static void normalizeIdeas(ItemIdeas ideas, ItemStackArray recipe, String language) {
-        if (ideas == null || recipe == null) return;
+        if (ideas == null) return;
+        ideas.id = ensureThree(ideas.id);
+        ideas.names = ensureThree(ideas.names);
         RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe);
-        if (match == null) return;
         boolean russian = language != null && language.toLowerCase(Locale.ROOT).startsWith("ru");
         for (int i = 0; i < 3; i++) {
-            ideas.id[i] = resolve(ideas.id[i], match, false);
-            ideas.names[i] = resolve(ideas.names[i], match, russian);
+            String proposedId = match == null ? ideas.id[i] : resolve(ideas.id[i], match, false);
+            ideas.id[i] = stableIdentifier(proposedId);
+            if (match != null) {
+                ideas.names[i] = resolve(ideas.names[i], match, russian);
+            }
         }
+    }
+
+    /**
+     * Stable registry/texture ID, kept separate from the human-readable idea
+     * name. Dynamic block registration accepts only lowercase ASCII slugs.
+     */
+    public static String stableIdentifier(String value) {
+        String source = value == null ? "" : value.trim().toLowerCase(Locale.ROOT).replace('ё', 'е');
+        StringBuilder slug = new StringBuilder(Math.min(source.length(), 64));
+        for (int offset = 0; offset < source.length();) {
+            int codePoint = source.codePointAt(offset);
+            offset += Character.charCount(codePoint);
+            String transliteration = transliterate(codePoint);
+            if (!transliteration.isEmpty()) {
+                slug.append(transliteration);
+            } else if (codePoint == '_' || codePoint >= '0' && codePoint <= '9'
+                    || codePoint >= 'a' && codePoint <= 'z') {
+                slug.appendCodePoint(codePoint);
+            } else if (slug.length() > 0 && slug.charAt(slug.length() - 1) != '_') {
+                slug.append('_');
+            }
+        }
+
+        String normalized = slug.toString().replaceAll("_+", "_")
+                .replaceAll("^_+|_+$", "");
+        if (normalized.isBlank()) {
+            normalized = "generated_" + Integer.toUnsignedString(source.hashCode(), 36);
+        }
+        if (normalized.length() > 64) {
+            String suffix = "_" + Integer.toUnsignedString(source.hashCode(), 36);
+            normalized = normalized.substring(0, 64 - suffix.length()) + suffix;
+        }
+        return normalized;
+    }
+
+    private static String transliterate(int codePoint) {
+        return switch (codePoint) {
+            case 'а' -> "a";
+            case 'б' -> "b";
+            case 'в' -> "v";
+            case 'г' -> "g";
+            case 'д' -> "d";
+            case 'е' -> "e";
+            case 'ё' -> "yo";
+            case 'ж' -> "zh";
+            case 'з' -> "z";
+            case 'и' -> "i";
+            case 'й' -> "y";
+            case 'к' -> "k";
+            case 'л' -> "l";
+            case 'м' -> "m";
+            case 'н' -> "n";
+            case 'о' -> "o";
+            case 'п' -> "p";
+            case 'р' -> "r";
+            case 'с' -> "s";
+            case 'т' -> "t";
+            case 'у' -> "u";
+            case 'ф' -> "f";
+            case 'х' -> "kh";
+            case 'ц' -> "ts";
+            case 'ч' -> "ch";
+            case 'ш' -> "sh";
+            case 'щ' -> "shch";
+            case 'ъ', 'ь' -> "";
+            case 'ы' -> "y";
+            case 'э' -> "e";
+            case 'ю' -> "yu";
+            case 'я' -> "ya";
+            default -> "";
+        };
+    }
+
+    private static String[] ensureThree(String[] values) {
+        String[] result = new String[3];
+        for (int i = 0; i < 3; i++) {
+            result[i] = values != null && i < values.length && values[i] != null
+                    ? values[i] : "";
+        }
+        return result;
     }
 
     public static String requiredIdeaName(RecipeShapeMatcher.Match match, boolean russian) {

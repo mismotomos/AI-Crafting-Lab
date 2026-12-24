@@ -51,6 +51,7 @@ This file is the persistent checklist of the owner's requirements. Update status
 
 ## Names, textures and output quality
 
+- [x] Separate visible generated names from stable lowercase internal IDs; transliterate Russian IDs and keep IDs safe for block registration, texture filenames and persistence.
 - [x] Normalize tiny recovered model textures to a readable centered 16x16 pixel-art icon without smoothing or changing aspect ratio.
 - [x] Pass ordered crafting ingredient state into local and remote image generation.
 - [x] Route placeable boards/planks to a new AICraft block and reject BlockItem as an item behavior template.
