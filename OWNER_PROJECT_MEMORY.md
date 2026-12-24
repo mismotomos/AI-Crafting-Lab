@@ -19,6 +19,8 @@ For detailed engineering history and handoff, read the files beside this documen
 - `docs/ENGINEERING_NOTEBOOK.md` — append-only bug/decision journal, exact trigger conditions, evidence, fixes and test status.
 - `AI_SWARM_RESTART_HANDOFF.md` — restart history and next safe tasks.
 - `docs/AI_SWARM_CONTINUITY.md` — required read order and swarm protocol.
+- [Agent role/ownership contract](https://github.com/mismotomos/AI-Crafting-Lab/blob/coordination/ai-chief-charter/AI_COORDINATION_MASTER.txt) and [historical task assignments](https://github.com/mismotomos/AI-Crafting-Lab/tree/coordination/agent-task-assignments-2026-12-22) — the swarm's responsibility map.
+- [Control Room Issue #5](https://github.com/mismotomos/AI-Crafting-Lab/issues/5) — current live assignment and handoff log.
 - [Stage 1 owner specification](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/PHASE1_OWNER_SPEC.md) — detailed craft-time creation requirements.
 - [Stage roadmap](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md) — development stages vs AI analysis quality.
 - [Implementation blueprint](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/IMPLEMENTATION_BLUEPRINT.md) — intended technical architecture.
