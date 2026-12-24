@@ -11,17 +11,18 @@ This file is the handoff so another AI agent can resume the project without gues
 
 ## 1. Read in this order
 
-1. Latest owner instructions in the current conversation and the latest Chief message in Control Room Issue #5.
-2. [Stage roadmap](docs/ROADMAP_PHASES.md) — Stage 1/2/3 order and quality levels.
-3. [Stage 1 owner specification](docs/PHASE1_OWNER_SPEC.md) — detailed Stage 1 requirements (the filename is historical; it now means Stage 1).
-4. [latest owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md) — charged stack state, Visual Architect and craft-example learning.
-5. [implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md) — intended technical architecture and gates.
-6. `AI_SWARM_RESTART_HANDOFF.md` — exact restart history, branch status, changes and unresolved gaps.
-7. `docs/RESTART_BINARY_AUDIT.md` and the parity matrix — what the original 2.0.0 binary actually contains and what source still lacks.
-8. `AI_SWARM_MASTER_PROMPT.txt` — role, ownership, security, and message protocol.
-9. `AI_COORDINATION_MASTER.txt` on `coordination/ai-chief-charter` — cross-agent ownership and coordination.
+1. **OWNER_PROJECT_MEMORY.md on archive/project-memory — mandatory first read.** This is the one canonical owner contract. Read it before relying on old chat summaries, embedded historical prompts, or branch-local notes.
+2. Latest direct owner instructions in the current conversation, then the newest owner/Chief updates in Control Room Issue #5. Newer explicit owner instructions supersede older documentation.
+3. BRANCH_INDEX.md and the active task branch's current root BRANCH_STATUS.md. Refresh the live branch HEAD, PR and current ownership; do not rely on embedded historical SHAs.
+4. docs/ENGINEERING_NOTEBOOK.md — append-only project-wide bug/decision evidence.
+5. AI_SWARM_RESTART_HANDOFF.md — current implementation history, verified changes and unresolved gaps.
+6. STAGE1_START_CHECKLIST.md — implementation sequence and Stage 1 acceptance gate.
+7. docs/ROADMAP_PHASES.md, docs/PHASE1_OWNER_SPEC.md and docs/OWNER_CLARIFICATION_2026-12-24.md — stage boundaries and binding craft-time requirements.
+8. docs/IMPLEMENTATION_BLUEPRINT.md — intended technical architecture and gates.
+9. docs/RESTART_BINARY_AUDIT.md, docs/CLASS_PARITY.md and docs/RESOURCE_PARITY.md — measured original 2.0.0 reference and parity limits.
+10. AI_SWARM_MASTER_PROMPT.txt and AI_COORDINATION_MASTER.txt on coordination/ai-chief-charter — agent roles, ownership, security and message protocol.
 
-If the documents conflict, the latest explicit owner instruction takes priority. Do not silently choose between contradictory technical assumptions: post the conflict in Issue #5 and ask Chief/owner.
+The full owner memory and project-wide engineering notebook/handoff are canonical only on archive/project-memory. Working branches keep their own BRANCH_STATUS.md and task-specific work records; they must link to the archive instead of relying on stale duplicate copies. coordination/ai-chief-charter holds coordination rules, not a second owner memory. main contains an obsolete historical snapshot and remains protected.
 
 ## 2. Canonical project facts
 
@@ -64,11 +65,11 @@ If the documents conflict, the latest explicit owner instruction takes priority.
 Before editing:
 1. Read the [project memory archive](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory) and this task's `BRANCH_STATUS.md`.
 2. Fetch the latest branch HEAD and ensure the working branch is the one assigned.
-2. Read the required docs above and the latest Issue #5 messages.
-3. Inspect the current code and tests for the exact task. Do not rely only on an older chat summary.
-4. Check PRs/branch ownership and avoid editing files another agent owns.
-5. Publish a `[CLAIM]` message in Issue #5 with agent ID, role, branch, exact HEAD SHA, files owned, objective, and test plan.
-6. Wait for coordination only when another agent owns the same files or the task conflicts. Do not start overlapping writes.
+3. Read the required docs above and the latest Issue #5 messages.
+4. Inspect the current code and tests for the exact task. Do not rely only on an older chat summary.
+5. Check PRs/branch ownership and avoid editing files another agent owns.
+6. Publish a `[CLAIM]` message in Issue #5 with agent ID, role, branch, exact HEAD SHA, files owned, objective, and test plan.
+7. Wait for coordination only when another agent owns the same files or the task conflicts. Do not start overlapping writes.
 
 If GitHub access or the message bus is unavailable, state that explicitly and provide a ready-to-post message. Never claim that a message was posted when it was not.
 
