@@ -1,10 +1,10 @@
 # Owner Specification — Phase 1 only: AICraft-AI item foundation design
 
-**Status:** binding project specification; listed features are requirements, not claims that they are already implemented.  
+**Status:** binding specification for Stage 1; later stages are governed by [ROADMAP_PHASES.md](ROADMAP_PHASES.md). Listed features are requirements, not claims that they are already implemented.  
 **Functional baseline:** the original `AICraftingTable-1.21.1-2.0.0 (1).jar` in `reference/`.  
 **Target:** Minecraft 1.21.1 / NeoForge >= 21.1.244 / Java 21.  
 **Primary intelligence:** AICraft-AI.  
-**Scope:** exactly one development stage: designing and creating the base functionality of a new item/block during crafting.
+**Current implementation scope:** Stage 1 — designing and creating the base functionality of a new item/block during crafting. Stage 2 begins only after Stage 1 is completed; Stage 3 remains unspecified. See [ROADMAP_PHASES.md](ROADMAP_PHASES.md).
 
 > **Preservation rule:** AI Crafting Lab is built on the working AICraftingTable 2.0.0. Extend its existing flow. Do not replace the mod with a different crafting system or rewrite whole subsystems without a demonstrated technical need. The original JAR is the foundation and behavioral reference, not a disposable example.
 
@@ -18,7 +18,7 @@ The server validates the plan and creates a **new AICraft item or block** with i
 
 This is not a recipe that returns an existing vanilla/mod item. Existing items, blocks, and classes are implementation templates and evidence sources only.
 
-### The only development stage
+### Stage 1 — the initial development stage
 
 Phase 1 includes:
 - interpreting the requested result and its intended name;
@@ -32,7 +32,7 @@ Phase 1 includes:
 - saving the exact recipe, selected template, adapter, evidence, and output provenance;
 - validating the result and displaying its mechanic status.
 
-There is **no Phase 2, Phase 3, item evolution, upgrade tree, progression, or later development stage** in this project. A quality setting increases the depth of analysis within this same Phase 1; it does not add a gameplay stage or upgrade the item after it is created.
+Stage 1 is the current implementation milestone, not the entire lifetime roadmap. After Stage 1 is completed and validated, Stage 2 will refine and balance the created item, add/configure settings for Stage 3, and may add new capabilities such as particles or a 3D item model. Stage 3's responsibilities have not yet been defined. Quality profiles are separate from development stages: they change analysis depth, not which development stage is active. See `ROADMAP_PHASES.md`.
 
 A simple item that requires no special behavior should still be creatable as a normal base AICraft item/block. A requested special mechanic must be implemented by a real compatible adapter. If that cannot be done, the result must not pretend to work.
 
@@ -272,7 +272,7 @@ For every generated output save:
 
 The state must survive world save/load, server restart, item transfer, player transfer, and network synchronization. Never save API keys or unnecessary private player data in provenance.
 
-## 13. Quality settings — deeper analysis inside Phase 1
+## 13. Quality settings — analysis depth, separate from development stages
 
 Quality is a configurable server-side setting. A higher quality setting adds more reasoning, catalog search, comparisons, critique, and checks, and should select a stronger supported AICraft-AI profile when the service exposes one. It does not create later item-development stages.
 
@@ -286,7 +286,7 @@ Quality is a configurable server-side setting. A higher quality setting adds mor
 Use a server-side call/token/time budget with a hard upper bound; never allow unbounded loops. Higher quality must use a genuinely stronger available model/profile when configured. If unavailable, report the downgrade honestly; do not claim MAXIMUM when a lower profile ran. Local server mechanic validation remains mandatory at every quality level.
 
 Suggested server config keys (final names must follow current config conventions):
-- `craftingQuality = FAST | STANDARD | HIGH | MAXIMUM`;
+- `craftingQuality = JUST | FAST | STANDARD | HIGH | MAXIMUM`;
 - `maxAiCallsPerCraft`;
 - `qualityTimeoutSeconds`;
 - `templatePageSize` and page budget (window size does not shrink the full index);
@@ -327,7 +327,7 @@ These are target commands; current command coverage must be audited before claim
 - `/aicraft debug catalog search <query>` — whole-index search with cursor/page.
 - `/aicraft debug template <namespace:id>` — class chain, interfaces, tags, components, attributes, capabilities, evidence, adapter.
 - `/aicraft debug adapter list|inspect <id>` — registered adapters and supported mechanics.
-- `/aicraft debug analyze [FAST|STANDARD|HIGH|MAXIMUM]` — dry-run analysis of current recipe.
+- `/aicraft debug analyze [JUST|FAST|STANDARD|HIGH|MAXIMUM]` — dry-run analysis of current recipe.
 - `/aicraft debug quality` — actual profile/model/calls/budget/timeouts/downgrades.
 - `/aicraft debug request last` — safe structured last request/response, no secrets.
 - `/aicraft debug held|provenance` — held output identity, template, adapter, recipe snapshot, variation, mechanic status.
@@ -434,5 +434,5 @@ This section is binding and is further specified in [OWNER_CLARIFICATION_2026-12
 - **Real state transfer:** a charged battery ingredient must produce a new AICraft output that starts with the compatible transferred charge and capacity semantics, not an item reset to zero. Read the actual source ItemStack/capability. Distinguish EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN; never treat missing/unreadable capability as zero. Apply state to a real output capability, record APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN, and verify save/load/network/stack movement.
 - **Visual Architect:** a separate strict visual-architecture role chooses composition *and final resolution*. 16×16 is the default, not a hard ceiling. It may choose 24×24 or another justified size when the item's silhouette/detail needs it. Preserve transparent Minecraft pixel art and do not force a valid non-16 result back to 16×16.
 - **Craft-learning for visuals:** the architect must reason from actual crafting examples—ingredient identities, exact slots, materials, recipe shape, output concept and resulting art. For example, gold + gold + rails should teach reusable golden/metallic and rail-like visual associations for similar recipes, not literal sprite collage or a hardcoded gold/rail rule. Build a traceable dataset/retrieval/training path; never claim model training until a real dataset, run, model and evaluation exist.
-- All of this remains inside the **single craft-time Phase 1**. No item evolution or later progression stage.
+- Charged-state preservation and Visual Architect/craft-example reasoning are Stage 1 requirements. Stage 2 and Stage 3 are separate later development stages defined by `ROADMAP_PHASES.md`; do not implement Stage 2 features before Stage 1 is complete. Stage 3 remains unspecified.
 - Record these requirements in the canonical addendum and update the handoff for future agents. Requirements are not proof that the features are already implemented.
