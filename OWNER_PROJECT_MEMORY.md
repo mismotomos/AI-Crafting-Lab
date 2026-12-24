@@ -13,7 +13,7 @@
 
 > **THE MAIN RULE:** This project is an extension and improvement of the original AICraftingTable 2.0.0 idea. It is an AI-powered item/block crafting and design mod. Do not turn it into a different mod, a fixed vanilla recipe picker, a generic progression system, or a conventional simulator. Preserve the original player's crafting experience and improve the intelligence and reliability behind it.
 
-This is the single canonical owner-memory file. It lives only on `archive/project-memory`; do not copy it into implementation or coordination branches. Every working branch has its own root `BRANCH_STATUS.md` with that branch's purpose, completed work, open tasks, tests, and a link back here. This file is a memory/contract, not proof that every requirement is already implemented.
+This is the single current canonical owner-memory file. Its authoritative version lives on `archive/project-memory`. `main` retains an older historical snapshot from an earlier synchronization; it was deliberately left untouched and is not authoritative. Do not copy this current memory into implementation or coordination branches. Every working branch has its own root `BRANCH_STATUS.md` with that branch's purpose, completed work, open tasks, tests, and a link back here. This file is a memory/contract, not proof that every requirement is already implemented.
 
 For detailed engineering history and handoff, read the files beside this document in the archive branch:
 - `docs/ENGINEERING_NOTEBOOK.md` — append-only bug/decision journal, exact trigger conditions, evidence, fixes and test status.
