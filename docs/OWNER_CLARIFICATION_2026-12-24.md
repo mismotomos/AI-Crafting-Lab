@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-24  
 **Authority:** explicit owner clarification in the project coordination chat.  
-**Scope:** binding requirements for the single Phase 1 craft-time design flow. This document supersedes any older wording that treats 16×16 as the only permitted final texture size.
+**Scope:** binding Stage 1 requirements. The project continues into Stage 2 after Stage 1 is complete; see [ROADMAP_PHASES.md](ROADMAP_PHASES.md). This document supersedes older wording that both treats 16×16 as the only permitted final texture size and claims there are no later development stages.
 
 ## 1. Preserve real ingredient state — a charged battery must not become empty
 
@@ -56,9 +56,9 @@ The Visual Architect should retrieve and reason from relevant crafting examples,
 
 Do not claim that a model has already been trained on these examples, or on millions of crafts, without a real dataset, training run, resulting model/version, and evaluation evidence. Until that exists, implement honest example retrieval and a traceable dataset-building path. Label synthetic examples as synthetic; player-contributed data requires appropriate opt-in and provenance. Do not invent an AICraft-AI endpoint or training backend.
 
-## 4. Keep the original one-stage crafting concept
+## 4. Stage 1 is the initial craft-time stage
 
-All of this happens while the player creates the item in the crafting table. There is exactly one design/creation phase: infer the requested base item, preserve compatible ingredient state, design its actual base mechanics, and produce its final icon. No later evolution, item leveling, upgrade tree, or separate progression stage is introduced. Higher quality may deepen analysis and visual review inside this same craft-time phase.
+All of the requirements in this clarification belong to Stage 1 while the player creates the item in the crafting table. Stage 1 establishes the base item, preserves compatible ingredient state, designs its base mechanics, and produces its initial visual identity. After Stage 1 is completed and validated, Stage 2 refines and balances that created item, adds/configures settings for Stage 3, and may add particles or a 3D item model. Stage 3 has not yet been specified. Quality settings are independent of these development stages.
 
 The output remains a **new AICraft item or block** with its own identity, state, texture, and provenance. Vanilla/mod items remain implementation templates and crafting evidence, not ordinary output stacks.
 
@@ -95,3 +95,8 @@ At minimum, add tests/fixtures for:
 These are binding requirements, not claims of completion. The restart branch currently has a standard NeoForge energy-storage foundation and a texture pipeline that was previously normalized to 16×16. Treat adaptive resolution, the dedicated Visual Architect decision contract, craft-example retrieval/training, and end-to-end charged-state persistence as work to implement and test. Do not mark them complete merely because this specification exists.
 
 Read this document together with [PHASE1_OWNER_SPEC.md](PHASE1_OWNER_SPEC.md) and [AI_SWARM_RESTART_HANDOFF.md](../AI_SWARM_RESTART_HANDOFF.md).
+
+
+## 8. Owner clarification — staged roadmap and Just profile
+
+The owner subsequently clarified that development continues after Stage 1. See [ROADMAP_PHASES.md](ROADMAP_PHASES.md) for the binding sequence. Stage 2 is post-creation refinement/balancing of the Stage 1 item, including settings for Stage 3 and possible particle/3D-model capabilities. Stage 3 remains undefined until the owner specifies it. The analysis profile **Just** is the weakest setting; it does not activate a later development stage. Requirements remain unimplemented until code and tests prove otherwise.
