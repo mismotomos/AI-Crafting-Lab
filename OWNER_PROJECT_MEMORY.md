@@ -19,14 +19,15 @@ For detailed engineering history and handoff, read the files beside this documen
 - `docs/ENGINEERING_NOTEBOOK.md` — append-only bug/decision journal, exact trigger conditions, evidence, fixes and test status.
 - `AI_SWARM_RESTART_HANDOFF.md` — restart history and next safe tasks.
 - `docs/AI_SWARM_CONTINUITY.md` — required read order and swarm protocol.
-- `docs/PHASE1_OWNER_SPEC.md` — detailed craft-time creation specification (historical filename; this means Stage 1).
-- `docs/ROADMAP_PHASES.md` — distinction between product development stages and AI analysis quality.
-- `docs/IMPLEMENTATION_BLUEPRINT.md` — intended technical architecture.
-- `docs/OWNER_CLARIFICATION_2026-12-24.md` — charge transfer, Visual Architect and learning from craft examples.
+- [Stage 1 owner specification](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/PHASE1_OWNER_SPEC.md) — detailed craft-time creation requirements.
+- [Stage roadmap](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md) — development stages vs AI analysis quality.
+- [Implementation blueprint](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/IMPLEMENTATION_BLUEPRINT.md) — intended technical architecture.
+- [Owner clarification](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/OWNER_CLARIFICATION_2026-12-24.md) — charge transfer, Visual Architect and craft-example learning.
+- [Restart binary audit](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/RESTART_BINARY_AUDIT.md) — source/binary parity findings.
 - `AI_SWARM_MASTER_PROMPT.txt` — agent roles and restrictions.
 - `README.md` and `docs/RESTART_BINARY_AUDIT.md` — current implementation and binary parity status.
 
-If a detailed document is absent from another branch, open its canonical copy on `chief/restart-2.0.0-from-original`; do not duplicate the file or assume its absence means the requirement was cancelled. The primary branch is the only owner-memory and engineering-journal source.
+If a detailed document is absent from another branch, open its canonical copy on `chief/restart-2.0.0-from-original`; do not duplicate the file or assume its absence means the requirement was cancelled. The archive branch is the only owner-memory and engineering-journal source.
 
 ---
 
