@@ -22,4 +22,4 @@ It preserves an early sequence of item-mechanic and registry-related implementat
 ## Validation boundary
 This status reflects branch comparison against current main and recorded historical commits. It does not claim that all old behaviors still pass on the current runtime.
 ## Memory
-Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original).
+Canonical owner memory: [restart branch](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory).
