@@ -27,4 +27,4 @@ This is the clean restart based on the original AICraftingTable 2.0.0 product fo
 Documentation and source inspection are recorded; they do not prove full parity or runtime behavior. The adaptive texture root cause is confirmed by source, but the fix and live rendering/sync are NOT TESTED.
 
 ## Memory rule
-The canonical AI memory and full engineering journal live only in [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory). This branch keeps implementation specifications and its own checklist. Append branch-local work here and project-wide evidence to the archive.
+The canonical AI memory and full engineering journal live only in [archive/project-memory](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory). This branch keeps source code and a branch-specific work checklist; the canonical implementation specifications are in the archive. Append branch-local work here and project-wide evidence to the archive.
