@@ -4,6 +4,7 @@ import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.items.MainBrushItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
@@ -320,7 +321,9 @@ public final class GeneratedItemClassRegistry {
     }
 
     public static boolean usesGeneratedTexture(ItemResult result) {
-        return resolve(result).stack().getItem() instanceof MainItem;
+        ItemStack output = resolve(result).stack();
+        return !output.isEmpty()
+                && (output.getItem() instanceof MainItem || output.getItem() instanceof MainBrushItem);
     }
 
     /**
