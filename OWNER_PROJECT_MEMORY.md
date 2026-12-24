@@ -13,7 +13,7 @@
 
 > **THE MAIN RULE:** This project is an extension and improvement of the original AICraftingTable 2.0.0 idea. It is an AI-powered item/block crafting and design mod. Do not turn it into a different mod, a fixed vanilla recipe picker, a generic progression system, or a conventional simulator. Preserve the original player's crafting experience and improve the intelligence and reliability behind it.
 
-This is the single current canonical owner-memory file. Its authoritative version lives on `archive/project-memory`. `main` retains an older historical snapshot from an earlier synchronization; it was deliberately left untouched and is not authoritative. Do not copy this current memory into implementation or coordination branches. Every working branch has its own root `BRANCH_STATUS.md` with that branch's purpose, completed work, open tasks, tests, and a link back here. This file is a memory/contract, not proof that every requirement is already implemented.
+This is the single current canonical owner-memory file. Its authoritative version lives on `archive/project-memory`. Every new AI session must read this file first, before relying on old chat summaries, embedded prompts, or branch-local notes. `main` retains an older historical snapshot from an earlier synchronization; it was deliberately left untouched and is not authoritative. Do not copy this full memory into implementation or coordination branches. Every working branch has its own root `BRANCH_STATUS.md` with that branch's purpose, completed work, open tasks, tests, and a link back here. This file is a memory/contract, not proof that every requirement is already implemented.
 
 For detailed engineering history and handoff, read the files beside this document in the archive branch:
 - `docs/ENGINEERING_NOTEBOOK.md` — append-only bug/decision journal, exact trigger conditions, evidence, fixes and test status.
@@ -30,7 +30,7 @@ For detailed engineering history and handoff, read the files beside this documen
 - `AI_SWARM_MASTER_PROMPT.txt` — agent roles and restrictions.
 - [Implementation branch README](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/README.md) — current code-branch summary; `docs/RESTART_BINARY_AUDIT.md` — original JAR parity findings.
 
-If a detailed document is absent from another branch, open its canonical copy on `chief/restart-2.0.0-from-original`; do not duplicate the file or assume its absence means the requirement was cancelled. The archive branch is the only owner-memory and engineering-journal source.
+If a detailed project-wide document is absent from another branch, open its canonical copy on `archive/project-memory`; do not search for or rely on an outdated duplicate, and do not assume its absence means the requirement was cancelled. The implementation branch is the source of code, not the canonical home of project-wide specifications. The archive branch is the only owner-memory and engineering-journal source.
 
 ---
 
