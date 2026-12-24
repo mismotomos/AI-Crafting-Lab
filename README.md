@@ -15,12 +15,12 @@ The main implementation and integration branch. It starts from the original AICr
 
 ## Architecture and owner specifications
 Read these before changing the corresponding systems:
-- [Implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md)
-- [Stage roadmap](docs/ROADMAP_PHASES.md)
-- [Stage 1 owner specification](docs/PHASE1_OWNER_SPEC.md)
-- [Latest owner clarification: state transfer + Visual Architect](docs/OWNER_CLARIFICATION_2026-12-24.md)
-- [Restart binary audit](docs/RESTART_BINARY_AUDIT.md)
-- [Class parity](docs/CLASS_PARITY.md) · [Resource parity](docs/RESOURCE_PARITY.md)
+- [Implementation blueprint](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/IMPLEMENTATION_BLUEPRINT.md)
+- [Stage roadmap](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ROADMAP_PHASES.md)
+- [Stage 1 owner specification](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/PHASE1_OWNER_SPEC.md)
+- [Latest owner clarification: state transfer + Visual Architect](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/OWNER_CLARIFICATION_2026-12-24.md)
+- [Restart binary audit](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/RESTART_BINARY_AUDIT.md)
+- [Class parity](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/CLASS_PARITY.md) · [Resource parity](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/RESOURCE_PARITY.md)
 - [Generated item classes](docs/GENERATED_ITEM_CLASSES.md) · [Extension guide](docs/EXTENDING_ITEM_CLASSES.md)
 
 ## Important implementation rules
