@@ -303,3 +303,7 @@ PR #14 is open/draft. The latest exact HEAD has no reported commit-status checks
 - Client startup/GUI, dedicated server, multiplayer, save/reload/reconnect, third-party capability interoperability and representative modpack tests remain NOT TESTED unless a newer exact-SHA evidence record proves otherwise.
 
 This is a documentation audit and source-status summary, not a Stage 1 completion certificate. Follow STAGE1_START_CHECKLIST.md and its acceptance gate before declaring Stage 1 ready.
+
+### Exact HEAD correction after branch-status audit note
+
+The audit's append-only update to the primary branch BRANCH_STATUS.md created documentation-only tip 4219d8eaa0a67fa86010673bec11f3f9a4d69f2c. GitHub commit inspection confirms its sole changed file is BRANCH_STATUS.md (14 additions, 0 deletions), and its parent is the last code-bearing HEAD 9949f4ef616340afa999f47cd5e1303129d15b1f. PR #14 now points to 4219d8e. The new tip has no reported commit-status checks. Always refresh the live HEAD and distinguish documentation-only commits from code-bearing commits.
