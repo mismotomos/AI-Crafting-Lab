@@ -35,7 +35,7 @@ There must be no hardcoded short whitelist of vanilla templates and no manual mo
 3. Search the complete template index and compare evidence-backed candidates.
 4. Choose one suitable AICraft output adapter for the requested base mechanics.
 5. Extract only compatible state from the real source stacks and configure a fresh AICraft item/block.
-6. Generate a Minecraft-native 16×16 texture and context-correct name.
+6. Generate a Minecraft-native texture at the Visual Architect-selected resolution (16×16 by default; justified 24×24 or other sizes are allowed) and a context-correct name.
 7. Verify the mechanics on the new AICraft output.
 8. Save recipe, template, adapter, state-transfer, variation, texture, and mechanic provenance.
 
@@ -82,3 +82,14 @@ Do not claim million-example training until an actual dataset/training run/metri
 Use the existing trusted adapter extension points in `RuntimeImplementationCatalog`. New adapters must be compiled code, namespaced, versioned, and tested. Never load AI-supplied Java classes or bytecode.
 
 See [MECHANIC_DESCRIPTOR_API.md](MECHANIC_DESCRIPTOR_API.md) for evidence scopes and adapter contracts, and [EXTENDING_ITEM_CLASSES.md](EXTENDING_ITEM_CLASSES.md) for safe extension guidance.
+
+
+## Latest owner clarification — charged state + adaptive visual architecture (2026-12-24)
+
+This section is binding and is further specified in [OWNER_CLARIFICATION_2026-12-24.md](OWNER_CLARIFICATION_2026-12-24.md). It supersedes older strict-16×16 wording.
+
+- **Real state transfer:** a charged battery ingredient must produce a new AICraft output that starts with the compatible transferred charge and capacity semantics, not an item reset to zero. Read the actual source ItemStack/capability. Distinguish EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN; never treat missing/unreadable capability as zero. Apply state to a real output capability, record APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN, and verify save/load/network/stack movement.
+- **Visual Architect:** a separate strict visual-architecture role chooses composition *and final resolution*. 16×16 is the default, not a hard ceiling. It may choose 24×24 or another justified size when the item's silhouette/detail needs it. Preserve transparent Minecraft pixel art and do not force a valid non-16 result back to 16×16.
+- **Craft-learning for visuals:** the architect must reason from actual crafting examples—ingredient identities, exact slots, materials, recipe shape, output concept and resulting art. For example, gold + gold + rails should teach reusable golden/metallic and rail-like visual associations for similar recipes, not literal sprite collage or a hardcoded gold/rail rule. Build a traceable dataset/retrieval/training path; never claim model training until a real dataset, run, model and evaluation exist.
+- All of this remains inside the **single craft-time Phase 1**. No item evolution or later progression stage.
+- Record these requirements in the canonical addendum and update the handoff for future agents. Requirements are not proof that the features are already implemented.
