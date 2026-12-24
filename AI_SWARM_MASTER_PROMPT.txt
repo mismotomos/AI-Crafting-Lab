@@ -707,3 +707,23 @@ Files changed:
 Idea: preserve a selected block template's exact registry ID/class from AI plan through BlockJudge and into the generated AICraft BlockItem custom data. The block judge receives static registry properties and is explicitly told the external block remains a template only. If the selected template owns a BlockEntity, the generic AICraft block is marked MISSING because it has not implemented that behavior.
 Preserved: existing dynamic AIBlock shape/texture generation, installation, network texture sync, block entity metadata, and old GeneratedBlock constructor via compatibility overload.
 Verification: Java build has not yet been rerun on this additional slice; no client or dedicated-server gameplay test is claimed.
+
+
+====================================================================
+FORENSIC ROOT CAUSE — ORIGINAL 2.0.0 BEHAVIOR VS LATER SOURCE (2026-12-24)
+====================================================================
+The original JAR's GeneratedItem.makeItem creates a fresh AICraft MAIN_FOOD_ITEM or MAIN_ITEM stack, writes unique AICraft ID/name/data, and its GPTItemGenerator says the output is a NEW item and generates a new texture. The binary does not contain GeneratedItemClassRegistry. The original ItemGenerator has a ProxyItemGenerator fallback whenever useOpenAI=false.
+
+Confirmed first runtime regression:
+- 34492b89f59fb664355da0a63a987479f45731fb changed the AI prompt to choose exact existing registry ITEM/BLOCK IDs as "real implementations".
+- cbb2805aacfd41ac516bb42e96c16da4f8c5e610 switched GeneratedItem.makeItem from factory-created AICraft stacks to resolve(json).stack(). The resolver returns new ItemStack(item) or new ItemStack(block.asItem()). This is the exact point where the result stopped being a new AICraft item and became an existing registered item that is only renamed/tagged.
+- 098413013e867a6fc49c80b0f4117c1de9473fe3 then skips new texture generation for non-MainItem outputs; b716229... codifies keeping the external template texture.
+- 92496aff... broadens MainItem.isMainItem to identify externally registered instances by metadata. This is a workaround, not a true generated item factory.
+
+Other regressions:
+- 40e6b1889cc081e2302ec17a5cf645dc2d9b1baa removes original ProxyItemGenerator fallback and hard-fails when no local key is configured. Restore compatibility, but never let the unverified proxy bypass server mechanic validation.
+- 40e6.../83e5ee... infer tool mechanics from grid shape without first comparing the requested idea name. d5bcd514... adds result-name matching to correct this; preserve it and strengthen tests.
+- The editable source imported at faf1ed... is port 1.2.0 / NeoForge 21.1.241, while the reference binary is 2.0.0 / NeoForge >=21.1.244. 878342... added the binary only; source was not synchronized. Never assume main is exact source for the binary.
+
+Restart requirement: keep registry discovery but make it TEMPLATE ONLY; create a fresh AICraft result through a trusted adapter. No external ItemStack or BlockItem can be used as output. Preserve the 2.0.0 creation/sprite/data flow and add supported adapters around it. WIP status: armor/EnergyStorage output adapters incomplete; proxy compatibility not yet restored; client/server/modpack tests NOT TESTED.
+====================================================================

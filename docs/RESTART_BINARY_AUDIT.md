@@ -93,3 +93,35 @@ Data:
 - NOT READY: new-template output architecture, mixed-material tool patterns, armor, stack-state adapter, strict 16×16 pipeline, variation persistence, full debug commands.
 
 A successful build does not close any of the NOT TESTED/NOT READY items.
+
+
+## Historical regression analysis — why the crafting table changed behavior (2026-12-24)
+
+The original JAR was inspected from bytecode, not inferred from the current source tree:
+
+- In original `GeneratedItem.makeItem`, the result was always created as a new `ItemStack(ItemInit.MAIN_FOOD_ITEM)` when edible or `ItemStack(ItemInit.MAIN_ITEM)` otherwise. The server then wrote the generated ID/name and behavior flags into AICraft data. It did not return a registered vanilla/mod item as the result.
+- Original `GPTItemGenerator` instructed the model: “It is a new item: imagine its look from its name”; it sent the requested name and nine grid positions to the model, generated an image, and ran the sprite pipeline.
+- Original `ItemGenerator` retained a `ProxyItemGenerator` path when `useOpenAI=false`. The current source's early-return failure when no local OpenAI key is configured is a separate compatibility regression.
+- The original JAR class inventory contains no `GeneratedItemClassRegistry`; that registry belongs to later source changes, not to the 2.0.0 binary baseline.
+
+### First semantic drift and first actual output regression
+
+1. Commit `34492b89f59fb664355da0a63a987479f45731fb` (“Let AI choose from live item and block registries”) changed the model contract to choose a “REAL registered implementation”, use exact ITEM/BLOCK registry IDs, and use legacy dynamic factories only when no existing implementation is a better fit. This was the prompt-level drift from “design a new AICraft item” to “select an existing game item”. At this point the response fields were introduced, but the output path was not yet switched to consume them.
+2. **Commit `cbb2805aacfd41ac516bb42e96c16da4f8c5e610` (“Create output stacks from selected registry implementations”) is the first confirmed runtime break.** It replaced `GeneratedItemClassRegistry.normalize(json.item_class, ...)` + `createStack(...)` (whose built-in factories create new AICraft MainItem/MainFoodItem/MainBrushItem stacks) with `resolve(json).stack()`. The resolver returns `new ItemStack(item)` for ITEM selections and `new ItemStack(block.asItem())` for BLOCK selections. From that commit onward the crafted result is the selected existing registered item/block-item, merely tagged and renamed, rather than a new AICraft-generated item.
+3. Commit `098413013e867a6fc49c80b0f4117c1de9473fe3` (“Handle AI textures only for dynamic generated items”) then stopped requesting generated textures for non-MainItem implementations. That removed the original custom sprite pipeline for the newly reused vanilla/mod outputs.
+4. Commit `b716229414d36f1b10fb832373af3698371d5d17` (“Keep existing textures for reused modded blocks and items”) further codified keeping the source item's visual instead of generating the new output's visual.
+5. Commit `92496aff57194839a7bc0e99bc691b5a96f677f0` broadened `MainItem.isMainItem` to treat any stack bearing AICraft ID/itemClass metadata as a generated item. This is downstream accommodation for putting AICraft metadata on reused external item instances; it does not make them new item implementations.
+
+### Other independent behavior regressions
+
+- **No-key fallback removed:** commit `40e6b1889cc081e2302ec17a5cf645dc2d9b1baa` removed the `ProxyItemGenerator` fallback from `delegate/ItemGenerator` and made generation fail when no local OpenAI key is present. The original 2.0.0 JAR explicitly branches to `ProxyItemGenerator` when `useOpenAI=false`. This alone can make the table appear completely dead in installations using the original no-key mode.
+- **Tool intent inferred from shape alone:** commit `40e6...` began reading a Pickaxe shape directly from ingredient names; commit `83e5ee422c9a83f05eb47b0387126d3147b2eee9` expanded automatic shape-derived required-tool checks to pickaxe/axe/shovel/hoe. Those checks did not first confirm that the selected result name actually requested that tool. Commit `d5bcd514bc0d0c8e5797839e2634e2537f881d52` adds result-name gating; retain it and add more positive/negative fixtures.
+- **Wrong source baseline:** the repository README and SOURCE_PROVENANCE explicitly say the editable source imported at `faf1edaa652146a35ff928033458c8ca9ac0a4ee` is upstream port **1.2.0 / NeoForge 21.1.241**, whereas the supplied JAR is **2.0.0 / NeoForge >=21.1.244**. Commit `87834285bddaf95ada9cb04135850da28e98d97b` added the 2.0.0 binary as a file only; it did not replace or synchronize the source. Therefore the pre-restart `main` branch was never an exact editable source reconstruction of the reference JAR.
+
+### Restart corrections already made
+
+The restart branch's current implementation work reverses the central `cbb2805` mistake: external registry IDs are treated as behavior-template provenance, and outputs are made from AICraft adapters; block templates route to the AICraft dynamic-block generator. This is still WIP: armor and functional EnergyStorage output adapters are not finished, the original proxy fallback is not yet restored, and full client/dedicated-server/modpack tests are NOT TESTED. Do not mark the restart complete until these are resolved.
+
+### Latest test correction
+
+The helmet test had an invalid grid: it placed the center ingredient in slot 4. A vanilla helmet pattern uses occupied slots 0,1,2,3,5. The fixture has been corrected; this was a verification-test setup error, not evidence that the game runtime had crashed.

@@ -53,7 +53,7 @@ public final class VerificationSuite {
 
         String[] helmet = {
                 "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot",
-                "minecraft:iron_ingot", "minecraft:iron_ingot", "empty",
+                "minecraft:iron_ingot", "empty", "minecraft:iron_ingot",
                 "empty", "empty", "empty"
         };
         assert "Helmet".equals(RecipeShapeMatcher.match(helmet, "Iron Helmet").shapeName())

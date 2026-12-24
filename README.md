@@ -4,6 +4,10 @@
 
 Editable Minecraft mod workspace targeting **Minecraft 1.21.1 + NeoForge**.
 
+## Restart status
+
+The active restart branch and forensic root-cause analysis are tracked in [PR #14](https://github.com/mismotomos/AI-Crafting-Lab/pull/14) and `docs/RESTART_BINARY_AUDIT.md`. The original 2.0.0 JAR is the functional reference; the imported source baseline is 1.2.0 and is not an exact source match.
+
 ## Current implementation
 
 - Minecraft 1.21.1
