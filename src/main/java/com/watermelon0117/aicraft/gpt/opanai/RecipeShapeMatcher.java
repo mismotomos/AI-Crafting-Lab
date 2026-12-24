@@ -50,6 +50,55 @@ public final class RecipeShapeMatcher {
         return recipe == null ? null : match(recipe.items);
     }
 
+    /**
+     * Match a structural pattern only when it also agrees with the requested
+     * result concept. A visually tool-shaped recipe is not automatically a
+     * tool when the player asks for a book, decoration, or another item.
+     */
+    public static Match match(ItemStackArray recipe, String requestedResultName) {
+        return recipe == null ? null : match(recipe.items, requestedResultName);
+    }
+
+    public static Match match(ItemStack[] grid, String requestedResultName) {
+        Match structural = match(grid);
+        return structural != null && matchesRequestedShape(structural.shapeName(), requestedResultName)
+                ? structural : null;
+    }
+
+    public static boolean matchesRequestedShape(String shapeName, String requestedResultName) {
+        String shape = normalizeIntent(shapeName);
+        String requested = normalizeIntent(requestedResultName);
+        if (shape.isBlank() || requested.isBlank()) return false;
+        String[] tokens = requested.split("\\s+");
+        return switch (shape) {
+            case "pickaxe" -> hasAnyPrefix(tokens, "pickaxe", "кирк");
+            case "axe" -> hasAnyPrefix(tokens, "axe", "hatchet", "топор");
+            case "shovel" -> hasAnyPrefix(tokens, "shovel", "spade", "лопат");
+            case "hoe" -> hasAnyPrefix(tokens, "hoe", "мотыг");
+            case "helmet" -> hasAnyPrefix(tokens, "helmet", "helm", "headgear", "шлем", "каск");
+            case "chestplate" -> hasAnyPrefix(tokens, "chestplate", "breastplate", "нагруд");
+            case "leggings" -> hasAnyPrefix(tokens, "leggings", "pants", "greaves", "понож", "штаны");
+            case "boots" -> hasAnyPrefix(tokens, "boots", "boot", "shoes", "сапог", "ботин", "обув");
+            default -> false;
+        };
+    }
+
+    private static boolean hasAnyPrefix(String[] tokens, String... prefixes) {
+        for (String token : tokens) {
+            for (String prefix : prefixes) {
+                if (token.startsWith(prefix)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static String normalizeIntent(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT)
+                .replace('ё', 'е')
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim();
+    }
+
     public static Match match(ItemStack[] grid) {
         if (grid == null || grid.length != 9) return null;
 
@@ -63,6 +112,12 @@ public final class RecipeShapeMatcher {
             }
         }
         return null;
+    }
+
+    public static Match match(String[] grid, String requestedResultName) {
+        Match structural = match(grid);
+        return structural != null && matchesRequestedShape(structural.shapeName(), requestedResultName)
+                ? structural : null;
     }
 
     public static Match match(String[] grid) {

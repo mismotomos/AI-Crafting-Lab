@@ -174,8 +174,8 @@ public class GPTItemGenerator {
             ItemStackArray recipe, String user, String requiredImplementationId) {
         BookModifier bookModifier = findConfirmedBookModifier(recipe);
         RecipeShapeMatcher.Match shape = recipe == null
-                ? RecipeShapeMatcher.match(names)
-                : RecipeShapeMatcher.match(recipe);
+                ? RecipeShapeMatcher.match(names, id)
+                : RecipeShapeMatcher.match(recipe, id);
         String enforcedImplementationId = bookModifier == null
                 ? (requiredImplementationId == null ? "" : requiredImplementationId.trim()) : "";
         String prompt = buildPrompt(id, names, details, bookModifier, shape, enforcedImplementationId);

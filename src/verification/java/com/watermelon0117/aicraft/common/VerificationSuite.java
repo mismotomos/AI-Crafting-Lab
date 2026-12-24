@@ -1,6 +1,7 @@
 package com.watermelon0117.aicraft.common;
 
 import com.watermelon0117.aicraft.crafting.RepairDurability;
+import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -23,10 +24,49 @@ public final class VerificationSuite {
 
     public static void main(String[] args) throws Exception {
         verifyRepairDurabilityFormula();
+        verifyRecipeIntentAndPatterns();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
         verifyOriginalBaselineArchive();
         System.out.println("[AICraft verification] All focused regression checks passed.");
+    }
+
+    private static void verifyRecipeIntentAndPatterns() {
+        String[] mixedPickaxe = {
+                "example:iron_ingot", "example:copper_ingot", "example:diamond",
+                "empty", "minecraft:stick", "empty",
+                "empty", "minecraft:stick", "empty"
+        };
+        assert "Pickaxe".equals(RecipeShapeMatcher.match(mixedPickaxe).shapeName())
+                : "Three different head materials should match the pickaxe silhouette.";
+        assert RecipeShapeMatcher.match(mixedPickaxe, "Turquoise Book") == null
+                : "A pickaxe-shaped grid requested as a book must not be classified as a pickaxe.";
+        assert "Pickaxe".equals(RecipeShapeMatcher.match(mixedPickaxe, "Mixed Alloy Pickaxe").shapeName())
+                : "Three different head materials are valid for a requested pickaxe.";
+        assert RecipeShapeMatcher.match(mixedPickaxe, "Oak Axe") == null
+                : "The requested result name must agree with the matched silhouette.";
+
+        String[] invalidHandle = mixedPickaxe.clone();
+        invalidHandle[4] = "minecraft:oak_planks";
+        assert RecipeShapeMatcher.match(invalidHandle, "Iron Pickaxe") == null
+                : "A pickaxe pattern must reject a non-handle item in the handle slot.";
+
+        String[] helmet = {
+                "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot",
+                "minecraft:iron_ingot", "minecraft:iron_ingot", "empty",
+                "empty", "empty", "empty"
+        };
+        assert "Helmet".equals(RecipeShapeMatcher.match(helmet, "Iron Helmet").shapeName())
+                : "A helmet silhouette plus a helmet name should classify as armor.";
+        assert RecipeShapeMatcher.match(helmet, "Iron Pickaxe") == null
+                : "A helmet silhouette must not become a pickaxe by name alone.";
+
+        assert RecipeShapeMatcher.matchesRequestedShape("Chestplate", "Бирюзовый нагрудник")
+                : "Russian chestplate naming should match.";
+        assert RecipeShapeMatcher.matchesRequestedShape("Boots", "Железные сапоги")
+                : "Russian boots naming should match.";
+        assert !RecipeShapeMatcher.matchesRequestedShape("Axe", "Oak Board")
+                : "A board request must not be classified as an axe.";
     }
 
     private static void verifyOriginalBaselineArchive() throws Exception {
