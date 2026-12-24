@@ -2,14 +2,14 @@
 LATEST OWNER CLARIFICATION — STAGED DEVELOPMENT ROADMAP (2026-12-24)
 ========================================================================
 
-Read `docs/ROADMAP_PHASES.md`. This owner clarification supersedes earlier claims that the project has no Stage 2 or Stage 3.
+Read `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md`. This owner clarification supersedes earlier claims that the project has no Stage 2 or Stage 3.
 
 - Stage 1 improves the original AICraftingTable 2.0.0 creation system while preserving its existing table/menu/ideas/result/output/texture/recipe/persistence/network flow. It adds a new AICraft item with base mechanics, compatible real ingredient-state transfer, initial visual identity and provenance.
 - Stage 1 must be completed and validated before Stage 2 begins.
 - Stage 2 refines and balances the already-created item, tunes its properties, adds/configures settings for Stage 3, and may introduce particles or a 3D item model. These are Stage 2 additions, not requirements to rush into Stage 1.
 - Stage 3 is not yet specified. Do not invent its functionality; wait for an owner-approved Stage 3 specification before implementation.
 - **Just** is the weakest analysis-quality setting. Analysis-quality profiles are separate from development stages; Just does not mean Stage 1 and MAXIMUM does not mean Stage 3.
-- Preserve the charged-battery transfer and Visual Architect requirements from `docs/OWNER_CLARIFICATION_2026-12-24.md`; those belong to Stage 1.
+- Preserve the charged-battery transfer and Visual Architect requirements from `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/OWNER_CLARIFICATION_2026-12-24.md`; those belong to Stage 1.
 - This is a roadmap requirement, not evidence that these stages/features are implemented.
 
 ========================================================================
@@ -18,14 +18,14 @@ Read `docs/ROADMAP_PHASES.md`. This owner clarification supersedes earlier claim
 LATEST OWNER CLARIFICATION — CHARGED STATE + VISUAL ARCHITECT (2026-12-24)
 ========================================================================
 
-Read `docs/OWNER_CLARIFICATION_2026-12-24.md` before implementing state transfer or textures. This binding owner clarification supersedes older wording that makes 16×16 the only final resolution.
+Read `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/OWNER_CLARIFICATION_2026-12-24.md` before implementing state transfer or textures. This binding owner clarification supersedes older wording that makes 16×16 the only final resolution.
 
 - A battery with stored charge used as an ingredient must create a NEW AICraft output that starts with the compatible transferred charge/capacity semantics. It must not reset to zero. Read the actual ItemStack/capability. EMPTY, CHARGED, NO_CAPABILITY, and UNKNOWN are distinct; missing or unreadable capability is never zero. Configure a real capability on the new output and verify the state survives save/load, reconnect, stack movement, and synchronization.
 - The strict **Visual Architect** owns the visual composition and final texture dimensions. 16×16 is the default, not a hard maximum. It may choose 24×24 or another justified size when the item's silhouette/details need it. Do not force a valid non-16 result back to 16×16. Preserve transparent, crisp Minecraft pixel art and the original visual direction.
 - The Visual Architect must learn/retrieve relationships from crafting examples: exact ingredient slots/identities/materials + recipe context + resulting visual design. Owner example: gold + gold + rails should teach reusable golden/metallic and rail-like motifs for similar crafts, not a literal collage and not a hardcoded special case. Build traceable example data/retrieval/training and evaluate it; do not claim training exists without dataset, run, model and metrics.
 - These battery/visual requirements belong to Stage 1. Stage 2 begins after Stage 1 is complete; it refines/balances the item, prepares settings for Stage 3, and may add particles or a 3D model. Stage 3 remains undefined.
 - Requirements are not implementation evidence. The current pipeline has a 16×16 normalization baseline; adaptive resolution, full Visual Architect decisions, learned craft-visual examples, and end-to-end state transfer require implementation and tests.
-- Keep this clarification in the owner spec, README, this master prompt, and `AI_SWARM_RESTART_HANDOFF.md`.
+- Keep this clarification in the owner spec, README, this master prompt, and `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_RESTART_HANDOFF.md`.
 
 ========================================================================
 
@@ -45,7 +45,7 @@ The owner explicitly reaffirmed on 2026-12-24:
 - Stage 1 is base functionality design during crafting and must finish before Stage 2. Stage 2 later refines/balances the created item, prepares settings for Stage 3, and may add particles or a 3D model. Stage 3 remains undefined. `Just` is the weakest analysis-quality setting; quality profiles are independent of development stages.
 - The catalog is generated by scanning every registered item/block/class available from all currently loaded mods. No short fixed list or manual mod-ID list may limit discovery.
 - Red name means requested mechanics are missing/unknown and the result would be a placeholder for its intended purpose. Green means every requested base mechanic is actually implemented and verified on the NEW AICraft output. Ordinary base items without a requested special mechanic keep ordinary name color.
-- Read docs/PHASE1_OWNER_SPEC.md before coding. It is the detailed binding owner specification. Update AI_SWARM_RESTART_HANDOFF.md with every idea, change, reason, test, exact commit and unresolved limitation.
+- Read https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/PHASE1_OWNER_SPEC.md before coding. It is the detailed binding owner specification. Update https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_RESTART_HANDOFF.md with every idea, change, reason, test, exact commit and unresolved limitation.
 
 This clarification has priority over older source comments/docs that describe returning an existing external ItemStack or treating a bounded curated list as the full template universe.
 
@@ -59,7 +59,7 @@ LATEST OWNER DIRECTIVE — CLEAN RESTART FROM ORIGINAL 2.0.0 (2026-12-24)
 
 The owner explicitly restarted this project because prior outputs did not work. Start this work from branch `chief/restart-2.0.0-from-original`, based directly on main SHA `2db91bafe7239754dcd9d28775f92d4346663398`. Treat PR #2, #11, and #13 as read-only historical references, not as verified or accepted implementations. Do not modify those branches or merge them. Keep main frozen.
 
-Read `docs/IMPLEMENTATION_BLUEPRINT.md` and `docs/AI_SWARM_CONTINUITY.md` before making any change. Read `AI_SWARM_RESTART_HANDOFF.md` before making any change. It is the authoritative current design/requirement handoff and captures every latest owner requirement. The original JAR `AICraftingTable-1.21.1-2.0.0 (1).jar` remains the binary functional baseline. Restore all original classes, assets, data, and behaviors before calling the restart complete.
+Read `https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/IMPLEMENTATION_BLUEPRINT.md` and `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/AI_SWARM_CONTINUITY.md` before making any change. Read `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_RESTART_HANDOFF.md` before making any change. It is the authoritative current design/requirement handoff and captures every latest owner requirement. The original JAR `AICraftingTable-1.21.1-2.0.0 (1).jar` remains the binary functional baseline. Restore all original classes, assets, data, and behaviors before calling the restart complete.
 
 Critical architecture correction: an existing registry Item/Block is a behavior template/evidence source only. The generated recipe result MUST be a new AICraft custom Item/Block with its own stable ID/name/data. Never return `new ItemStack(templateItem)`, `new ItemStack(block.asItem())`, or reuse an ingredient object as the output merely because it matches the selected template. A template is selectable only through a trusted adapter that can construct a new result and verify its required mechanics.
 
@@ -67,7 +67,7 @@ Stage 1 only for the current implementation milestone: improve the ORIGINAL AICr
 
 Do not create combat weapons or combat-use mechanics. Any feature requiring a new unsupported mechanic remains unverified until a real trusted adapter exists. A build alone is not a parity or gameplay PASS.
 
-Every change must add an entry to `AI_SWARM_RESTART_HANDOFF.md` or the linked restart progress log: commit SHA, changed files, the idea behind each change, preserved original behavior, exact tests/results, CI run ID, and remaining gaps. This lets a later AI continue without guessing.
+Every change must add an entry to `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_RESTART_HANDOFF.md` or the linked restart progress log: commit SHA, changed files, the idea behind each change, preserved original behavior, exact tests/results, CI run ID, and remaining gaps. This lets a later AI continue without guessing.
 ====================================================================
 
 AI CRAFTING LAB — ЕДИНЫЙ MASTER PROMPT ДЛЯ AI-РОЯ
@@ -732,7 +732,7 @@ SYSTEM REGRESSION:
 ====================================================================
 RESTART PROGRESS UPDATE — 2026-12-24
 ====================================================================
-The clean restart branch is chief/restart-2.0.0-from-original, PR #14. See AI_SWARM_RESTART_HANDOFF.md and docs/RESTART_BINARY_AUDIT.md for the owner contract and independently measured binary comparison.
+The clean restart branch is chief/restart-2.0.0-from-original, PR #14. See https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_RESTART_HANDOFF.md and https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/RESTART_BINARY_AUDIT.md for the owner contract and independently measured binary comparison.
 
 The PR #11 source snapshot is used only as a porting candidate because it restores generated-block sources and has a successful exact-HEAD Java 21 build. It is not accepted as a working implementation. Do not copy its behavior blindly.
 
@@ -834,8 +834,8 @@ RESTART IMPLEMENTATION NOTE — RECIPE-AWARE REMAINDERS
 Files changed:
 - src/main/java/com/watermelon0117/aicraft/menu/ResultSlotItemHandler.java
 - src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java
-- docs/RESTART_BINARY_AUDIT.md
-- AI_SWARM_RESTART_HANDOFF.md
+- https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/RESTART_BINARY_AUDIT.md
+- https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_RESTART_HANDOFF.md
 - AI_SWARM_MASTER_PROMPT.txt
 Idea: restore the original 2.0.0 behavior that builds a TransientCraftingContainer, gets the normalized/positioned CraftingInput, asks the live Minecraft RecipeManager for the recipe's exact remaining items, and maps compact remainder coordinates back into the original 3x3 grid. This is used only after a new AICraft result is taken; it does not permit an existing vanilla item to become the output. If there is no vanilla recipe match (normal for learned AICraft recipes), retain ItemStack.getCraftingRemainingItem() fallback. CommonHooks.setCraftingPlayer is bracketed in try/finally.
 Tests: added a focused position-mapping self-test and included it in /aicraft debug selftest. Fresh build and runtime test pending.
@@ -844,7 +844,7 @@ Tests: added a focused position-mapping self-test and included it in /aicraft de
 ========================================================================
 MANDATORY ENGINEERING NOTEBOOK — OWNER REQUIREMENT (2026-12-24)
 ========================================================================
-Before editing code, read `docs/ENGINEERING_NOTEBOOK.md` on `archive/project-memory`. Append every meaningful bug,
+Before editing code, read `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ENGINEERING_NOTEBOOK.md` on `archive/project-memory`. Append every meaningful bug,
 root-cause discovery, workaround, fix and design decision. A bug note MUST include
 exact trigger conditions, expected vs observed behavior, evidence (source/method/log),
 confirmed root cause vs hypothesis, smallest compatible fix, regression coverage,
@@ -852,13 +852,13 @@ exact tested SHA and workflow IDs, runtime gaps, compatibility/rollback, and nex
 A decision note MUST include the problem, evidence, chosen/rejected options, preserved
 invariants, changed files/interfaces, tests, implementation status and unresolved risks.
 Do not invent reproduction conditions or claim a proposed fix is implemented. Keep the
-journal append-only; corrections reference earlier IDs. Update `AI_SWARM_RESTART_HANDOFF.md` on `archive/project-memory`, and append the branch-specific checklist to that working branch's `BRANCH_STATUS.md`. Mirror assignments/coordination rules to `coordination/ai-chief-charter` and Issue #5.
+journal append-only; corrections reference earlier IDs. Update `https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_RESTART_HANDOFF.md` on `archive/project-memory`, and append the branch-specific checklist to that working branch's `BRANCH_STATUS.md`. Mirror assignments/coordination rules to `coordination/ai-chief-charter` and Issue #5.
 The owner requires future AIs to understand the full context directly from GitHub.
 
 CURRENT CONFIRMED BUG:
 BUG-20261224-001: adaptive item texture resolution is blocked by a 16x16-only prompt
 and unconditional TextureManager -> SpritePixelizer.fitNativeInventoryIcon 16x16 final fit.
 Base SHA: 711cdd520f78eb73798785e5f3c2e3151d6e7bff.
-See `archive/project-memory/docs/ENGINEERING_NOTEBOOK.md` and `archive/project-memory/AI_SWARM_RESTART_HANDOFF.md` for evidence and fix plan.
+See `archive/project-memory/https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ENGINEERING_NOTEBOOK.md` and `archive/project-memory/https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_RESTART_HANDOFF.md` for evidence and fix plan.
 It is a static source finding, not yet fixed or live-runtime reproduced.
 ========================================================================
