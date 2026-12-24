@@ -12,10 +12,10 @@ This file is the handoff so another AI agent can resume the project without gues
 ## 1. Read in this order
 
 1. Latest owner instructions in the current conversation and the latest Chief message in Control Room Issue #5.
-2. `docs/ROADMAP_PHASES.md` — Stage 1/2/3 order and quality levels.
-3. `docs/PHASE1_OWNER_SPEC.md` — detailed Stage 1 requirements (the filename is historical; it now means Stage 1).
-4. `docs/OWNER_CLARIFICATION_2026-12-24.md` — charged stack state, Visual Architect and craft-example learning.
-5. `docs/IMPLEMENTATION_BLUEPRINT.md` — intended technical architecture and gates.
+2. [Stage roadmap](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/ROADMAP_PHASES.md) — Stage 1/2/3 order and quality levels.
+3. [Stage 1 owner specification](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/PHASE1_OWNER_SPEC.md) — detailed Stage 1 requirements (the filename is historical; it now means Stage 1).
+4. [latest owner clarification](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/OWNER_CLARIFICATION_2026-12-24.md) — charged stack state, Visual Architect and craft-example learning.
+5. [implementation blueprint](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/docs/IMPLEMENTATION_BLUEPRINT.md) — intended technical architecture and gates.
 6. `AI_SWARM_RESTART_HANDOFF.md` — exact restart history, branch status, changes and unresolved gaps.
 7. `docs/RESTART_BINARY_AUDIT.md` and the parity matrix — what the original 2.0.0 binary actually contains and what source still lacks.
 8. `AI_SWARM_MASTER_PROMPT.txt` — role, ownership, security, and message protocol.
@@ -62,7 +62,8 @@ If the documents conflict, the latest explicit owner instruction takes priority.
 ## 4. Mandatory start protocol
 
 Before editing:
-1. Fetch the latest branch HEAD and ensure the working branch is the one assigned.
+1. Read the [project memory archive](https://github.com/mismotomos/AI-Crafting-Lab/tree/archive/project-memory) and this task's `BRANCH_STATUS.md`.
+2. Fetch the latest branch HEAD and ensure the working branch is the one assigned.
 2. Read the required docs above and the latest Issue #5 messages.
 3. Inspect the current code and tests for the exact task. Do not rely only on an older chat summary.
 4. Check PRs/branch ownership and avoid editing files another agent owns.
@@ -188,7 +189,7 @@ This handoff is a memory/coordination artifact, not proof that the listed engine
 
 ## 9. Mandatory engineering notebook — owner requirement (2026-12-24)
 
-Read `docs/ENGINEERING_NOTEBOOK.md` on `archive/project-memory` before taking code ownership. This is a hard handoff requirement, not optional documentation.
+Read [`docs/ENGINEERING_NOTEBOOK.md`](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ENGINEERING_NOTEBOOK.md) before taking code ownership. This is a hard handoff requirement, not optional documentation.
 
 Every meaningful bug/discovery must be recorded with a unique BUG ID, exact branch/base SHA, exact trigger conditions, expected versus observed behavior, evidence (file/method/log), confirmed root cause versus hypothesis, minimal fix, regression tests, exact CI SHA/run IDs, runtime NOT TESTED status, compatibility/rollback and next owner/action.
 
