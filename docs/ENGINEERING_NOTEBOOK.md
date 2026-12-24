@@ -267,3 +267,13 @@ This audit found complete documentation coverage for the owner requirements; it 
 ### Mandatory continuation
 
 Every future agent must read OWNER_PROJECT_MEMORY.md first, refresh all live refs/PR/Issue #5 status, claim an assigned branch, append branch-specific findings to that branch's BRANCH_STATUS.md, append project-wide findings here and in the handoff, and publish the update to Issue #5. Keep main untouched.
+
+### Addendum — primary branch HEAD after this audit's status update
+
+After DEC-20261224-003 was recorded, the audit added a 14-line documentation-only entry to the primary branch BRANCH_STATUS.md:
+- new branch/PR #14 tip: 4219d8eaa0a67fa86010673bec11f3f9a4d69f2c;
+- parent and unchanged code-bearing HEAD: 9949f4ef616340afa999f47cd5e1303129d15b1f;
+- GitHub commit detail confirms BRANCH_STATUS.md was the only changed file (14 additions, 0 deletions);
+- commit-status query for the new tip returned zero statuses (pending/no checks).
+
+Therefore, when starting a new session, use 4219d8e as the branch/PR tip and 9949f4 as the last code-bearing parent until a later code commit appears. Do not call either commit CI-passing based on earlier workflows.
