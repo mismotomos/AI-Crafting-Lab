@@ -61,6 +61,30 @@ public final class VerificationSuite {
         assert RecipeShapeMatcher.match(helmet, "Iron Pickaxe") == null
                 : "A helmet silhouette must not become a pickaxe by name alone.";
 
+        String[] chestplate = {
+                "minecraft:iron_ingot", "empty", "minecraft:iron_ingot",
+                "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot",
+                "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot"
+        };
+        assert "Chestplate".equals(RecipeShapeMatcher.match(chestplate, "Iron Chestplate").shapeName())
+                : "A chestplate must be recognized from its occupied slots.";
+
+        String[] leggings = {
+                "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot",
+                "minecraft:iron_ingot", "empty", "minecraft:iron_ingot",
+                "minecraft:iron_ingot", "empty", "minecraft:iron_ingot"
+        };
+        assert "Leggings".equals(RecipeShapeMatcher.match(leggings, "Iron Leggings").shapeName())
+                : "Leggings must be recognized from their occupied slots.";
+
+        String[] boots = {
+                "minecraft:iron_ingot", "empty", "minecraft:iron_ingot",
+                "minecraft:iron_ingot", "empty", "minecraft:iron_ingot",
+                "empty", "empty", "empty"
+        };
+        assert "Boots".equals(RecipeShapeMatcher.match(boots, "Iron Boots").shapeName())
+                : "Boots must be recognized from their occupied slots.";
+
         assert RecipeShapeMatcher.matchesRequestedShape("Chestplate", "Бирюзовый нагрудник")
                 : "Russian chestplate naming should match.";
         assert RecipeShapeMatcher.matchesRequestedShape("Boots", "Железные сапоги")
