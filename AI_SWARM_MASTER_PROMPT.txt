@@ -1,0 +1,14 @@
+# AI Swarm Master Prompt — canonical redirect
+
+This historical path is retained for compatibility with the original repository layout.
+
+**Do not use this stub as the agent instructions.** The current canonical prompt and the full project memory live here:
+
+- [Canonical AI Swarm Master Prompt](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/AI_SWARM_MASTER_PROMPT.txt)
+- [Owner Project Memory](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/OWNER_PROJECT_MEMORY.md)
+- [Engineering Notebook](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/docs/ENGINEERING_NOTEBOOK.md)
+- [Stage 1 Start Checklist](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/STAGE1_START_CHECKLIST.md)
+- [Branch Index](https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/BRANCH_INDEX.md)
+- [Control Room — Issue #5](https://github.com/mismotomos/AI-Crafting-Lab/issues/5)
+
+Implementation source remains on `chief/restart-2.0.0-from-original` and its assigned feature branches. Check each branch's `BRANCH_STATUS.md` before editing. Keep `main` frozen.
