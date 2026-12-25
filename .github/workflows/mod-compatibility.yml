@@ -250,7 +250,7 @@ jobs:
               return 1
             fi
 
-            if ! grep -Fq 'aicraft@2.0.0' "$logfile" || ! grep -Fq 'jei' "$logfile" \
+            if ! grep -Fq 'AI Crafting Table 2.0.0 (aicraft)' "$logfile" || ! grep -Fq 'jei' "$logfile" \
                 || ! grep -Fq 'curios' "$logfile" || ! grep -Fq 'waystones' "$logfile" \
                 || ! grep -Fq 'balm' "$logfile"; then
               echo "[MOD_COMPAT] MOD_DISCOVERY_FAIL pass=$pass"
@@ -281,7 +281,7 @@ jobs:
               tail -n 260 "$logfile" || true
               return 1
             fi
-            grep -E 'Mod List:|aicraft@2.0.0|jei|curios|waystones|balm|Self-test result:|Block self-test:|Done \(|Stopping the server|Saved the game' "$logfile" | tail -n 160
+            grep -E 'Mod List:|AI Crafting Table 2.0.0 \\(aicraft\\)|jei|curios|waystones|balm|Self-test result:|Block self-test:|Done \\(\\)|Stopping the server|Saved the game' "$logfile" | tail -n 160
             echo "[MOD_COMPAT] PASS pass=$pass"
           }
 
