@@ -91,3 +91,15 @@ Do not package this as a tested release or tell the owner that generated block c
 - Test evidence baseline: run [51797329717](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51797329717) had successful block create/reload and six shape inventory/template/texture checks, but full audit was 39/40. It is not proof of six independent placements or full audit pass.
 - Never mark CI green if DEBUG AUDIT FAILED; the new workflow should fail unless DEBUG AUDIT PASSED in both create and verify runs.
 - Original world remains protected by disposable test-world copies. main untouched; PR #14 remains Draft.
+
+
+## DEC-20261225-020 — exact-head runtime acceptance and current limits
+
+- HEAD: `692cbcd7bb1a2eb16b13db8ee354ba7552513882`.
+- Build [51803631234](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631234) PASS; runtime smoke [51803631246](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631246) PASS; full Minecraft 1.21.1 files/profile + NeoForge 21.1.268 standalone server [51803631162](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631162) PASS.
+- Live debug audit 41/41 and DEBUG AUDIT PASSED in both CREATE/VERIFY.
+- Closed live checks include six generated block shapes individually placed and restored, food/drink outputs, energy transfer/ambiguity, repeat concept SavedData and enchantment/durability transfer/restore (Efficiency III, Unbreaking II, Mending I, 390/1561).
+- Root fix: token-aware original-name parsing prevents `pickaxe` from accidentally requesting axe mining; English/Russian positive/negative checks are included.
+- Brush runtime use remains **NOT TESTED**: explicit `BRUSH_RUNTIME_NOT_TESTED_SKIPPED` marker replaces a false green gate while the optional diagnostic remains in source.
+- Graphical client launch, player GUI, external AI provider, multiplayer/reconnect and full original 2.0.0 parity remain NOT TESTED.
+- Whole Stage 1 estimate remains ~52%; 60% target open. main untouched; PR #14 Draft.
