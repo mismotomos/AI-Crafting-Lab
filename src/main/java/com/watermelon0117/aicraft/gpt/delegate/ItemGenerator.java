@@ -77,9 +77,9 @@ public class ItemGenerator {
             if (GeneratedItemClassRegistry.isGeneratedBlockAdapter(response.json())) {
                 // Keep planning and image generation separate from world mutation.
                 // SSelectIdeaPacket installs the resulting block on the server thread.
-                String blockTemplateId = response.json() == null
+                String plannedBlockTemplateId = response.json() == null
                         ? "" : response.json().implementation_id;
-                return gptBlockGenerator.generate(name, recipe, user, blockTemplateId).thenApply(optional -> {
+                return gptBlockGenerator.generate(name, recipe, user, plannedBlockTemplateId).thenApply(optional -> {
                     GeneratedBlock block = optional.orElseThrow(() -> new IllegalArgumentException(
                             "The block adapter was selected, but the block judge classified the result as an item. "
                                     + "Regenerate and choose an actual item implementation for this recipe."));
