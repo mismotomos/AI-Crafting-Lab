@@ -465,3 +465,11 @@ Owner-test artifact: `17843135088`. Mod JAR SHA `5ab53e4a5c4c3a89eea2afc93f072e8
 - [~] Prepare a clean downloadable instance archive with only top-level minecraft/, put AICraft JAR into minecraft/mods/, keep supplied config/options/world and one concise README; exclude source, Gradle, archive duplicates, reference JAR, stale logs/caches.
 - [~] Run real dedicated-server commands against a disposable copy of supplied world (workflow was updated; await its result). Verify AICraft debug fixtures, template catalogue, table BlockEntity and persistence.
 - [—] Launch the supplied graphical client and interact with AI crafting table GUI with a real player and 3x3 recipe; obtain ideas from provider, select block, inspect generated output and place it. This remains unverified and is not substituted by server/console checks.
+
+
+## Runtime harness follow-up — 2026-12-25
+
+- [✓] Replace unreliable runServer stdin/FIFO command delivery with a system-property-gated harness dispatched from NeoForge ServerStartedEvent.
+- [~] Execute live server audit, 3x3 table inventory/generation authorization, fresh stone-template AICraft block install, FakePlayer useOn placement, metadata checks, and save/reload verification. Harness implemented; exact-head CI still needs to pass.
+- [—] Actual graphical player GUI/network interaction and external AI provider idea/image response remain untested. The deterministic block texture fixture is not an AI-generated image.
+- [—] Do not increase Stage 1 feature completion based on a test-harness change alone.
