@@ -2,7 +2,9 @@ package com.watermelon0117.aicraft.gpt.delegate;
 
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.VariationContext;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.CraftExampleContext;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
@@ -35,8 +37,18 @@ public class ItemGenerator {
     public CompletableFuture<GeneratedItem> generate(
             String id, String name, ItemStackArray recipe, String user,
             String requiredImplementationId, VariationContext variationContext) {
+        return generate(id, name, recipe, user, requiredImplementationId,
+                variationContext, CraftExampleContext.none());
+    }
+
+    public CompletableFuture<GeneratedItem> generate(
+            String id, String name, ItemStackArray recipe, String user,
+            String requiredImplementationId, VariationContext variationContext,
+            CraftExampleContext craftExamples) {
         VariationContext safeVariationContext = variationContext == null
                 ? VariationContext.none() : variationContext;
+        CraftExampleContext safeCraftExamples = craftExamples == null
+                ? CraftExampleContext.none() : craftExamples;
         boolean localOpenAIConfigured = AICraftingTableCommonConfigs.isOpenAIConfigured();
         boolean blockRequested = BlockOutputIntent.requestsBlockOutput(name, requiredImplementationId);
         String blockTemplateId = blockRequested
@@ -50,7 +62,7 @@ public class ItemGenerator {
                 return proxyItemGenerator.generateBlock(
                         id, name, recipe, user, blockTemplateId);
             }
-            return gptBlockGenerator.generate(name, recipe, user, blockTemplateId)
+            return gptBlockGenerator.generate(name, recipe, user, blockTemplateId, safeCraftExamples)
                     .thenApply(optional -> {
                         GeneratedBlock block = optional.orElseThrow(() -> new IllegalArgumentException(
                                 "The block generator classified this explicit block request as an item. "
@@ -73,13 +85,13 @@ public class ItemGenerator {
         }
 
         return gptItemGenerator.generate(
-                id, recipe, user, requiredImplementationId, safeVariationContext).thenCompose(response -> {
+                id, recipe, user, requiredImplementationId, safeVariationContext, safeCraftExamples).thenCompose(response -> {
             if (GeneratedItemClassRegistry.isGeneratedBlockAdapter(response.json())) {
                 // Keep planning and image generation separate from world mutation.
                 // SSelectIdeaPacket installs the resulting block on the server thread.
                 String plannedBlockTemplateId = response.json() == null
                         ? "" : response.json().implementation_id;
-                return gptBlockGenerator.generate(name, recipe, user, plannedBlockTemplateId).thenApply(optional -> {
+                return gptBlockGenerator.generate(name, recipe, user, plannedBlockTemplateId, safeCraftExamples).thenApply(optional -> {
                     GeneratedBlock block = optional.orElseThrow(() -> new IllegalArgumentException(
                             "The block adapter was selected, but the block judge classified the result as an item. "
                                     + "Regenerate and choose an actual item implementation for this recipe."));
