@@ -1007,11 +1007,9 @@ Current state: full client files/assets/profile installation and disposable-worl
 Implementation must add a reproducible graphical client launch (e.g. managed virtual display), use the actual available owner mod manifest/configs/world, collect logs and screenshots, and test player-side flows. Do not request/store credentials, fabricate authenticated profiles or bypass online authentication; state any exact session limitation honestly. See Issue #5 and Engineering Notebook DEC-20261225-023.
 
 
-## Current owner delegation — Chief solo mode and test-package milestones (2026-12-25)
+## Historical owner delegation — initial SOLO gate (superseded by current SWARM ACTIVE state, 2026-12-25)
 
-- The designated Chief AI (ChatGPT in this coordination thread) manages the project and works as a single agent until the owner explicitly sends the exact activation command **`ПОДКЛЮЧАЙ`**.
-- Before that exact command, do not start, invoke, assign, or coordinate any additional AI agents. Continue solo implementation and verification.
-- After the owner sends `ПОДКЛЮЧАЙ`, the Chief must first refresh the canonical memory, current branch/HEAD, ownership and Control Room messages, then coordinate a non-overlapping multi-agent task plan and handoffs. Do not allow parallel edits to the same files.
+**Historical record only — NOT the current operating mode.** At the time this note was first written, the owner requested Chief-only work until the exact standalone activation phrase `ПОДКЛЮЧАЙ`. The owner subsequently directly activated/connected the swarm by the supplied prompt, confirmed seven active agents and confirmed ChatGPT as Chief. That newer direct owner instruction supersedes the initial SOLO gate. Current mode is SWARM ACTIVE; see the current operating section below and the live Control Room Issue #5. Do not use the historical SOLO bullets as a reason to block current assignments.
 - Owner delivery milestones: provide a tested AICraft mod JAR when evidence-backed completion of the **entire Stage 1 owner checklist** reaches 60%, and again at 70%, 80%, 90% and 100%. Each package must be built from an exact commit whose relevant Build and runtime acceptance gates pass; include the exact SHA-256, Minecraft/NeoForge version, test steps and known limitations.
 - Do not increase percentages from CI infrastructure, number of tests, documentation, or successful compilation alone. Recalculate against the complete Stage 1 checklist, with implementation and runtime evidence. A failed or untested required feature remains open.
 - After the 60% milestone, continue work toward 70%, 80%, 90% and 100%; do not stop at an intermediate package. Stage 2/Stage 3 boundaries remain governed by the roadmap and owner approval.
@@ -1021,7 +1019,7 @@ Implementation must add a reproducible graphical client launch (e.g. managed vir
 
 ## Dedicated swarm activation trigger file
 
-The exact user activation trigger is maintained separately in `SWARM_ACTIVATION_COMMAND.md` on this branch. Only an exact standalone owner message `ПОДКЛЮЧАЙ` activates the swarm; quoting, mentioning or discussing the phrase does not. Until then, ChatGPT remains the sole active Chief/implementer. After activation, refresh canonical memory, entry prompt, branch/HEAD, ownership and Control Room Issue #5 before assigning non-overlapping tasks.
+The exact standalone phrase `ПОДКЛЮЧАЙ` is retained in `SWARM_ACTIVATION_COMMAND.md` as the **historical initial activation trigger**. It is not a current blocking gate: the owner later directly activated the connected swarm and confirmed seven active agents. While that current owner instruction remains in force, Chief actively coordinates the swarm and must refresh canonical memory, entry prompt, activation file, branch/HEAD, file ownership and Control Room Issue #5 before each new non-overlapping package. A newer direct owner instruction may change or revoke this state.
 
 ## 2026-12-25 — SWARM ACTIVE / rolling task queue
 
@@ -1039,3 +1037,17 @@ The owner's newer direct instructions supersede the earlier SOLO-only activation
 
 ## Chief swarm-control update — 2026-12-25 UTC
 The owner has delegated active AI-Crafting-Lab swarm management to ChatGPT as Chief. The current rolling queue in SWARM_TASK_QUEUE.md now defines seven distinct lanes: original 2.0.0 parity, legitimate graphical-client feasibility, exact-primary runtime validation bridge, Elytra output-adapter research, owner modpack manifest audit, item-state transfer evidence matrix, and GUI/player-flow acceptance plan. The last three are read-only reports for the three additional owner-confirmed agent slots until unique agent IDs self-register in Control Room Issue #5. Every executor must refresh and cite the current canonical memory, entry prompt, queue, branch/HEAD and latest Issue #5 comment before each work package. Chief reviews every handoff and only then assigns the next unclaimed Stage 1 task with exclusive ownership and acceptance tests. No filler work, no unapproved overlap, no false test claims, and no background-session guarantees.
+
+## 2026-12-25 — Q-01 exact-primary CREATE/VERIFY validation handoff
+
+The Chief-owned validation branch is `chief/q01-primary-runtime-acceptance` at exact HEAD `32ef73524d021c1e1921e4378140039c0afdd2a4`, based on primary source `chief/restart-2.0.0-from-original@c8e78429f89587e11d6eec5a99f6e6b113bda2ec`. Compare from primary to Q-01 contains exactly three new paths: `.github/workflows/runtime-smoke.yml`, `.github/workflows/full-minecraft-runtime.yml`, and the new opt-in test helper `src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java`. No existing production Java/resources, primary, start-testing or main were modified.
+
+Exact-head runs:
+- Runtime smoke [51831770914](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770914): feature CREATE/VERIFY passes; workflow intentionally fails at the separate baseline audit gate.
+- Full Minecraft install/server [51831770934](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770934): vanilla Minecraft 1.21.1 files/assets (3,890 objects), NeoForge 21.1.268 client profile and AICraft build pass; feature CREATE/VERIFY passes; workflow intentionally fails at the separate baseline audit gate.
+
+Both distinct CREATE and VERIFY server processes passed real table result creation, actual `ItemStack.useOn` block placement, `AIBlockEntity` identity/template/mechanic metadata, texture persistence and generated-item persistence in a chest across a second server process reload. Block self-test is 8/8 PASS; save and graceful stop passed. Both workflows upload six text evidence files including separate per-process CREATE/VERIFY logs:
+- Runtime artifact [17865344788](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770914/artifacts/17865344788), digest `sha256:c1f0e23437d5140de97de128d2323eb8c70e843937d23b49e78feb66ce47e9f2`.
+- Full-Minecraft artifact [17866747493](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770934/artifacts/17866747493), digest `sha256:8335c5691649575626f7bf44568ba0800b6262dbeb3b75f82dc70e06ef804ff8`.
+
+The built-in primary audit remains 34/40 with six failing checks; each workflow's final hard gate correctly keeps the overall run red. The six remaining primary issues are: arbitrary untagged material acceptance; BlockItem/BLOCK/legacy/TNT catalogue separation; enchanted-book Efficiency transfer; verified Elytra Lore; staff/wand focus and shaft/handle roles; trusted template-output adapter/fresh-stack/unknown-ID rejection. No Stage 1 percentage uplift for this validation infrastructure. GUI/client login/rendering, player GUI, multiplayer/reconnect, external provider and exact owner modpack remain NOT TESTED. Independent Q-09 review is still pending in Issue #5; do not mark the handoff finally accepted until that review is inspected.
