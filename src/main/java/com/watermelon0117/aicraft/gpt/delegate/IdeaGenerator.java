@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.gpt.delegate;
 
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.CraftExampleContext;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.opanai.GPTIdeaGenerator;
 
@@ -13,9 +14,14 @@ public class IdeaGenerator {
             new com.watermelon0117.aicraft.gpt.ProxyIdeaGenerator();
 
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
-        // Keep the 2.0.0 public-provider fallback for the original idea list.
-        // Mechanic validation is then performed locally against the actual
-        // ItemStack recipe, so the proxy cannot claim a mechanic is verified.
+        return generate(recipe, lang, user, CraftExampleContext.none());
+    }
+
+    public CompletableFuture<ItemIdeas> generate(
+            ItemStackArray recipe, String lang, String user, CraftExampleContext examples) {
+        // Keep the original public-provider request exactly unchanged. Retrieved
+        // examples are fed only to the local GPT planner that supports the new
+        // structured context field.
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return proxyIdeaGenerator.generate(recipe, lang, user).thenApply(ideas -> {
                 if (ideas == null) {
@@ -25,6 +31,6 @@ public class IdeaGenerator {
                 return ideas;
             });
         }
-        return gptIdeaGenerator.generate(recipe, lang, user);
+        return gptIdeaGenerator.generate(recipe, lang, user, examples);
     }
 }

@@ -2,6 +2,8 @@ package com.watermelon0117.aicraft.network;
 
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.CraftExampleContext;
 import com.watermelon0117.aicraft.common.RateLimitManager;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.delegate.IdeaGenerator;
@@ -95,7 +97,9 @@ public class SGenIdeaPacket implements CustomPacketPayload {
             CompletableFuture<ItemIdeas> future;
             try {
                 IdeaGenerator generator = new IdeaGenerator();
-                future = generator.generate(serverRecipe, lang, player.getStringUUID());
+                CraftExampleContext examples = CraftVariationHistorySavedData.get(server)
+                        .retrieveExamples(player.getUUID(), serverRecipe, 3);
+                future = generator.generate(serverRecipe, lang, player.getStringUUID(), examples);
             } catch (Throwable error) {
                 ACTIVE_REQUESTS.remove(playerID);
                 if (menu.failIdeaRequest(requestID, serverRecipe)) {
