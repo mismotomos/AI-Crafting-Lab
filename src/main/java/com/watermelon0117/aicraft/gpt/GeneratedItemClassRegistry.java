@@ -4,6 +4,7 @@ import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.items.AICraftGeneratedOutput;
 import com.watermelon0117.aicraft.items.MainBrushItem;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.AICraftArmorItem;
@@ -378,6 +379,12 @@ public final class GeneratedItemClassRegistry {
                 if (output == null || output.isEmpty() || output.getItem() == item) {
                     throw new IllegalStateException(
                             "Trusted output adapter must return a non-empty, fresh output ItemStack distinct from the source template: "
+                                    + selectedOutputAdapter.id());
+                }
+                if (!(output.getItem() instanceof AICraftGeneratedOutput)) {
+                    throw new IllegalStateException(
+                            "Trusted output adapter must return an Item implementing AICraftGeneratedOutput; "
+                                    + "an unrelated vanilla/mod Item is not a generated AICraft result: "
                                     + selectedOutputAdapter.id());
                 }
                 output.setCount(1);
