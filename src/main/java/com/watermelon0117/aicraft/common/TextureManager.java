@@ -88,7 +88,13 @@ public class TextureManager {
         return bytes2;
     }
 
+    /** Backward-compatible entry point: legacy calls retain the original 16x16 default. */
     public static byte[] applyTexture(byte[] bytes, String id) {
+        return applyTexture(bytes, id, 16);
+    }
+
+    public static byte[] applyTexture(byte[] bytes, String id, int requestedResolution) {
+        int resolution = SpritePixelizer.normalizeInventoryResolution(requestedResolution);
         if (bytes == null || bytes.length == 0) {
             throw new IllegalArgumentException("Generated item image is empty.");
         }
@@ -98,14 +104,14 @@ public class TextureManager {
             // grid + exact legacy round-trip, but always falls back to a
             // bounded direct-renderer sprite when the old transport cannot
             // reconstruct the same pixels.
-            SpritePipeline.Output output = SpritePipeline.process(bytes);
+            SpritePipeline.Output output = SpritePipeline.process(bytes, resolution);
             if (!output.usable()) {
                 throw new IOException("Generated item image could not be converted into a bounded sprite.");
             }
-            BufferedImage canonicalSprite = SpritePixelizer.fitNativeInventoryIcon(output.sprite());
+            BufferedImage canonicalSprite = SpritePixelizer.fitNativeInventoryIcon(output.sprite(), resolution);
             LOGGER.info("Processed item texture " + id + " via " + output.route()
                     + " (" + output.contentWidth() + "x" + output.contentHeight()
-                    + " recovered pixels -> native 16x16 inventory canvas).");
+                    + " recovered pixels -> native " + resolution + "x" + resolution + " inventory canvas).");
 
             ImageGridProcessor.saveImage(canonicalSprite, new File(FileUtil.getTextureFolder(), id + ".png"));
             return toBytes(canonicalSprite);
