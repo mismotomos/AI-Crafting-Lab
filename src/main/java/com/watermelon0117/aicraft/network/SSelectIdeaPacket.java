@@ -239,7 +239,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                     try {
                         GeneratedBlock block = shaped.get().block(FileUtil.getBlockTextureFolder(), copiedFaces);
                         applyShapedBlockResult(level, player, menu, pos, selectedID, selectedName,
-                                serverRecipe, taskID, block);
+                                variationConceptName, serverRecipe, taskID, block, variationContext);
                     } catch (java.io.IOException | RuntimeException shapedError) {
                         applyGeneratedFailure(level, player, pos, serverRecipe, taskID, shapedError);
                     }
@@ -275,8 +275,8 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
 
     private static void applyShapedBlockResult(
             ServerLevel level, ServerPlayer player, AICraftingTableMenu menu,
-            BlockPos pos, String id, String name, ItemStackArray recipe,
-            int taskID, GeneratedBlock block) throws java.io.IOException {
+            BlockPos pos, String id, String name, String variationConcept, ItemStackArray recipe,
+            int taskID, GeneratedBlock block, VariationContext variationContext) throws java.io.IOException {
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (!(blockEntity instanceof AICraftingTableBlockEntity be)
                 || !be.isGenerationActive(taskID, recipe)) {
@@ -285,13 +285,16 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
 
         ItemStack generatedStack = AIBlockInstaller.install(id, name, block);
         generatedStack.setCount(block.count());
+        CraftVariationHistorySavedData.attachVariationMetadata(generatedStack, variationContext);
         SpecialItemManager.get(level).put(generatedStack);
 
         ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id);
         RecipeManager.get().addRecipe(canonicalStack, recipe.items, block.shapeless());
-        if (be.armGeneratedResult(taskID, canonicalStack, recipe)
-                && player.containerMenu == menu && menu.blockEntity == be) {
-            menu.syncResultSlot(player);
+        if (be.armGeneratedResult(taskID, canonicalStack, recipe)) {
+            recordAcceptedCraftExample(level, player, variationConcept, recipe, canonicalStack, variationContext);
+            if (player.containerMenu == menu && menu.blockEntity == be) {
+                menu.syncResultSlot(player);
+            }
         }
     }
 
@@ -363,29 +366,33 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 }
             }
         }
-        if (generatedItem.generatedBlock() == null) {
-            CraftVariationHistorySavedData.attachVariationMetadata(itemStack, variationContext);
-        }
+        CraftVariationHistorySavedData.attachVariationMetadata(itemStack, variationContext);
         SpecialItemManager.get(level).put(itemStack);
         ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id);
         RecipeManager.get().addRecipe(canonicalStack, recipe.items, generatedItem.shapeless());
         if (be.armGeneratedResult(taskID, canonicalStack, recipe)) {
-            if (generatedItem.generatedBlock() == null && variationContext != null
-                    && variationContext.enabled()) {
-                try {
-                    CraftVariationHistorySavedData.get(level.getServer()).recordAcceptedVariant(
-                            player.getUUID(), variationConcept, recipe, canonicalStack, variationContext);
-                } catch (RuntimeException historyError) {
-                    System.err.println("[AICraft] Could not persist accepted craft variation: "
-                            + historyError.getMessage());
-                }
-            }
+            recordAcceptedCraftExample(level, player, variationConcept, recipe,
+                    canonicalStack, variationContext);
             if (processedTexture != null) {
                 PacketHandler.sendToAllClients(new CAddTexturePacket(processedTextureId, processedTexture));
             }
             if (player.containerMenu == menu && menu.blockEntity == be) {
                 menu.syncResultSlot(player);
             }
+        }
+    }
+
+    private static void recordAcceptedCraftExample(
+            ServerLevel level, ServerPlayer player, String concept, ItemStackArray recipe,
+            ItemStack acceptedOutput, VariationContext variationContext) {
+        if (variationContext == null || !variationContext.enabled()
+                || acceptedOutput == null || acceptedOutput.isEmpty()) return;
+        try {
+            CraftVariationHistorySavedData.get(level.getServer()).recordAcceptedVariant(
+                    player.getUUID(), concept, recipe, acceptedOutput, variationContext);
+        } catch (RuntimeException historyError) {
+            System.err.println("[AICraft] Could not persist accepted craft example: "
+                    + historyError.getMessage());
         }
     }
 
