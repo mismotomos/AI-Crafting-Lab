@@ -1,5 +1,5 @@
 AI CRAFTING LAB — ЕДИНЫЙ MASTER PROMPT ДЛЯ AI-РОЯ
-Версия документа: 1.0
+Версия документа: 1.1
 Главный руководитель проекта: ГЛАВОРЁМ (основной координационный чат пользователя)
 Репозиторий: https://github.com/mismotomos/AI-Crafting-Lab
 Главный канал обмена сообщениями: https://github.com/mismotomos/AI-Crafting-Lab/issues/5
@@ -654,4 +654,90 @@ SYSTEM REGRESSION:
 - Не называй сборку полностью готовой без release gate.
 - Все решения, затрагивающие других агентов, согласуй с Главорём через Control Room.
 
+
+====================================================================
+13. АКТИВНЫЕ ПЕРСОНАЛЬНЫЕ НАЗНАЧЕНИЯ GROK И QWEN (22.12.2026)
+====================================================================
+
+Это распоряжение Главорёма по прямому запросу владельца. Оно действует до
+явной замены новым назначением в Control Room issue #5. Оно не отменяет
+общий контракт, ownership других агентов или Release Gate.
+
+ОБЯЗАТЕЛЬНЫЕ ВХОДНЫЕ ДАННЫЕ ДЛЯ ОБОИХ АГЕНТОВ:
+- AI_SWARM_MASTER_PROMPT.txt — полный общий устав.
+- AICRAFT_2_0_PARITY_BASELINE.txt — полный бинарный/ресурсный baseline.
+- AI_COORDINATION_MASTER.txt на coordination/ai-chief-charter.
+- Последние сообщения Control Room issue #5 и соответствующей issue #6/#7.
+Оба агента обязаны прочитать оба пользовательских файла, даже если
+Parity Baseline не является их основной зоной. Baseline задаёт факты и
+release-acceptance, но не разрешает редактировать чужие файлы.
+
+GROK — GITHUB LIAISON / GH-OPS (read-only):
+- Утверждён слот A из собственного CLAIM Grok в issue #5.
+- Branch: нет. Production code и чужие branches не редактировать.
+- Владение: актуальная GitHub status board — main HEAD, open PR heads/bases,
+  feature branches, exact-SHA Actions runs, artifacts, cancellation/failure,
+  base drift и конфликтующие/устаревшие сообщения агентов.
+- После каждого значимого нового HEAD публиковать UPDATE в issue #5:
+  exact SHA, соответствующие CI run IDs/conclusion, artifact presence,
+  сравнение PR base с текущим main и незакрытые blockers.
+- Отдельно проверять уже поднятые parity-сигналы на текущем integration HEAD:
+  SpritePipeline, CGenerationFailedPacket, CSendBlockTexturesPacket,
+  assets/aicraft/textures/gui/options_3_buttons.png,
+  assets/aicraft/particles/dyn_food.json (ранее сообщалось о файле в 2 bytes),
+  ai_pool.png, entity/armor assets, fluid tags и entity loot data.
+  Для каждого сигнала указать: present / absent / equivalent candidate /
+  content verified / NOT TESTED. Не объявлять пропущенное имя класса потерянной
+  функцией без проверки call sites и эквивалента.
+- Это read-only задача: Grok не запускает сборку или Minecraft, если у него
+  фактически нет соответствующей среды. Не заявлять runtime PASS. Никаких
+  коммитов, PR, rebase, merge или изменений release metadata.
+- Первый ответ после этого назначения: [UPDATE] в #5 с подтверждением роли,
+  перечнем доступных GitHub read-действий и свежим статусом PR #11.
+
+QWEN — CORE-02 INDEPENDENT REVIEW / FIXTURE QA (назначение обновлено 22.12.2026):
+- Issue: #7. Branch `qwen/core-02-runtime-mechanic-descriptors` остаётся
+  нетронутой; initial HEAD: `9b3c5404e743513084e9f02d7a0cb49d0c8b7d4d`.
+- Причина изменения роли: после двух явных handoff в #5/#7 не было CLAIM,
+  commit или PR от Qwen; для выполнения запроса владельца Главорём временно
+  взял CORE-02 implementation на integration branch PR #11. Это не удаляет
+  Qwen branch и не разрешает Qwen писать параллельный код в те же файлы.
+- Главорём владеет сейчас: `GeneratedItemClassRegistry.java`,
+  `RuntimeImplementationCatalog.java`, `ImplementationDescriptor.java`,
+  `MechanicEvidenceDescriptor.java`, их integration API/tests/docs.
+- Qwen НЕ должен редактировать эти файлы, item runtime/GUI/stack files,
+  PROMPT-01 GPT files, generated block code, shared registration/network/menu
+  или build files.
+- Новая задача Qwen после появления первого implementation SHA:
+  1. Прочитать актуальные source files и публичный API на integration branch.
+  2. Провести независимый code review с точными file/line findings.
+  3. Подготовить независимые fake-fixture/test proposals для: unknown vs missing,
+     real stack charge=0/partial/full/unknown, same-candidate AND vs split
+     candidates, namespace collisions with same path, mod owner/class hierarchy,
+     block tags/properties and cache reuse/invalidation.
+  4. Проверить, что generic use/tick hooks не выдаются за proof конкретной
+     способности; default ItemStack probe никогда не подтверждает charge из
+     настоящего рецепта.
+  5. Проверить cache build/rebuild/thread safety and estimate scan cost.
+  6. Опубликовать [REVIEW-REQUEST] или [REPORT] в #5/#7 с exact SHA, files,
+     line evidence, exact tests/commands, PASS/FAIL/NOT TESTED.
+- Qwen может предложить дополнительный отдельный fixture/test-only PR только
+  после handoff Главорёма и только в своей ветке, base = текущий integration
+  HEAD. Никаких production-code changes в чужих файлах без нового письменного
+  назначения.
+- Без GPT-generated Java execution, произвольных .class, dynamic class creation,
+  weapons, explosives, rockets или ядерных/боевых систем. Только реальные
+  registered Items/Blocks и trusted adapters.
+
+ГЛАВОРЁМ ВЕДЁТ ИНТЕГРАЦИЮ:
+- Grok сообщает актуальный GitHub status, PR base/head, CI/artifacts и read-only
+  resource/class parity findings; production-code не меняет.
+- Главорём реализует CORE-02 на PR #11, принимает review от Qwen и затем
+  передаёт API контракт ITEM-01/PROMPT-01.
+- Qwen выполняет независимую проверку и тестовые предложения; не редактирует
+  ownership Главорёма.
+- Если владелец назначит новое, приоритет у владельца; изменение фиксируется
+  в Control Room issue #5.
+
 КОНЕЦ ЕДИНОГО MASTER PROMPT.
+
