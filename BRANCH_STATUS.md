@@ -47,3 +47,8 @@
 - This is an actual dedicated-server table/result/block/placement/persistence integration fixture. It deliberately does NOT claim an external AI provider response or graphical player GUI interaction; the texture is a deterministic fixture, and no user API key is used.
 - A first test-harness compile attempt failed because Commands.performPrefixedCommand returns void, not int. Corrected to execute the parsed command through Brigadier dispatcher. Exact-head Build and runtime smoke run 51783210220 / 51783210287 are pending at last check. Do not claim PASS until they finish.
 - No Stage 1 feature percentage increase from test infrastructure alone. Original main remains untouched; PR #14 remains Draft.
+
+
+### DEC-20261225-016 — remove uploaded duplicate Minecraft archives from start-testing (2026-12-25)
+
+Owner explicitly requested removal of the two uploaded root-level archives because they are no longer needed: `minecraft.rar` (360,189 bytes) and `minecraft.zip` (851,097 bytes). Deleted only these two files from `start-testing` in separate commits: RAR removal `85edd2fa5954b3d407228adb7f65bc93c310a20e`, ZIP removal `af574e94f23181e010d5bae5f12fc0a81b139c80`. Verified latest branch tree has neither archive and retains the `minecraft/` instance folder (52 files) plus `minecraft/saves/testing/level.dat`. No world, config, source, reference JAR or other files were deleted. Do not re-add these duplicate upload archives in future test branch updates; keep the unpacked instance under `minecraft/` as the test source of truth.
