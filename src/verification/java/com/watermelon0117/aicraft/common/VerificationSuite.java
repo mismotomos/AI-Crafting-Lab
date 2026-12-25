@@ -37,6 +37,7 @@ public final class VerificationSuite {
         verifyTurquoiseBookIntentSafety();
         verifyTrustedAdapterInventory();
         verifyTrustedTemplateOutputAdapterRouting();
+        verifyGeneratedOutputContract();
         verifyTrustedOutputMechanicAdapterBridge();
         verifyAICraftArmorAdapterSourceContract();
         verifyLegacyStackDetection();
@@ -535,6 +536,45 @@ public final class VerificationSuite {
             throw new AssertionError("Template-output adapters are not visible and testable through full debug.");
         }
         System.out.println("[AICraft verification] Trusted template output adapter selection: PASS");
+    }
+
+    /**
+     * A fresh registered ItemStack is not automatically an AICraft output.
+     * Every generated result must implement the explicit identity contract,
+     * retain the common generated ID/name and share the red required-mechanic
+     * status rendering across dynamic item, brush and armor outputs.
+     */
+    private static void verifyGeneratedOutputContract() throws Exception {
+        String marker = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/AICraftGeneratedOutput.java"));
+        String mainItem = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/MainItem.java"));
+        String brush = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/MainBrushItem.java"));
+        String armor = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/AICraftArmorItem.java"));
+        String registry = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        if (!marker.contains("interface AICraftGeneratedOutput")
+                || !marker.contains("initializeAICraftOutput(")
+                || !marker.contains("must not erase the existing aicraft")
+                || !mainItem.contains("implements AICraftGeneratedOutput")
+                || !brush.contains("implements AICraftGeneratedOutput")
+                || !armor.contains("implements AICraftGeneratedOutput")
+                || !registry.contains("output.getItem() instanceof AICraftGeneratedOutput")
+                || !generated.contains("itemStack.getItem() instanceof AICraftGeneratedOutput generatedOutput")
+                || !generated.contains("generatedOutput.initializeAICraftOutput(itemStack, id, name, json)")) {
+            throw new AssertionError("A trusted adapter can still produce an unrelated Item without AICraft identity initialization.");
+        }
+        if (!mainItem.contains("getGeneratedDisplayName")
+                || !brush.contains("MainItem.getGeneratedDisplayName(stack, \"Generated Brush\")")
+                || !armor.contains("MainItem.getGeneratedDisplayName(stack, \"Generated Armor\")")
+                || !mainItem.contains("tag.getBoolean(\"mechanicRequired\") && !tag.getBoolean(\"mechanicVerified\")")) {
+            throw new AssertionError("Brush/armor generated names do not share the required red status behavior.");
+        }
+        System.out.println("[AICraft verification] Fresh AICraft output identity and name/status contract: PASS");
     }
 
     /**
