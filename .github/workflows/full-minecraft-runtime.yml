@@ -141,7 +141,7 @@ jobs:
           cat > run/installed-server/server.properties <<'EOF'
           level-name=testing
           server-ip=127.0.0.1
-          online-mode=false
+          online-mode=true
           server-port=25565
           gamemode=creative
           force-gamemode=true
