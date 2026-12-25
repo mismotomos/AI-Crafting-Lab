@@ -49,6 +49,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.util.concurrent.TimeUnit;
 import java.util.UUID;
+import java.util.List;
 
 /**
  * Opt-in integration smoke tests for the CI NeoForge server.
