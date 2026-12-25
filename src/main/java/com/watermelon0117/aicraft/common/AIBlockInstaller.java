@@ -183,6 +183,12 @@ public final class AIBlockInstaller {
         CompoundTag data = root.getCompound(AIBlockEntity.DATA_KEY);
         data.putString("templateRegistryId", templateRegistryId);
         data.putString("templateJavaClass", selectedTemplate == null ? "" : selectedTemplate.javaClass());
+        String visualDescription = block.visualDescription().isBlank()
+                ? "Original AICraft " + block.shape().name().toLowerCase(Locale.ROOT)
+                        + " texture design using the selected recipe and supported block properties."
+                : block.visualDescription();
+        data.putString("visualDescription", visualDescription.length() > 384
+                ? visualDescription.substring(0, 384) : visualDescription);
         data.putString("outputAdapterId", "aicraft:dynamic_block");
         data.putBoolean("mechanicRequired", required);
         data.putBoolean("mechanicVerified", mechanicVerified);
