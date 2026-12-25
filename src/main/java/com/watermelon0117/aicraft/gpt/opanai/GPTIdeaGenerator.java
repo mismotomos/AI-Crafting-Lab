@@ -98,6 +98,7 @@ public class GPTIdeaGenerator {
                 item.addProperty("display_name", example.displayName());
                 item.addProperty("template_id", example.templateId());
                 item.addProperty("output_item_id", example.outputItemId());
+                item.addProperty("output_kind", example.outputKind());
                 item.addProperty("visual_summary", example.visualSummary());
                 item.addProperty("historical_mechanic_status_not_evidence", example.mechanicStatus());
                 item.addProperty("recipe_shape", example.recipeShape());
@@ -205,6 +206,7 @@ public class GPTIdeaGenerator {
                 if (!expected.generatedId().equals(actual.get("generated_id").getAsString())
                         || !expected.recipeShape().equals(actual.get("recipe_shape").getAsString())
                         || !expected.templateId().equals(actual.get("template_id").getAsString())
+                        || !expected.outputKind().equals(actual.get("output_kind").getAsString())
                         || !expected.visualSummary().equals(actual.get("visual_summary").getAsString())
                         || expected.similarityScore() != actual.get("similarity_score").getAsInt()
                         || !actual.has("historical_mechanic_status_not_evidence")
