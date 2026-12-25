@@ -182,13 +182,20 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 return;
             }
 
-            // Variation history is scoped to this player, normalized concept and
-            // exact positioned recipe. Modifier-book operations and explicit
-            // regeneration preserve the existing item's identity instead.
+            // Variation history is scoped to this player and exact positioned
+            // recipe. On an exact repeat, keep the last accepted concept as the
+            // series identity even when the player chooses a new variant name.
+            // Modifier-book operations and explicit regeneration preserve the
+            // existing item's identity instead.
+            CraftVariationHistorySavedData variationHistory = CraftVariationHistorySavedData.get(server);
             String variationConceptName = selectedName;
+            if (!override && !serverRecipe.hasBookModifierWithTarget()) {
+                String previousConcept = variationHistory.mostRecentConceptForRecipe(
+                        player.getUUID(), serverRecipe);
+                if (!previousConcept.isBlank()) variationConceptName = previousConcept;
+            }
             VariationContext variationContext = !override && !serverRecipe.hasBookModifierWithTarget()
-                    ? CraftVariationHistorySavedData.get(server).createContext(
-                            player.getUUID(), variationConceptName, serverRecipe)
+                    ? variationHistory.createContext(player.getUUID(), variationConceptName, serverRecipe)
                     : VariationContext.none();
             if (variationContext.isRepeat()) {
                 String playerVariationKey = player.getUUID().toString()
