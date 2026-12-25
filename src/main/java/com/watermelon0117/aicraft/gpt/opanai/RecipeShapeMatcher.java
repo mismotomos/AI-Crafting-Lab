@@ -319,6 +319,10 @@ public final class RecipeShapeMatcher {
                 }
                 case 'C' -> {
                     if (!isStaffFocusCandidate(actual)) return "";
+                    if (firstMaterial == null) {
+                        firstMaterial = actual.getItem();
+                        firstLabel = materialLabel(actual);
+                    }
                 }
                 case 'I' -> {
                     if (!isMaterialCandidate(actual)) return "";
@@ -594,6 +598,7 @@ public final class RecipeShapeMatcher {
                 }
                 case 'C' -> {
                     if (!isStaffFocusCandidate(actual)) return "";
+                    if (firstMaterial.isEmpty()) firstMaterial = actual;
                 }
                 case 'I' -> {
                     if (!isMaterialLike(actual) || isStickLike(actual)) return "";
