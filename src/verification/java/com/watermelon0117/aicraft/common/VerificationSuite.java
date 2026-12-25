@@ -621,6 +621,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java"));
         String debug = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        String selectionPacket = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/network/SSelectIdeaPacket.java"));
 
         if (!blockIntent.contains("requestsBlockOutput(String concept, String requestedBlockId)")
                 || !blockIntent.contains("BLOCK_WORD.matcher(concept).find()")
@@ -653,6 +655,10 @@ public final class VerificationSuite {
         if (!debug.contains("BlockOutputIntent.selfTest()")
                 || !debug.contains("ItemMechanicValidator.selfTestPlaceableIntentTokenization()")) {
             throw new AssertionError("The operator /aicraft debug selftest does not execute the block-output fixtures.");
+        }
+        if (!selectionPacket.contains("BlockOutputIntent.requestsBlockOutput(selectedName, selectedCandidateImplementationId)")
+                || !selectionPacket.contains("!BlockOutputIntent.requestsBlockOutput(selectedName, selectedCandidateImplementationId)")) {
+            throw new AssertionError("A cached ordinary item can still bypass an explicit block generation request.");
         }
         System.out.println("[AICraft verification] Explicit BLOCK output routing and legacy-provider image adapter: PASS");
     }
