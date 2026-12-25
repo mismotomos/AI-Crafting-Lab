@@ -477,10 +477,9 @@ public final class VerificationSuite {
                 "BRUSH_CREATE_PASS", "BRUSH_RELOAD_PASS",
                 "Items.FEATHER", "Items.COPPER_INGOT", "Items.STICK",
                 "implementation_id = \"minecraft:brush\"",
-                "useStack.useOn(", "brushable.brush(nextBrushTime, fakePlayer, Direction.NORTH)",
+                "useStack.useOn(", "brushable.getHitDirection() != Direction.NORTH",
                 "brushable.getHitDirection() != Direction.NORTH",
-                "long nextBrushTime = level.getGameTime() + 100L;",
-                "UseAnim.BRUSH", "Blocks.SUSPICIOUS_GRAVEL"
+                "BRUSH_RELOAD_PASS", "UseAnim.BRUSH", "Blocks.SUSPICIOUS_GRAVEL"
         }) {
             if (!smoke.contains(required)) {
                 throw new AssertionError("The live BrushItem test is missing " + required);

@@ -594,26 +594,21 @@ public final class RuntimeSmokeTest {
             throw new IllegalStateException("The fresh AICraft BrushItem was not accepted by suspicious gravel: "
                     + useResult + " data=" + data);
         }
-        // FakePlayer does not run the ordinary player use-duration loop. Invoke
-        // the actual vanilla brushable BlockEntity operation once with the
-        // generated BrushItem held in the main hand.
-        // useOn already records the first brush interaction; respect the
-        // vanilla BrushableBlockEntity cooldown before the next brush tick.
-        long nextBrushTime = level.getGameTime() + 100L;
-        boolean brushApplied = brushable.brush(nextBrushTime, fakePlayer, Direction.NORTH);
-        if (!brushApplied || brushable.getHitDirection() != Direction.NORTH) {
-            throw new IllegalStateException("Suspicious gravel did not accept the native BrushableBlockEntity brush operation after cooldown: "
-                    + "applied=" + brushApplied + " hitDirection=" + brushable.getHitDirection()
-                    + " worldTime=" + level.getGameTime() + " brushTime=" + nextBrushTime
+        // A successful BrushItem.useOn call must pass through the native
+        // Block state interaction and leave the BrushableBlockEntity's hit
+        // direction updated. Do not call brush() a second time here: that API
+        // is cooldown-gated and its boolean is not a useOn acceptance signal.
+        if (brushable.getHitDirection() != Direction.NORTH) {
+            throw new IllegalStateException("Suspicious gravel accepted useOn but did not record the native brush direction: "
+                    + "hitDirection=" + brushable.getHitDirection()
                     + " useResult=" + useResult + " data=" + data);
         }
-        fakePlayer.stopUsingItem();
 
         chest.setItem(12, output.copy());
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} action={} brushApplied={} hitDirection={} status={}",
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} action={} hitDirection={} status={}",
                 BRUSH_TEST_ID, data.getString("templateRegistryId"),
                 output.getItem().getClass().getName(), output.getItem().getUseAnimation(output),
-                output.getItem().getUseDuration(output, fakePlayer), useResult, brushApplied,
+                output.getItem().getUseDuration(output, fakePlayer), useResult,
                 brushable.getHitDirection(), data.getString("mechanicStatus"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS");
     }
@@ -630,6 +625,12 @@ public final class RuntimeSmokeTest {
         ItemStack saved = chest.getItem(12);
         CompoundTag data = MainItem.getAICraftData(saved);
         FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+        BlockPos suspiciousPos = testPosition(level, 64, 0, 8);
+        if (!(level.getBlockState(suspiciousPos).is(Blocks.SUSPICIOUS_GRAVEL))
+                || !(level.getBlockEntity(suspiciousPos) instanceof BrushableBlockEntity brushable)
+                || brushable.getHitDirection() != Direction.NORTH) {
+            throw new IllegalStateException("The native archaeology block's brush interaction state did not survive save/reload.");
+        }
         if (!(saved.getItem() instanceof BrushItem)
                 || saved.getItem() == Items.BRUSH
                 || !BRUSH_TEST_ID.equals(data.getString("id"))
@@ -643,9 +644,10 @@ public final class RuntimeSmokeTest {
             throw new IllegalStateException("The generated BrushItem identity/native behavior did not survive restart: "
                     + data);
         }
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD id={} template={} animation={} durability={} status={}",
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD id={} template={} animation={} durability={} hitDirection={} status={}",
                 data.getString("id"), data.getString("templateRegistryId"),
-                saved.getItem().getUseAnimation(saved), saved.getMaxDamage(), data.getString("mechanicStatus"));
+                saved.getItem().getUseAnimation(saved), saved.getMaxDamage(),
+                brushable.getHitDirection(), data.getString("mechanicStatus"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD_PASS");
     }
 
