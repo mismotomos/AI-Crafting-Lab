@@ -601,3 +601,17 @@ The representative compatibility workflow is a pinned server-side fixture (JEI, 
 
 The swarm is active by the owner's newer direct instruction (Issue #5 comment 8073135719); the owner reports seven active agents and ChatGPT is Chief. See `SWARM_TASK_QUEUE.md` for current assignments, rolling follow-on backlog and handoff protocol. Assignments/agent activity are not checklist feature completion and do not increase the Stage 1 percentage. Preserve exact evidence gates and non-overlapping file ownership.
 
+
+
+## DEC-20261225-028 — primary PR #14 runtime validation (evidence only; no completion uplift)
+
+Exact primary-source base: `chief/restart-2.0.0-from-original@c8e78429f89587e11d6eec5a99f6e6b113bda2ec`. Validation-only branch: `chief/q01-primary-runtime-acceptance@32ef73524d021c1e1921e4378140039c0afdd2a4`. Its complete diff from primary contains only two new Q-01 workflows and one new opt-in test helper; it does not change existing production source/resources or main.
+
+Exact-head runs:
+- [Runtime smoke 51831770914](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770914): build/verifyModLogic, NeoForge server install, real AICraft table result + block ItemStack.useOn placement + persistent chest item CREATE, and second-process VERIFY all PASS; Block self-test 8/8; save/stop PASS. Overall workflow remains FAILURE at the separate baseline audit gate.
+- [Full Minecraft install/server 51831770934](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770934): vanilla 1.21.1 files/assets (3,890 objects), NeoForge 21.1.268 client profile, primary JAR build/staging, and the same server CREATE/VERIFY lifecycle PASS. Overall workflow remains FAILURE at the separate baseline audit gate.
+- Both uploaded six-file text artifacts with per-process CREATE and VERIFY logs: runtime artifact 17865344788 (sha256 `c1f0e23437d5140de97de128d2323eb8c70e843937d23b49e78feb66ce47e9f2`) and full artifact 17866747493 (sha256 `8335c5691649575626f7bf44568ba0800b6262dbeb3b75f82dc70e06ef804ff8`).
+
+**Not a feature-completion increment:** the primary debug audit is 34/40 in both server processes and DEBUG AUDIT FAILED. The six red requirements remain open: untagged material acceptance; BlockItem/BLOCK/legacy/TNT catalog handling; enchanted-book Efficiency transfer; Elytra flight capability Lore; staff/wand focus+shaft/handle roles; trusted template-output adapter/fresh-stack/unknown-ID rejection. Both workflows correctly keep final acceptance red. This validation adds evidence only and does not change whole Stage 1 estimate (~53%); 60% target remains OPEN.
+
+Still NOT TESTED: authenticated graphical client/main menu, player GUI/rendering, player login, multiplayer/reconnect, external AI provider response and owner's exact modpack. Await independent Q-09 review before marking the Q-01 handoff accepted.
