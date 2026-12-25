@@ -240,7 +240,7 @@ public final class VerificationSuite {
         if (generated.contains("AICraftEnergyStorage.selfTest() ?")) {
             throw new AssertionError("Energy self-tests must never execute inside the ordinary crafting path.");
         }
-        if (!generated.contains("PRESERVED_NOT_APPLIED\\", source,")
+        if (!generated.contains("PRESERVED_NOT_APPLIED\", source,")
                 || !generated.contains("selected template capability capacity was configured")
                 || !generated.contains("energy_charge") || !generated.contains("energy_capacity")) {
             throw new AssertionError("Provenance-only, energy capacity and ingredient charge outcomes are not distinguished.");
