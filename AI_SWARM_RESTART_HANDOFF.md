@@ -402,3 +402,22 @@ Next owner/AI tasks:
 4. Add charged-battery live test and verify charge/capacity/permissions after save, reload, reconnect, stack copy and client sync.
 5. Continue full AI-facing template pagination, trusted modded/staff adapters, learned example retrieval/evaluation, same-concept variations, full debug and original binary parity.
 6. Keep PR #14 draft and main untouched. Stage 1 is NOT complete.
+
+## Package L restart handoff — catalogue, semantic slots and real archaeology BrushItem
+
+Current implementation status commit: `2212c25f057f70c941c681af94ee241434731382` on `chief/restart-2.0.0-from-original`. Exact-head push Build run 51761745115 was queued when this handoff was added. Read DEC-20261225-005 in the engineering notebook.
+
+Package L added bounded live-registry item/block pagination, AI-driven catalogue requests, Russian search synonyms, exact semantic roles for all nine crafting slots, stricter DiggerItem subtype/pattern matching, special turquoise-book registry gating, real Brush pattern matching and generated MainBrushItem output verification, plus a debug inventory distinguishing evidence adapters from output factories.
+
+Important verification boundary:
+- Previous Build PASS at SHA `60d28d2...` is pre-Package L. Do not cite it as validation of Package L.
+- Workflow runs for interim Package L commits were repeatedly cancelled due rapid head changes.
+- Current push Build 51761745115 is the first candidate exact-head run. Check its conclusion before claiming Package L passes. Run PR check if one appears.
+- The server debug selftest now creates a brush output from minecraft:brush and inspects the exact new output. It is not proof until executed inside a launched Minecraft server. Actual archaeology block interaction/render/client sync remain untested.
+
+Next steps after current Build:
+1. Read exact-head build logs and fix compile or verification failures.
+2. Execute `/aicraft debug selftest` in a real 1.21.1 NeoForge test world; record individual checks.
+3. Test brush archaeology action, durability, texture/icon and save/reload.
+4. Continue the remaining core Stage 1 gaps: large craft-example dataset/retrieval/training/evaluation, persisted concept variations, trusted output/mechanic adapters for modded staff/wands/unique items, general component transfer, energy/enchantment persistence/sync, complete debug and original binary parity.
+5. Keep PR #14 draft and main untouched. Stage 1 NOT COMPLETE.
