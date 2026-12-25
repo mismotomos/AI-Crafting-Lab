@@ -158,7 +158,7 @@ public final class BlockJudge {
             if (markerIndex < 0) return false;
 
             String serialized = prompt.substring(markerIndex + marker.length()).trim();
-            String schemaSuffix = "\\nReturn the schema from the system instructions.";
+            String schemaSuffix = "\nReturn the schema from the system instructions.";
             int suffixIndex = serialized.indexOf(schemaSuffix);
             if (suffixIndex >= 0) {
                 serialized = serialized.substring(0, suffixIndex).trim();
