@@ -73,8 +73,12 @@ public final class CraftVariationHistorySavedData extends SavedData {
 
         long seed = UUID.randomUUID().getMostSignificantBits()
                 ^ UUID.randomUUID().getLeastSignificantBits();
+        int nextVariationIndex = matching.stream()
+                .mapToInt(VariantRecord::variationIndex)
+                .max()
+                .orElse(0) + 1;
         return new VariationContext(
-                normalizedConcept, fingerprint, matching.size() + 1, seed, previous);
+                normalizedConcept, fingerprint, nextVariationIndex, seed, previous);
     }
 
     /**
