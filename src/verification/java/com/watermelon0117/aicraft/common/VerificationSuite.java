@@ -24,11 +24,20 @@ public final class VerificationSuite {
 
     public static void main(String[] args) throws Exception {
         verifyRepairDurabilityFormula();
+        verifyAdaptiveTextureResolutions();
         verifyRecipeIntentAndPatterns();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
         verifyOriginalBaselineArchive();
         System.out.println("[AICraft verification] All focused regression checks passed.");
+    }
+
+    private static void verifyAdaptiveTextureResolutions() {
+        if (!SpritePixelizer.selfTestNativeResolution()) {
+            throw new AssertionError(
+                    "Visual Architect must preserve 16x16, 24x24 and 32x32 native textures.");
+        }
+        System.out.println("[AICraft verification] Visual Architect texture resolutions 16/24/32: PASS");
     }
 
     private static void verifyRecipeIntentAndPatterns() {
