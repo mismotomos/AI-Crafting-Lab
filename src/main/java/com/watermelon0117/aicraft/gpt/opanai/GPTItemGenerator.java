@@ -38,8 +38,8 @@ public class GPTItemGenerator {
             "enforced or when processing a special book modifier. A catalogue_search response is discovery-only, " +
             "not a crafting result. " +
             "A selected Item or Block is NEVER the crafting output and must never be copied into the output slot. " +
-            "The server creates a new AICraft dynamic item, food item, brush, armor adapter, or dynamic block with its own generated ID, display name, components, texture, and saved provenance. " +
-            "Choose template IDs by actual class behavior and evidence, not by name or image. A template with a feature that has no trusted AICraft output adapter is not a valid working choice; keep that requested mechanic unverified so the server labels the result red/UNKNOWN. " +
+            "The server creates a fresh AICraft output. Built-in adapters cover dynamic basic items, mining tools, food, brush and armor; additional mod integrations may register trusted compiled template-output adapters. " +
+            "Choose template IDs by actual class behavior and evidence, not by name or image. If an item candidate lists one or more trusted_output_adapters, select the exact output_adapter_id that matches the requested base behavior. Never invent an adapter ID. A selected adapter only creates the fresh output; requested mechanics must still be proven on that exact output by a trusted mechanic inspector or native runtime evidence. " +
             "The only selectable legacy IDs are trusted AICraft output adapters: standard, food, brush. " +
             "For a block, select an exact placeable BLOCK registry ID as a template; the server generates a NEW AICraft block through its block generator. " +
             "Never return an existing vanilla/mod ItemStack or BlockItem as the result. Never invent IDs, Java classes, adapters, code, or runtime behavior. " +
@@ -48,7 +48,8 @@ public class GPTItemGenerator {
             "or catalogue_search), implementation_id (exact catalogue ID or legacy factory ID; use an empty " +
             "string only for catalogue_search), catalogue_search_kind (item or block when searching), " +
             "catalogue_search_query and catalogue_search_offset (zero-based integer; used only for " +
-            "catalogue_search), item_class (legacy compatibility field; use the selected legacy ID when " +
+            "catalogue_search), output_adapter_id (exact trusted output adapter ID listed for the selected " +
+            "template, or empty when none is listed), item_class (legacy compatibility field; use the selected legacy ID when " +
             "applicable), visual_description, texture_resolution " +
             "(integer 16, 24, or 32), texture_resolution_reason (short explanation), requires_mechanic, " +
             "mechanic_description, special_book_operation (none, preserve, open_book, seal_book), " +
@@ -402,6 +403,7 @@ public class GPTItemGenerator {
 
         if (object.has("implementation_type")) requireString(object, "implementation_type");
         if (object.has("implementation_id")) requireString(object, "implementation_id");
+        if (object.has("output_adapter_id")) requireString(object, "output_adapter_id");
         if (object.has("catalogue_search_kind")) requireString(object, "catalogue_search_kind");
         if (object.has("catalogue_search_query")) requireString(object, "catalogue_search_query");
         if (object.has("catalogue_search_offset")) requireNumber(object, "catalogue_search_offset");
