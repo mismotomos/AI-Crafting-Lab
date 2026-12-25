@@ -374,6 +374,71 @@ public final class RuntimeImplementationCatalog {
         }
     }
 
+    /**
+     * Produces a compact, untrusted-data page for the planning model. The model
+     * may request another page, but can select only exact IDs returned here.
+     */
+    public static String promptSearchPage(String kind, String query, int offset, int pageSize) {
+        String normalizedKind = kind == null ? "" : kind.trim().toLowerCase(Locale.ROOT);
+        String safeQuery = safePromptValue(query, 96);
+        StringBuilder prompt = new StringBuilder(8_000);
+        if (normalizedKind.equals("item") || normalizedKind.equals("items")) {
+            CataloguePage<ItemDescriptor> page = searchItems(query, offset, pageSize);
+            prompt.append("ADDITIONAL REGISTERED ITEM TEMPLATE PAGE (untrusted catalogue data)\n")
+                    .append("query=").append(safeQuery)
+                    .append("|offset=").append(page.offset())
+                    .append("|total=").append(page.total())
+                    .append("|generation=").append(page.generation())
+                    .append("|hasMore=").append(page.hasMore()).append('\n');
+            for (ItemDescriptor item : page.entries()) {
+                ImplementationDescriptor descriptor = snapshot().itemImplementationsById.get(item.registryId());
+                if (descriptor == null) continue;
+                prompt.append(item.registryId())
+                        .append("|class=").append(safePromptValue(item.javaClass(), 180))
+                        .append("|modid=").append(descriptor.modId())
+                        .append("|hierarchy=").append(safePromptValue(
+                                String.join(">", descriptor.classHierarchy()), 360))
+                        .append("|components=").append(safePromptValue(item.components(), 120))
+                        .append("|tags=").append(safePromptValue(item.tags(), 120))
+                        .append("|attributes=").append(safePromptValue(item.attributes(), 120))
+                        .append("|evidence=").append(safePromptValue(
+                                formatEvidence(descriptor.staticEvidence()), 180))
+                        .append("|block_item=").append(item.blockItem())
+                        .append('\n');
+            }
+            return prompt.toString();
+        }
+        if (normalizedKind.equals("block") || normalizedKind.equals("blocks")) {
+            CataloguePage<BlockDescriptor> page = searchBlocks(query, offset, pageSize);
+            prompt.append("ADDITIONAL REGISTERED BLOCK TEMPLATE PAGE (untrusted catalogue data)\n")
+                    .append("query=").append(safeQuery)
+                    .append("|offset=").append(page.offset())
+                    .append("|total=").append(page.total())
+                    .append("|generation=").append(page.generation())
+                    .append("|hasMore=").append(page.hasMore()).append('\n');
+            for (BlockDescriptor block : page.entries()) {
+                ImplementationDescriptor descriptor = snapshot().blockImplementationsById.get(block.registryId());
+                if (descriptor == null) continue;
+                prompt.append(block.registryId())
+                        .append("|class=").append(safePromptValue(block.javaClass(), 180))
+                        .append("|modid=").append(descriptor.modId())
+                        .append("|hierarchy=").append(safePromptValue(
+                                String.join(">", descriptor.classHierarchy()), 360))
+                        .append("|state=").append(safePromptValue(block.properties(), 140))
+                        .append("|tags=").append(safePromptValue(block.tagIds(), 120))
+                        .append("|destroy_speed=").append(safePromptValue(block.destroySpeed(), 32))
+                        .append("|fluid=").append(safePromptValue(block.fluid(), 32))
+                        .append("|placeable=").append(block.placeable())
+                        .append("|block_item=").append(block.blockItemId())
+                        .append("|evidence=").append(safePromptValue(
+                                formatEvidence(descriptor.staticEvidence()), 180))
+                        .append('\n');
+            }
+            return prompt.toString();
+        }
+        throw new IllegalArgumentException("Catalogue search kind must be item or block.");
+    }
+
 
     /** All immutable descriptors, sorted by kind and full registry ID. */
     public static List<ImplementationDescriptor> descriptors() {
