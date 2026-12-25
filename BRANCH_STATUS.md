@@ -210,3 +210,16 @@ Important limits:
 - Game runtime selftests, actual brush interaction, modded staff behavior, custom renderer/name behavior for external integrations, battery/enchantment persistence/sync, reconnect, dedicated server and multiplayer remain NOT TESTED.
 - Millions-example corpus/training/retrieval and persisted same-concept variations are still not implemented.
 - Current exact-head Build is pending; inspect push and PR conclusions before claiming Package M passes. Stage 1 remains NOT COMPLETE; PR #14 stays draft; main untouched.
+
+
+## Full owner requirements audit and execution rule (2026-12-25)
+
+Full item-by-item audit is stored in `archive/project-memory/docs/ENGINEERING_NOTEBOOK.md`, section **FULL OWNER REQUIREMENTS AUDIT — STAGE 1**. Corrected overall estimate: **~50% of the full owner list**. Stage 1 is NOT COMPLETE.
+
+Package M CI: initial runs 51766087108 / 51766092873 failed only due to stale brush source-contract expectation (fixed ID vs actual BrushItem output contract). Fixed in PR head `079cbcb486dc53e52233e78f7785f685fb0be62c`; exact Push Build 51766864913 PASS and PR Build 51766869078 PASS. CI does not prove live Minecraft acceptance.
+
+Important main-branch correction: an audit file was briefly created on main by mistake and immediately deleted. Tree compare to baseline `d3a7ca200c6831ecb138d1611afe615dc2a61721` shows no changed files; two add/delete bookkeeping commits remain in main history. Do not make further main writes. Archive writes are targeting `archive/project-memory` explicitly.
+
+**Standing execution rule from owner:** Every time the code is checked, simultaneously compare against and execute the next safe missing Stage 1 checklist item. Do not stop at reporting audit. Implement the next item where possible, add regression/source/live fixtures, then update BRANCH_STATUS, Owner Memory, Engineering Notebook, Stage 1 checklist, handoff, swarm continuity and Control Room Issue #5. Always show the overall %; only change it from verified progress. Preserve original mod architecture; Stage 1 only; PR #14 Draft; main untouched.
+
+Highest remaining priority from audit: real in-game acceptance of debug selftests and actual transfer mechanics; next code work should add specific staff/wand pattern and exact trusted integration fixture only where the source class/API can be established. Million-example training and concept variations remain not implemented.
