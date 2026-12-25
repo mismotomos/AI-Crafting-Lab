@@ -35,6 +35,7 @@ public final class VerificationSuite {
         verifyRecipeSnapshotSourceContract();
         verifyTransferOutcomeSourceContract();
         verifySpecializedTemplateAdapterSafety();
+        verifyItemBlockAndLegacySelectionSafety();
         verifyCataloguePaginationSourceContract();
         verifyTurquoiseBookIntentSafety();
         verifyTrustedAdapterInventory();
@@ -544,6 +545,42 @@ public final class VerificationSuite {
             throw new AssertionError("The DiggerItem adapter is not gated by an actual, validated mining-tool intent.");
         }
         System.out.println("[AICraft verification] Specialized template adapter safety contract: PASS");
+    }
+
+    /**
+     * Prevents BlockItem wrappers from entering the item-template search and
+     * preserves the original 2.0.0 proxy's safe legacy fallback.
+     */
+    private static void verifyItemBlockAndLegacySelectionSafety() throws Exception {
+        String registry = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
+        String planner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+
+        if (!registry.contains("if (item instanceof BlockItem) return false;")
+                || !registry.contains("A BlockItem is a block template, not an item output.")
+                || !registry.contains("normalize(result.item_class, result.is_edible)")
+                || !registry.contains("selfTestItemBlockTemplateSeparation()")
+                || !registry.contains("selfTestLegacySelectionCompatibility()")) {
+            throw new AssertionError(
+                    "BlockItem/Block registry separation or legacy fallback compatibility is missing.");
+        }
+        if (!planner.contains("Do not eagerly copy item_class into implementation_id.")
+                || !planner.contains("&& !\"legacy\".equalsIgnoreCase(result.implementation_type)")
+                || !planner.contains("SERVER VALIDATION REJECTED YOUR PREVIOUS SELECTION:")
+                || !planner.contains("A BlockItem is never an ITEM template")) {
+            throw new AssertionError(
+                    "AI selection normalization must preserve legacy defaults and explain rejected BlockItem selections.");
+        }
+        if (!debug.contains("GeneratedItemClassRegistry.selfTestItemBlockTemplateSeparation()")
+                || !debug.contains("GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility()")) {
+            throw new AssertionError(
+                    "The owner-facing /aicraft debug selftest must execute the new regression fixtures.");
+        }
+        System.out.println(
+                "[AICraft verification] BlockItem catalogue separation and original legacy fallback: PASS");
     }
 
     /**
