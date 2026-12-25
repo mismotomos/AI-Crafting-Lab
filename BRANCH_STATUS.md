@@ -121,3 +121,15 @@ The new recipe snapshot v2 records all nine positions, EMPTY/PRESENT states, exa
 The first attempt SHA 2aad9cec failed both workflows because snapshotText(String,int) was accidentally removed in method replacement. Restored the helper at b8292d5. Exact-head push and PR checks then passed. This failure and fix are recorded in the canonical archive notebook.
 
 Remaining: live game execution of debug provenance/armor selftests; runtime save/reload, reconnect, sync, multiplayer; common transfer-result ledger with APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN and exact source slot/ID/reason; full registry pagination; battery operational persistence/sync validation; craft-example retrieval/evaluation; same-concept variant persistence; complete visual/equipment functionality and remaining acceptance gates. Package J is not Stage 1 completion. Keep main untouched and PR #14 draft.
+
+## AUDIT-20261225-001 — owner-list completeness result (2026-12-25)
+
+The full owner list was checked against the actual source, not only the archive requirements. **Stage 1 is NOT complete.**
+
+Code-bearing audited source SHA: b8292d50dd99c26c1f4680abe9cc0732c6ade9ba. Previous branch tip e17753e3baead1d55d702a5e2459e48f57882bd7 was documentation-only and its exact push/PR CI runs 51756522784 / 51756528895 passed. PR #14 open/draft; main untouched.
+
+Implemented/build-tested slices: adaptive 16/24/32 item texture resolution; fresh AICraft item/block output path for ordinary crafts; basic patterns for pickaxe/axe/shovel/hoe and four armor slots; BrushItem-based adapter; armor adapter source/resources; recipe snapshot v2 for nine slots; initial red MISSING/yellow UNKNOWN mechanic display; per-stack NeoForge EnergyStorage and compatible enchantment transfer paths; several permission-2 debug commands.
+
+Incomplete: AI-facing registry pagination (only 80 item/48 block ranked candidates per prompt); broad modded/staff/rod adapters; general name/intent validation and broader patterns; generic attribute/CustomData operational transfer and field-level transfer ledger; foreign energy APIs; million-example retrieval/training/evaluation; same-concept variations; complete provenance and full debug suite; runtime save/load/sync/reconnect/multiplayer, live client/dedicated-server/modpack and full original parity tests. Multi-layer armor appearance is partial. Full details and file evidence: archive/project-memory/docs/ENGINEERING_NOTEBOOK.md, AUDIT-20261225-001.
+
+Next coding priority: build the common field-level transfer outcome ledger and harden adapter/status routing, then complete AI registry search/pagination, staff/modded adapters, example retrieval, variations, full debug, and runtime/parity acceptance. Keep PR #14 draft and do not send the partial artifact as the final Stage 1 test build.
