@@ -19,10 +19,13 @@ import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.network.CAddBlockTexturePacket;
 import com.watermelon0117.aicraft.network.PacketHandler;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 
@@ -80,6 +83,16 @@ public final class AIBlockInstaller {
             if (!templateFailure.isBlank()) {
                 required = true;
                 missing.add(templateFailure);
+            } else {
+                String propertyMismatch = templatePropertyMismatch(selectedTemplate, block);
+                if (propertyMismatch.isBlank()) {
+                    verified.add("Selected block template " + templateRegistryId
+                            + " has matching supported native properties on this new AICraft output");
+                } else {
+                    required = true;
+                    missing.add("MISSING — the fresh AICraft block does not match selected template properties: "
+                            + propertyMismatch);
+                }
             }
         }
 
@@ -196,6 +209,31 @@ public final class AIBlockInstaller {
         stack.set(DataComponents.LORE, lore);
     }
 
+    /** Compares only properties the generic AICraft block adapter really supports. */
+    private static String templatePropertyMismatch(
+            RuntimeImplementationCatalog.BlockDescriptor template, GeneratedBlock output) {
+        BlockState source = template.block().defaultBlockState();
+        List<String> mismatches = new ArrayList<>();
+        AIBlockTool expectedTool = AIBlockTool.of(source);
+        AIBlockHardness expectedHardness = AIBlockHardness.nearest(
+                source.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
+        AIBlockLight expectedLight = AIBlockLight.nearest(source.getLightEmission());
+        AIBlockSound expectedSound = AIBlockSound.of(source.getSoundType());
+        boolean expectedFlammable = source.getFlammability(
+                EmptyBlockGetter.INSTANCE, BlockPos.ZERO, net.minecraft.core.Direction.UP) > 0;
+
+        if (output.tool() != expectedTool) mismatches.add("tool expected " + expectedTool + " but got " + output.tool());
+        if (output.hardness() != expectedHardness) {
+            mismatches.add("hardness expected " + expectedHardness + " but got " + output.hardness());
+        }
+        if (output.light() != expectedLight) mismatches.add("light expected " + expectedLight + " but got " + output.light());
+        if (output.sound() != expectedSound) mismatches.add("sound expected " + expectedSound + " but got " + output.sound());
+        if (output.flammable() != expectedFlammable) {
+            mismatches.add("flammability expected " + expectedFlammable + " but got " + output.flammable());
+        }
+        return String.join("; ", mismatches);
+    }
+
     /**
      * Exercises the generated-block mechanic rules without saving textures or
      * placing anything in the world. Called by the in-game block self-test.
@@ -254,11 +292,43 @@ public final class AIBlockInstaller {
             boolean placeabilityVerified = "verified".equals(verifiedData.getString("mechanicStatus"))
                     && verifiedData.getBoolean("mechanicRequired")
                     && verifiedData.getString("mechanicDescription").contains("can be placed");
+
+            GeneratedBlock matchingStone = BlockOutputIntent.applyTemplateProperties(
+                    new GeneratedBlock(AIBlockShape.CUBE, AIBlockTool.NONE, AIBlockHardness.SOFT,
+                            AIBlockLight.NONE, AIBlockSound.WOOD, null, false,
+                            AIBlockTransparency.OPAQUE, 1, false, null, faces, ""),
+                    "minecraft:stone");
+            ItemStack matchingStoneStack = BlockInit.itemFor(matchingStone.shape()).makeStack(
+                    "debug_matching_stone", "Debug Matching Stone", matchingStone.tool(),
+                    matchingStone.hardness(), matchingStone.light(), matchingStone.sound(),
+                    matchingStone.soundOf(), matchingStone.flammable(), matchingStone.transparency(), null, null);
+            applyMechanicStatus(matchingStoneStack, "Debug Matching Stone", matchingStone);
+            CompoundTag matchingStoneData = matchingStoneStack.getOrDefault(
+                    DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompound(AIBlockEntity.DATA_KEY);
+            boolean exactTemplatePropertiesVerified = "verified".equals(matchingStoneData.getString("mechanicStatus"))
+                    && matchingStoneData.getString("templateRegistryId").equals("minecraft:stone")
+                    && matchingStoneData.getString("mechanicDescription").contains("native properties");
+
+            GeneratedBlock mismatchedStone = new GeneratedBlock(
+                    AIBlockShape.CUBE, AIBlockTool.NONE, AIBlockHardness.SOFT,
+                    AIBlockLight.NONE, AIBlockSound.WOOD, null, false,
+                    AIBlockTransparency.OPAQUE, 1, false, null, faces, "minecraft:stone");
+            ItemStack mismatchedStoneStack = BlockInit.itemFor(mismatchedStone.shape()).makeStack(
+                    "debug_mismatched_stone", "Debug Mismatched Stone", mismatchedStone.tool(),
+                    mismatchedStone.hardness(), mismatchedStone.light(), mismatchedStone.sound(),
+                    null, mismatchedStone.flammable(), mismatchedStone.transparency(), null, null);
+            applyMechanicStatus(mismatchedStoneStack, "Debug Mismatched Stone", mismatchedStone);
+            CompoundTag mismatchedStoneData = mismatchedStoneStack.getOrDefault(
+                    DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompound(AIBlockEntity.DATA_KEY);
+            boolean mismatchedTemplateStaysRed = "missing".equals(mismatchedStoneData.getString("mechanicStatus"))
+                    && mismatchedStoneData.getString("mechanicFailureReason").contains("tool expected");
+
             boolean missingTemplateMechanicsRemainRed = "missing".equals(machineData.getString("mechanicStatus"))
                     && machineData.getString("mechanicFailureReason").contains("can be placed")
                     && machineData.getString("mechanicFailureReason").contains("storage");
             return lightVerified && unsupportedMissing && noLightFalsePositive
-                    && placeabilityVerified && missingTemplateMechanicsRemainRed;
+                    && placeabilityVerified && missingTemplateMechanicsRemainRed
+                    && exactTemplatePropertiesVerified && mismatchedTemplateStaysRed;
         } catch (RuntimeException | IOException error) {
             return false;
         }
