@@ -34,6 +34,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.BrushItem;
@@ -48,6 +49,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -934,7 +937,28 @@ public final class RuntimeSmokeTest {
 
         fakePlayer.setPos(suspiciousPos.getX() + 0.5, suspiciousPos.getY(), suspiciousPos.getZ() - 2.0);
         fakePlayer.setYRot(0.0F);
+        fakePlayer.setYHeadRot(0.0F);
+        fakePlayer.setYBodyRot(0.0F);
         fakePlayer.setXRot(29.0F);
+
+        // Diagnose the exact vanilla BrushItem target query before use. The
+        // brush does its own ProjectileUtil raycast and ignores the supplied
+        // UseOnContext hit result when deciding what to brush.
+        Vec3 brushEye = fakePlayer.getEyePosition();
+        Vec3 brushLook = fakePlayer.getViewVector(1.0F);
+        double brushRange = fakePlayer.getBlockInteractionRange();
+        HitResult brushRay = ProjectileUtil.getCollision(
+                fakePlayer, entity -> !entity.isSpectator() && entity.canHit(), brushRange);
+        Vec3 brushRayEnd = brushEye.add(brushLook.scale(brushRange));
+        BlockHitResult blockOnlyRay = level.clip(new ClipContext(
+                brushEye, brushRayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, fakePlayer));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RAY eye={} look={} range={} end={} projectileType={} projectileBlock={} projectileFace={} clipType={} clipBlock={} clipFace={} expectedBlock={}",
+                brushEye, brushLook, brushRange, brushRayEnd,
+                brushRay.getType(),
+                brushRay instanceof BlockHitResult projectileBlock ? projectileBlock.getBlockPos() : "n/a",
+                brushRay instanceof BlockHitResult projectileBlock ? projectileBlock.getDirection() : "n/a",
+                blockOnlyRay.getType(), blockOnlyRay.getBlockPos(), blockOnlyRay.getDirection(), suspiciousPos);
+
         ItemStack useStack = output.copy();
         fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, useStack);
         BlockHitResult hit = new BlockHitResult(
@@ -961,7 +985,9 @@ public final class RuntimeSmokeTest {
         if (!brushTickAccepted) {
             throw new IllegalStateException("The native BrushItem use tick did not update suspicious gravel: "
                     + "hitDirection=" + brushable.getHitDirection() + " useResult=" + useResult
-                    + " useDuration=" + useDuration + " data=" + data);
+                    + " useDuration=" + useDuration + " eye=" + brushEye + " look=" + brushLook
+                    + " range=" + brushRange + " projectileRay=" + brushRay + " clipRay=" + blockOnlyRay
+                    + " expectedBlock=" + suspiciousPos + " data=" + data);
         }
 
         chest.setItem(12, output.copy());
