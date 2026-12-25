@@ -8,6 +8,7 @@ Repo: https://github.com/mismotomos/AI-Crafting-Lab
 ================================================================
 ПЕРВЫЙ ОБЯЗАТЕЛЬНЫЙ ШАГ НОВОГО AI-ЧАТА:
 Прочитать OWNER_PROJECT_MEMORY.md из archive/project-memory. Это единственный актуальный полный контракт владельца. Старые чаты, snapshot'ы, встроенные исторические промпты и BRANCH_STATUS не заменяют его.
+Сразу после этого прочитать `AI_SWARM_ENTRY_PROMPT.md` из archive/project-memory и выполнять его обязательные sync-checkpoints. Перед каждым новым рабочим пакетом и перед commit/тестовым handoff сверять SHA prompt/memory и перечитывать новые сообщения Issue #5. Уже открытые AI-сессии не получают изменения автоматически: агент обязан сам перечитать документы при контрольной точке.
 
 После owner memory читать:
 - docs/AI_SWARM_CONTINUITY.md;
