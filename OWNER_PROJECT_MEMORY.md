@@ -623,3 +623,22 @@ Limits / honest status:
 - AI catalogue paging is intentionally bounded to three extra page requests per normal craft; private helper classes in mod JARs are not discovered.
 - Runtime client/dedicated-server brush interaction, battery persistence, enchantment transfer, sync/reconnect, multiplayer, modpack tests and original-binary full parity are still NOT TESTED.
 - Exact-head CI pending at this update (push run 51761745115; inspect before claiming pass). Stage 1 remains NOT COMPLETE. PR #14 stays draft; main untouched.
+
+## Package M — trusted generated-output identity and mod adapter integration (2026-12-25)
+
+Implementation branch: `chief/restart-2.0.0-from-original`; status commit: `fd68a83af24664520970de430eacf60fd959f6cf`. Exact-head Build runs: push 51766087108 and PR 51766092873 were pending when this record was added.
+
+- Added `TrustedItemTemplateOutputAdapter`: selects by exact registered source template Item, creates a separate output stack, and is explicitly selectable by AI via the exact `output_adapter_id` shown for that template.
+- If any template output adapter supports the chosen source Item, the AI must explicitly choose an exact registered adapter ID; missing, invented, wrong-template, or block/legacy adapter IDs fail closed.
+- Added `AICraftGeneratedOutput` contract. A trusted output adapter is rejected unless its fresh output Item implements this contract; merely returning a different vanilla/mod Item is not enough.
+- The output contract initializes ID/name after recipe and state-transfer provenance have been written. Built-in MainItem, MainBrushItem and AICraftArmorItem implement it; MainFoodItem inherits it from MainItem.
+- Fresh adapter outputs discard stale nested `aicraft` metadata before the new ID/name/recipe/provenance is written; non-AICraft mod CustomData is retained.
+- MainBrushItem and AICraftArmorItem now use the same generated-name status helper as MainItem, so a required but unverified mechanic displays red on those types too.
+- TrustedItemMechanicAdapter can validate exact final output stack independently of source template. Conflicting VERIFIED/MISSING evidence resolves to UNKNOWN.
+- Late item/block mechanic adapter registration refreshes a previously built runtime catalogue snapshot automatically.
+- Added `docs/TRUSTED_ITEM_ADAPTERS.md` with registration and staff-style integration contract. The template-output factory and mechanic inspector are intentionally separate.
+- Server `/aicraft debug selftest` adapter fixture now passes through full `GeneratedItem.makeItem`, checks fresh AICraft type, generated ID/name and mechanic status, and rejects an unmarked ordinary Item and unknown adapter IDs.
+
+CI status at archival moment: exact-head push Build 51766087108 and PR Build 51766092873 pending. Do not claim Package M passes until both are successful. Actual game runtime still NOT TESTED.
+
+Remaining: real per-mod output/mechanic adapters (including modded staff/wands) must be supplied and validated by each integration; million-example corpus/retrieval/training/evaluation; persistent concept variations; broader component/energy/enchantment transfer; actual in-game brush/staff/battery/enchantment tests; sync/reconnect/dedicated-server/multiplayer/modpack; full original 2.0.0 parity. Stage 1 remains NOT COMPLETE; PR #14 draft; main untouched.
