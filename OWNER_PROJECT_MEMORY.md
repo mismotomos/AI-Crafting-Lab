@@ -763,3 +763,10 @@ Limitations: no simultaneous multi-choice variation selector yet; current behavi
 - `~` = partial implementation, source-only, automated-only where runtime is required, or compatibility is not yet complete.
 - `—` = no implementation/evidence yet.
 - Keep CI PASS, source confirmed, server runtime, client runtime, save/reload, multiplayer and owner acceptance as distinct evidence levels.
+
+
+## Owner clarification — persistent real NeoForge test environment (2026-12-25)
+
+The owner requires a dedicated Git branch named exactly `start-testing` as the permanent test line. For every test cycle, port the exact candidate mod/JAR and relevant code from the implementation branch to `start-testing`; do not test a stale artifact. Build a complete Minecraft 1.21.1 + NeoForge 21.1.244+ + Java 21 environment and use real game/server commands to eliminate as many manual owner checks as possible. Prioritize actual table use, idea selection, block generation/placement, original item/food/brush/block behavior, persistence, networking and stress/regression checks. A successful compile or synthetic fixture is not a live runtime test. If environment limitations prevent launching a real client, say exactly what is blocked and do not claim it ran. The local execution environment on 2026-12-25 had Java 21 and Xvfb/Mesa software libraries but no DNS/network access and no /dev/dri device; real Minecraft download/client launch could not be performed locally. A GitHub Actions dedicated-server smoke workflow was added on start-testing as a real-server fallback, but its result must be checked before any runtime claim.
+
+Package R owner priority remains the broken BLOCK path: exact selected template must be carried into a fresh AICraft Block/BlockItem, correct shape and source-evidenced properties must be applied, and base placement must be verified on that exact output. Unsupported special mechanics remain RED/UNKNOWN. Preserve every original AICraftingTable 2.0.0 behavior and keep main untouched / PR #14 Draft.
