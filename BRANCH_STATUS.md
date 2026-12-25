@@ -103,3 +103,15 @@ Do not package this as a tested release or tell the owner that generated block c
 - Brush runtime use remains **NOT TESTED**: explicit `BRUSH_RUNTIME_NOT_TESTED_SKIPPED` marker replaces a false green gate while the optional diagnostic remains in source.
 - Graphical client launch, player GUI, external AI provider, multiplayer/reconnect and full original 2.0.0 parity remain NOT TESTED.
 - Whole Stage 1 estimate remains ~52%; 60% target open. main untouched; PR #14 Draft.
+
+
+## DEC-20261225-021 — accepted craft-example retrieval verified
+
+- HEAD `d799f0f9f9484b3a82744694bbed51de3537b2fe`.
+- Build [51805706690](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706690) PASS; real NeoForge runtime [51805706751](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706751) PASS; full Minecraft 1.21.1/NeoForge 21.1.268 install + standalone-server boot [51805706739](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706739) PASS.
+- `CraftVariationHistorySavedData` extends existing history to schema v2 with backward-compatible v1 loading and per-player accepted item-craft examples; each example includes exact nine-slot identity/class/count/damage/role/component/tag evidence, plus recipe/output/design/variation metadata.
+- Bounded retrieval supplies at most 3 examples and ranks exact positional fingerprint, shape, positional IDs and common ingredients.
+- Runtime exact recipe: 2 examples, score 150; moved-slot recipe: score 35. After second server process reload both full nine-slot snapshots restored.
+- Local GPT prompt JSON self-tests passed in CREATE and VERIFY. Prompt labels historical mechanic status as not evidence. Public legacy proxy request unchanged.
+- Package I is PARTIAL / VERIFIED, not complete. Gold+gold+rails owner scenario, global dataset, millions corpus, licensing/privacy/provenance catalogue, model training/evaluation, block retrieval and legacy proxy context remain OPEN.
+- Overall Stage 1 remains ~52%; 60% target open.
