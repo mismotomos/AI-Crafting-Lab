@@ -370,9 +370,12 @@ public class GPTItemGenerator {
                         + "\n\nYour previous response did not satisfy the required JSON contract or did not "
                         + "select a resolvable registered implementation. Return one corrected JSON object "
                         + "with every required field, a valid exact implementation ID from the supplied "
-                        + "catalogue (or standard/food/brush legacy factory). If the selected ITEM lists trusted_output_adapters, " +
-                        "return one exact matching output_adapter_id; otherwise leave it empty. Do not invent adapter IDs. " +
-                        "Do not add output_adapter_id to block or legacy selections. Return no unsupported mechanics. "
+                        + "catalogue (or standard/food/brush legacy factory). "
+                        + (disableTrustedTemplateOutputAdapters
+                        ? "This special-book modifier must preserve the existing AICraft target; output_adapter_id must be empty. "
+                        : "If the selected ITEM lists trusted_output_adapters, return one exact matching output_adapter_id; "
+                                + "otherwise leave it empty. Never invent adapter IDs or add output_adapter_id to blocks/legacy. ")
+                        + "Return no unsupported mechanics. "
                         + (requiredImplementationId == null || requiredImplementationId.isBlank()
                         ? "" : "The exact required implementation_id is " + requiredImplementationId
                         + " and implementation_type must be item. ")
