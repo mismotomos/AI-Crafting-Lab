@@ -880,12 +880,14 @@ public final class AICraftDebugCommand {
                 && brushMechanic.mechanicRequired() && brushMechanic.mechanicVerified()
                 && !generatedBrush.isEmpty();
 
-        // Three untagged, arbitrary Item implementations must be accepted by
-        // Item identity when placed in the exact pickaxe-head slots.
+        // Three distinct registered vanilla Items with no material-tag
+        // requirement must be accepted in the exact pickaxe-head slots.
+        // Never construct a new Item here: the live registry is frozen after
+        // Minecraft bootstrap, so unregistered Item instances throw at runtime.
         ItemStack[] arbitraryMaterials = {
-                new ItemStack(new Item(new Item.Properties())),
-                new ItemStack(new Item(new Item.Properties())),
-                new ItemStack(new Item(new Item.Properties())),
+                new ItemStack(Items.PAPER),
+                new ItemStack(Items.CLAY_BALL),
+                new ItemStack(Items.FEATHER),
                 ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
                 ItemStack.EMPTY, new ItemStack(Items.BLAZE_ROD), ItemStack.EMPTY
         };
