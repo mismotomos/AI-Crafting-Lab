@@ -148,14 +148,46 @@ public final class BlockJudge {
             String[] names = recipe == null ? new String[9] : recipe.getDisplayNames();
             String[] details = recipe == null ? new String[9] : recipe.getDetailedDescriptions();
             String prompt = buildPrompt(name, names, details, templateRegistryId, examples);
+            String marker = "RETRIEVED_VISUAL_EXAMPLES_JSON=";
+            int markerIndex = prompt.indexOf(marker);
+
             if (examples == null || !examples.hasExamples()) {
-                return prompt.contains("RETRIEVED_VISUAL_EXAMPLES: none");
+                return markerIndex < 0
+                        && prompt.contains("RETRIEVED_VISUAL_EXAMPLES: none");
             }
-            CraftExample expected = examples.examples().get(0);
-            return prompt.contains("RETRIEVED_VISUAL_EXAMPLES_JSON=")
-                    && prompt.contains("\"output_kind\":\"" + expected.outputKind() + "\"")
-                    && prompt.contains(safe(expected.visualSummary()))
-                    && prompt.contains("do not copy pixels, sprites, ingredient icons or collages");
+            if (markerIndex < 0) return false;
+
+            String serialized = prompt.substring(markerIndex + marker.length()).trim();
+            String schemaSuffix = "\\nReturn the schema from the system instructions.";
+            int suffixIndex = serialized.indexOf(schemaSuffix);
+            if (suffixIndex >= 0) {
+                serialized = serialized.substring(0, suffixIndex).trim();
+            }
+
+            JsonObject payload = JsonParser.parseString(serialized).getAsJsonObject();
+            JsonArray values = payload.getAsJsonArray("examples");
+            if (values == null
+                    || values.size() != examples.examples().size()
+                    || !payload.has("mechanic_status_is_not_evidence")
+                    || !payload.get("mechanic_status_is_not_evidence").getAsBoolean()) {
+                return false;
+            }
+
+            String visualPolicy = payload.get("visual_learning_policy").getAsString();
+            if (!visualPolicy.contains("do not copy pixels, sprites, ingredient icons or collages")) {
+                return false;
+            }
+
+            for (int i = 0; i < values.size(); i++) {
+                CraftExample expected = examples.examples().get(i);
+                JsonObject actual = values.get(i).getAsJsonObject();
+                if (!expected.outputKind().equals(actual.get("output_kind").getAsString())
+                        || !expected.generatedId().equals(actual.get("generated_id").getAsString())
+                        || !expected.visualSummary().equals(actual.get("visual_summary").getAsString())) {
+                    return false;
+                }
+            }
+            return true;
         } catch (RuntimeException error) {
             return false;
         }
