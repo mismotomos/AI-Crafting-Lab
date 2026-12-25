@@ -1379,6 +1379,8 @@ public final class RuntimeImplementationCatalog {
                 case "Shovel" -> context.append("shovel spade mining tool ");
                 case "Hoe" -> context.append("hoe till farming tool ");
                 case "Brush" -> context.append("brush brushitem archaeology brushing feather bristle ");
+                case "Staff" -> context.append("staff staffitem stave magical staff focus crystal shaft rod ");
+                case "Wand" -> context.append("wand wanditem magical wand focus crystal handle stick rod ");
                 case "Helmet" -> context.append("armor helmet head equipment ");
                 case "Chestplate" -> context.append("armor chestplate chest equipment ");
                 case "Leggings" -> context.append("armor leggings legs equipment ");
@@ -1463,6 +1465,10 @@ public final class RuntimeImplementationCatalog {
             if (shape.shapeName().equals("Shovel") && corpus.contains("shovelitem")) score += 24;
             if (shape.shapeName().equals("Hoe") && corpus.contains("hoeitem")) score += 24;
             if (shape.shapeName().equals("Brush") && corpus.contains("brushitem")) score += 32;
+            if (shape.shapeName().equals("Staff")
+                    && (corpus.contains("staffitem") || corpus.contains("staveitem"))) score += 32;
+            if (shape.shapeName().equals("Wand")
+                    && (corpus.contains("wanditem") || corpus.contains("roditem"))) score += 32;
         }
         return score;
     }
