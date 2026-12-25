@@ -175,3 +175,16 @@ Every completed item must link to the exact code commit, test command/output, wo
 - `REQUIREMENT` / `PLAN` — owner intent or proposed work, not an implemented feature.
 
 Never mark a feature complete because a design document describes it, a build passes, or an AI says it worked.
+
+## Current execution ledger — 2026-12-25
+
+### Package H — BUG-20261224-001 Visual Architect adaptive item resolution
+- Status: IMPLEMENTED IN SOURCE / EXACT-HEAD CI PENDING at recorded HEAD 9bcbbe2a13b078d173fe9047c1244625009a573a.
+- 16x16 remains the default; reasoned 24x24 and 32x32 are supported. Legacy provider/callers remain 16x16.
+- Resolution now flows through planner → image prompt → pixelizer → sprite pipeline → texture storage → AICraft CustomData.
+- Deterministic fixtures cover all supported sizes, fallback processing, repeated normalization and legacy response defaults.
+- CI runs: 51747327698 (push), 51747330385 (pull request), both for the exact recorded SHA when started. Check completion before marking build/verification PASS.
+- Minecraft renderer/client, dedicated server, save/reload, reconnect, sync and modpack runtime are NOT TESTED.
+- This package does not close any other Stage 1 work package.
+
+Next coding packages must continue in the existing original-mod integration branch and must preserve the above dimension contract.
