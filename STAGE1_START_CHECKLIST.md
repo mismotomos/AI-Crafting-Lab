@@ -582,3 +582,17 @@ Exact-head workflows:
 - Full Minecraft 1.21.1 + NeoForge 21.1.268 install and standalone-server boot [51803631162](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631162) PASS.
 
 Overall weighted Stage 1 estimate remains **~52%** against the full owner list, not 41/41. Target remains >=60%; do not raise the estimate based on test infrastructure alone.
+
+
+## DEC-20261225-026 — native BrushItem archaeology persistence acceptance (2026-12-25)
+
+- [x] **PASS — generated BrushItem native use on suspicious gravel:** exact code HEAD `d132ab2d855de45d067b71b69d05f250de148c99`; fresh AICraft `MainBrushItem` (not vanilla `Items.BRUSH`) used the inherited native brush tick, was consumed/accepted by the target, and generated one archaeology loot item (`minecraft:oak_hanging_sign`). Runtime log markers: `BRUSH_CREATE_PASS`.
+- [x] **PASS — persistent loot after a distinct server process restart:** VERIFY reloaded the saved world, confirmed the suspicious-gravel `BrushableBlockEntity` still held the generated loot and the chest still held the generated AICraft brush with expected identity/template/recipe/native BrushItem properties. Runtime log markers: `BRUSH_RELOAD_PASS` and `VERIFY_PASS`.
+- [x] **PASS — correct persistence contract:** the verifier asserts persistent `brushable.getItem()` loot and explicitly rejects using transient `getHitDirection()` as the reload criterion.
+- [x] **PASS — exact-head workflows:** Build 51825280618; NeoForge CREATE/VERIFY runtime smoke 51825280612; full Minecraft 1.21.1 + NeoForge 21.1.268 install/server boot 51825280615; representative third-party server compatibility 51825280620. All four report success on the same exact code SHA above.
+- [x] **PASS — runtime audit:** AICraft 41/41 and block self-test 8/8 in both CREATE and VERIFY.
+- [x] **PASS — dedicated-server world lifecycle:** full installed server loaded AICraft 2.0.0, reached `Done`, stopped gracefully and saved a disposable copy of the supplied test world.
+- [ ] **NOT TESTED — graphical Minecraft client launch, authenticated player login, player GUI/table interaction, client rendering/sync, multiplayer/reconnect.**
+- [ ] **NOT TESTED — exact full owner modpack, external AI provider request/response/image, and complete original AICraftingTable 2.0.0 parity.**
+
+The representative compatibility workflow is a pinned server-side fixture (JEI, Curios API, Waystones, Balm and mezz_config), not the owner's full modpack. The BrushItem test uses a FakePlayer in a real NeoForge server; it verifies native server-side brushing and persistent loot, not a real user's GUI session. This was a test harness correction, not a new production feature increment; keep whole Stage 1 at approximately 53% and the >=60% owner target OPEN. `main` untouched; PR #14 remains Draft.
