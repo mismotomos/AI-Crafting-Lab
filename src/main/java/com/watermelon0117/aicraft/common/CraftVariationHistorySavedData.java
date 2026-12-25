@@ -67,8 +67,8 @@ public final class CraftVariationHistorySavedData extends SavedData {
         List<PreviousVariant> previous = matching.stream()
                 .skip(Math.max(0, matching.size() - MAX_VARIANTS_PER_CONCEPT))
                 .map(record -> new PreviousVariant(
-                        record.displayName(), record.templateId(), record.outputItemId(),
-                        record.visualSummary(), record.seed()))
+                        record.variationIndex(), record.generatedId(), record.displayName(),
+                        record.templateId(), record.outputItemId(), record.visualSummary(), record.seed()))
                 .toList();
 
         long seed = UUID.randomUUID().getMostSignificantBits()
@@ -114,6 +114,19 @@ public final class CraftVariationHistorySavedData extends SavedData {
                 new VariantRecord("p", "concept", "fp", "v8", "eight", "t", "o", "", 8, 8L, 8L));
         return nextVariationIndex(retained) == 9
                 && nextVariationIndex(List.of()) == 1;
+    }
+
+    /** Recent accepted variations for the current player, newest first. */
+    public List<PreviousVariant> historyFor(UUID playerId) {
+        if (playerId == null) return List.of();
+        return records.stream()
+                .filter(record -> record.playerId().equals(playerId.toString()))
+                .sorted(Comparator.comparingLong(VariantRecord::createdAt).reversed())
+                .limit(32)
+                .map(record -> new PreviousVariant(
+                        record.variationIndex(), record.generatedId(), record.displayName(),
+                        record.templateId(), record.outputItemId(), record.visualSummary(), record.seed()))
+                .toList();
     }
 
     /**
@@ -303,8 +316,8 @@ public final class CraftVariationHistorySavedData extends SavedData {
     }
 
     public record PreviousVariant(
-            String displayName, String templateId, String outputItemId,
-            String visualSummary, long seed) {
+            int variationIndex, String generatedId, String displayName,
+            String templateId, String outputItemId, String visualSummary, long seed) {
     }
 
     public record VariationContext(
