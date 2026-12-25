@@ -210,6 +210,8 @@ public final class VerificationSuite {
     private static void verifyTransferOutcomeSourceContract() throws Exception {
         String generated = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
         String[] requiredContracts = {
                 "transferOutcomes", "transferOutcomeVersion", "transferOutcomesTruncated",
                 "APPLIED", "PRESERVED_NOT_APPLIED", "MISSING", "UNKNOWN",
