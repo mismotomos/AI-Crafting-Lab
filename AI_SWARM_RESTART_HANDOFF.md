@@ -472,3 +472,15 @@ Overall list estimate ~51%; Stage 1 NOT COMPLETE. No final release. PR #14 stays
 
 
 Latest branch-head/artifact refresh: PR head `a3e353b23d88c441752201c5242695b0104323b3` (BRANCH_STATUS-only commit after code SHA `1e029f5...`). Push Build 51768698071 PASS and PR Build 51768703824 PASS at the latest head. Current artifact ID 17841028404. Mod JAR SHA unchanged: `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`; ZIP SHA `7160c813f09d697c55a018f9ec331ef4ecc9ae2a8cf2403fce96f201f35b016b`.
+
+
+## Package O — BlockItem routing and legacy provider compatibility
+
+Owner reported two AI-workbench errors: an ITEM selection resolving to a BlockItem, followed by an unregistered legacy implementation. Source review showed the BlockItem wrapper was allowed into the ITEM catalogue even though its paired Block is available in the BLOCK catalogue; legacy handling also copied arbitrary old `item_class` values into strict `implementation_id`, bypassing the original normalizer.
+
+Current repair:
+- BlockItem is rejected by `isAllowedItemImplementation`; corresponding registered Blocks remain available in the BLOCK catalogue and still use the fresh AICraft block-generation path.
+- Old responses without a newer `implementation_id` remain in `legacy` mode. The resolver maps recognized aliases and otherwise applies safe standard/food fallback. An explicitly supplied unknown legacy ID is still rejected.
+- Correction prompt carries the actual validator message and instructs the AI to select a BLOCK entry for blocks, not a BlockItem.
+
+Runtime fixtures and source-contract tests were added and wired into `/aicraft debug selftest`. Exact-head Push 51770015594 / PR 51770020534 were in progress on head `8832f2a3ae257ee3d3f679f9bf8f79f6f676546c`; refresh before declaring PASS. Owner retest in Minecraft is still outstanding. This is a narrow compatibility repair, not Stage 1 completion. Maintain PR #14 Draft and leave `main` untouched.
