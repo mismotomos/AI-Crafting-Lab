@@ -407,8 +407,10 @@ public class GPTItemGenerator {
 
         if (result.visual_description == null) result.visual_description = "";
         if (result.mechanic_description == null) result.mechanic_description = "";
-        result.texture_resolution = result.resolvedTextureResolution();
-        result.texture_resolution_reason = result.resolvedTextureResolutionReason();
+        int resolvedTextureResolution = result.resolvedTextureResolution();
+        String resolvedTextureReason = result.resolvedTextureResolutionReason();
+        result.texture_resolution = resolvedTextureResolution;
+        result.texture_resolution_reason = resolvedTextureReason;
 
         // This is a server-side registry lookup, not a trust in the model's claim.
         GeneratedItemClassRegistry.resolve(result);
