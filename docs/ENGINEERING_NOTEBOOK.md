@@ -899,3 +899,8 @@ These are compile-time missing imports, not a runtime block-placement root cause
 **Testing branch setup:** `start-testing` existed already at parent `414edc...`; it is not newly created in this session. Added `BRANCH_STATUS.md` test environment/owner invariants, added `.github/workflows/runtime-smoke.yml`, and added `start-testing` to the build workflow push branches. Runtime workflow has not yet been observed passing. Next: verify branch heads, exact-head Build, runtime smoke, inspect logs, then implement actual command/GameTest tests. Keep main untouched and PR #14 Draft.
 
 **Status boundary:** no overall completion percentage increase from this setup alone; no block-crafting success claim. The owner's request for full real Minecraft runtime remains active.
+
+
+### DEC-20261225-011 correction — first runtime workflow attempt (2026-12-25)
+
+The first GitHub Actions runtime smoke attempt `51779546280` failed before Gradle started: Git checkout did not mark `gradlew` executable, so the shell returned exit code 126 (`Permission denied`). No server process was launched. Fixed by adding an explicit `chmod +x ./gradlew` step to `start-testing/.github/workflows/runtime-smoke.yml`, commit `41a7e882e4ad0171be158e1f5c53bee14b306180`. The corrected workflow must run and pass before server-runtime validation can be claimed. The normal Build workflow on `start-testing` HEAD `2fee4c970164a9b1ea94219db84e81d9920de65a` was still in progress at the time of this note; no exact-head PASS is claimed yet.
