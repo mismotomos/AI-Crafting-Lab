@@ -511,7 +511,7 @@ public final class RuntimeSmokeTest {
     }
 
     private static CompoundTag findTransferOutcome(CompoundTag aicraftData, String field) {
-        ListTag outcomes = aicraftData.getList("transferOutcomes", CompoundTag.TAG_COMPOUND);
+        ListTag outcomes = aicraftData.getList("transferOutcomes", net.minecraft.nbt.Tag.TAG_COMPOUND);
         for (int index = 0; index < outcomes.size(); index++) {
             CompoundTag outcome = outcomes.getCompound(index);
             if (field.equals(outcome.getString("field"))) return outcome;
