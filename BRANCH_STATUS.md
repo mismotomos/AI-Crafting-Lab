@@ -308,3 +308,38 @@ Initial exact-head Build attempt `51770015594` exposed one unrelated compile err
 **Owner gameplay retest NOT YET DONE.** CI/source tests prove filtering and legacy normalization contracts, not a live Minecraft generation session. Retest in a throwaway/backup world with the new artifact: (1) request a normal generated block and verify it routes through BLOCK and yields a fresh AICraft block; (2) request a basic generated item/food through the configured old provider path if it still emits legacy-shaped responses; (3) run `/aicraft debug selftest` and retain `latest.log` if the selection error recurs.
 
 Overall owner-list estimate remains **~51%**; Stage 1 NOT COMPLETE. PR #14 OPEN/DRAFT, base `main`; do not merge. Main remains untouched.
+
+## Package P — persistent same-concept craft variations (2026-12-25)
+
+**Code/test SHA:** `1aea68f543d23d6b8d76686ed4959177b31debe2` (the current BRANCH_STATUS-only commit may be newer; code tree is unchanged).  
+**CI:** exact-head Push Build 51770387174 PASS; exact-head PR Build 51770393168 PASS.  
+**PR #14:** open, Draft, base `main`. `main` was not modified.
+
+### Implemented
+- Added world `SavedData` `aicraft_variation_history`, scoped by player UUID + normalized result concept + exact 9-slot positioned recipe SHA-256 fingerprint.
+- Retains at most 512 global records and the latest 8 accepted variants per player/concept/recipe. Next variation index is derived from the maximum stored index, so trimming old records does not reset numbering.
+- Stores accepted variant ID/name/template/output registry ID/visual summary/index/seed/time. Bounded visual summaries are saved on AICraft metadata; the actual selected template ID uses the correct `templateRegistryId` key.
+- AI item planner receives previous design summaries, template IDs/output IDs, prior variant indexes/seeds and a variation seed. It receives the base normalized concept (not an ID suffixed with `-v2`) and is instructed to preserve the same functional role and all required mechanics while creating a distinct visual treatment.
+- On repeated normal crafts of the same exact concept/grid, creates a separate generated ID `<base>-vN-<playerKey>` and display label `(Вариант N)`, bypasses the ordinary cached-item path, and generates a new output. Player key prevents two players from overwriting each other's variant IDs.
+- First accepted craft also records variant #1, including when the old generated-item cache path is reused.
+- Variation metadata is stamped on the result, but history is committed only after `armGeneratedResult` accepts the output. Failed/cancelled crafts are not stored as accepted history.
+- Special-book modifier and explicit identity-preserving regeneration remain excluded from new-identity variation behavior.
+- Added `/aicraft debug variations` to inspect held item's variation metadata and the current player's latest 32 accepted variants.
+- Added live server fixture `CraftVariationHistorySavedData.selfTestRecipeFingerprint()` and wired it into `/aicraft debug selftest`; it checks stable copies, exact slot position and stack count changes, and index continuation after history retention.
+- Added `VerificationSuite.verifyCraftVariationContinuity()` to check persistence schema/limits, exact template/visual fields, prompt history, base-concept continuity, delegate propagation, distinct ID routing, history commit ordering and debug visibility.
+- Removed a duplicate VerificationSuite method before the passing exact-head build.
+
+### Validation and owner test artifact
+- Push 51770387174 PASS; PR 51770393168 PASS on SHA `1aea68f543d23d6b8d76686ed4959177b31debe2`.
+- Artifact ID `17843135088`; artifact ZIP SHA-256 `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`.
+- Mod JAR SHA-256 `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`.
+- Original reference JAR inside the ZIP SHA-256 still matches `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
+- Owner gameplay test is now needed: run `/aicraft debug selftest`; craft same exact 3x3 grid and same idea at least three times; verify names/IDs are distinct and the history index rises (#1, #2, #3); hold each result and run `/aicraft debug variations`; restart server and confirm history persists; test two different players with same recipe; confirm special-book modifier and explicit regeneration retain prior identity behavior. Use a backup/throwaway world. Record exact chat output and `latest.log`.
+
+### Honest limitations
+- No menu presenting several alternative variations at once yet; current behavior generates the next distinct version on the next repeat craft.
+- The local GPT planner receives prior visual summaries and variation instructions. The legacy remote proxy fallback does not yet receive the previous-variant context, so distinct visual design is not guaranteed in that provider mode (it still gets the variant ID/name and saved metadata).
+- No live Minecraft execution has been performed by the developer; world persistence, UI result handling, visual difference and multi-player collision behavior need owner testing.
+- This does not implement the million-example craft corpus, model training/evaluation, per-mod staff/wand mechanics, broad component transfer, or full parity/runtime acceptance.
+
+**Overall owner-list estimate: ~52%. Stage 1 remains NOT COMPLETE.** Do not merge; PR #14 stays Draft; main untouched.
