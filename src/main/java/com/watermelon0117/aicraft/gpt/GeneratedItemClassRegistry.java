@@ -301,6 +301,15 @@ public final class GeneratedItemClassRegistry {
                     && resolved.adapterId().equals("trusted_output:" + adapterId)
                     && resolved.adapterMechanicsVerified();
 
+            ItemStack finalizedOutput = GeneratedItem.makeItem(
+                    requested, "debug_adapter_output", "Debug Brush", null);
+            net.minecraft.nbt.CompoundTag finalizedData = MainItem.getAICraftData(finalizedOutput);
+            boolean identityInitialized = finalizedOutput.getItem() instanceof AICraftGeneratedOutput
+                    && "debug_adapter_output".equals(finalizedData.getString("id"))
+                    && "Debug Brush".equals(finalizedData.getString("name"))
+                    && finalizedData.getBoolean("mechanicRequired")
+                    && finalizedData.getBoolean("mechanicVerified");
+
             requested.output_adapter_id = invalidAdapterId;
             boolean unrelatedNewItemRejected = false;
             try {
@@ -316,7 +325,8 @@ public final class GeneratedItemClassRegistry {
             } catch (IllegalArgumentException expected) {
                 unknownAdapterRejected = true;
             }
-            return selectedFreshOutput && unrelatedNewItemRejected && unknownAdapterRejected;
+            return selectedFreshOutput && identityInitialized
+                    && unrelatedNewItemRejected && unknownAdapterRejected;
         } finally {
             synchronized (GeneratedItemClassRegistry.class) {
                 if (previous == null) TEMPLATE_OUTPUT_ADAPTERS.remove(adapterId, fixture);
