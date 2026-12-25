@@ -50,9 +50,14 @@ public final class CrossTexture {
         if (model == null) {
             throw new IllegalArgumentException("Plant image is unreadable");
         }
-        SpritePixelizer.Result result = SpritePixelizer.pixelize(model)
-                .orElseThrow(() -> new IllegalArgumentException("No plant found in the image"));
-        return LegacyModEncoder.toPng(fromSprite(result.sprite(), atTop, keepSpriteSize));
+        // Prefer the model's recovered cell grid. Some legacy-provider
+        // images have a clear plant silhouette but weak grid edges; use the
+        // same bounded deterministic fallback as item textures rather than
+        // rejecting an otherwise usable plant image.
+        BufferedImage sprite = SpritePixelizer.pixelize(model)
+                .map(SpritePixelizer.Result::sprite)
+                .orElseGet(() -> SpritePixelizer.pixelizeGuaranteed(model, 16));
+        return LegacyModEncoder.toPng(fromSprite(sprite, atTop, keepSpriteSize));
     }
 
     static BufferedImage fromSprite(BufferedImage sprite) {
