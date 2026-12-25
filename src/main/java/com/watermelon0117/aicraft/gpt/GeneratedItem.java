@@ -817,6 +817,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         ItemStack source = findTemplateIngredient(ingredients, templateRegistryId);
         if (source.isEmpty() && allowUnmatchedStateFallback) {
+            ItemStack onlyStatefulSource = ItemStack.EMPTY;
+            int statefulSourceCount = 0;
             for (ItemStack candidate : ingredients.items) {
                 if (candidate == null || candidate.isEmpty()) continue;
                 boolean hasState = candidate.getDamageValue() > 0
@@ -824,9 +826,18 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                         || candidate.has(DataComponents.CUSTOM_DATA)
                         || candidate.has(DataComponents.ATTRIBUTE_MODIFIERS);
                 if (hasState) {
-                    source = candidate;
-                    break;
+                    statefulSourceCount++;
+                    onlyStatefulSource = candidate;
                 }
+            }
+            // Never attribute state from an arbitrary first ingredient. A
+            // fallback is valid only when exactly one stateful source exists.
+            if (statefulSourceCount == 1) {
+                source = onlyStatefulSource;
+            } else if (statefulSourceCount > 1) {
+                recordTransferOutcome(target, ingredients, "ingredient_state_source",
+                        "UNKNOWN", null, "Multiple stateful ingredients; source selection is ambiguous.",
+                        "not_applied", "aicraft:state_transfer");
             }
         }
 
@@ -835,7 +846,24 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 double remaining = (double) Math.max(0, source.getMaxDamage() - source.getDamageValue())
                         / source.getMaxDamage();
                 int targetDamage = (int) Math.round(target.getMaxDamage() * (1.0 - remaining));
-                target.set(DataComponents.DAMAGE, Math.max(0, Math.min(target.getMaxDamage(), targetDamage)));
+                int appliedDamage = Math.max(0, Math.min(target.getMaxDamage(), targetDamage));
+                target.set(DataComponents.DAMAGE, appliedDamage);
+                recordTransferOutcome(target, ingredients, "durability", "APPLIED", source,
+                        "Damage " + source.getDamageValue() + "/" + source.getMaxDamage(),
+                        "Damage " + appliedDamage + "/" + target.getMaxDamage(),
+                        "Durability ratio was mapped to the generated output's maximum durability.",
+                        "aicraft:state_transfer");
+            } else if (source.getMaxDamage() > 0) {
+                recordTransferOutcome(target, ingredients, "durability", "PRESERVED_NOT_APPLIED", source,
+                        "Damage " + source.getDamageValue() + "/" + source.getMaxDamage(),
+                        "Output is not damageable",
+                        "The source has durability state, but the selected output adapter has no durability component.",
+                        "aicraft:state_transfer");
+            } else {
+                recordTransferOutcome(target, ingredients, "durability", "MISSING", source,
+                        "No damageable source state", "not_applicable",
+                        "The selected source ingredient is not damageable.",
+                        "aicraft:state_transfer");
             }
 
             if (source.has(DataComponents.CUSTOM_DATA)) {
@@ -846,19 +874,99 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 targetAicraft.put("sourceCustomData", sourceSnapshot);
                 root.put("aicraft", targetAicraft);
                 target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+                recordTransferOutcome(target, ingredients, "custom_data", "PRESERVED_NOT_APPLIED", source,
+                        snapshotText(sourceSnapshot.toString(), 512), "Stored under aicraft.sourceCustomData",
+                        "Source CustomData is retained as provenance only; arbitrary mod data is not applied to a different item class.",
+                        "aicraft:state_transfer");
+            } else {
+                recordTransferOutcome(target, ingredients, "custom_data", "MISSING", source,
+                        "No source CustomData", "not_applicable",
+                        "The selected source ingredient has no CustomData component.",
+                        "aicraft:state_transfer");
             }
 
             if (source.has(DataComponents.ATTRIBUTE_MODIFIERS)) {
                 CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
                 CompoundTag targetAicraft = root.getCompound("aicraft").copy();
-                targetAicraft.putString("sourceAttributeModifiers",
-                        String.valueOf(source.get(DataComponents.ATTRIBUTE_MODIFIERS)));
+                String attributes = String.valueOf(source.get(DataComponents.ATTRIBUTE_MODIFIERS));
+                targetAicraft.putString("sourceAttributeModifiers", attributes);
                 root.put("aicraft", targetAicraft);
                 target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+                recordTransferOutcome(target, ingredients, "attribute_modifiers", "PRESERVED_NOT_APPLIED", source,
+                        snapshotText(attributes, 512), "Stored as sourceAttributeModifiers",
+                        "The source modifiers are retained for inspection but are not installed without a compatible, validated attribute adapter.",
+                        "aicraft:state_transfer");
+            } else {
+                recordTransferOutcome(target, ingredients, "attribute_modifiers", "MISSING", source,
+                        "No source ATTRIBUTE_MODIFIERS component", "not_applicable",
+                        "The selected source ingredient has no explicit attribute modifier component.",
+                        "aicraft:state_transfer");
             }
+        } else {
+            recordTransferOutcome(target, ingredients, "durability", "MISSING", null,
+                    "No unambiguous state source", "not_applied",
+                    "No exact template ingredient or unique stateful ingredient was found.",
+                    "aicraft:state_transfer");
+            recordTransferOutcome(target, ingredients, "custom_data", "MISSING", null,
+                    "No unambiguous state source", "not_applied",
+                    "No exact template ingredient or unique stateful ingredient was found.",
+                    "aicraft:state_transfer");
+            recordTransferOutcome(target, ingredients, "attribute_modifiers", "MISSING", null,
+                    "No unambiguous state source", "not_applied",
+                    "No exact template ingredient or unique stateful ingredient was found.",
+                    "aicraft:state_transfer");
         }
 
         transferEnergyState(target, ingredients, templateRegistryId);
+    }
+
+    /**
+     * Appends a bounded, field-level result for an attempted ingredient-state
+     * transfer. APPLIED is reserved for data that is present on the live output;
+     * provenance-only copies must use PRESERVED_NOT_APPLIED.
+     */
+    private static void recordTransferOutcome(
+            ItemStack target, ItemStackArray ingredients, String field, String status,
+            ItemStack source, String sourceValue, String outputValue, String reason, String adapterId) {
+        if (target == null || target.isEmpty()) return;
+        CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft").copy();
+        ListTag outcomes = aicraft.getList("transferOutcomes", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        if (outcomes.size() >= 128) {
+            aicraft.putBoolean("transferOutcomesTruncated", true);
+            root.put("aicraft", aicraft);
+            target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+            return;
+        }
+
+        CompoundTag entry = new CompoundTag();
+        entry.putString("field", snapshotText(field, 96));
+        entry.putString("status", status);
+        entry.putString("adapterId", snapshotText(adapterId, 128));
+        entry.putInt("sourceSlot", findIngredientSlot(ingredients, source));
+        String sourceId = "UNKNOWN";
+        if (source != null && !source.isEmpty()) {
+            var key = BuiltInRegistries.ITEM.getKey(source.getItem());
+            if (key != null) sourceId = key.toString();
+        }
+        entry.putString("sourceRegistryId", sourceId);
+        entry.putString("sourceValue", snapshotText(sourceValue, 512));
+        entry.putString("outputValue", snapshotText(outputValue, 512));
+        entry.putString("reason", snapshotText(reason, 768));
+        outcomes.add(entry);
+        aicraft.put("transferOutcomes", outcomes);
+        aicraft.putInt("transferOutcomeVersion", 1);
+        root.put("aicraft", aicraft);
+        target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
+    private static int findIngredientSlot(ItemStackArray ingredients, ItemStack source) {
+        if (ingredients == null || source == null || source.isEmpty()) return -1;
+        for (int slot = 0; slot < ingredients.items.length; slot++) {
+            ItemStack candidate = ingredients.items[slot];
+            if (candidate == source) return slot;
+        }
+        return -1;
     }
 
     private static ItemStack findTemplateIngredient(ItemStackArray ingredients, String templateRegistryId) {
@@ -916,6 +1024,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 AICraftEnergyStorage.markUnknown(target,
                         "More than one energy-bearing ingredient was present and none matched the selected template.");
                 writeEnergyProvenance(target, "UNKNOWN", "Ambiguous multiple energy inputs.", false);
+                recordTransferOutcome(target, ingredients, "energy", "UNKNOWN", null,
+                        "Multiple energy-bearing ingredients", "No charge applied",
+                        "Multiple unrelated energy sources exist and none matches the selected template.",
+                        "aicraft:energy_storage");
                 return;
             }
         }
@@ -942,9 +1054,17 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             if (inspectionUnknown) {
                 AICraftEnergyStorage.markUnknown(target, "EnergyStorage capability inspection threw an exception.");
                 writeEnergyProvenance(target, "UNKNOWN", "EnergyStorage capability inspection failed.", false);
+                recordTransferOutcome(target, ingredients, "energy", "UNKNOWN", null,
+                        "Capability inspection failed", "No charge applied",
+                        "EnergyStorage capability inspection threw an exception.",
+                        "aicraft:energy_storage");
             } else {
                 AICraftEnergyStorage.markMissing(target, "No selected template or unambiguous recipe ingredient exposes EnergyStorage.");
                 writeEnergyProvenance(target, "NO_CAPABILITY", "No EnergyStorage source was found.", false);
+                recordTransferOutcome(target, ingredients, "energy", "MISSING", null,
+                        "No EnergyStorage capability", "No energy capability",
+                        "Neither the selected template nor an unambiguous ingredient exposes EnergyStorage.",
+                        "aicraft:energy_storage");
             }
             return;
         }
@@ -955,6 +1075,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             if (capacity <= 0) {
                 AICraftEnergyStorage.markMissing(target, "The selected EnergyStorage reports zero capacity.");
                 writeEnergyProvenance(target, "MISSING", "EnergyStorage capacity is zero.", false);
+                recordTransferOutcome(target, ingredients, "energy", "MISSING", selectedStack,
+                        "Capacity 0", "No EnergyStorage configured",
+                        "The selected EnergyStorage reports zero capacity.",
+                        "aicraft:energy_storage");
                 return;
             }
             AICraftEnergyStorage.configure(
@@ -962,11 +1086,20 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             writeEnergyProvenance(target, "TRANSFERRED",
                     "Transferred from " + BuiltInRegistries.ITEM.getKey(selectedStack.getItem()),
                     true);
+            recordTransferOutcome(target, ingredients, "energy", "APPLIED", selectedStack,
+                    stored + "/" + capacity + " FE", AICraftEnergyStorage.selfTest() ? "Storage adapter self-test available" :
+                            "Stored " + stored + "/" + capacity + " FE",
+                    "Energy values and receive/extract flags were configured on the new output ItemStack.",
+                    "aicraft:energy_storage");
         } catch (RuntimeException error) {
             AICraftEnergyStorage.markUnknown(target,
                     "EnergyStorage values could not be read: " + error.getClass().getSimpleName());
             writeEnergyProvenance(target, "UNKNOWN",
                     "Source capability value read failed.", false);
+            recordTransferOutcome(target, ingredients, "energy", "UNKNOWN", selectedStack,
+                    "Capability read failed", "No energy state applied",
+                    "EnergyStorage values could not be read from the selected source.",
+                    "aicraft:energy_storage");
         }
     }
 
@@ -1038,20 +1171,43 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
     }
 
+    private static void recordEnchantmentOutcomes(
+            ItemStack target, ItemStackArray ingredients, ItemStack source, ItemEnchantments incoming) {
+        ItemEnchantments applied = target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        if (incoming == null || incoming.isEmpty()) return;
+        for (Holder<Enchantment> enchantment : incoming.keySet()) {
+            int level = incoming.getLevel(enchantment);
+            if (level <= 0) continue;
+            String enchantmentId = enchantment.unwrapKey()
+                    .map(key -> key.location().toString()).orElse("UNKNOWN");
+            int appliedLevel = applied.getLevel(enchantment);
+            boolean isApplied = appliedLevel >= level;
+            recordTransferOutcome(target, ingredients, "enchantment:" + enchantmentId,
+                    isApplied ? "APPLIED" : "PRESERVED_NOT_APPLIED", source,
+                    enchantmentId + " " + level,
+                    isApplied ? enchantmentId + " " + appliedLevel : "Not applied to output",
+                    isApplied ? "The generated output stores this compatible enchantment."
+                            : "The output rejected this enchantment; its source record remains provenance-only.",
+                    "aicraft:enchantments");
+        }
+    }
+
     private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {
         if (target == null || target.isEmpty() || ingredients == null) return;
 
         if (ingredients.hasBookModifierWithTarget()) {
             ItemStack baseTarget = ingredients.getBookModifierTarget();
             if (!baseTarget.isEmpty()) {
-                mergeCompatibleEnchantments(target,
-                        baseTarget.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+                ItemEnchantments incoming = baseTarget.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+                mergeCompatibleEnchantments(target, incoming);
+                recordEnchantmentOutcomes(target, ingredients, baseTarget, incoming);
             }
             ItemStack book = ingredients.getEnchantedBookModifier();
             if (!book.isEmpty()) {
                 ItemEnchantments stored = book.getOrDefault(
                         DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
                 mergeCompatibleEnchantments(target, stored);
+                recordEnchantmentOutcomes(target, ingredients, book, stored);
             }
             return;
         }
@@ -1060,8 +1216,35 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // its compatible active enchantments to the new AICraft output.
         for (ItemStack source : ingredients.items) {
             if (source == null || source.isEmpty()) continue;
-            mergeCompatibleEnchantments(target,
-                    source.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+            ItemEnchantments incoming = source.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+            if (incoming.isEmpty()) {
+                if (!source.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty()) {
+                    recordTransferOutcome(target, ingredients, "stored_enchantments",
+                            "PRESERVED_NOT_APPLIED", source,
+                            snapshotText(source.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).toString(), 512),
+                            "Not installed as active enchantments",
+                            "Stored enchantments remain provenance-only unless the recipe explicitly uses the special book modifier path.",
+                            "aicraft:enchantments");
+                }
+                continue;
+            }
+            mergeCompatibleEnchantments(target, incoming);
+            ItemEnchantments applied = target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+            for (Holder<Enchantment> enchantment : incoming.keySet()) {
+                int level = incoming.getLevel(enchantment);
+                if (level <= 0) continue;
+                String enchantmentId = enchantment.unwrapKey()
+                        .map(key -> key.location().toString()).orElse("UNKNOWN");
+                int appliedLevel = applied.getLevel(enchantment);
+                boolean isApplied = appliedLevel >= level;
+                recordTransferOutcome(target, ingredients, "enchantment:" + enchantmentId,
+                        isApplied ? "APPLIED" : "PRESERVED_NOT_APPLIED", source,
+                        enchantmentId + " " + level,
+                        isApplied ? enchantmentId + " " + appliedLevel : "Not applied to output",
+                        isApplied ? "The generated output stores this compatible active enchantment."
+                                : "The enchantment was not installed; inspect sourceEnchantments for the compatibility reason.",
+                        "aicraft:enchantments");
+            }
         }
     }
 
