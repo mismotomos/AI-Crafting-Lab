@@ -1,0 +1,285 @@
+package com.watermelon0117.aicraft.common;
+
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.logging.LogUtils;
+import com.watermelon0117.aicraft.AICraftingTable;
+import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
+import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
+import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
+import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
+import com.watermelon0117.aicraft.gpt.GeneratedBlock;
+import com.watermelon0117.aicraft.init.BlockInit;
+import com.watermelon0117.aicraft.items.AIBlockItem;
+import com.watermelon0117.aicraft.items.MainItem;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import org.slf4j.Logger;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * Opt-in primary-branch integration test. This class is inert during normal
+ * gameplay and is enabled only by -Daicraft.runtimeSmokeTest=true.
+ *
+ * CI runs the same disposable world twice: create writes a real table result,
+ * places a generated block through ItemStack.useOn and saves; verify checks the
+ * table result, placed BlockEntity and texture files after a second JVM reload.
+ * The generated texture is a deterministic fixture, not an external AI result.
+ */
+@EventBusSubscriber(modid = AICraftingTable.MODID)
+public final class RuntimeSmokeTest {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String BLOCK_ID = "primary_runtime_smoke_stone";
+    private static final String BLOCK_NAME = "Primary Runtime Smoke Stone";
+
+    private RuntimeSmokeTest() {
+    }
+
+    @SubscribeEvent
+    public static void onServerStarted(ServerStartedEvent event) {
+        if (!Boolean.getBoolean("aicraft.runtimeSmokeTest")) {
+            return;
+        }
+        event.getServer().execute(() -> run(event.getServer()));
+    }
+
+    private static void run(MinecraftServer server) {
+        String mode = System.getProperty("aicraft.runtimeSmokeTest.mode", "create")
+                .trim().toLowerCase(java.util.Locale.ROOT);
+        boolean passed = false;
+        try {
+            int auditResult = runCommandResult(server, "aicraft debug audit");
+            LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] BASELINE_DEBUG_AUDIT_RESULT={} (0 means the primary baseline audit has red checks; it does not skip the independent block lifecycle test)", auditResult);
+
+            int blockSelfTest = runCommandResult(server, "aicraft debug blockselftest");
+            if (blockSelfTest < 1) {
+                throw new IllegalStateException("The existing AICraft block self-test failed; see its individual checks above.");
+            }
+            LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] BLOCK_SELFTEST_PASS");
+
+            if ("create".equals(mode)) {
+                create(server);
+            } else if ("verify".equals(mode)) {
+                verify(server);
+            } else {
+                throw new IllegalArgumentException("Unknown aicraft.runtimeSmokeTest.mode: " + mode);
+            }
+            LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] {}_FEATURE_PASS", mode.toUpperCase(java.util.Locale.ROOT));
+
+            int saveResult = runCommandResult(server, "save-all flush");
+            if (saveResult < 1) {
+                throw new IllegalStateException("Minecraft save-all flush returned a failure result.");
+            }
+            LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS mode={}", mode);
+            passed = true;
+        } catch (Throwable error) {
+            LOGGER.error("[AICRAFT_PRIMARY_RUNTIME] FAIL mode={}", mode, error);
+            try {
+                runCommandResult(server, "save-all flush");
+            } catch (Throwable saveError) {
+                LOGGER.error("[AICRAFT_PRIMARY_RUNTIME] Recovery save failed", saveError);
+            }
+        } finally {
+            if (passed) {
+                LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] {}_PASS", mode.toUpperCase(java.util.Locale.ROOT));
+            }
+            try {
+                runCommandResult(server, "stop");
+            } catch (Throwable stopError) {
+                LOGGER.error("[AICRAFT_PRIMARY_RUNTIME] Graceful stop request failed", stopError);
+            }
+        }
+    }
+
+    private static void create(MinecraftServer server) throws Exception {
+        ServerLevel level = server.overworld();
+        BlockPos tablePos = testPosition(level, 8, 0, 8);
+        BlockPos supportPos = testPosition(level, 12, 0, 8);
+        BlockPos outputPos = supportPos.above();
+
+        level.getChunkAt(tablePos);
+        level.getChunkAt(supportPos);
+        level.setBlock(tablePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(supportPos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(outputPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(tablePos, BlockInit.AI_CRAFTING_TABLE.get().defaultBlockState(), Block.UPDATE_ALL);
+
+        if (!(level.getBlockEntity(tablePos) instanceof AICraftingTableBlockEntity table)) {
+            throw new IllegalStateException("The registered AICraft crafting-table BlockEntity was not created.");
+        }
+
+        ItemStack[] ingredients = {
+                new ItemStack(Items.STONE), new ItemStack(Items.COBBLESTONE), new ItemStack(Items.GRANITE),
+                new ItemStack(Items.DIORITE), new ItemStack(Items.ANDESITE), new ItemStack(Items.DEEPSLATE),
+                new ItemStack(Items.TUFF), new ItemStack(Items.CALCITE), new ItemStack(Items.DRIPSTONE_BLOCK)
+        };
+        ItemStackArray recipe = new ItemStackArray(ingredients);
+        for (int slot = 0; slot < ingredients.length; slot++) {
+            table.getInventory().setStackInSlot(slot + 1, ingredients[slot].copy());
+        }
+
+        int taskId = table.beginGeneration(recipe);
+        if (taskId < 0) {
+            throw new IllegalStateException("The AICraft table rejected the exact non-empty 3x3 ingredient grid.");
+        }
+
+        GeneratedBlock generated = BlockOutputIntent.fromProxyImage(
+                BLOCK_NAME, createTextureFixture(), false, "minecraft:stone");
+        ItemStack output = AIBlockInstaller.install(BLOCK_ID, BLOCK_NAME, generated);
+        if (!(output.getItem() instanceof AIBlockItem aiBlockItem)
+                || !(aiBlockItem.getBlock() instanceof AIPlacedBlock)) {
+            throw new IllegalStateException("AIBlockInstaller did not return a fresh registered placeable AICraft BlockItem.");
+        }
+        if (!BLOCK_ID.equals(AIBlockItem.getGeneratedId(output)) || !MainItem.isMainItem(output)) {
+            throw new IllegalStateException("The generated item identity/MainItem contract is missing.");
+        }
+
+        CompoundTag itemData = MainItem.getAICraftData(output);
+        if (!"minecraft:stone".equals(itemData.getString("templateRegistryId"))
+                || !"verified".equals(itemData.getString("mechanicStatus"))) {
+            throw new IllegalStateException("Selected native template/mechanic evidence did not reach the fresh output: " + itemData);
+        }
+
+        if (!table.armGeneratedResult(taskId, output, recipe) || !table.isGeneratedResultReady()) {
+            throw new IllegalStateException("The real AICraft table refused to arm the generated result.");
+        }
+        ItemStack tableOutput = table.getInventory().getStackInSlot(0);
+        if (!(tableOutput.getItem() instanceof AIBlockItem)
+                || !BLOCK_ID.equals(AIBlockItem.getGeneratedId(tableOutput))) {
+            throw new IllegalStateException("The table output slot did not contain the exact generated AICraft BlockItem.");
+        }
+        LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_CREATE_PASS task={} output={} slots={}",
+                taskId, BLOCK_ID, recipe.items.length);
+
+        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+        fakePlayer.setPos(supportPos.getX() + 0.5, supportPos.getY() + 1.0, supportPos.getZ() + 0.5);
+        ItemStack placementStack = output.copy();
+        fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, placementStack);
+        BlockHitResult hit = new BlockHitResult(
+                Vec3.atCenterOf(supportPos), Direction.UP, supportPos, false);
+        InteractionResult placement = placementStack.useOn(
+                new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, hit));
+        if (!placement.consumesAction()
+                || level.getBlockState(outputPos).getBlock() != aiBlockItem.getBlock()) {
+            throw new IllegalStateException("Generated AIBlockItem failed its real world ItemStack.useOn placement path: " + placement);
+        }
+
+        if (!(level.getBlockEntity(outputPos) instanceof AIBlockEntity placedEntity)) {
+            throw new IllegalStateException("Placed generated block has no AIBlockEntity.");
+        }
+        CompoundTag placedData = placedEntity.getAicraftTag();
+        verifyBlockData(placedData, "placed block immediately after ItemStack.useOn");
+        verifyTextureFiles(FileUtil.getBlockTextureFolder());
+        LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] BLOCK_ITEM_USE_ON_CREATE_PASS block={} template={} mechanicStatus={} position={}",
+                BLOCK_ID, placedData.getString("templateRegistryId"),
+                placedData.getString("mechanicStatus"), outputPos);
+    }
+
+    private static void verify(MinecraftServer server) throws Exception {
+        ServerLevel level = server.overworld();
+        BlockPos tablePos = testPosition(level, 8, 0, 8);
+        BlockPos supportPos = testPosition(level, 12, 0, 8);
+        BlockPos outputPos = supportPos.above();
+
+        if (!(level.getBlockEntity(tablePos) instanceof AICraftingTableBlockEntity table)) {
+            throw new IllegalStateException("The AICraft table BlockEntity did not survive second-process reload.");
+        }
+        if (!table.isGeneratedResultReady()) {
+            throw new IllegalStateException("The authorized AICraft table result/3x3 input recipe did not survive reload.");
+        }
+        ItemStack output = table.getInventory().getStackInSlot(0);
+        if (!(output.getItem() instanceof AIBlockItem)
+                || !BLOCK_ID.equals(AIBlockItem.getGeneratedId(output))) {
+            throw new IllegalStateException("The exact generated AICraft table result did not survive reload.");
+        }
+        verifyBlockData(MainItem.getAICraftData(output), "table output after reload");
+
+        if (!(level.getBlockEntity(outputPos) instanceof AIBlockEntity placedEntity)) {
+            throw new IllegalStateException("Placed AICraft BlockEntity did not survive second-process reload.");
+        }
+        CompoundTag placedData = placedEntity.getAicraftTag();
+        verifyBlockData(placedData, "placed block after reload");
+        verifyTextureFiles(FileUtil.getBlockTextureFolder());
+
+        BlockFaces restoredFaces = BlockTextureStore.load(FileUtil.getBlockTextureFolder(), BLOCK_ID);
+        restoredFaces.validated();
+        if (restoredFaces.byteSize() <= 0) {
+            throw new IllegalStateException("Persisted block texture faces were empty after reload.");
+        }
+        LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_RELOAD_PASS output={} ready={}",
+                BLOCK_ID, table.isGeneratedResultReady());
+        LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] BLOCK_ENTITY_RELOAD_PASS block={} template={} mechanicStatus={} textureBytes={}",
+                BLOCK_ID, placedData.getString("templateRegistryId"),
+                placedData.getString("mechanicStatus"), restoredFaces.byteSize());
+    }
+
+    private static void verifyBlockData(CompoundTag data, String context) {
+        if (!BLOCK_ID.equals(data.getString("id"))
+                || !"minecraft:stone".equals(data.getString("templateRegistryId"))
+                || !"verified".equals(data.getString("mechanicStatus"))) {
+            throw new IllegalStateException("Generated block identity/template/mechanic status mismatch " + context + ": " + data);
+        }
+    }
+
+    private static void verifyTextureFiles(Path folder) throws Exception {
+        for (String face : new String[]{"top", "front", "side"}) {
+            Path path = folder.resolve(BLOCK_ID + "#" + face + ".png");
+            if (!Files.isRegularFile(path) || Files.size(path) == 0) {
+                throw new IllegalStateException("Generated block face did not persist: " + path);
+            }
+        }
+    }
+
+    private static BlockPos testPosition(ServerLevel level, int offsetX, int offsetY, int offsetZ) {
+        BlockPos spawn = level.getSharedSpawnPos();
+        int y = Math.max(level.getMinBuildHeight() + 5,
+                Math.min(spawn.getY(), level.getMaxBuildHeight() - 6));
+        return new BlockPos(spawn.getX() + offsetX, y + offsetY, spawn.getZ() + offsetZ);
+    }
+
+    private static byte[] createTextureFixture() throws Exception {
+        BufferedImage image = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                int shade = ((x / 8) + (y / 8)) % 2 == 0 ? 0xFF777777 : 0xFF999999;
+                image.setRGB(x, y, shade);
+            }
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        if (!ImageIO.write(image, "png", bytes)) {
+            throw new IllegalStateException("Could not encode the deterministic block texture fixture.");
+        }
+        return bytes.toByteArray();
+    }
+
+    private static int runCommandResult(MinecraftServer server, String command) {
+        try {
+            var dispatcher = server.getCommands().getDispatcher();
+            return dispatcher.execute(dispatcher.parse(command, server.createCommandSourceStack()));
+        } catch (CommandSyntaxException error) {
+            throw new IllegalStateException("Could not dispatch AICraft runtime smoke command: " + command, error);
+        }
+    }
+}
