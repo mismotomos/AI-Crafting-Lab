@@ -566,3 +566,10 @@ Owner test build artifact 17843135088; mod JAR SHA `5ab53e4a5c4c3a89eea2afc93f07
 - `~` = partial implementation, source-only, automated-only where runtime is required, or compatibility is not yet complete.
 - `—` = no implementation/evidence yet.
 - Keep CI PASS, source confirmed, server runtime, client runtime, save/reload, multiplayer and owner acceptance as distinct evidence levels.
+
+
+## Handoff — real NeoForge test line (2026-12-25)
+
+Owner requires a persistent branch exactly named `start-testing`; port every current candidate to it and test the exact branch HEAD. It already existed at parent `414edc4973b874e7d3a3400ae47ab8c91d59d5ae`. Added a branch status, a build trigger for pushes to start-testing, and a dedicated-server smoke workflow. Local runtime is blocked: Java 21 exists, but DNS/network is unavailable and no `/dev/dri` GPU device exists. Do not claim a local full Minecraft/client launch. CI's `runServer` task is the viable real dedicated-server test; inspect its result and logs.
+
+Latest confirmed failure on parent candidate: Push Build run `51778411190`, job `160071944807`, failed compilation due missing `BlockOutputIntent` import in `GPTBlockGenerator` and missing `BlockJudge` import in `BlockOutputIntent`. Both import-only fixes were ported to the implementation and test branches; exact-head Build still needs verification. Continue Package R end-to-end: exact BLOCK template ID -> shape/property mapping -> fresh AICraft BlockItem -> placement on real server -> exact-output mechanic inspection. Do not mark block crafting done before real placement. Keep original mod parity and main untouched / PR #14 Draft.
