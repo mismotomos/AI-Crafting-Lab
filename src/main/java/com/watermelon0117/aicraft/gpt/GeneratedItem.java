@@ -248,13 +248,6 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
 
-        if (!(itemStack.getItem() instanceof AICraftGeneratedOutput generatedOutput)) {
-            throw new IllegalStateException(
-                    "Generated output Item must implement AICraftGeneratedOutput: "
-                            + BuiltInRegistries.ITEM.getKey(itemStack.getItem()));
-        }
-        generatedOutput.initializeAICraftOutput(itemStack, id, name, json);
-
         if (ingredients != null && !specialBookModifier) {
             writeRecipeSnapshot(itemStack, ingredients, recipeShape, name,
                     json != null && json.is_shapeless_crafting);
@@ -282,6 +275,13 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (ingredients != null) {
             transferEnchantments(itemStack, ingredients);
         }
+
+        if (!(itemStack.getItem() instanceof AICraftGeneratedOutput generatedOutput)) {
+            throw new IllegalStateException(
+                    "Generated output Item must implement AICraftGeneratedOutput: "
+                            + BuiltInRegistries.ITEM.getKey(itemStack.getItem()));
+        }
+        generatedOutput.initializeAICraftOutput(itemStack, id, name, json);
 
         String mechanicConcept = name + " "
                 + (requiredEquipmentShape || armorTemplate ? "equipment armor attributes " : "")
