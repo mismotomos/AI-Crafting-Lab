@@ -188,12 +188,13 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             // Modifier-book operations and explicit regeneration preserve the
             // existing item's identity instead.
             CraftVariationHistorySavedData variationHistory = CraftVariationHistorySavedData.get(server);
-            String variationConceptName = selectedName;
+            String resolvedVariationConceptName = selectedName;
             if (!override && !serverRecipe.hasBookModifierWithTarget()) {
                 String previousConcept = variationHistory.mostRecentConceptForRecipe(
                         player.getUUID(), serverRecipe);
-                if (!previousConcept.isBlank()) variationConceptName = previousConcept;
+                if (!previousConcept.isBlank()) resolvedVariationConceptName = previousConcept;
             }
+            final String variationConceptName = resolvedVariationConceptName;
             VariationContext variationContext = !override && !serverRecipe.hasBookModifierWithTarget()
                     ? variationHistory.createContext(player.getUUID(), variationConceptName, serverRecipe)
                     : VariationContext.none();
