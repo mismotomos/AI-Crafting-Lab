@@ -481,3 +481,21 @@ The owner target remains **>=60% of the full Stage 1 checklist**. The defensible
 - Pattern classification remains PARTIAL overall: the exact English/Russian tool-name boundary regression is now closed, but other owner gameplay/GUI verification remains.
 - Brush live interaction remains NOT TESTED.
 - Full original-mod parity, client GUI, real provider requests, client/server synchronization/reconnect and multiplayer remain open.
+
+
+## DEC-20261225-021 — Package I craft-example retrieval implementation and evidence
+
+Exact current integration head: `d799f0f9f9484b3a82744694bbed51de3537b2fe`. All three exact-head workflows passed:
+- Build [51805706690](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706690)
+- Runtime smoke [51805706751](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706751)
+- Full Minecraft 1.21.1/NeoForge 21.1.268 install and standalone server [51805706739](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706739)
+
+Package I is **PARTIAL / VERIFIED**, not complete:
+- SavedData v2 adds backward-compatible per-player accepted item craft examples with nine slot evidence snapshots (registry ID, class, display name, count, damage, role, components, tags) and concept/output/shape/material/visual/variation/provenance metadata.
+- Bounded retrieval supplies up to 3 records to the local GPT idea prompt and ranks exact positional recipes over moved-slot recipes.
+- Live CREATE observed exact score 150 vs moved score 35, both examples restored after reload with nine slots, and prompt JSON serialization passed in CREATE and VERIFY.
+- Legacy public proxy method remains unchanged; only the local OpenAI planner gets retrieval JSON.
+- Historical mechanic status is explicitly marked as not evidence.
+- Still open: gold+gold+rails owner acceptance example; global/cross-player corpus; millions of examples; licence/privacy/data provenance catalogue; model training and evaluation; block retrieval; legacy proxy retrieval context; actual external model call/output visual assessment.
+- No training is claimed. Overall Stage 1 estimate stays ~52% (60% goal still open).
+Preserve brush/client/gui/provider NOT TESTED markers, main untouched and PR #14 Draft.

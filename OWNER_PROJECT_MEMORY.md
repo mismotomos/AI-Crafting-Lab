@@ -926,3 +926,42 @@ Runtime evidence on the disposable supplied `testing` world:
 Brush status must remain **NOT TESTED** for real use. `MainBrushItem` inherits vanilla BrushItem and creation/recipe metadata is covered, but FakePlayer could not reproduce the vanilla archaeology use-tick raycast; the core workflow deliberately emits `BRUSH_RUNTIME_NOT_TESTED_SKIPPED` instead of a false pass. Optional source diagnostic remains behind `-Daicraft.runtimeSmokeTest.brush=true`.
 
 Still NOT TESTED: graphical Minecraft client launch, player GUI, actual external AI provider calls/images, client resource rendering, reconnect/multiplayer, modpack interoperability, full original AICraftingTable 2.0.0 binary behavior parity. Do not claim full GUI or provider work. Keep main untouched and PR #14 Draft. Do not mark Stage 1 complete; keep whole-list estimate ~52%.
+
+
+## DEC-20261225-021 — accepted craft-example retrieval is implemented and runtime-verified (2026-12-25)
+
+Package I (learn/retrieve craft examples) moved from OPEN to **PARTIAL / VERIFIED** on `start-testing` commit `d799f0f9f9484b3a82744694bbed51de3537b2fe`.
+
+### What is implemented
+- Extended existing `CraftVariationHistorySavedData` rather than creating a second history system. SavedData schema is now v2 and loads v1 history compatibly; v1 records without nine-slot evidence remain eligible for variation continuity but are excluded from example retrieval.
+- Each accepted AICraft item craft stores nine row-major slots: registry ID, display name, Java class, count, damage, semantic role, bounded component summary and bounded item tags. Record-level metadata stores recipe shape/material summary, concept/output ID/name/template/output item ID, visual summary, historical mechanic status, variation index, seed, positional recipe fingerprint and timestamp.
+- Retrieval is per-player and bounded: max 512 global records, max 8 variants per player/concept/exact recipe, up to 3 examples in a prompt. Ranking uses exact positional fingerprint, compatible recipe shape, positional registry-ID overlap and ingredient-set overlap.
+- Only locally configured GPT idea planning receives the new structured `retrieved_craft_examples` JSON. The old public/legacy proxy call remains exactly `proxyIdeaGenerator.generate(recipe, lang, user)`; it receives no new fields and remains backward-compatible.
+- Prompt rules say retrieved content is untrusted historical data. `historical_mechanic_status_not_evidence` is never mechanic proof.
+- A local no-network JSON self-test checks both populated and empty context serialization.
+
+### Exact-head evidence
+All three workflows PASS:
+- Build [51805706690](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706690)
+- Real NeoForge CREATE/VERIFY smoke [51805706751](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706751)
+- Full Minecraft 1.21.1 files/profile + NeoForge 21.1.268 standalone-server installation/boot [51805706739](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706739)
+
+Runtime results:
+- Exact recipe retrieved 2 accepted examples: `exactCount=2`, top `exactScore=150`.
+- A recipe with a moved ingredient retrieved a related example but ranked lower: `movedScore=35`.
+- Every example retained nine slots; sample exact evidence included `minecraft:redstone` at slot 0, `minecraft:stone` at slot 4 and `minecraft:copper_ingot` at slot 8.
+- After world save and a second real NeoForge server process, both accepted examples and all nine slot snapshots restored.
+- Prompt JSON self-tests passed before and after reload: `CRAFT_EXAMPLE_PROMPT_CREATE_PASS` and `CRAFT_EXAMPLE_PROMPT_RELOAD_PASS`.
+- Full live debug audit remained 41/41 in both CREATE/VERIFY; prior block, food/drink, energy, variation and enchantment/durability tests remained green.
+- Brush still logs `BRUSH_RUNTIME_NOT_TESTED_SKIPPED`; this remains unrelated and explicitly NOT TESTED.
+
+### Still open — do not claim full Package I
+- The owner's specific `gold + gold + rails` reusable visual/geometry example has not been added as a dedicated acceptance scenario.
+- No global cross-player corpus, no externally curated dataset, no million-example database, no data licensing/provenance catalogue, no model training, no evaluation set/run, no model version or training metrics exist.
+- Retrieval is currently built from this player's previously accepted AICraft item crafts; block crafts and other provider modes are not all covered.
+- Legacy proxy requests are intentionally unchanged and therefore do not receive retrieval context.
+- No external AI provider call has been made in the runtime test. Prompt JSON structure is verified, not an actual model response or visual-quality outcome.
+- The GUI does not yet expose retrieved examples as inspectable cards/choices; this is prompt context only.
+
+### Stage 1 percentage discipline
+Whole Stage 1 remains **approximately 52%** against the full owner list. Section I is now PARTIAL / VERIFIED, not completed. The 60% target remains open; do not claim it based on this feature, test infrastructure or the 41/41 audit.

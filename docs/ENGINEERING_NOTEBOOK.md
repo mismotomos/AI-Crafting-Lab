@@ -1147,3 +1147,28 @@ Runtime CREATE/VERIFY evidence:
 Brush: real archaeology use remains **NOT TESTED**. The core workflow logs BRUSH_RUNTIME_NOT_TESTED_SKIPPED because FakePlayer did not reproduce the vanilla client archaeology use-tick raycast. Do not count as a pass. Optional diagnostic source is retained under `aicraft.runtimeSmokeTest.brush`.
 
 Client main menu/graphical launch, real player GUI, actual external provider response/image, multiplayer/reconnect, modpack interoperability, full original 2.0.0 parity remain unverified. Full client file/profile installation and dedicated server boot are not equivalent to graphical client launch. main untouched; PR #14 Draft.
+
+
+## DEC-20261225-021 — bounded accepted-craft example retrieval, slot evidence and prompt serialization (2026-12-25)
+
+Exact source HEAD: `d799f0f9f9484b3a82744694bbed51de3537b2fe`.
+- Build [51805706690](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706690) PASS.
+- NeoForge runtime smoke [51805706751](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706751) PASS.
+- Full MC 1.21.1 + NeoForge 21.1.268 server [51805706739](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51805706739) PASS.
+
+Implementation:
+1. `CraftVariationHistorySavedData` SavedData schema v2 adds backward-compatible per-player accepted item craft examples with nine slot snapshots: registry ID, display name, Java class, count, damage, role, component summary and item tags. Record-level evidence adds recipe shape/material, concept/output/template/visual summary, historical mechanic status, positional fingerprint, variation identity/seed and timestamp. Old v1 records load but have no complete example snapshot and are excluded from retrieval.
+2. `retrieveExamples(playerUUID, recipe, 3)` is per-player and bounded. Up to three previous accepted examples are prompt candidates; scores combine exact positional fingerprint, recipe shape, positional ingredient overlap and shared ingredient identities.
+3. `SGenIdeaPacket` retrieves examples for the authenticated player and the exact server-side recipe.
+4. Only local `GPTIdeaGenerator` receives the structured `retrieved_craft_examples` field. Prompt rules treat example content as untrusted history and mark historical mechanic status as not evidence.
+5. The public legacy proxy contract remains unchanged: fallback still calls the original three-argument proxy method with no retrieval fields.
+6. Runtime harness adds two accepted variants, verifies exact vs moved-slot retrieval ranking and nine slot evidence, restarts the server, reloads SavedData, then validates the prompt JSON serialization with and without examples on CREATE and VERIFY.
+
+Observed runtime results:
+- Exact query: 2 examples, top score 150.
+- Moved one ingredient: related examples still found, score 35 (lower than exact).
+- All nine slot snapshots persisted after second server process reload.
+- Prompt JSON self-test passed before and after reload.
+- Full runtime audit remained 41/41 in both processes, and all prior block/energy/enchantment/variation tests remained green. Brush remains explicitly NOT TESTED.
+
+Package I should be changed from OPEN to **PARTIAL / VERIFIED** in checklist. Do not mark the entire section done: the owner gold+gold+rails example, cross-player/global dataset, millions corpus, licence/privacy, model training/evaluation and block/legacy-provider retrieval remain OPEN. No external AI call or visual-quality outcome was tested. Overall Stage 1 estimate remains ~52%; do not promote to 60% on this subfeature alone.

@@ -113,10 +113,12 @@ Status labels are intentionally conservative:
 
 ### I. Learn/retrieve craft examples
 
-- [ ] **OPEN** — build a traceable database/retrieval pipeline from exact slot positions, ingredient IDs/classes/materials/roles, recipe shape, intended output concept and resulting visuals.
+- [~] **PARTIAL / VERIFIED** — per-player accepted-item-craft database and bounded retrieval are implemented. SavedData v2 captures all nine row-major slots with registry IDs, classes, display names, counts, damage, semantic roles, component summaries and item tags; record metadata includes recipe shape/material, output/template/design, variation and provenance details. Exact/moved-slot ranking and full nine-slot save/reload were verified on a real NeoForge server.
+- [x] **VERIFIED SUBFEATURE** — current player's previously accepted AICraft item crafts can retrieve up to three examples for local GPT idea planning; exact positional recipe ranked above the moved-slot example (observed scores 150 vs 35). Structured JSON serialization passed before and after server restart; historical mechanic status is explicitly marked as not evidence.
+- [x] **VERIFIED COMPATIBILITY** — existing public legacy proxy request remains unchanged; retrieval context is only passed into the local GPT idea planner.
 - [ ] Owner example: `gold + gold + rails` should teach reusable harmonious gold/metallic palette and rail-like geometry for suitable similar crafts, never a hard-coded exception or pasted sprite collage.
 - [ ] The long-term target is millions of craft examples. Do not claim a million-example dataset or model training until data, training pipeline/run, model/version and evaluation actually exist.
-- [ ] Separate retrieval from model training. Record dataset provenance, license/privacy, version and evaluation.
+- [ ] Separate retrieval from model training. Record dataset provenance, license/privacy, version and evaluation. Current retrieval is per-player, bounded to accepted item crafts, and has no training/evaluation run.
 
 ### J. Same-concept variations
 
