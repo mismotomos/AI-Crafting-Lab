@@ -36,6 +36,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.FriendlyByteBuf;
 import io.netty.buffer.Unpooled;
@@ -72,6 +74,8 @@ public final class AICraftDebugCommand {
         var debug = literal("debug")
                 .then(literal("held").executes(context ->
                         inspectHeld(context.getSource().getPlayerOrException())))
+                .then(literal("provenance").executes(context ->
+                        inspectHeldProvenance(context.getSource().getPlayerOrException())))
                 .then(literal("specialbook")
                         .executes(context -> inspectSpecialBook(context.getSource().getPlayerOrException()))
                         .then(literal("register").executes(context ->
@@ -312,6 +316,108 @@ public final class AICraftDebugCommand {
         return 1;
     }
 
+
+    private static int inspectHeldProvenance(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Hold a generated AICraft item to inspect recipe provenance.")
+                    .withStyle(ChatFormatting.YELLOW));
+            return 0;
+        }
+
+        CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft");
+        if (!aicraft.contains("recipeSnapshotVersion")) {
+            player.sendSystemMessage(Component.literal(
+                    "No recipe snapshot is stored on this stack. It may be a legacy item or a non-recipe result.")
+                    .withStyle(ChatFormatting.YELLOW));
+            player.sendSystemMessage(Component.literal("Registry ID: "
+                    + BuiltInRegistries.ITEM.getKey(stack.getItem())));
+            return 0;
+        }
+
+        player.sendSystemMessage(Component.literal("=== AICraft recipe provenance ===")
+                .withStyle(ChatFormatting.AQUA));
+        player.sendSystemMessage(Component.literal("Output: "
+                + aicraft.getString("name") + " | id=" + aicraft.getString("id")));
+        player.sendSystemMessage(Component.literal("Recipe: "
+                + aicraft.getString("recipeShape") + " | requested="
+                + aicraft.getString("recipeRequestedName") + " | shapeless="
+                + aicraft.getBoolean("recipeShapeless")));
+        String template = aicraft.getString("templateRegistryId");
+        String adapter = aicraft.getString("outputAdapterId");
+        player.sendSystemMessage(Component.literal("Template: "
+                + (template.isBlank() ? "NONE" : template) + " | adapter=" + adapter));
+        String mechanicStatus = aicraft.getString("mechanicStatus");
+        ChatFormatting statusColor = switch (mechanicStatus) {
+            case "verified" -> ChatFormatting.GREEN;
+            case "unknown" -> ChatFormatting.YELLOW;
+            case "missing" -> ChatFormatting.RED;
+            default -> ChatFormatting.GRAY;
+        };
+        player.sendSystemMessage(Component.literal("Mechanic status: "
+                + (mechanicStatus.isBlank() ? "UNRECORDED" : mechanicStatus)
+                + " | recipe snapshot: " + aicraft.getString("recipeSnapshotStatus"))
+                .withStyle(statusColor));
+        if (!aicraft.getString("mechanicFailureReason").isBlank()) {
+            player.sendSystemMessage(Component.literal("Mechanic reason: "
+                    + aicraft.getString("mechanicFailureReason")).withStyle(ChatFormatting.YELLOW));
+        }
+
+        ListTag slots = aicraft.getList("recipeSlots", Tag.TAG_COMPOUND);
+        player.sendSystemMessage(Component.literal("Ingredients: "
+                + aicraft.getInt("recipeOccupiedSlots") + "/9 occupied")
+                .withStyle(ChatFormatting.AQUA));
+        for (int i = 0; i < slots.size(); i++) {
+            CompoundTag slot = slots.getCompound(i);
+            String state = slot.getString("status");
+            if (!state.equals("PRESENT")) {
+                player.sendSystemMessage(Component.literal("[" + slot.getInt("slot") + "] EMPTY"));
+                continue;
+            }
+            String line = "[" + slot.getInt("slot") + "] "
+                    + slot.getString("registryId") + " x" + slot.getInt("count")
+                    + " | role=" + slot.getString("role")
+                    + " | damage=" + slot.getInt("damage") + "/" + slot.getInt("maxDamage")
+                    + " | energy=" + slot.getString("energyState")
+                    + " | customData=" + slot.getString("sourceCustomDataStatus");
+            player.sendSystemMessage(Component.literal(line));
+            ListTag active = slot.getList("activeEnchantmentsData", Tag.TAG_COMPOUND);
+            ListTag stored = slot.getList("storedEnchantmentsData", Tag.TAG_COMPOUND);
+            if (!active.isEmpty() || !stored.isEmpty()) {
+                player.sendSystemMessage(Component.literal("    enchants active="
+                        + active + " stored=" + stored).withStyle(ChatFormatting.GRAY));
+            }
+            if (slot.getBoolean("componentSummaryTruncated")
+                    || slot.getBoolean("customDataSummaryTruncated")) {
+                player.sendSystemMessage(Component.literal(
+                        "    NOTE: component/custom data summary was truncated.")
+                        .withStyle(ChatFormatting.YELLOW));
+            }
+        }
+
+        String sourceEnergyState = aicraft.getString("sourceEnergyState");
+        if (!sourceEnergyState.isBlank()) {
+            player.sendSystemMessage(Component.literal("Energy transfer: " + sourceEnergyState
+                    + " | " + aicraft.getString("sourceEnergyDescription"))
+                    .withStyle(sourceEnergyState.equals("TRANSFERRED")
+                            ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+        }
+
+        ListTag preservedEnchants = aicraft.getList("sourceEnchantments", Tag.TAG_COMPOUND);
+        for (int i = 0; i < preservedEnchants.size(); i++) {
+            player.sendSystemMessage(Component.literal("Enchantment provenance: "
+                    + preservedEnchants.getCompound(i)).withStyle(ChatFormatting.YELLOW));
+        }
+
+        if (aicraft.contains("equipmentStatus")) {
+            player.sendSystemMessage(Component.literal("Equipment: "
+                    + aicraft.getString("equipmentStatus")
+                    + " | slot=" + aicraft.getString("equipmentSlot")
+                    + " | visual=" + aicraft.getString("equipmentVisualStatus")));
+        }
+        return 1;
+    }
 
     private static int inspectSpecialBook(ServerPlayer player) {
         ItemStack stack = player.getMainHandItem();
