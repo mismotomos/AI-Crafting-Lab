@@ -33,3 +33,10 @@ A single stable starting point for every future ChatGPT/AI session. It prevents 
 - Update the branch index when refs/owners/PRs change.
 - Keep this branch documentation-only and keep `main` frozen.
 - Requirements and plans are not code; a build is not runtime verification.
+
+
+## 2026-12-25 — universal AI swarm entry prompt
+- Added `AI_SWARM_ENTRY_PROMPT.md` as the mandatory short entry prompt for every AI agent.
+- It points agents to the canonical owner memory, engineering history, current task ownership and Issue #5; it requires repeated synchronization at work checkpoints and records the exact prompt/memory/branch SHAs.
+- Existing detailed technical requirements remain in the canonical documents; this entry prompt does not replace them.
+- This is a coordination/documentation change only. It does not change code or Stage 1 completion.
