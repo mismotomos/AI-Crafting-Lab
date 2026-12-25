@@ -340,7 +340,9 @@ public final class GeneratedItemClassRegistry {
     public static boolean usesGeneratedTexture(ItemResult result) {
         ItemStack output = resolve(result).stack();
         return !output.isEmpty()
-                && (output.getItem() instanceof MainItem || output.getItem() instanceof MainBrushItem);
+                && (output.getItem() instanceof MainItem
+                || output.getItem() instanceof MainBrushItem
+                || output.getItem() instanceof com.watermelon0117.aicraft.items.AICraftArmorItem);
     }
 
     /**
