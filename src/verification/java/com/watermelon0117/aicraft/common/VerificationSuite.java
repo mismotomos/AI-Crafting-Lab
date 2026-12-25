@@ -601,7 +601,7 @@ public final class VerificationSuite {
         String localGenerator = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTBlockGenerator.java"));
         String proxyGenerator = Files.readString(Path.of(
-                "src/main/java/com/watermelon0117/aicraft/gpt/BlockOutputIntent.java"));
+                "src/main/java/com/watermelon0117/aicraft/gpt/ProxyItemGenerator.java"));
         String installer = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/common/AIBlockInstaller.java"));
         String debug = Files.readString(Path.of(
@@ -623,7 +623,8 @@ public final class VerificationSuite {
                 || !localGenerator.contains("BlockOutputIntent.applyTemplateProperties(")) {
             throw new AssertionError("The local provider can still ignore the selected block template's shape or properties.");
         }
-        if (!proxyGenerator.contains("return applyTemplateProperties(generated")) {
+        if (!proxyGenerator.contains("BlockOutputIntent.fromProxyImage")
+                || !intent.contains("return applyTemplateProperties(generated")) {
             throw new AssertionError("The original provider block path does not apply the same block-template properties.");
         }
         if (!installer.contains("templatePropertyMismatch(selectedTemplate, block)")
