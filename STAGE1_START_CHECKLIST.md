@@ -210,3 +210,11 @@ Next coding packages must continue in the existing original-mod integration bran
 - Root item tag packaging was fixed by adding root data/ into processResources under JAR /data/. Verify exact JAR entries after latest CI.
 - First exact-head build failure at a08eee5 was missing import AICraftArmorItem in GeneratedItem.java. Fixed at a15e279; both build workflows succeeded on a15e279. A further data-resource packaging patch produced b9b2ebf; latest workflows are the authoritative status for that HEAD.
 - Still NOT TESTED: actual game equip/render, multi-layer custom armor, repair/enchantment behavior, save/reload, reconnect, resource reload and multiplayer. Package I does not close Stage 1 as a whole.
+
+### Package I — exact build and artifact verification update (2026-12-25)
+
+- Code SHA 094ff0d9654fa873d5566a640090da46c92a7555: push Build run 51753899833 PASS.
+- Artifact 17836226103 downloaded and inspected. JAR SHA-256 e5bdb090eb2229f971c254cb133d16181b65f6e480e6c43ed9653d39aef0fe59; 700,681 bytes; 384 entries.
+- Manual JAR inspection confirms all four armor models, four slot tags, four slot-specific enchantable tags, durability, dyeable, and trimmable_armor tags are packaged.
+- Original reference included in artifact with exact canonical SHA-256.
+- PR Build run 51753902677 still IN_PROGRESS at note time. Client/server runtime and live debug selftest remain NOT TESTED. Multi-layer armor texture support remains partial.
