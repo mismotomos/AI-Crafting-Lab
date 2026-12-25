@@ -948,7 +948,7 @@ public final class RuntimeSmokeTest {
         Vec3 brushLook = fakePlayer.getViewVector(1.0F);
         double brushRange = fakePlayer.blockInteractionRange();
         HitResult brushRay = ProjectileUtil.getHitResultOnViewVector(
-                fakePlayer, entity -> !entity.isSpectator() && entity.canHit(), brushRange);
+                fakePlayer, entity -> !entity.isSpectator() && entity.isPickable(), brushRange);
         Vec3 brushRayEnd = brushEye.add(brushLook.scale(brushRange));
         BlockHitResult blockOnlyRay = level.clip(new ClipContext(
                 brushEye, brushRayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, fakePlayer));
