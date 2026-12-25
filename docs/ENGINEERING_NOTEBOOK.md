@@ -1012,3 +1012,45 @@ The `minecraft/` supplied world exists (`minecraft/saves/testing/level.dat` pres
 - Official Mojang client assets, game JARs and libraries must not be added to public Git commits or uploaded as workflow artifacts. Keep only the user's supplied instance files in the repo and upload textual logs/checksums/reports as evidence.
 
 **Next safe actions:** check 51787530452 to verify the FIFO stop flow; inspect its exact log for Done and AICraft discovery; keep the six AICraft audit failures separately open; fix them with regression coverage; only after the audit is green run controlled block craft/place/save/reload and only then prepare an owner test package.
+
+
+### DEC-20261225-019 — final result of exact-head full Minecraft install/server run and remaining mod audit gate (2026-12-25)
+
+This entry corrects the pending status recorded in DEC-20261225-018 after the workflows completed.
+
+**Exact current test branch HEAD:** 8014d6ab08ae36d0e11f4dbb028aae8c64fa40b0.
+**Full install and standalone server workflow:** run 51787530452 — SUCCESS.
+**Regular Build:** run 51787530449 — SUCCESS.
+**Independent AICraft runtime smoke:** run 51787530435 — FAILED at the AICraft debug audit, while the actual server boot itself reached Done.
+
+Full run 51787530452 completed all 17 steps successfully:
+- Full vanilla Minecraft 1.21.1 client JAR and version metadata downloaded.
+- Libraries, asset index and 3,890 asset objects verified.
+- User-supplied testing world still exists in the source instance.
+- Empty launcher profile metadata created without any account credentials.
+- Official NeoForge 21.1.268 installer downloaded from Maven and verified against the official SHA-256 sidecar.
+- NeoForge client profile installed at minecraft/versions/neoforge-21.1.268.
+- AICraft built against exact NeoForge 21.1.268; Gradle reported BUILD SUCCESSFUL.
+- Official NeoForge 21.1.268 standalone server installed.
+- The same AICraft 2.0.0 JAR installed in the ephemeral test client's mods folder and standalone server mods folder.
+- A disposable copy of minecraft/saves/testing prepared; the source world was not used as the server's writable save.
+- Server properties explicitly used online-mode=true.
+- Standalone server log confirmed Found mod file "aicraft-2.0.0.jar", AI Crafting Table 2.0.0 (aicraft), NeoForge 21.1.268 for Minecraft 1.21.1, then Done (0.845s).
+- FIFO console shutdown delivered the normal stop command. Log showed "Stopping the server", saving chunks for overworld, Nether and End; the step emitted SERVER_BOOT_AND_GRACEFUL_STOP_PASS.
+- The complete workflow, including client inventory report and textual evidence artifact, concluded SUCCESS.
+
+This proves that the complete vanilla file/asset base was installed on the CI runner and that an independently installed NeoForge 21.1.268 dedicated server can load AICraft and the supplied test-world copy, reach Ready, and stop gracefully. It does NOT mean the graphical client was launched or that a player authenticated/connected. The full game files are ephemeral CI-runner contents; they are not committed or redistributed through public repo artifacts. The branch does not retain Mojang assets, libraries or game client JARs.
+
+The separate runtime smoke run 51787530435 on the same HEAD used online-mode=true and reached server Done (0.545s), but stopped when aicraft debug audit reported 34/40 PASS. The same six red checks remain:
+1. Accept three arbitrary untagged distinct material Item identities.
+2. Live catalog separates BlockItem from BLOCK templates, preserves legacy fallback and rejects TNT.
+3. Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe.
+4. Verified Elytra flight capability is described in item Lore.
+5. Live staff/wand patterns require a real focus and preserve separate shaft/handle roles.
+6. AI-selected trusted template output adapter creates a fresh AICraft stack and rejects unknown IDs.
+
+The runtime audit therefore still aborts before the controlled 3x3 recipe, generated AICraft block output, placement and save/reload verification. Block crafting/placement/persistence remain NOT VERIFIED. Do not mark Stage 1 acceptance or owner gameplay-test readiness complete based on a server boot alone.
+
+No authenticated graphical client session was available to the unattended CI runner. Do not request or store account credentials, fabricate a profile or disable online-mode. Client file installation/profile creation is verified; GUI launch, player connection, crafting GUI, and external AI provider response are NOT TESTED.
+
+Next step: investigate/fix the six red runtime audit assertions with focused regression tests; rerun the real-server CREATE/VERIFY harness until it passes the audit and the controlled block craft/place/save/reload checks. Only then place that exact tested JAR into the tracked test instance and package it for owner gameplay testing.
