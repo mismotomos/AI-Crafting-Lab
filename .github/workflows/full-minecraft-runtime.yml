@@ -74,9 +74,10 @@ jobs:
           python -m pip install --disable-pip-version-check "minecraft-launcher-lib==8.0"
           python - <<'PY'
           from pathlib import Path
+          import os
           import minecraft_launcher_lib
 
-          root = Path("$RUNNER_TEMP") / "aicraft-primary-client"
+          root = Path(os.environ["RUNNER_TEMP"]) / "aicraft-primary-client"
           root.mkdir(parents=True, exist_ok=True)
           minecraft_launcher_lib.install.install_minecraft_version("1.21.1", str(root))
 
@@ -99,7 +100,7 @@ jobs:
           print(f"[PRIMARY_FULL_RUNTIME] asset_indexes={index_count} asset_objects={object_count} libraries={len(library_jars)}")
           if not all(checks.values()):
               raise SystemExit("Complete vanilla Minecraft 1.21.1 client file installation failed.")
-          Path("$RUNNER_TEMP/aicraft-primary-client-inventory.txt").write_text(
+          (Path(os.environ["RUNNER_TEMP"]) / "aicraft-primary-client-inventory.txt").write_text(
               "\n".join(f"{key}={value}" for key, value in checks.items())
               + f"\nasset_objects={object_count}\nasset_indexes={index_count}\nlibraries={len(library_jars)}\n",
               encoding="utf-8")
