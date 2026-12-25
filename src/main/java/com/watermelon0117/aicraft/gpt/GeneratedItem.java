@@ -8,6 +8,7 @@ import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.items.MainFoodItem;
+import com.watermelon0117.aicraft.items.AICraftGeneratedOutput;
 import com.watermelon0117.aicraft.items.AICraftArmorItem;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.init.ItemInit;
@@ -246,6 +247,13 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
+
+        if (!(itemStack.getItem() instanceof AICraftGeneratedOutput generatedOutput)) {
+            throw new IllegalStateException(
+                    "Generated output Item must implement AICraftGeneratedOutput: "
+                            + BuiltInRegistries.ITEM.getKey(itemStack.getItem()));
+        }
+        generatedOutput.initializeAICraftOutput(itemStack, id, name, json);
 
         if (ingredients != null && !specialBookModifier) {
             writeRecipeSnapshot(itemStack, ingredients, recipeShape, name,
