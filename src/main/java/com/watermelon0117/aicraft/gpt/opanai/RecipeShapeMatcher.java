@@ -34,8 +34,8 @@ public final class RecipeShapeMatcher {
             // Name-constrained magic tool archetypes. They intentionally use a
             // focus + shaft layout; request-aware matching distinguishes these
             // from a visually similar shovel recipe.
-            Map.entry("Staff", "C   S   S "),
-            Map.entry("Wand", " C  S   "),
+            Map.entry("Staff", "C   S   S"),
+            Map.entry("Wand", " C  S    "),
             Map.entry("Shovel", " I  S  S "),
             // Vanilla archaeology brush: feather/bristle, copper-like core, stick handle.
             Map.entry("Brush", " F  I  S "),
@@ -343,6 +343,41 @@ public final class RecipeShapeMatcher {
         // Production stacks are registered; the class fallback also lets the
         // debug suite exercise arbitrary untagged Item implementations.
         return id == null ? stack.getItem().getClass().getName() : id.toString();
+    }
+
+    /**
+     * Live fixtures for the name-constrained staff and wand families.
+     * A focus must be a recognized gem/crystal/metal, not an arbitrary item.
+     */
+    public static boolean selfTestStaffWandPatterns() {
+        ItemStack[] staff = {
+                new ItemStack(Items.AMETHYST_SHARD), ItemStack.EMPTY, ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.STICK)
+        };
+        Match staffMatch = match(staff, "Arcane Staff");
+        boolean validStaff = staffMatch != null && "Staff".equals(staffMatch.shapeName())
+                && "STAFF_FOCUS".equals(roleForSlot(staff, staffMatch, 0))
+                && "STAFF_SHAFT".equals(roleForSlot(staff, staffMatch, 4))
+                && "STAFF_SHAFT".equals(roleForSlot(staff, staffMatch, 8))
+                && match(staff, "Iron Shovel") == null;
+
+        ItemStack[] wand = {
+                ItemStack.EMPTY, new ItemStack(Items.AMETHYST_SHARD), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
+                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        };
+        Match wandMatch = match(wand, "Arcane Wand");
+        boolean validWand = wandMatch != null && "Wand".equals(wandMatch.shapeName())
+                && "WAND_FOCUS".equals(roleForSlot(wand, wandMatch, 1))
+                && "WAND_HANDLE".equals(roleForSlot(wand, wandMatch, 4))
+                && match(wand, "Iron Shovel") == null;
+
+        ItemStack[] invalidFocus = staff.clone();
+        invalidFocus[0] = new ItemStack(Items.OAK_PLANKS);
+        boolean rejectsOrdinaryFocus = match(invalidFocus, "Arcane Staff") == null;
+
+        return validStaff && validWand && rejectsOrdinaryFocus;
     }
 
     /**
