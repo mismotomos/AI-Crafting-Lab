@@ -33,6 +33,7 @@ public final class VerificationSuite {
         verifySpecializedTemplateAdapterSafety();
         verifyCataloguePaginationSourceContract();
         verifyTurquoiseBookIntentSafety();
+        verifyTrustedAdapterInventory();
         verifyAICraftArmorAdapterSourceContract();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
@@ -373,6 +374,39 @@ public final class VerificationSuite {
             throw new AssertionError("The exact validated special-book recipe state is not passed to output mechanic validation.");
         }
         System.out.println("[AICraft verification] Turquoise special-book mechanic gate: PASS");
+    }
+
+    /**
+     * Keeps evidence-only inspection adapters distinct from actual fresh
+     * AICraft output factories. Diagnostics must not imply either is universal.
+     */
+    private static void verifyTrustedAdapterInventory() throws Exception {
+        String catalogue = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        String outputRegistry = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
+        if (!catalogue.contains("registeredItemAdapterIds()")
+                || !catalogue.contains("registeredBlockAdapterIds()")
+                || !catalogue.contains("snapshot().itemAdapters")
+                || !catalogue.contains("snapshot().blockAdapters")) {
+            throw new AssertionError("Trusted mechanic adapter inventory is not exposed from the live registry snapshot.");
+        }
+        if (!debug.contains("literal(\"adapters\")")
+                || !debug.contains("listTrustedAdapters")
+                || !debug.contains("registeredItemAdapterIds")
+                || !debug.contains("registeredBlockAdapterIds")
+                || !debug.contains("Compiled AICraft output factories")
+                || !debug.contains("inspection adapters prove source mechanics")) {
+            throw new AssertionError("The debug adapter inventory does not distinguish evidence adapters from output factories.");
+        }
+        if (!outputRegistry.contains("register(STANDARD")
+                || !outputRegistry.contains("register(FOOD")
+                || !outputRegistry.contains("register(BRUSH")) {
+            throw new AssertionError("The original compiled AICraft output factories were not preserved.");
+        }
+        System.out.println("[AICraft verification] Trusted adapter/output factory inventory: PASS");
     }
 
     private static void verifyAICraftArmorAdapterSourceContract() throws Exception {
