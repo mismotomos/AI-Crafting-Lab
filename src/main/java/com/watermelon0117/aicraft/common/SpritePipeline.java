@@ -34,8 +34,14 @@ public final class SpritePipeline {
     private SpritePipeline() {
     }
 
-    /** Reads the model's PNG and returns a bounded texture for the live item renderer. */
+    /** Reads the model's PNG and returns the original 16x16-default bounded texture. */
     public static Output process(byte[] modelPng) {
+        return process(modelPng, 16);
+    }
+
+    /** Reads the model's PNG while retaining the selected Visual Architect resolution. */
+    public static Output process(byte[] modelPng, int requestedResolution) {
+        int resolution = SpritePixelizer.normalizeInventoryResolution(requestedResolution);
         if (modelPng == null || modelPng.length == 0) {
             return new Output(null, Route.FALLBACK_UNREADABLE, 0, 0);
         }
@@ -59,7 +65,7 @@ public final class SpritePipeline {
 
         if (recovered.isEmpty()) {
             try {
-                BufferedImage fallback = SpritePixelizer.pixelizeGuaranteed(model);
+                BufferedImage fallback = SpritePixelizer.pixelizeGuaranteed(model, resolution);
                 return new Output(fallback, Route.FALLBACK_NO_SPRITE,
                         Math.max(0, fallback.getWidth() - 2), Math.max(0, fallback.getHeight() - 2));
             } catch (RuntimeException error) {
