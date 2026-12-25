@@ -1385,6 +1385,7 @@ public final class RuntimeImplementationCatalog {
             if (shape.shapeName().equals("Axe") && corpus.contains("axeitem")) score += 24;
             if (shape.shapeName().equals("Shovel") && corpus.contains("shovelitem")) score += 24;
             if (shape.shapeName().equals("Hoe") && corpus.contains("hoeitem")) score += 24;
+            if (shape.shapeName().equals("Brush") && corpus.contains("brushitem")) score += 32;
         }
         return score;
     }
