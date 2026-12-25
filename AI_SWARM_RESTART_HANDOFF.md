@@ -442,3 +442,12 @@ Next:
 4. Write and validate at least one real modded staff adapter only after inspecting that mod's public behavior and API; do not create placeholder mechanics.
 5. Continue missing Stage 1: example corpus/retrieval/training/evaluation, repeated-craft variations, energy/enchantment persistence/sync, generic component adapters, full debug and original 2.0.0 parity.
 6. Keep PR #14 draft, main untouched, Stage 1 open.
+
+
+## Full audit / execution continuity — 2026-12-25
+
+The point-by-point owner requirements audit and remaining Stage 1 blockers are in docs/ENGINEERING_NOTEBOOK.md, section FULL OWNER REQUIREMENTS AUDIT — STAGE 1. Corrected overall estimate: ~50%; Stage 1 NOT COMPLETE.
+
+Current PR #14 head 079cbcb486dc53e52233e78f7785f685fb0be62c. After fixing stale brush source test, Push 51766864913 PASS and PR 51766869078 PASS. Do not mistake CI for live gameplay tests.
+
+Critical workflow: every code inspection must proceed into the next safe missing Stage 1 implementation item, not just report findings. Add regression tests and record each change/fix/idea in implementation BRANCH_STATUS, archive docs and Issue #5. Keep PR #14 Draft. Do not alter main.
