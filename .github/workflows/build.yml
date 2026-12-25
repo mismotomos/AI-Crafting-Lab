@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original ]
+    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original, start-testing ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
