@@ -510,3 +510,25 @@ Owner asked whether the `start-testing` Minecraft instance is ready. Verified cu
 Because audit fails, integration harness stops before the controlled 3x3 recipe result, fresh AICraft block placement and save/reload. Those are NOT verified. Current newer Build run `51784576863` and runtime run `51784576890` on docs/cleanup-only HEAD `be115953...` were still in progress at last check; source blobs unchanged so they do not represent a new code candidate.
 
 The `minecraft/` supplied world exists (`minecraft/saves/testing/level.dat` present) and duplicate upload archives have been removed, but tree inspection confirmed there is no `minecraft/mods/` directory and no AICraft JAR installed. Therefore the profile is NOT ready as a downloadable modded instance or owner gameplay test package. The real server boot under Gradle runServer is proven, but no graphical client launch/player GUI or live external AI provider call has been performed. Next: diagnose/fix each failed audit check, rerun CREATE and VERIFY until both pass, then put the exact passing JAR into `minecraft/mods/` and prepare a clean ZIP with only top-level `minecraft/`.
+
+
+## M. Full Minecraft client + dedicated-server runtime acceptance (owner clarification, 2026-12-25)
+
+This section separates installation evidence from actual client/server runtime evidence. Never collapse these into one PASS.
+
+- [x] **PASS — full vanilla client file installation:** Minecraft 1.21.1 client JAR, metadata, libraries, asset index and 3,890 asset objects verified on the ephemeral CI runner.
+- [x] **PASS — NeoForge client profile installation:** official NeoForge 21.1.268 installer checksum verified and client profile installed.
+- [x] **PASS — exact AICraft JAR staged for client/server tests:** JAR placed in ephemeral client and dedicated-server `mods/` folders; this is staging only, not client-side loading proof.
+- [x] **PASS — standalone dedicated-server runtime:** official NeoForge 21.1.268 server booted with AICraft and the disposable copy of `testing`; `online-mode=true`; reached `Done`; accepted `stop`; saved world dimensions. Evidence: workflow 51788154528.
+- [ ] **NOT TESTED — actual graphical Minecraft client launch:** current workflow explicitly did not attempt authentication or interactive GUI launch.
+- [ ] **NOT TESTED — client main menu, client-side mod discovery, texture/resource rendering and GUI loading.**
+- [ ] **NOT TESTED — client player joins the dedicated server, loads the test world and exercises the original table/menu/3x3/ideas/result interactions.**
+- [ ] **NOT TESTED — actual client/server packets, player reconnect, multiplayer and client-side persistence behavior.**
+- [ ] **NOT TESTED — actual external AI provider response from the in-game client.**
+- [ ] **NOT VERIFIED — controlled generated-block craft, fresh output, placement and save/reload:** current live audit aborts before the harness reaches these stages.
+
+Evidence and exact current runs:
+- Full installation + standalone-server workflow: [51788154528](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51788154528), SUCCESS.
+- AICraft live runtime audit: [51788154524](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51788154524), FAILED at 34/40 because six named live assertions fail. Do not treat 34/40 as the overall Stage 1 percentage.
+
+Owner progress reporting rule: continue reporting the full owner-list estimate separately (latest estimate approximately 52%). Do not count environment setup or server boot as new gameplay-feature completion. Do not request, store, fabricate or bypass account authentication to claim the graphical client ran.
