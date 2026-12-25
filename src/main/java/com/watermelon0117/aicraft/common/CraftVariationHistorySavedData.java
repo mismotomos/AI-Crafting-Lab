@@ -156,7 +156,7 @@ public final class CraftVariationHistorySavedData extends SavedData {
                     record.templateId(), record.outputItemId(), record.visualSummary(),
                     record.mechanicStatus(), record.recipeShape(), record.materialSummary(),
                     record.variationIndex(), record.seed(), record.recipeFingerprint(),
-                    score, record.recipeSlots()));
+                    score, record.createdAt(), record.recipeSlots()));
         }
 
         List<CraftExample> selected = candidates.stream()
