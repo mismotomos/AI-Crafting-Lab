@@ -336,3 +336,17 @@ Audit execution rule: do not stop at inspection. While checking code, compare to
 
 
 Latest Package N branch-head confirmation: BRANCH_STATUS-only commit `a3e353b23d88c441752201c5242695b0104323b3`; exact-head Push 51768698071 PASS and PR 51768703824 PASS. Refreshed artifact 17841028404, JAR SHA `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`. Package is the current owner gameplay-test checkpoint.
+
+
+## Package O — ITEM/BLOCK separation and 2.0.0 legacy response compatibility
+
+- [x] Exclude all BlockItem wrappers from generation-allowed ITEM candidates while retaining the exact registered Block in the BLOCK catalogue.
+- [x] Restore original safe legacy normalization when original provider responses omit newer implementation ID fields.
+- [x] Keep explicitly supplied unknown legacy implementation IDs rejected.
+- [x] Include concrete server validation reason and ITEM/BLOCK selection correction in the retry prompt.
+- [x] Add BlockItem/Block catalogue and old standard/food fallback fixtures to `/aicraft debug selftest`.
+- [x] Add VerificationSuite source-contract checks for both reported errors.
+- [ ] Exact-head Push and PR Build must both pass before a new owner retest package is offered.
+- [ ] Owner must retest the reported block/item and legacy-provider cases in game; retain `latest.log` if either recurs.
+
+The two fixes do not establish full original parity or close Stage 1. Overall owner-list estimate remains ~51%; Stage 1 NOT COMPLETE; PR #14 Draft; main untouched.
