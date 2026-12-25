@@ -133,3 +133,22 @@ Implemented/build-tested slices: adaptive 16/24/32 item texture resolution; fres
 Incomplete: AI-facing registry pagination (only 80 item/48 block ranked candidates per prompt); broad modded/staff/rod adapters; general name/intent validation and broader patterns; generic attribute/CustomData operational transfer and field-level transfer ledger; foreign energy APIs; million-example retrieval/training/evaluation; same-concept variations; complete provenance and full debug suite; runtime save/load/sync/reconnect/multiplayer, live client/dedicated-server/modpack and full original parity tests. Multi-layer armor appearance is partial. Full details and file evidence: archive/project-memory/docs/ENGINEERING_NOTEBOOK.md, AUDIT-20261225-001.
 
 Next coding priority: build the common field-level transfer outcome ledger and harden adapter/status routing, then complete AI registry search/pagination, staff/modded adapters, example retrieval, variations, full debug, and runtime/parity acceptance. Keep PR #14 draft and do not send the partial artifact as the final Stage 1 test build.
+
+
+## Stage 1 Package K — field-level transfer outcome ledger (2026-12-25)
+
+**Latest code/test commit:** `b4f4f1bdefedd046ef9db8cb774238e6524b4483`. Exact-head push Build run 51758240963 and PR Build run 51758249318 were IN_PROGRESS when this entry was prepared; refresh both before claiming success. This package is not Stage 1 completion.
+
+Implemented in source:
+- Bounded `aicraft.transferOutcomes` schema v1 with field/status/source slot/source registry ID/source value/output value/reason/adapter ID; maximum 128 entries and truncation flag.
+- Durability ratio transfer result.
+- CustomData and generic attribute summaries explicitly marked PRESERVED_NOT_APPLIED (provenance only).
+- Ambiguous stateful ingredients now result in UNKNOWN; the previous first-stateful-stack fallback was removed.
+- Energy capacity and actual ingredient charge are separate outcomes; a non-ingredient template probe does not count as transferred charge.
+- Per-enchantment outcomes and stored-enchantment provenance-only status.
+- `/aicraft debug provenance` displays field outcomes with status colors and source details.
+- VerificationSuite source-contract checks assert the ledger and debug output.
+
+Self-review fixes: removed an energy self-test call from the crafting path; corrected ambiguous-source outcomes to UNKNOWN; split capacity from charge. Live Minecraft behavior is NOT TESTED, including charged battery, normal enchanted pickaxe ingredient, durability, save/reload, reconnect, capability sync, dedicated server and multiplayer.
+
+Canonical archive records: DEC-20261225-004 in `archive/project-memory/docs/ENGINEERING_NOTEBOOK.md`; owner memory, checklist, handoff and AI swarm continuity also updated. Keep PR #14 draft and main untouched.
