@@ -1066,6 +1066,11 @@ public final class RuntimeSmokeTest {
         if (history.historyFor(VARIATION_TEST_PLAYER).size() != 2) {
             throw new IllegalStateException("The second accepted concept variant was not recorded.");
         }
+        String resumedConcept = history.mostRecentConceptForRecipe(VARIATION_TEST_PLAYER, recipe);
+        if (!"runtime repeated item".equals(resumedConcept)) {
+            throw new IllegalStateException("An exact recipe repeat did not retain the last accepted concept: "
+                    + resumedConcept);
+        }
 
         CraftVariationHistorySavedData.CraftExampleContext exactExamples =
                 history.retrieveExamples(VARIATION_TEST_PLAYER, recipe, 3);
@@ -1118,6 +1123,8 @@ public final class RuntimeSmokeTest {
                         CraftVariationHistorySavedData.CraftExampleContext.none())) {
             throw new IllegalStateException("Retrieved examples did not serialize to the local GPT idea prompt exactly.");
         }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] VARIATION_IDEA_PROMPT_CREATE_PASS baseConcept={} priorVariants={}",
+                resumedConcept, exactExamples.examples().size());
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_CREATE exactCount={} exactScore={} movedScore={} slots={} firstOutput={} visualSummary={}",
                 exactExamples.examples().size(), exactExamples.examples().get(0).similarityScore(),
                 movedExamples.examples().get(0).similarityScore(), firstExample.recipeSlots().size(),
@@ -1179,6 +1186,12 @@ public final class RuntimeSmokeTest {
 
         CraftVariationHistorySavedData.CraftExampleContext restoredExamples =
                 history.retrieveExamples(VARIATION_TEST_PLAYER, createVariationRecipe(), 3);
+        String restoredConcept = history.mostRecentConceptForRecipe(
+                VARIATION_TEST_PLAYER, createVariationRecipe());
+        if (!"runtime repeated item".equals(restoredConcept)) {
+            throw new IllegalStateException("The repeated concept identity was not restored after server restart: "
+                    + restoredConcept);
+        }
         if (!restoredExamples.hasExamples() || restoredExamples.examples().size() != 2
                 || restoredExamples.examples().stream().noneMatch(value ->
                         "runtime_variation_one".equals(value.generatedId())
@@ -1194,6 +1207,8 @@ public final class RuntimeSmokeTest {
                 createVariationRecipe(), restoredExamples)) {
             throw new IllegalStateException("Reloaded craft examples did not serialize to the local GPT idea prompt.");
         }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] VARIATION_IDEA_PROMPT_RELOAD_PASS baseConcept={} priorVariants={}",
+                restoredConcept, restoredExamples.examples().size());
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_RELOAD count={} first={} second={} slots={}",
                 restoredExamples.examples().size(),
                 restoredExamples.examples().get(0).generatedId(),
