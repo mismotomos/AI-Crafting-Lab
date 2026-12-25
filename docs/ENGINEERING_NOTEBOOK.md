@@ -769,3 +769,15 @@ Owner supplied an in-game screenshot showing two sequential AI-workbench failure
 Implementation commits: `c59bbb1e4a6795bae980ff27468e20da8387fd0b`, `8d8727064b0da748a37e0e3ca30c44cb9ebacc07`, `2c19233219c03d4a92e1a1c1f1667d825772346d`, `52dbe5c9be49de53ce28b5a5cade98750235afbc`. Exact branch head at time of record: `8832f2a3ae257ee3d3f679f9bf8f79f6f676546c`. Push 51770015594 and PR 51770020534 were still in progress. Refresh exact-head results; do not infer a build pass from source review.
 No live owner retest is claimed. After the exact-head artifact is available, retest the two reported failures using the existing table/flow; preserve the original mod UI and all generated-block functionality.
 Stage 1 remains incomplete; overall estimate stays ~51%; PR #14 remains Draft; `main` untouched.
+
+
+### DEC-20261225-009 — final exact-head verification addendum
+
+- Added the missing `MainItem` import to `AICraftDebugCommand.java` after exact-head Push Build 51770015594 identified it as the sole compile error. Fix commit: `e8a244bfcb5208122bcaa9ca3b26b9a25e182f92`.
+- Final verified code head: `1aea68f543d23d6b8d76686ed4959177b31debe2`.
+- Exact-head Push Build `51770387174` PASS; exact-head PR Build `51770393168` PASS.
+- `:verifyModLogic` explicitly passed `BlockItem catalogue separation and original legacy fallback: PASS`, followed by `All focused regression checks passed.`
+- Owner test artifact: `17843135088`. Full ZIP SHA-256 `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`; generated mod JAR SHA-256 `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`; original reference JAR SHA-256 remains `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
+- Downloaded ZIP inspection confirmed it contains the generated mod JAR and the untouched original reference JAR. The compiled mod JAR contains both runtime selftest methods and the debug command.
+- Automated tests and JAR inspection are not a live Minecraft gameplay retest. Owner must verify a real block craft routes to BLOCK/fresh AICraft block, run `/aicraft debug selftest`, and test legacy-shaped provider results when the provider uses the original response format. Keep latest.log for any recurrence.
+- Overall owner-list estimate stays ~51%. Stage 1 NOT COMPLETE; PR #14 OPEN/DRAFT; main untouched.
