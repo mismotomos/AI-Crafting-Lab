@@ -9,6 +9,7 @@ import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.items.MainItem;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -243,7 +244,14 @@ public final class RuntimeSmokeTest {
     }
 
     private static void runCommand(MinecraftServer server, String command, String expectedOutput) {
-        int result = server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
+        int result;
+        try {
+            var dispatcher = server.getCommands().getDispatcher();
+            var source = server.createCommandSourceStack();
+            result = dispatcher.execute(dispatcher.parse(command, source));
+        } catch (CommandSyntaxException error) {
+            throw new IllegalStateException("AICraft server command could not be parsed: " + command, error);
+        }
         if (result < 1) {
             throw new IllegalStateException("AICraft server command failed: " + command);
         }
