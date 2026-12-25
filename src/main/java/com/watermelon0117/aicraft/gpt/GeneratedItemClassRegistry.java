@@ -269,11 +269,14 @@ public final class GeneratedItemClassRegistry {
             boolean stoneAllowedAsItem,
             boolean stoneAllowedAsBlock,
             boolean stickAllowedAsItem,
+            boolean stoneDescriptorPresent,
+            boolean stoneDescriptorAllowed,
             boolean stoneAppearsInItemSearch,
             boolean stoneAppearsInBlockSearch) {
         public boolean passed() {
             return stoneIsBlockItem && !stoneAllowedAsItem && stoneAllowedAsBlock
-                    && stickAllowedAsItem && !stoneAppearsInItemSearch && stoneAppearsInBlockSearch;
+                    && stickAllowedAsItem && stoneDescriptorPresent && stoneDescriptorAllowed
+                    && !stoneAppearsInItemSearch && stoneAppearsInBlockSearch;
         }
 
         public String summary() {
@@ -281,6 +284,8 @@ public final class GeneratedItemClassRegistry {
                     + ", stoneAllowedAsItem=" + stoneAllowedAsItem
                     + ", stoneAllowedAsBlock=" + stoneAllowedAsBlock
                     + ", stickAllowedAsItem=" + stickAllowedAsItem
+                    + ", stoneDescriptorPresent=" + stoneDescriptorPresent
+                    + ", stoneDescriptorAllowed=" + stoneDescriptorAllowed
                     + ", stoneAppearsInItemSearch=" + stoneAppearsInItemSearch
                     + ", stoneAppearsInBlockSearch=" + stoneAppearsInBlockSearch;
         }
@@ -291,13 +296,17 @@ public final class GeneratedItemClassRegistry {
         boolean stoneAllowedAsItem = isAllowedItemImplementation(Items.STONE);
         boolean stoneAllowedAsBlock = isAllowedBlockImplementation(Blocks.STONE);
         boolean stickAllowedAsItem = isAllowedItemImplementation(Items.STICK);
+        RuntimeImplementationCatalog.BlockDescriptor stoneDescriptor =
+                RuntimeImplementationCatalog.findBlock("minecraft:stone").orElse(null);
+        boolean stoneDescriptorPresent = stoneDescriptor != null;
+        boolean stoneDescriptorAllowed = stoneDescriptor != null && stoneDescriptor.generationAllowed();
         boolean stoneAppearsInItemSearch = RuntimeImplementationCatalog.searchItems("minecraft:stone", 0, 100)
                 .entries().stream().anyMatch(entry -> "minecraft:stone".equals(entry.registryId()));
         boolean stoneAppearsInBlockSearch = RuntimeImplementationCatalog.searchBlocks("minecraft:stone", 0, 100)
                 .entries().stream().anyMatch(entry -> "minecraft:stone".equals(entry.registryId()));
         return new ItemBlockSeparationDiagnostics(
                 stoneIsBlockItem, stoneAllowedAsItem, stoneAllowedAsBlock, stickAllowedAsItem,
-                stoneAppearsInItemSearch, stoneAppearsInBlockSearch);
+                stoneDescriptorPresent, stoneDescriptorAllowed, stoneAppearsInItemSearch, stoneAppearsInBlockSearch);
     }
 
     public static boolean selfTestItemBlockTemplateSeparation() {

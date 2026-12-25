@@ -346,11 +346,13 @@ public final class RuntimeImplementationCatalog {
         Snapshot current = snapshot();
         int safeOffset = Math.max(0, Math.min(offset, 1_000_000));
         int safePageSize = Math.max(1, Math.min(pageSize, 100));
+        String exactRegistryQuery = query == null ? "" : query.trim();
         Set<String> tokens = searchTokens(query, null, null);
         List<ItemDescriptor> matches = current.items.stream()
                 .filter(ItemDescriptor::generationAllowed)
                 .sorted(Comparator.<ItemDescriptor>comparingInt(item ->
-                                -itemRelevance(item, current, tokens, null))
+                                item.registryId().equalsIgnoreCase(exactRegistryQuery) ? 0 : 1)
+                        .thenComparingInt(item -> -itemRelevance(item, current, tokens, null))
                         .thenComparing(ItemDescriptor::registryId))
                 .toList();
         int end = Math.min(matches.size(), safeOffset + safePageSize);
@@ -369,11 +371,13 @@ public final class RuntimeImplementationCatalog {
         Snapshot current = snapshot();
         int safeOffset = Math.max(0, Math.min(offset, 1_000_000));
         int safePageSize = Math.max(1, Math.min(pageSize, 100));
+        String exactRegistryQuery = query == null ? "" : query.trim();
         Set<String> tokens = searchTokens(query, null, null);
         List<BlockDescriptor> matches = current.blocks.stream()
                 .filter(BlockDescriptor::generationAllowed)
                 .sorted(Comparator.<BlockDescriptor>comparingInt(block ->
-                                -blockRelevance(block, current, tokens, null))
+                                block.registryId().equalsIgnoreCase(exactRegistryQuery) ? 0 : 1)
+                        .thenComparingInt(block -> -blockRelevance(block, current, tokens, null))
                         .thenComparing(BlockDescriptor::registryId))
                 .toList();
         int end = Math.min(matches.size(), safeOffset + safePageSize);

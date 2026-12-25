@@ -342,11 +342,15 @@ public final class VerificationSuite {
     private static void verifyTemplateBoundEnchantmentSupport() throws Exception {
         String mainItem = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/items/MainItem.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
         String debug = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
         if (!mainItem.contains("public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment)")
                 || !mainItem.contains("data.getString(\"templateRegistryId\")")
                 || !mainItem.contains("templateProbe.supportsEnchantment(enchantment)")
+                || !generated.contains(".filter(existing -> !existing.equals(enchantment))")
+                || !generated.contains("EnchantmentHelper.isEnchantmentCompatible(otherEnchantments, enchantment)")
                 || !debug.contains("supportsEfficiency=")
                 || !debug.contains("supportsUnbreaking=")
                 || !debug.contains("supportsMending=")) {
@@ -797,6 +801,8 @@ public final class VerificationSuite {
                 "searchItems(String query, int offset, int pageSize)",
                 "searchBlocks(String query, int offset, int pageSize)",
                 "CataloguePage<T>", "Math.min(pageSize, 100)",
+                "String exactRegistryQuery = query == null ? \"\" : query.trim()",
+                "equalsIgnoreCase(exactRegistryQuery)",
                 "current.items.stream()", "current.blocks.stream()",
                 "ItemDescriptor::generationAllowed", "BlockDescriptor::generationAllowed",
                 "current.generation", "end < matches.size()",

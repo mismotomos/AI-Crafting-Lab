@@ -1058,6 +1058,8 @@ public final class AICraftDebugCommand {
                         + ", supportsEfficiency=" + enchantedOutput.supportsEnchantment(efficiencyHolder)
                         + ", supportsUnbreaking=" + enchantedOutput.supportsEnchantment(unbreakingHolder)
                         + ", supportsMending=" + enchantedOutput.supportsEnchantment(mendingHolder)
+                        + ", templatePickaxeSupportsEfficiency="
+                        + new ItemStack(Items.DIAMOND_PICKAXE).supportsEnchantment(efficiencyHolder)
                         + ", output=" + BuiltInRegistries.ITEM.getKey(enchantedOutput.getItem())), false);
 
         ItemResult unknownMechanicResult = new ItemResult();
