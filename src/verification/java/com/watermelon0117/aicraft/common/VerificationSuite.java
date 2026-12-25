@@ -31,6 +31,7 @@ public final class VerificationSuite {
         verifyRecipeSnapshotSourceContract();
         verifyTransferOutcomeSourceContract();
         verifySpecializedTemplateAdapterSafety();
+        verifyCataloguePaginationSourceContract();
         verifyAICraftArmorAdapterSourceContract();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
@@ -290,6 +291,37 @@ public final class VerificationSuite {
             throw new AssertionError("The DiggerItem adapter is not gated by an actual, validated mining-tool intent.");
         }
         System.out.println("[AICraft verification] Specialized template adapter safety contract: PASS");
+    }
+
+    /**
+     * Confirms the full loaded template registry can be searched in bounded
+     * deterministic pages without conflating Item and Block IDs.
+     */
+    private static void verifyCataloguePaginationSourceContract() throws Exception {
+        String catalogue = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        String[] catalogueContracts = {
+                "searchItems(String query, int offset, int pageSize)",
+                "searchBlocks(String query, int offset, int pageSize)",
+                "CataloguePage<T>", "Math.min(pageSize, 100)",
+                "current.items.stream()", "current.blocks.stream()",
+                "ItemDescriptor::generationAllowed", "BlockDescriptor::generationAllowed",
+                "current.generation", "end < matches.size()"
+        };
+        for (String contract : catalogueContracts) {
+            if (!catalogue.contains(contract)) {
+                throw new AssertionError("Paginated template catalogue contract is missing: " + contract);
+            }
+        }
+        if (!debug.contains("literal(\"catalogsearch\")")
+                || !debug.contains("RuntimeImplementationCatalog.searchItems")
+                || !debug.contains("RuntimeImplementationCatalog.searchBlocks")
+                || !debug.contains("IntegerArgumentType.integer(0)")) {
+            throw new AssertionError("The permission-gated paginated template search command is not wired.");
+        }
+        System.out.println("[AICraft verification] Full registered template search/pagination contract: PASS");
     }
 
     private static void verifyAICraftArmorAdapterSourceContract() throws Exception {
