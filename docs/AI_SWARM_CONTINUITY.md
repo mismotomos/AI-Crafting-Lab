@@ -363,3 +363,10 @@ Record exact compile/runtime failures, root causes, attempted fixes and results 
 Downloads for Minecraft testing must have one top-level minecraft/ directory only. Place the tested AICraft JAR inside minecraft/mods/; keep required config/options/icon/world files and one concise README inside. Exclude source/build/Gradle/repo files, uploaded ZIP/RAR duplicates, the original same-modId reference JAR, old logs and launcher caches. Owner expects the assistant to run tests against the provided world and try an actual 3x3 AI crafting recipe, not merely return an archive.
 
 Both provided archives were hash-compared by file contents and match except ZIP's empty downloads/log.json. Supplied logs show MC 1.21.1, NeoForge 21.1.268, mods discovery found 0 mods. Candidate test JAR Build succeeded on start-testing run 51781337304; SHA and metadata are in Engineering Notebook DEC-20261225-012. A runtime workflow is now being updated to use a disposable copy of the exact supplied world and console commands for registry fixtures/table BlockEntity/save reload. Do not claim the client GUI/provider recipe path is tested unless a real client session and player interaction occur.
+
+
+## Runtime smoke harness correction — 2026-12-25
+
+The supplied-world server boot was successful but stdin/FIFO did not send commands to Gradle runServer, so no debug checks ran. Use the new opt-in in-server harness (aicraft.runtimeSmokeTest=true) dispatched on ServerStartedEvent. It exercises actual table block entity, nine-slot recipe, begin/arm result, fresh template-based AICraft block install, FakePlayer item placement, provenance and save/reload using a disposable copy of the supplied world. The texture is deterministic fixture data, not AI; external AI and client GUI/network flow are still not tested.
+
+A compile error from treating performPrefixedCommand as returning int was fixed by Brigadier execute(parse(...)). Current HEAD a3d32d2d266aed18f953cae4f5f708eaa3cabc2e exact Build/runtime checks still pending; no progress percentage uplift due infrastructure alone.
