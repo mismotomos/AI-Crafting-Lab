@@ -53,14 +53,18 @@ public final class RuntimeImplementationCatalog {
     public static boolean registerItemAdapter(TrustedItemMechanicAdapter adapter) {
         Objects.requireNonNull(adapter, "adapter");
         String id = validateAdapterId(adapter.id());
-        return ITEM_ADAPTERS.putIfAbsent(id, adapter) == null;
+        boolean added = ITEM_ADAPTERS.putIfAbsent(id, adapter) == null;
+        if (added && snapshot != null) refresh();
+        return added;
     }
 
     /** Register compiled, trusted mod code that can inspect a non-standard BlockState mechanic. */
     public static boolean registerBlockAdapter(TrustedBlockMechanicAdapter adapter) {
         Objects.requireNonNull(adapter, "adapter");
         String id = validateAdapterId(adapter.id());
-        return BLOCK_ADAPTERS.putIfAbsent(id, adapter) == null;
+        boolean added = BLOCK_ADAPTERS.putIfAbsent(id, adapter) == null;
+        if (added && snapshot != null) refresh();
+        return added;
     }
 
     private static String validateAdapterId(String rawId) {
