@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.google.gson.JsonParser;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
@@ -103,6 +104,15 @@ public final class AICraftDebugCommand {
                         listImplementationDescriptors(context.getSource())))
                 .then(literal("catalogrefresh").executes(context ->
                         refreshImplementationCatalog(context.getSource())))
+                .then(literal("catalogsearch")
+                        .then(argument("kind", StringArgumentType.word())
+                                .then(argument("offset", IntegerArgumentType.integer(0))
+                                        .then(argument("query", StringArgumentType.greedyString())
+                                                .executes(context -> searchTemplateCatalogue(
+                                                        context.getSource(),
+                                                        StringArgumentType.getString(context, "kind"),
+                                                        IntegerArgumentType.getInteger(context, "offset"),
+                                                        StringArgumentType.getString(context, "query")))))))
                 .then(literal("stackmechanic")
                         .then(argument("concept", StringArgumentType.greedyString())
                                 .executes(context -> inspectHeldMechanic(
@@ -148,6 +158,81 @@ public final class AICraftDebugCommand {
                         + RuntimeImplementationCatalog.blockCount() + " blocks")
                 .withStyle(ChatFormatting.AQUA), true);
         return 1;
+    }
+
+    private static int searchTemplateCatalogue(
+            CommandSourceStack source, String rawKind, int offset, String query) {
+        String kind = rawKind == null ? "" : rawKind.trim().toLowerCase(java.util.Locale.ROOT);
+        String normalizedQuery = query == null ? "" : query.trim();
+        if (normalizedQuery.equals("*")) normalizedQuery = "";
+
+        if (kind.equals("item") || kind.equals("items")) {
+            RuntimeImplementationCatalog.CataloguePage<RuntimeImplementationCatalog.ItemDescriptor> page =
+                    RuntimeImplementationCatalog.searchItems(normalizedQuery, offset, 20);
+            source.sendSuccess(() -> Component.literal(
+                    "ITEM templates | query=" + (normalizedQuery.isBlank() ? "*" : normalizedQuery)
+                            + " | total=" + page.total()
+                            + " | page=" + (page.offset() + 1) + "-"
+                            + (page.offset() + page.entries().size())
+                            + " | generation=" + page.generation()
+                            + " | hasMore=" + page.hasMore())
+                    .withStyle(ChatFormatting.AQUA), false);
+            for (RuntimeImplementationCatalog.ItemDescriptor item : page.entries()) {
+                ImplementationDescriptor descriptor = RuntimeImplementationCatalog
+                        .findItemDescriptor(item.registryId()).orElse(null);
+                String modId = descriptor == null ? "unknown" : descriptor.modId();
+                String hierarchy = descriptor == null ? item.javaClass()
+                        : String.join(">", descriptor.classHierarchy());
+                String evidence = descriptor == null ? "unknown"
+                        : descriptor.staticEvidence().stream()
+                                .map(value -> value.mechanic() + "=" + value.state())
+                                .limit(5).collect(java.util.stream.Collectors.joining(","));
+                source.sendSuccess(() -> Component.literal(
+                        item.registryId() + " | mod=" + modId
+                                + " | class=" + item.javaClass()
+                                + " | hierarchy=" + hierarchy
+                                + " | evidence=" + evidence
+                                + " | blockItem=" + item.blockItem())
+                        .withStyle(item.blockItem() ? ChatFormatting.YELLOW : ChatFormatting.GRAY), false);
+            }
+            return page.entries().isEmpty() ? 0 : 1;
+        }
+
+        if (kind.equals("block") || kind.equals("blocks")) {
+            RuntimeImplementationCatalog.CataloguePage<RuntimeImplementationCatalog.BlockDescriptor> page =
+                    RuntimeImplementationCatalog.searchBlocks(normalizedQuery, offset, 20);
+            source.sendSuccess(() -> Component.literal(
+                    "BLOCK templates | query=" + (normalizedQuery.isBlank() ? "*" : normalizedQuery)
+                            + " | total=" + page.total()
+                            + " | page=" + (page.offset() + 1) + "-"
+                            + (page.offset() + page.entries().size())
+                            + " | generation=" + page.generation()
+                            + " | hasMore=" + page.hasMore())
+                    .withStyle(ChatFormatting.AQUA), false);
+            for (RuntimeImplementationCatalog.BlockDescriptor block : page.entries()) {
+                ImplementationDescriptor descriptor = RuntimeImplementationCatalog
+                        .findBlockDescriptor(block.registryId()).orElse(null);
+                String modId = descriptor == null ? "unknown" : descriptor.modId();
+                String hierarchy = descriptor == null ? block.javaClass()
+                        : String.join(">", descriptor.classHierarchy());
+                String evidence = descriptor == null ? "unknown"
+                        : descriptor.staticEvidence().stream()
+                                .map(value -> value.mechanic() + "=" + value.state())
+                                .limit(5).collect(java.util.stream.Collectors.joining(","));
+                source.sendSuccess(() -> Component.literal(
+                        block.registryId() + " | mod=" + modId
+                                + " | class=" + block.javaClass()
+                                + " | hierarchy=" + hierarchy
+                                + " | placeable=" + block.placeable()
+                                + " | evidence=" + evidence)
+                        .withStyle(ChatFormatting.GRAY), false);
+            }
+            return page.entries().isEmpty() ? 0 : 1;
+        }
+
+        source.sendFailure(Component.literal(
+                "Catalogue kind must be item/items or block/blocks. Use /aicraft debug catalogsearch item 0 *"));
+        return 0;
     }
 
     private static int listImplementationDescriptors(CommandSourceStack source) {
