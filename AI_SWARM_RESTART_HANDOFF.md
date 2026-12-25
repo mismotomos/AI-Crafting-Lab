@@ -307,3 +307,24 @@ This is a documentation audit and source-status summary, not a Stage 1 completio
 ### Exact HEAD correction after branch-status audit note
 
 The audit's append-only update to the primary branch BRANCH_STATUS.md created documentation-only tip 4219d8eaa0a67fa86010673bec11f3f9a4d69f2c. GitHub commit inspection confirms its sole changed file is BRANCH_STATUS.md (14 additions, 0 deletions), and its parent is the last code-bearing HEAD 9949f4ef616340afa999f47cd5e1303129d15b1f. PR #14 now points to 4219d8e. The new tip has no reported commit-status checks. Always refresh the live HEAD and distinguish documentation-only commits from code-bearing commits.
+
+## Stage 1 implementation progress — Visual Architect adaptive size slice (2026-12-25)
+
+Primary branch HEAD: 9bcbbe2a13b078d173fe9047c1244625009a573a (PR #14 draft). Starting source code base was 9949f4ef616340afa999f47cd5e1303129d15b1f.
+
+Implemented the first scoped Stage 1 package for BUG-20261224-001:
+- ItemResult/GPTItemGenerator now accept the Visual Architect's size+rationale decision (16 default; 24/32 only with a reason; invalid/missing choices safely default 16).
+- GPTImageGenerator retains a 16-default compatibility overload and receives the new resolution on the new planning path.
+- SpritePixelizer, SpritePipeline and TextureManager preserve 16/24/32 through recovered, legacy-encoder and fallback routes; prior APIs stay as 16x16 default wrappers.
+- Generated AICraft CustomData now records the chosen size/reason and applied dimensions/status.
+- VerificationSuite tests all supported sizes, fallback processing, repeated normalization and legacy responses.
+
+Self-review fixes:
+- Literal backslash-n in the initial prompt patch corrected.
+- Resolved size/rationale are captured before normalizing ItemResult, preventing rationale loss.
+- Added fallback and idempotence fixtures after review found the first fixture insufficient.
+- Added exact requested resolution to recovered/legacy SpritePipeline routes after reviewing the full path.
+
+Changed files: ItemResult.java, GPTItemGenerator.java, GPTImageGenerator.java, SpritePixelizer.java, SpritePipeline.java, TextureManager.java, GeneratedItem.java, SSelectIdeaPacket.java, VerificationSuite.java.
+
+Exact-HEAD CI: run 51747327698 (push) and 51747330385 (pull_request) for SHA 9bcbbe2a13b078d173fe9047c1244625009a573a. They were in progress when this handoff update was prepared; check final result before treating compilation/verification as PASS. Client, dedicated-server, persistence, reconnect, networking and modpack runtime tests NOT TESTED. The package is not a Stage 1 completion certificate; continue the remaining checklist and do not send the JAR for user gameplay testing until all Stage 1 acceptance gates pass.
