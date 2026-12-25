@@ -155,8 +155,8 @@ public class GPTItemGenerator {
                 detectedShape.addProperty("mechanic_evidence_required", "actual pickaxe mining behavior on the selected implementation");
             } else if ("Staff".equals(shape.shapeName())) {
                 detectedShape.addProperty("required_result_type", "fresh_aicraft_staff");
-                detectedShape.addProperty("focus_slot", "1");
-                detectedShape.addProperty("shaft_slots", "4,7");
+                detectedShape.addProperty("focus_slot", "0");
+                detectedShape.addProperty("shaft_slots", "4,8");
                 detectedShape.addProperty("focus_may_be", "a registered gem, crystal, metal or other non-handle focus ingredient");
                 detectedShape.addProperty("shaft_may_be", "any registered stick, rod, shaft, pole or handle implementation");
                 detectedShape.addProperty("special_ability_policy", "Staff shape and class identify the base item only. Teleport/healing/magic/etc. are UNKNOWN until a trusted mechanic adapter proves the ability on the exact fresh AICraft output.");
