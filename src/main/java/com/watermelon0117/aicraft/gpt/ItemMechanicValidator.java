@@ -193,7 +193,10 @@ public final class ItemMechanicValidator {
         }
 
         if (requestsSpecialTurquoiseBookModifier(normalized)) {
-            boolean confirmed = recipe != null && recipe.hasSpecialBookModifierWithTarget();
+            ItemStack modifierTarget = recipe == null
+                    ? net.minecraft.world.item.ItemStack.EMPTY : recipe.getBookModifierTarget();
+            boolean confirmed = recipe != null && recipe.hasSpecialBookModifierWithTarget()
+                    && !modifierTarget.isEmpty() && MainItem.isMainItem(modifierTarget);
             return new IdeaInspection(true, confirmed,
                     confirmed
                             ? "The exact registered special-book modifier and its target are present in the crafting grid."
