@@ -46,6 +46,13 @@ public class ItemResult {
     /** Exact namespaced ID from the live ITEM or BLOCK registry (or legacy factory ID). */
     public String implementation_id;
 
+    /** Discovery-only response: ask the server for one additional page of live templates. */
+    public String catalogue_search_kind;
+    /** Search terms over registered IDs, class hierarchy, tags, components and static evidence. */
+    public String catalogue_search_query;
+    /** Zero-based offset for the requested catalogue page. */
+    public int catalogue_search_offset;
+
     /** Kept for compatibility with older generators and proxy responses. */
     public String item_class;
 
