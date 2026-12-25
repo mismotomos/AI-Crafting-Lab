@@ -642,3 +642,10 @@ Implementation branch: `chief/restart-2.0.0-from-original`; status commit: `fd68
 CI status at archival moment: exact-head push Build 51766087108 and PR Build 51766092873 pending. Do not claim Package M passes until both are successful. Actual game runtime still NOT TESTED.
 
 Remaining: real per-mod output/mechanic adapters (including modded staff/wands) must be supplied and validated by each integration; million-example corpus/retrieval/training/evaluation; persistent concept variations; broader component/energy/enchantment transfer; actual in-game brush/staff/battery/enchantment tests; sync/reconnect/dedicated-server/multiplayer/modpack; full original 2.0.0 parity. Stage 1 remains NOT COMPLETE; PR #14 draft; main untouched.
+
+
+## Full Stage 1 owner-list audit — 2026-12-25
+
+The complete requirement-by-requirement matrix is archived in DEC-20261225-007 at the end of docs/ENGINEERING_NOTEBOOK.md. Overall completion has been corrected to **~50% of the full owner list**, not 57%. Package M now has exact-head Push Build 51766864913 PASS and PR Build 51766869078 PASS after fixing the stale brush assertion (current PR head 079cbcb486dc53e52233e78f7785f685fb0be62c). This is automated CI only, not a live Minecraft gameplay test.
+
+Explicit execution rule: every code audit must simultaneously compare to and execute the next safe missing Stage 1 checklist item, add regression tests, and record each change/fix/idea in BRANCH_STATUS, canonical archive and Control Room Issue #5. Do not only produce audits. PR #14 stays Draft; avoid further main changes.
