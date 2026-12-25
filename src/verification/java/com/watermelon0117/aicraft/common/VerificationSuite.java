@@ -519,7 +519,10 @@ public final class VerificationSuite {
                 || !registry.contains("registerTemplateOutputAdapter")
                 || !registry.contains("templateOutputAdaptersFor")
                 || !registry.contains("output.getItem() == item")
+                || !registry.contains("output.getItem() instanceof AICraftGeneratedOutput")
                 || !registry.contains("AI selected an unregistered or incompatible trusted output adapter")
+                || !registry.contains("AI must explicitly select one exact output_adapter_id")
+                || !registry.contains("unrelatedNewItemRejected")
                 || !registry.contains("selfTestTemplateOutputAdapterSelection()")) {
             throw new AssertionError("Trusted compiled template-output adapter routing is incomplete or can reuse the source Item.");
         }
