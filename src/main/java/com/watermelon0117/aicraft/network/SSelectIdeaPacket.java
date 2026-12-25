@@ -6,6 +6,7 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.VariationContext;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.CraftExampleContext;
 import com.watermelon0117.aicraft.common.FileUtil;
 import com.watermelon0117.aicraft.common.ShapedBlockRecipe;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
@@ -248,11 +249,15 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             }
 
             ItemStackArray recipeSnapshot = ItemStackArray.deepCopy(serverRecipe);
+            CraftExampleContext craftExamples = serverRecipe.hasBookModifierWithTarget()
+                    ? CraftExampleContext.none()
+                    : CraftVariationHistorySavedData.get(server).retrieveExamples(
+                            player.getUUID(), recipeSnapshot, 3);
             String resultID = selectedID;
             String resultName = selectedName;
             new ItemGenerator().generate(
                     resultID, resultName, recipeSnapshot, player.getStringUUID(),
-                    selectedCandidateImplementationId, variationContext)
+                    selectedCandidateImplementationId, variationContext, craftExamples)
                     .whenComplete((generatedItem, error) -> server.execute(() -> {
                         if (error != null) {
                             applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, error);
