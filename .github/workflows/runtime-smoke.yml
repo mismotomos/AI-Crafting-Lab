@@ -11,9 +11,9 @@ permissions:
 jobs:
   runtime-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
-      - name: Check out testing branch
+      - name: Check out testing branch and supplied Minecraft world
         uses: actions/checkout@v4
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -23,40 +23,154 @@ jobs:
           cache: gradle
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
-      - name: Build mod and focused regression suite
+      - name: Build mod and focused source/regression checks
         run: ./gradlew build --no-daemon --stacktrace
       - name: Verify NeoForge server launch task exists
-        run: ./gradlew tasks --all --no-daemon | grep -E 'runServer|runGameTestServer|runServerGameTest'
-      - name: Launch NeoForge dedicated server with AICraft
+        run: ./gradlew tasks --all --no-daemon | grep -E 'runServer'
+      - name: Prepare supplied testing world for the real NeoForge server
         shell: bash
         run: |
-          mkdir -p run/server
-          printf 'eula=true\n' > run/server/eula.txt
-          timeout 240s ./gradlew runServer --no-daemon --console=plain > run/server/aicraft-server.log 2>&1 &
-          SERVER_PID=$!
-          READY=0
-          for i in $(seq 1 180); do
-            if grep -q 'Done (' run/server/aicraft-server.log; then READY=1; break; fi
-            if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
-            sleep 2
-          done
-          if [ "$READY" -ne 1 ]; then
-            echo 'NeoForge server did not reach Done state.'
-            tail -n 250 run/server/aicraft-server.log
-            kill "$SERVER_PID" 2>/dev/null || true
+          set -euo pipefail
+          test -f minecraft/saves/testing/level.dat
+          mkdir -p run/server/testing
+          cp -a minecraft/saves/testing/. run/server/testing/
+          rm -f run/server/testing/session.lock
+          cat > run/server/eula.txt <<'EOF'
+          eula=true
+          EOF
+          cat > run/server/server.properties <<'EOF'
+          level-name=testing
+          online-mode=false
+          server-port=25565
+          gamemode=creative
+          force-gamemode=true
+          difficulty=peaceful
+          spawn-protection=0
+          view-distance=5
+          simulation-distance=5
+          enable-command-block=true
+          motd=AI Crafting Lab automated test of supplied world
+          EOF
+      - name: Launch NeoForge on the supplied world and run real AICraft commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p run/server/logs
+
+          start_server() {
+            local log_file="$1"
+            local fifo="run/server/console-input"
+            rm -f "$fifo"
+            mkfifo "$fifo"
+            exec 3<>"$fifo"
+            timeout 360s ./gradlew runServer --no-daemon --console=plain < "$fifo" > "$log_file" 2>&1 &
+            SERVER_PID=$!
+            local ready=0
+            for i in $(seq 1 180); do
+              if grep -q 'Done (' "$log_file"; then ready=1; break; fi
+              if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
+              sleep 2
+            done
+            if [ "$ready" -ne 1 ]; then
+              echo "NeoForge server did not reach Done state: $log_file"
+              tail -n 250 "$log_file" || true
+              exec 3>&-
+              kill "$SERVER_PID" 2>/dev/null || true
+              return 1
+            fi
+            echo "NeoForge server reached Done state: $log_file"
+          }
+
+          send_command() {
+            printf '%s\n' "$1" >&3
+          }
+
+          wait_for_log() {
+            local needle="$1"
+            local log_file="$2"
+            local seconds="${3:-30}"
+            for i in $(seq 1 "$seconds"); do
+              if grep -Fq "$needle" "$log_file"; then return 0; fi
+              if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            echo "Did not see expected server output: $needle"
+            tail -n 240 "$log_file" || true
+            return 1
+          }
+
+          stop_server() {
+            send_command "save-all flush"
+            send_command "stop"
+            exec 3>&-
+            wait "$SERVER_PID" || true
+          }
+
+          FIRST_LOG=run/server/aicraft-supplied-world-first-start.log
+          start_server "$FIRST_LOG"
+
+          # These are the mod's actual permission-gated server commands, run
+          # from the real dedicated-server console after registry bootstrap.
+          send_command "aicraft debug selftest"
+          wait_for_log "Self-test result:" "$FIRST_LOG" 90
+          grep -E 'Self-test result:|: FAIL' "$FIRST_LOG" | tail -n 12
+          if ! grep -Eq 'Self-test result: [0-9]+/[0-9]+ PASS' "$FIRST_LOG"; then
+            echo "AICraft item/recipe selftest did not finish in PASS."
+            tail -n 200 "$FIRST_LOG"
             exit 1
           fi
-          echo 'NeoForge server reached Done state.'
-          grep -Ei 'aicraft|error|exception|warn|Done \(' run/server/aicraft-server.log | tail -n 120
-          kill "$SERVER_PID" 2>/dev/null || true
-          wait "$SERVER_PID" 2>/dev/null || true
-      - name: Upload server log
+
+          send_command "aicraft debug blockselftest"
+          wait_for_log "Block self-test:" "$FIRST_LOG" 30
+          grep -E 'Block self-test:|: FAIL' "$FIRST_LOG" | tail -n 12
+          if ! grep -Eq 'Block self-test: [0-9]+/[0-9]+ PASS' "$FIRST_LOG"; then
+            echo "AICraft block selftest did not finish in PASS."
+            tail -n 200 "$FIRST_LOG"
+            exit 1
+          fi
+
+          send_command "aicraft debug audit"
+          wait_for_log "DEBUG AUDIT PASSED" "$FIRST_LOG" 60
+
+          send_command "aicraft debug catalogsearch block 0 stone"
+          wait_for_log "minecraft:stone" "$FIRST_LOG" 30
+
+          # Place the real AICraft table Block/BlockEntity into the supplied
+          # world copy and inspect the server's saved BlockEntity identity.
+          send_command "forceload add 8 -4"
+          send_command "setblock 8 -60 -4 aicraft:ai_crafting_table replace"
+          wait_for_log "Block placed" "$FIRST_LOG" 30
+          send_command "data get block 8 -60 -4"
+          wait_for_log "aicraft:ai_crafting_table" "$FIRST_LOG" 30
+
+          stop_server
+
+          # Reopen the exact same supplied world and check the table survived
+          # save/reload. This is persistence validation, not a GUI/player craft.
+          SECOND_LOG=run/server/aicraft-supplied-world-reload.log
+          start_server "$SECOND_LOG"
+          send_command "data get block 8 -60 -4"
+          wait_for_log "aicraft:ai_crafting_table" "$SECOND_LOG" 30
+          send_command "aicraft debug blockselftest"
+          wait_for_log "Block self-test:" "$SECOND_LOG" 30
+          if ! grep -Eq 'Block self-test: [0-9]+/[0-9]+ PASS' "$SECOND_LOG"; then
+            echo "AICraft block selftest failed after world reload."
+            tail -n 200 "$SECOND_LOG"
+            exit 1
+          fi
+          stop_server
+
+          echo "Supplied-world NeoForge runtime checks completed."
+          grep -Ei 'Self-test result:|Block self-test:|DEBUG AUDIT PASSED|aicraft:ai_crafting_table|error|exception|warn|Done \(' "$FIRST_LOG" "$SECOND_LOG" | tail -n 160
+      - name: Upload real-server logs and test-world metadata
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: neoforge-runtime-smoke-logs
           path: |
-            run/server/aicraft-server.log
+            run/server/aicraft-supplied-world-first-start.log
+            run/server/aicraft-supplied-world-reload.log
             run/server/logs/latest.log
+            run/server/testing/level.dat
           if-no-files-found: warn
           retention-days: 14
