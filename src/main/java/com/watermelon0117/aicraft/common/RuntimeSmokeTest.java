@@ -998,7 +998,7 @@ public final class RuntimeSmokeTest {
                     + " expectedBlock=" + suspiciousPos + " data=" + data);
         }
 
-        chest.setItem(12, output.copy());
+        chest.setItem(15, output.copy());
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} firstBrushRemaining={} action={} nativeUseTick={} hitDirection={} status={}",
                 BRUSH_TEST_ID, data.getString("templateRegistryId"),
                 output.getItem().getClass().getName(), output.getItem().getUseAnimation(output),
@@ -1016,7 +1016,7 @@ public final class RuntimeSmokeTest {
         if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
             throw new IllegalStateException("The generated-brush chest did not survive world reload.");
         }
-        ItemStack saved = chest.getItem(12);
+        ItemStack saved = chest.getItem(15);
         CompoundTag data = MainItem.getAICraftData(saved);
         FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
         BlockPos suspiciousPos = testPosition(level, 64, 0, 8);
