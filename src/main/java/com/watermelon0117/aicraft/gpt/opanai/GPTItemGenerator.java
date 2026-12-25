@@ -33,7 +33,8 @@ public class GPTItemGenerator {
             "An ID/name/class match is not proof of a mechanic. All required mechanics must be supported by the SAME selected output adapter; never combine capabilities from different catalogue entries.\n" +
             "Return one JSON object with all of these fields: implementation_type (item, block, legacy), " +
             "implementation_id (exact catalogue ID or legacy factory ID), item_class (legacy compatibility " +
-            "field; use the selected legacy ID when applicable), visual_description, requires_mechanic, " +
+            "field; use the selected legacy ID when applicable), visual_description, texture_resolution " +
+            "(integer 16, 24, or 32), texture_resolution_reason (short explanation), requires_mechanic, " +
             "mechanic_description, special_book_operation (none, preserve, open_book, seal_book), " +
             "is_shapeless_crafting, is_tool, tier (wooden, stone, iron, diamond, " +
             "netherite, bedrock, golden), is_suitable_for_breaking_stone, is_suitable_for_breaking_woods, " +
@@ -64,7 +65,13 @@ public class GPTItemGenerator {
             "item state and tooltip marker. The exact target Item implementation and existing texture ID " +
             "must remain unchanged; do not request a new image or redesign the texture for this modifier.\n" +
             "The image generator is a separate visual-only stage. visual_description may describe appearance, " +
-            "but an image must never establish or change mechanics. Do not design combat weapons or combat-use functionality.";
+            "but an image must never establish or change mechanics. Do not design combat weapons or combat-use functionality.\n" +
+            "A strict Visual Architect also chooses the final native item texture resolution. 16x16 is the default " +
+            "because the icon must harmonize with ordinary Minecraft inventory items. Choose 24x24 or 32x32 only " +
+            "when the requested object's silhouette/readability genuinely needs the extra pixels; choose the smallest " +
+            "size that works and provide a concrete texture_resolution_reason. Never choose a larger size merely " +
+            "to add decorative noise. The visual design must still look like Minecraft pixel art and use a transparent " +
+            "background. The selected size is a visual decision only and cannot claim or alter item mechanics.";
 
     private static final String[] SLOT_POSITIONS = {
             "Top Left", "Top Middle", "Top Right", "Middle Left", "Center",
@@ -143,8 +150,20 @@ public class GPTItemGenerator {
             payload.addProperty("book_modifier", "none_confirmed");
         }
 
+        JsonObject visualArchitect = new JsonObject();
+        visualArchitect.addProperty("default_resolution", 16);
+        visualArchitect.addProperty("allowed_resolutions", "16, 24, 32");
+        visualArchitect.addProperty("selection_rule",
+                "Use 16x16 unless the requested silhouette/readability genuinely requires more pixels; "
+                        + "24x24 or 32x32 requires a concrete rationale.");
+        visualArchitect.addProperty("design_context",
+                "Use the exact 3x3 ingredient positions, materials and intended result concept to choose a coherent "
+                        + "Minecraft-like pixel-art composition. Resolution does not prove mechanics.");
+        payload.add("visual_architect", visualArchitect);
+
         payload.addProperty("response_contract",
-                "Return exactly one JSON object matching the fields in the system instructions.");
+                "Return exactly one JSON object matching the fields in the system instructions, including "
+                        + "texture_resolution and texture_resolution_reason.");
         return gson.toJson(payload);
     }
 
@@ -236,7 +255,8 @@ public class GPTItemGenerator {
 
             CompletableFuture<String> texture = GeneratedItemClassRegistry.usesGeneratedTexture(json)
                     && !keepOriginalTexture
-                    ? imgClient.generateItem(id, json.visual_description, visualContext)
+                    ? imgClient.generateItem(id, json.visual_description, visualContext,
+                            json.resolvedTextureResolution(), json.resolvedTextureResolutionReason())
                     : CompletableFuture.completedFuture(null);
 
             return texture.thenApply(textureB64 ->
@@ -307,6 +327,10 @@ public class GPTItemGenerator {
         requireBoolean(object, "is_suitable_to_plow");
         requireBoolean(object, "is_edible");
         requireNumber(object, "nutrition_value");
+        // New planner responses should include these fields; legacy providers may omit them.
+        // Missing/unsupported decisions are normalized to the original 16x16 default.
+        if (object.has("texture_resolution")) requireNumber(object, "texture_resolution");
+        if (object.has("texture_resolution_reason")) requireString(object, "texture_resolution_reason");
 
         if (object.has("implementation_type")) requireString(object, "implementation_type");
         if (object.has("implementation_id")) requireString(object, "implementation_id");
@@ -383,6 +407,8 @@ public class GPTItemGenerator {
 
         if (result.visual_description == null) result.visual_description = "";
         if (result.mechanic_description == null) result.mechanic_description = "";
+        result.texture_resolution = result.resolvedTextureResolution();
+        result.texture_resolution_reason = result.resolvedTextureResolutionReason();
 
         // This is a server-side registry lookup, not a trust in the model's claim.
         GeneratedItemClassRegistry.resolve(result);
