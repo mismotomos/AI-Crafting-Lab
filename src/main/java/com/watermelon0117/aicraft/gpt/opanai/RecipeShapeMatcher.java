@@ -31,6 +31,11 @@ public final class RecipeShapeMatcher {
             Map.entry("Pickaxe", "III S  S "),
             Map.entry("Axe", "II IS  S "),
             Map.entry("Axe", " II SI S "),
+            // Name-constrained magic tool archetypes. They intentionally use a
+            // focus + shaft layout; request-aware matching distinguishes these
+            // from a visually similar shovel recipe.
+            Map.entry("Staff", " C  S  S "),
+            Map.entry("Wand", " C  S   "),
             Map.entry("Shovel", " I  S  S "),
             // Vanilla archaeology brush: feather/bristle, copper-like core, stick handle.
             Map.entry("Brush", " F  I  S "),
@@ -62,6 +67,18 @@ public final class RecipeShapeMatcher {
     }
 
     public static Match match(ItemStack[] grid, String requestedResultName) {
+        if (grid == null || grid.length != 9) return null;
+
+        // Search the requested family first. This prevents a staff recipe that
+        // shares a silhouette with a shovel from being misclassified by pattern
+        // declaration order. The result name must explicitly request the family.
+        for (Map.Entry<String, String> entry : PATTERNS) {
+            if (!matchesRequestedShape(entry.getKey(), requestedResultName)) continue;
+            for (String shifted : shiftPattern(entry.getValue())) {
+                String material = tryMatchStacks(grid, shifted);
+                if (!material.isEmpty()) return new Match(entry.getKey(), material);
+            }
+        }
         Match structural = match(grid);
         return structural != null && matchesRequestedShape(structural.shapeName(), requestedResultName)
                 ? structural : null;
@@ -82,6 +99,20 @@ public final class RecipeShapeMatcher {
         if (shape.equals("Helmet") || shape.equals("Chestplate")
                 || shape.equals("Leggings") || shape.equals("Boots")) {
             return "ARMOR_MATERIAL";
+        }
+        if (shape.equals("Staff") || shape.equals("Wand")) {
+            return switch (patternCharacterForSlot(grid, shape, slot)) {
+                case 'C' -> shape.equals("Staff") ? "STAFF_FOCUS" : "WAND_FOCUS";
+                case 'S' -> shape.equals("Staff") ? "STAFF_SHAFT" : "WAND_HANDLE";
+                default -> "INGREDIENT";
+            };
+        }
+        if (shape.equals("Staff") || shape.equals("Wand")) {
+            return switch (patternCharacterForSlot(grid, shape, slot)) {
+                case 'C' -> shape.equals("Staff") ? "STAFF_FOCUS" : "WAND_FOCUS";
+                case 'S' -> shape.equals("Staff") ? "STAFF_SHAFT" : "WAND_HANDLE";
+                default -> "INGREDIENT";
+            };
         }
         if (shape.equals("Brush")) {
             return switch (patternCharacterForSlot(grid, shape, slot)) {
@@ -168,6 +199,8 @@ public final class RecipeShapeMatcher {
             case "shovel" -> hasAnyPrefix(tokens, "shovel", "spade", "лопат");
             case "hoe" -> hasAnyPrefix(tokens, "hoe", "мотыг");
             case "brush" -> hasAnyPrefix(tokens, "brush", "кист", "щетк");
+            case "staff" -> hasAnyPrefix(tokens, "staff", "stave", "посох");
+            case "wand" -> hasAnyPrefix(tokens, "wand", "magicrod", "жезл", "волшебнаяпалоч");
             case "helmet" -> hasAnyPrefix(tokens, "helmet", "helm", "headgear", "шлем", "каск");
             case "chestplate" -> hasAnyPrefix(tokens, "chestplate", "breastplate", "нагруд");
             case "leggings" -> hasAnyPrefix(tokens, "leggings", "pants", "greaves", "понож", "штаны");
@@ -208,6 +241,14 @@ public final class RecipeShapeMatcher {
     }
 
     public static Match match(String[] grid, String requestedResultName) {
+        if (grid == null || grid.length != 9) return null;
+        for (Map.Entry<String, String> entry : PATTERNS) {
+            if (!matchesRequestedShape(entry.getKey(), requestedResultName)) continue;
+            for (String shifted : shiftPattern(entry.getValue())) {
+                String material = tryMatch(grid, shifted);
+                if (!material.isEmpty()) return new Match(entry.getKey(), material);
+            }
+        }
         Match structural = match(grid);
         return structural != null && matchesRequestedShape(structural.shapeName(), requestedResultName)
                 ? structural : null;
@@ -275,6 +316,9 @@ public final class RecipeShapeMatcher {
                 }
                 case 'F' -> {
                     if (!isBrushBristle(actual)) return "";
+                }
+                case 'C' -> {
+                    if (!isMaterialCandidate(actual)) return "";
                 }
                 case 'I' -> {
                     if (!isMaterialCandidate(actual)) return "";
@@ -447,6 +491,9 @@ public final class RecipeShapeMatcher {
                 }
                 case 'F' -> {
                     if (!isBrushBristle(actual)) return "";
+                }
+                case 'C' -> {
+                    if (!isMaterialCandidate(actual)) return "";
                 }
                 case 'I' -> {
                     if (!isMaterialLike(actual) || isStickLike(actual)) return "";
