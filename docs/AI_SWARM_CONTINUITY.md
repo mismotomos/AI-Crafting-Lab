@@ -535,3 +535,23 @@ The previous SOLO-only instruction has been superseded by the owner's newer dire
 
 Use `SWARM_TASK_QUEUE.md` as the Chief-owned rolling backlog. After every accepted agent handoff, the Chief selects the next highest-priority unclaimed Stage 1 task and publishes a new assignment with exact branch/HEAD, exclusive file ownership, acceptance criteria and tests. The agent refreshes current instructions and posts a new CLAIM before continuing. If blocked, use bounded independent diagnostics/test-design/docs only when non-overlapping. Do not create filler tasks just to keep a process busy. This is not background execution: agents can continue only during their active sessions, and must leave resumable handoffs.
 
+
+
+## 2026-12-25 — current swarm mode and Q-01 primary runtime evidence
+
+**Operating mode:** SWARM ACTIVE under the owner's later direct instruction. The historical SOLO activation gate is superseded; see the top of `AI_SWARM_ENTRY_PROMPT.md`, the corrected `SWARM_ACTIVATION_COMMAND.md` and `OWNER_PROJECT_MEMORY.md`. ChatGPT is Chief and owns the rolling non-overlapping task queue. Each assigned agent must refresh exact SHAs, post a [CLAIM], continue to a concrete [REPORT]/[HANDOFF]/[BLOCKER], and receive a new task only after Chief reviews an accepted handoff. Independent agent sessions cannot be forced to run in the background after their operators close them; leave resumable records.
+
+**Current Q-01:** `chief/q01-primary-runtime-acceptance@32ef73524d021c1e1921e4378140039c0afdd2a4`, based exactly on primary `chief/restart-2.0.0-from-original@c8e78429f89587e11d6eec5a99f6e6b113bda2ec`. Only three new paths are present relative to primary: the two Q-01 runtime workflows and opt-in `RuntimeSmokeTest.java`. Existing production Java/resources, primary, start-testing and main remain untouched.
+
+Exact runs:
+- Runtime smoke: [51831770914](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770914), final workflow FAILURE at separate baseline audit gate.
+- Full Minecraft install/server: [51831770934](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770934), final workflow FAILURE at separate baseline audit gate.
+- Both feature CREATE/VERIFY steps PASS on two distinct server processes: real table result, AIBlockItem ItemStack.useOn placement, AIBlockEntity metadata, texture files and generated item stored in a chest; all restored after second process restart. Block self-test 8/8, save and graceful stop pass.
+- Full install also installed Minecraft 1.21.1 files/assets (3,890 objects) and NeoForge 21.1.268 client profile.
+- Both artifacts contain six text files including separate CREATE/VERIFY server logs. Runtime artifact 17865344788 (sha256:c1f0e23437d5140de97de128d2323eb8c70e843937d23b49e78feb66ce47e9f2); full artifact 17866747493 (sha256:8335c5691649575626f7bf44568ba0800b6262dbeb3b75f82dc70e06ef804ff8).
+
+**Why workflow is still red:** primary built-in audit is 34/40 with six failed requirements: arbitrary untagged material acceptance; BlockItem/BLOCK/legacy/TNT catalog handling; enchanted-book Efficiency transfer; Elytra capability Lore; staff/wand focus + shaft/handle roles; trusted template-output adapter/fresh-stack/unknown-ID rejection. Final hard gates correctly require DEBUG AUDIT PASSED in both modes. Q-01 feature PASS does not mask these baseline defects. Stage 1 stays approximately 53%; no uplift for CI or documentation.
+
+**Not tested:** authenticated graphical client/main menu, player GUI/rendering, player login, multiplayer/reconnect, external AI provider response and owner's exact modpack.
+
+**Handoff:** Q-01 implementation report and handoff are Issue #5 comments 8073980611 and 8073981176. Independent Q-09 read-only review is dispatched and pending. The active Q-03/Q-05/Q-08 read-only lanes are also dispatched but still require unique agent IDs to post their own CLAIMs. Do not record these agents as completed until their reports are independently checked.
