@@ -78,6 +78,24 @@ public final class CraftVariationHistorySavedData extends SavedData {
     }
 
     /**
+     * Stamps the proposed variation metadata before the output is installed.
+     * This does not write history; callers must commit the record only after
+     * the crafting table has accepted and armed the generated result.
+     */
+    public static void attachVariationMetadata(ItemStack output, VariationContext context) {
+        if (output == null || output.isEmpty() || context == null || !context.enabled()) return;
+        CompoundTag root = output.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft").copy();
+        aicraft.putString("variationConcept", context.concept());
+        aicraft.putString("variationRecipeFingerprint", context.recipeFingerprint());
+        aicraft.putInt("variationIndex", context.variationIndex());
+        aicraft.putLong("variationSeed", context.seed());
+        aicraft.putInt("previousVariationCount", context.previous().size());
+        root.put("aicraft", aicraft);
+        output.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
+    /**
      * Stores metadata on the exact generated output and commits the successful
      * variant to world SavedData. Call only after the crafting block accepts it.
      */
@@ -105,15 +123,12 @@ public final class CraftVariationHistorySavedData extends SavedData {
         String visualSummary = aicraft.getString("visualDescription");
         if (visualSummary.isBlank()) visualSummary = aicraft.getString("visual_description");
 
-        CompoundTag root = output.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        CompoundTag generatedData = root.getCompound("aicraft").copy();
-        generatedData.putString("variationConcept", normalizedConcept);
-        generatedData.putString("variationRecipeFingerprint", fingerprint);
-        generatedData.putInt("variationIndex", context.variationIndex());
-        generatedData.putLong("variationSeed", context.seed());
-        generatedData.putInt("previousVariationCount", context.previous().size());
-        root.put("aicraft", generatedData);
-        output.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        if (!normalizedConcept.equals(aicraft.getString("variationConcept"))
+                || !fingerprint.equals(aicraft.getString("variationRecipeFingerprint"))
+                || context.variationIndex() != aicraft.getInt("variationIndex")
+                || context.seed() != aicraft.getLong("variationSeed")) {
+            throw new IllegalStateException("Accepted output is missing its prepared variation metadata.");
+        }
 
         records.removeIf(record -> record.playerId().equals(playerId.toString())
                 && record.generatedId().equals(generatedId)
