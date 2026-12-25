@@ -1,5 +1,6 @@
 package com.watermelon0117.aicraft.common;
 
+                outlineOnlyRay.getType(), outlineOnlyRay.getBlockPos(), outlineOnlyRay.getDirection(), suspiciousPos);
 import com.mojang.logging.LogUtils;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
@@ -950,6 +951,8 @@ public final class RuntimeSmokeTest {
         HitResult brushRay = ProjectileUtil.getHitResultOnViewVector(
                 fakePlayer, entity -> !entity.isSpectator() && entity.isPickable(), brushRange);
         Vec3 brushRayEnd = brushEye.add(brushLook.scale(brushRange));
+        BlockHitResult outlineOnlyRay = level.clip(new ClipContext(
+                brushEye, brushRayEnd, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, fakePlayer));
         BlockHitResult blockOnlyRay = level.clip(new ClipContext(
                 brushEye, brushRayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, fakePlayer));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RAY eye={} look={} range={} end={} projectileType={} projectileBlock={} projectileFace={} clipType={} clipBlock={} clipFace={} expectedBlock={}",
