@@ -1257,3 +1257,45 @@ The new local name is part of the preceding fix that captures the resolved conce
 Therefore the observed `:verifyModLogic` failure is a **stale source-test literal** (test expects the old variable name), not evidence that the actual concept-continuity implementation is broken. The four workflows all stop at this shared gate, so they do not represent four independent runtime failures. Fix the assertion to verify the current resolved-variable flow (prefer structural/behavioral evidence over a fragile exact local-variable name), then rerun exact-head Build, runtime smoke, third-party compatibility and full Minecraft install/server workflows. Do not mark the candidate accepted until the reruns pass.
 
 This diagnosis does not yet raise whole Stage 1 completion above the last accepted ~53%. It removes a false blocker only; repeat-idea runtime behavior, owner live test, full original 2.0.0 parity, remaining state-transfer work, brush use, graphical client/GUI and actual owner modpack remain separate acceptance items.
+
+
+## DEC-20261225-026 — native BrushItem archaeology use and persistent-loot reload VERIFIED (2026-12-25)
+
+**Agent / claim:** `chatgpt-chief-solo`, CHIEF / SOLO IMPLEMENTATION.  
+**Working branch:** `start-testing`.  
+**Code candidate tested:** `d132ab2d855de45d067b71b69d05f250de148c99`.  
+**Branch documentation HEAD after the owner recorded the result:** `758979856f8908c90e7f43759054885bb9551a95` (documentation-only commit; its parent is the tested code candidate).  
+**Owner memory SHA:** `cf82351ba1b862a668b3e0c881be4c6e76d050cc`.  
+**Entry prompt SHA:** `d7511bc8690b997180ba8057991ed01f4074db73`.  
+**Latest Issue #5 sync read:** comment `8073012488`.
+
+### Problem and confirmed cause
+
+The previous opt-in BrushItem runtime check treated `BrushableBlockEntity.getHitDirection()` as if it were persistent state and attempted to use that transient animation/interaction field as the reload assertion. That is the wrong persistence contract for Minecraft 1.21.1. The behavior under test must be proven by generated archaeology loot stored in the brushable block entity, not by requiring the transient hit-direction field to survive a server restart. This was a test expectation defect; no production BrushItem behavior change was required.
+
+### Minimal correction
+
+On candidate `d132ab2d855de45d067b71b69d05f250de148c99`, `VerificationSuite.verifyRuntimeSmokeBrush` was tightened to isolate `verifySavedBrush` and reject any reload assertion that reads `getHitDirection()`. It requires the saved verifier to check `brushable.getItem().isEmpty()` and the explicit `savedArchaeologyLoot` evidence. The commit diff changes only `src/verification/java/com/watermelon0117/aicraft/common/VerificationSuite.java`; the production `MainBrushItem` implementation is unchanged. Earlier runtime-smoke code on the tested candidate performs the inherited native BrushItem use-tick path.
+
+### Expected versus observed
+
+- CREATE expected: a fresh AICraft output (not `Items.BRUSH`) backed by `MainBrushItem extends BrushItem` must be accepted by suspicious gravel; the inherited native use tick must activate the native brush action and generate loot.
+- CREATE observed in the real NeoForge server: `BRUSH_CREATE` reported output `runtime_generated_brush`, class `com.watermelon0117.aicraft.items.MainBrushItem`, animation `BRUSH`, duration 200, first action remaining 196, `action=CONSUME`, `nativeUseTick=true`, `hitDirection=north`, and one generated `minecraft:oak_hanging_sign` loot item. `BRUSH_CREATE_PASS` emitted.
+- VERIFY expected: after a distinct server process reload, the generated brush identity/provenance and the brushable block entity's stored loot must still exist. The verifier must not depend on transient `hitDirection`.
+- VERIFY observed: the chest retained the generated AICraft brush with its identity/template/recipe/mechanic state and 64-durability BrushItem behavior; the suspicious-gravel block entity still contained one `minecraft:oak_hanging_sign`. `BRUSH_RELOAD_PASS` and the overall `VERIFY_PASS` emitted.
+
+### Exact-head evidence
+
+All four workflow runs reported conclusion `success` and identify code HEAD `d132ab2d855de45d067b71b69d05f250de148c99`:
+- Build: run `51825280618`.
+- NeoForge CREATE/VERIFY runtime smoke: run `51825280612`.
+- Full Minecraft 1.21.1 client-file/assets + NeoForge 21.1.268 client-profile installation and standalone server: run `51825280615`.
+- Representative third-party mod server compatibility: run `51825280620`.
+
+The live AICraft audit was `41/41 PASS` with `DEBUG AUDIT PASSED` in both CREATE and VERIFY. Block self-test was `8/8 PASS`. The representative compatibility fixture completed server CREATE and reload with pinned JEI, Curios API, Waystones, Balm and mezz_config; each pass logged 41/41 and 8/8. The full standalone server loaded AICraft 2.0.0, reached `Done`, stopped gracefully and saved the disposable supplied-world copy.
+
+### Scope and remaining limits
+
+This verifies the server-side inherited BrushItem archaeology action and persistence of generated loot across a distinct server process restart. It does **not** prove graphical client launch, authenticated player login, player GUI/table interaction, the owner's complete modpack, client rendering/synchronization, multiplayer/reconnect, external AI provider response/image, or full original AICraftingTable 2.0.0 parity. Those remain NOT TESTED / OPEN.
+
+This is a test-contract correction and verification closure, not a new production feature increment. Keep whole Stage 1 at approximately 53%; the owner's >=60% target remains open. Keep `main` untouched and PR #14 Draft.
