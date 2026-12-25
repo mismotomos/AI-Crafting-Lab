@@ -151,6 +151,7 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
         String debug = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        String build = Files.readString(Path.of("build.gradle"));
 
         String[] outputIds = {
                 "meta_helmet_item", "meta_chestplate_item",
@@ -187,6 +188,9 @@ public final class VerificationSuite {
         }
         if (!debug.contains("GeneratedItem.selfTestArmorAdapters()")) {
             throw new AssertionError("The live armor ItemStack tests are not wired into the operator self-test.");
+        }
+        if (!build.contains("from('data')") || !build.contains("into 'data'")) {
+            throw new AssertionError("The root data/ tags are not included under /data/ in the mod resources.");
         }
 
         String[] tagPaths = {
