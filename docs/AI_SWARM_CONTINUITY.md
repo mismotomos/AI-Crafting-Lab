@@ -349,3 +349,10 @@ See DEC-20261225-010. Code SHA `1aea68f543d23d6b8d76686ed4959177b31debe2`; Push 
 - `~` = partial implementation, source-only, automated-only where runtime is required, or compatibility is not yet complete.
 - `—` = no implementation/evidence yet.
 - Keep CI PASS, source confirmed, server runtime, client runtime, save/reload, multiplayer and owner acceptance as distinct evidence levels.
+
+
+## Owner clarification — persistent Minecraft runtime test branch (2026-12-25)
+
+Use the existing branch `start-testing` as the permanent test line. Every candidate package must be ported to this branch and tested at its exact HEAD. The owner wants a real Minecraft 1.21.1 / NeoForge 21.1.244+ runtime, driven by commands/GameTests, to reduce manual owner testing and catch original-mod regressions. Local environment inspection found Java 21 + Xvfb/Mesa but no network DNS and no `/dev/dri`; do not claim local client launch. A CI workflow now launches the actual NeoForge dedicated server and preserves logs; check it before claiming server runtime. A server launch is not equivalent to a GUI client or interactive table/player test.
+
+Record exact compile/runtime failures, root causes, attempted fixes and results in the canonical notebook, handoff, checklist, branch status and Control Room Issue #5. Do not inflate percentage based on setup alone. Block crafting remains critical until real fresh-output placement and exact-output mechanics pass.
