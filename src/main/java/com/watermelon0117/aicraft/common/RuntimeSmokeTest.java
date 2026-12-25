@@ -863,6 +863,30 @@ public final class RuntimeSmokeTest {
         if (history.historyFor(VARIATION_TEST_PLAYER).size() != 2) {
             throw new IllegalStateException("The second accepted concept variant was not recorded.");
         }
+
+        CraftVariationHistorySavedData.CraftExampleContext exactExamples =
+                history.retrieveExamples(VARIATION_TEST_PLAYER, recipe, 3);
+        if (!exactExamples.hasExamples() || exactExamples.examples().size() != 2) {
+            throw new IllegalStateException("The same-player exact 3x3 retrieval did not find both accepted examples: "
+                    + exactExamples);
+        }
+        CraftVariationHistorySavedData.CraftExample firstExample = exactExamples.examples().stream()
+                .filter(value -> "runtime_variation_one".equals(value.generatedId()))
+                .findFirst().orElseThrow();
+        CraftVariationHistorySavedData.RecipeSlotEvidence[] evidence = new
+                CraftVariationHistorySavedData.RecipeSlotEvidence[9];
+        firstExample.recipeSlots().forEach(value -> evidence[value.slot()] = value);
+        if (firstExample.recipeSlots().size() != 9
+                || !"minecraft:redstone".equals(evidence[0].registryId())
+                || !"minecraft:stone".equals(evidence[4].registryId())
+                || !"minecraft:copper_ingot".equals(evidence[8].registryId())
+                || !"UNCLASSIFIED".equals(evidence[0].role())
+                || evidence[0].itemClass().isBlank()
+                || evidence[0].componentSummary().isBlank()) {
+            throw new IllegalStateException("A retrieved craft example lost exact 3x3 slot identity/class/role/component evidence: "
+                    + firstExample);
+        }
+
         chest.setItem(11, second.copy());
 
         ItemStack[] movedGrid = new ItemStack[9];
@@ -877,7 +901,20 @@ public final class RuntimeSmokeTest {
                 || !movedContext.previous().isEmpty()) {
             throw new IllegalStateException("Moved ingredient positions incorrectly reused another recipe's variation history.");
         }
+        CraftVariationHistorySavedData.CraftExampleContext movedExamples =
+                history.retrieveExamples(VARIATION_TEST_PLAYER, new ItemStackArray(movedGrid), 3);
+        if (!movedExamples.hasExamples()
+                || movedExamples.examples().get(0).similarityScore()
+                        >= exactExamples.examples().get(0).similarityScore()) {
+            throw new IllegalStateException("Retrieval ranking did not prefer the exact positional recipe over the moved-slot recipe: "
+                    + "exact=" + exactExamples + " moved=" + movedExamples);
+        }
 
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_CREATE exactCount={} exactScore={} movedScore={} slots={} firstOutput={} visualSummary={}",
+                exactExamples.examples().size(), exactExamples.examples().get(0).similarityScore(),
+                movedExamples.examples().get(0).similarityScore(), firstExample.recipeSlots().size(),
+                firstExample.generatedId(), firstExample.visualSummary());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_CREATE_PASS");
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] VARIATION_CREATE first=runtime_variation_one index1={} second=runtime_variation_two index2={} previousCount={} fingerprint={}",
                 firstContext.variationIndex(), secondContext.variationIndex(),
                 secondContext.previous().size(), firstContext.recipeFingerprint());
@@ -931,6 +968,25 @@ public final class RuntimeSmokeTest {
                     + next);
         }
 
+        CraftVariationHistorySavedData.CraftExampleContext restoredExamples =
+                history.retrieveExamples(VARIATION_TEST_PLAYER, createVariationRecipe(), 3);
+        if (!restoredExamples.hasExamples() || restoredExamples.examples().size() != 2
+                || restoredExamples.examples().stream().noneMatch(value ->
+                        "runtime_variation_one".equals(value.generatedId())
+                                && value.recipeSlots().size() == 9)
+                || restoredExamples.examples().stream().noneMatch(value ->
+                        "runtime_variation_two".equals(value.generatedId())
+                                && value.recipeSlots().size() == 9)) {
+            throw new IllegalStateException("The craft-example database did not restore both complete slot snapshots after restart: "
+                    + restoredExamples);
+        }
+
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_RELOAD count={} first={} second={} slots={}",
+                restoredExamples.examples().size(),
+                restoredExamples.examples().get(0).generatedId(),
+                restoredExamples.examples().get(1).generatedId(),
+                restoredExamples.examples().get(0).recipeSlots().size());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_RELOAD_PASS");
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] VARIATION_RELOAD first={} second={} savedCount={} nextIndex={} previousCount={}",
                 firstData.getString("id"), secondData.getString("id"), saved.size(),
                 next.variationIndex(), next.previous().size());

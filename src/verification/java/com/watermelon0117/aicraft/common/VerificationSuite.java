@@ -40,6 +40,7 @@ public final class VerificationSuite {
         verifyRuntimeSmokeFoodDrink();
         verifyRuntimeSmokeEnergyTransfer();
         verifyRuntimeSmokeVariationHistory();
+        verifyRuntimeSmokeCraftExampleRetrieval();
         verifyRuntimeSmokeEnchantedToolState();
         verifyRuntimeSmokeBrush();
         verifyCraftVariationContinuity();
@@ -461,6 +462,41 @@ public final class VerificationSuite {
             throw new AssertionError("AICraft per-stack EnergyStorage persistence/capability registration contract is missing.");
         }
         System.out.println("[AICraft verification] Charged EnergyStorage transfer, ambiguity rejection and save/reload runtime coverage: PASS");
+    }
+
+    private static void verifyRuntimeSmokeCraftExampleRetrieval() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String history = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/CraftVariationHistorySavedData.java"));
+        String ideaGenerator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTIdeaGenerator.java"));
+        String delegate = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/delegate/IdeaGenerator.java"));
+        String packet = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/network/SGenIdeaPacket.java"));
+        for (String required : new String[]{
+                "retrieveExamples(VARIATION_TEST_PLAYER, recipe, 3)",
+                "retrieveExamples(VARIATION_TEST_PLAYER, new ItemStackArray(movedGrid), 3)",
+                "CRAFT_EXAMPLE_CREATE_PASS", "CRAFT_EXAMPLE_RELOAD_PASS",
+                "recipeSlots().size() != 9", "similarityScore()",
+                "minecraft:redstone", "minecraft:stone", "minecraft:copper_ingot"
+        }) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live craft-example retrieval test is missing " + required);
+            }
+        }
+        if (!history.contains("public CraftExampleContext retrieveExamples(")
+                || !history.contains("RecipeSlotEvidence")
+                || !history.contains("RecipeShapeMatcher.roleForSlot")
+                || !history.contains("tag.putInt(\"SchemaVersion\", 2)")
+                || !ideaGenerator.contains("retrieved_craft_examples")
+                || !ideaGenerator.contains("historical_mechanic_status_not_evidence")
+                || !delegate.contains("proxyIdeaGenerator.generate(recipe, lang, user)")
+                || !packet.contains("retrieveExamples(player.getUUID(), serverRecipe, 3)")) {
+            throw new AssertionError("The persistent accepted-example retrieval or legacy-provider isolation contract is missing.");
+        }
+        System.out.println("[AICraft verification] Accepted craft example storage/retrieval, slot evidence, ranking and prompt wiring: PASS");
     }
 
     private static void verifyRuntimeSmokeVariationHistory() throws Exception {
