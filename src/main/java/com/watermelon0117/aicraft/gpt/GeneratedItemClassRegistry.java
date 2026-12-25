@@ -309,6 +309,16 @@ public final class GeneratedItemClassRegistry {
      * would create a result whose behavior does not match the request.
      */
     public static ResolvedImplementation resolve(ItemResult result) {
+        return resolve(result, true);
+    }
+
+    /**
+     * Resolves a registered Item/Block template. Special-book modifier
+     * operations pass false because they preserve an existing AICraft target
+     * and must not instantiate an unrelated template-output adapter.
+     */
+    public static ResolvedImplementation resolve(
+            ItemResult result, boolean allowTrustedTemplateOutputAdapters) {
         if (result == null) {
             throw new IllegalArgumentException("AI returned no implementation selection.");
         }
@@ -339,7 +349,12 @@ public final class GeneratedItemClassRegistry {
 
             String requestedOutputAdapterId = normalizeKey(result.output_adapter_id);
             if ("none".equals(requestedOutputAdapterId)) requestedOutputAdapterId = "";
-            List<TrustedItemTemplateOutputAdapter> matchingOutputAdapters = templateOutputAdaptersFor(item);
+            if (!allowTrustedTemplateOutputAdapters && !requestedOutputAdapterId.isBlank()) {
+                throw new IllegalArgumentException(
+                        "Trusted template output adapters are disabled for identity-preserving special-book recipes.");
+            }
+            List<TrustedItemTemplateOutputAdapter> matchingOutputAdapters = allowTrustedTemplateOutputAdapters
+                    ? templateOutputAdaptersFor(item) : List.of();
             TrustedItemTemplateOutputAdapter selectedOutputAdapter = null;
             if (!requestedOutputAdapterId.isBlank()) {
                 synchronized (GeneratedItemClassRegistry.class) {
@@ -497,7 +512,12 @@ public final class GeneratedItemClassRegistry {
     }
 
     public static boolean usesGeneratedTexture(ItemResult result) {
-        ResolvedImplementation resolved = resolve(result);
+        return usesGeneratedTexture(result, true);
+    }
+
+    public static boolean usesGeneratedTexture(
+            ItemResult result, boolean allowTrustedTemplateOutputAdapters) {
+        ResolvedImplementation resolved = resolve(result, allowTrustedTemplateOutputAdapters);
         if (resolved.adapterId().startsWith("trusted_output:")) {
             String adapterId = resolved.adapterId().substring("trusted_output:".length());
             TrustedItemTemplateOutputAdapter adapter;
