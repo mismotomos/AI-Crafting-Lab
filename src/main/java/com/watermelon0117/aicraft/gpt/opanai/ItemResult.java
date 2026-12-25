@@ -46,6 +46,12 @@ public class ItemResult {
     /** Exact namespaced ID from the live ITEM or BLOCK registry (or legacy factory ID). */
     public String implementation_id;
 
+    /**
+     * Optional exact ID of a trusted compiled template-output adapter which
+     * creates a fresh AICraft output for the selected registered Item template.
+     */
+    public String output_adapter_id;
+
     /** Discovery-only response: ask the server for one additional page of live templates. */
     public String catalogue_search_kind;
     /** Search terms over registered IDs, class hierarchy, tags, components and static evidence. */
