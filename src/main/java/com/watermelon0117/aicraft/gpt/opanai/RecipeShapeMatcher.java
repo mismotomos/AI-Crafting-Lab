@@ -102,6 +102,38 @@ public final class RecipeShapeMatcher {
         return "INGREDIENT";
     }
 
+    public static String roleForSlot(String[] grid, Match match, int slot) {
+        if (grid == null || grid.length != 9 || slot < 0 || slot >= 9 || match == null) {
+            return "UNCLASSIFIED";
+        }
+        if (isEmpty(grid[slot])) return "EMPTY";
+
+        String shape = match.shapeName();
+        if (shape.equals("Helmet") || shape.equals("Chestplate")
+                || shape.equals("Leggings") || shape.equals("Boots")) {
+            return "ARMOR_MATERIAL";
+        }
+
+        if (shape.equals("Pickaxe") && matchMixedMaterialPickaxe(grid) != null) {
+            if (slot == 0 || slot == 1 || slot == 2) return "TOOL_HEAD_MATERIAL";
+            if (slot == 4 || slot == 7) return "HANDLE";
+        }
+
+        for (Map.Entry<String, String> entry : PATTERNS) {
+            if (!entry.getKey().equals(shape)) continue;
+            for (String shifted : shiftPattern(entry.getValue())) {
+                if (!tryMatch(grid, shifted).isEmpty()) {
+                    return switch (shifted.charAt(slot)) {
+                        case 'I' -> "TOOL_MATERIAL";
+                        case 'S' -> "HANDLE";
+                        default -> "INGREDIENT";
+                    };
+                }
+            }
+        }
+        return "INGREDIENT";
+    }
+
     public static String roleForSlot(ItemStackArray recipe, Match match, int slot) {
         return recipe == null ? "UNCLASSIFIED" : roleForSlot(recipe.items, match, slot);
     }
