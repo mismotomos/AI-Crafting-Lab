@@ -304,6 +304,6 @@ jobs:
             primary-neoforge-installer-sha256.txt
             primary-runtime-scope-report.txt
             run/primary-server/primary-create.log
-            run/primary-server/primary-reload.log
+            run/primary-server/primary-verify.log
           if-no-files-found: warn
           retention-days: 14

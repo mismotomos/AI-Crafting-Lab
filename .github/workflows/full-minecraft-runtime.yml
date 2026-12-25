@@ -366,6 +366,7 @@ jobs:
             primary-full-neoforge-installer-sha256.txt
             primary-full-aicraft-jar.sha256
             primary-full-minecraft-report.txt
-            run/primary-installed-server/primary-full-server.log
+            run/primary-installed-server/primary-full-create.log
+            run/primary-installed-server/primary-full-verify.log
           if-no-files-found: warn
           retention-days: 14
