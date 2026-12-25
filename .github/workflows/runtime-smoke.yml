@@ -21,6 +21,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
       - name: Build mod and focused regression suite
         run: ./gradlew build --no-daemon --stacktrace
       - name: Verify NeoForge server launch task exists
