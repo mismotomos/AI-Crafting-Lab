@@ -10,6 +10,7 @@ import com.watermelon0117.aicraft.items.AICraftArmorItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
@@ -269,20 +270,43 @@ public final class GeneratedItemClassRegistry {
                         "A BlockItem is a block template, not an item output. Select its exact BLOCK registry entry.");
             } else {
                 output = new ItemStack(ItemInit.MAIN_ITEM.get());
-                adapterId = "aicraft:dynamic_item+optional_energy_storage";
+                if (item instanceof DiggerItem) {
+                    adapterId = "aicraft:dynamic_mining_tool";
+                    boolean declaresMiningMechanic = result.is_tool
+                            || result.is_suitable_for_breaking_stone
+                            || result.is_suitable_for_breaking_woods
+                            || result.is_suitable_for_breaking_dirt
+                            || result.is_suitable_to_plow;
+                    adapterVerified = declaresMiningMechanic;
+                    if (!declaresMiningMechanic) {
+                        adapterFailureReason = "UNKNOWN — the selected mining template has no explicit mining intent in the AI result; a matching recipe pattern may still verify it.";
+                    }
+                } else if (item.getClass() == Item.class) {
+                    // A plain Item has no subclass-specific use behavior to
+                    // imitate. The generic AICraft item is the trusted base adapter.
+                    adapterId = "aicraft:dynamic_basic_item";
+                    adapterVerified = true;
+                } else {
+                    // Never silently claim that MainItem reproduces arbitrary
+                    // mod/vanilla subclass behavior. The complete catalogue
+                    // can still select this template, but a trusted adapter is
+                    // required before its special mechanics can be green.
+                    adapterId = "aicraft:dynamic_item_unverified_template";
+                    adapterVerified = false;
+                    adapterFailureReason = "UNKNOWN — the selected template uses a specialized Item subclass with no matching trusted AICraft adapter. Its class is indexed, but its unique behavior is not reproduced by a generic item.";
+                }
+
                 try {
                     if (templateProbe.getCapability(
                             net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM) != null) {
-                        // The generic AICraft output item now exposes a real,
-                        // NBT-backed per-stack EnergyStorage capability.
-                        adapterVerified = true;
-                        adapterId = "aicraft:dynamic_item+energy_storage";
-                        adapterFailureReason = "";
+                        // The output can receive a real AICraft EnergyStorage
+                        // capability even when other template mechanics remain unknown.
+                        adapterId += "+energy_storage";
                     }
                 } catch (RuntimeException error) {
                     adapterVerified = false;
-                    adapterId = "aicraft:dynamic_item_unknown_capability";
-                    adapterFailureReason = "UNKNOWN — the selected template capability could not be inspected safely.";
+                    adapterId += "+unknown_energy_capability";
+                    adapterFailureReason = "UNKNOWN — the selected template EnergyStorage capability could not be inspected safely.";
                 }
             }
 
