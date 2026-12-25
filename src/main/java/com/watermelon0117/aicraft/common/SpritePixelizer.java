@@ -99,13 +99,24 @@ public final class SpritePixelizer {
      * being stored as a 1024px texture when the source has weak grid edges.
      */
     public static BufferedImage pixelizeGuaranteed(BufferedImage image) {
+        return pixelizeGuaranteed(image, 16);
+    }
+
+    /** Returns the supported native icon size; older/invalid requests safely use 16x16. */
+    public static int normalizeInventoryResolution(int requestedResolution) {
+        return requestedResolution == 16 || requestedResolution == 24 || requestedResolution == 32
+                ? requestedResolution : 16;
+    }
+
+    public static BufferedImage pixelizeGuaranteed(BufferedImage image, int requestedResolution) {
+        int side = normalizeInventoryResolution(requestedResolution);
         if (image == null || image.getWidth() < 1 || image.getHeight() < 1) {
             throw new IllegalArgumentException("Generated item image is empty.");
         }
         try {
             Optional<Result> recovered = pixelize(image);
             if (recovered.isPresent()) {
-                return recovered.get().sprite();
+                return fitNativeInventoryIcon(recovered.get().sprite(), side);
             }
         } catch (RuntimeException ignored) {
             // Fall through to the bounded, image-independent downsampler.
@@ -116,7 +127,6 @@ public final class SpritePixelizer {
             throw new IllegalArgumentException("Generated item image contains no foreground pixels.");
         }
 
-        final int side = 16;
         final int maxContent = side - 2;
         double scale = Math.min(1.0, maxContent / (double) Math.max(src.maskWidth(), src.maskHeight()));
         int contentWidth = Math.max(1, Math.min(maxContent, (int) Math.round(src.maskWidth() * scale)));
@@ -710,10 +720,20 @@ public final class SpritePixelizer {
      * returned image again.
      */
     public static BufferedImage fitNativeInventoryIcon(BufferedImage source) {
+        return fitNativeInventoryIcon(source, 16);
+    }
+
+    /**
+     * Final single pixel-art normalization into the Visual Architect's selected
+     * square canvas. A correctly sized sprite with a transparent one-pixel
+     * border is returned unchanged so a second call is idempotent.
+     */
+    public static BufferedImage fitNativeInventoryIcon(BufferedImage source, int requestedResolution) {
         if (source == null || source.getWidth() < 1 || source.getHeight() < 1) {
             throw new IllegalArgumentException("Cannot create a native icon from an empty image.");
         }
 
+        int side = normalizeInventoryResolution(requestedResolution);
         int minX = source.getWidth();
         int minY = source.getHeight();
         int maxX = -1;
@@ -732,15 +752,24 @@ public final class SpritePixelizer {
             throw new IllegalArgumentException("Cannot create a native icon from a fully transparent image.");
         }
 
+        // Preserve already-normalized output exactly; this also makes the final
+        // texture path safe for callers that defensively normalize twice.
+        if (source.getWidth() == side && source.getHeight() == side
+                && minX >= TRANSPARENT_MARGIN && minY >= TRANSPARENT_MARGIN
+                && maxX < side - TRANSPARENT_MARGIN && maxY < side - TRANSPARENT_MARGIN) {
+            return source;
+        }
+
+        int maxContent = side - 2 * TRANSPARENT_MARGIN;
         int sourceWidth = maxX - minX + 1;
         int sourceHeight = maxY - minY + 1;
-        double scale = 14.0 / Math.max(sourceWidth, sourceHeight);
-        int targetWidth = Math.max(1, Math.min(14, (int) Math.round(sourceWidth * scale)));
-        int targetHeight = Math.max(1, Math.min(14, (int) Math.round(sourceHeight * scale)));
-        int left = (16 - targetWidth) / 2;
-        int top = (16 - targetHeight) / 2;
+        double scale = maxContent / (double) Math.max(sourceWidth, sourceHeight);
+        int targetWidth = Math.max(1, Math.min(maxContent, (int) Math.round(sourceWidth * scale)));
+        int targetHeight = Math.max(1, Math.min(maxContent, (int) Math.round(sourceHeight * scale)));
+        int left = (side - targetWidth) / 2;
+        int top = (side - targetHeight) / 2;
 
-        BufferedImage result = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage result = new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < targetHeight; y++) {
             int sourceY = minY + Math.min(sourceHeight - 1, (int) ((long) y * sourceHeight / targetHeight));
             for (int x = 0; x < targetWidth; x++) {
@@ -749,6 +778,35 @@ public final class SpritePixelizer {
             }
         }
         return result;
+    }
+
+    /** Deterministic fixtures for every currently supported native resolution. */
+    public static boolean selfTestNativeResolution() {
+        BufferedImage source = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 2; y < 30; y++) {
+            for (int x = 5; x < 27; x++) {
+                source.setRGB(x, y, ((x + y) & 1) == 0 ? 0xFF4F9B6A : 0xFFB88A4A);
+            }
+        }
+        for (int requested : new int[]{16, 24, 32}) {
+            BufferedImage fitted = fitNativeInventoryIcon(source, requested);
+            if (fitted.getWidth() != requested || fitted.getHeight() != requested) return false;
+            if (fitted.getRGB(0, 0) != 0 || fitted.getRGB(requested - 1, requested - 1) != 0) return false;
+            if (contentBoxIsEmpty(fitted)) return false;
+        }
+        return normalizeInventoryResolution(0) == 16
+                && normalizeInventoryResolution(20) == 16
+                && normalizeInventoryResolution(24) == 24
+                && normalizeInventoryResolution(32) == 32;
+    }
+
+    private static boolean contentBoxIsEmpty(BufferedImage image) {
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getRGB(x, y) >>> 24) != 0) return false;
+            }
+        }
+        return true;
     }
 
 
