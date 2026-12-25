@@ -624,7 +624,10 @@ public final class VerificationSuite {
                 "sourceDamage = 390", "output.getDamageValue() != expectedDamage",
                 "findTransferOutcome(data, \"durability\")",
                 "enchantment:minecraft:efficiency", "enchantment:minecraft:unbreaking",
-                "enchantment:minecraft:mending"
+                "enchantment:minecraft:mending",
+                "source.getAttributeModifiers()", "output.getAttributeModifiers()",
+                "attribute_modifiers", "attributeModifiersTransferred",
+                "equippedAttackDamage", "equippedAttackSpeed"
         }) {
             if (!smoke.contains(required)) {
                 throw new AssertionError("The live enchanted-tool transfer test is missing " + required);
@@ -632,10 +635,13 @@ public final class VerificationSuite {
         }
         if (!generated.contains("transferCompatibleIngredientState(")
                 || !generated.contains("transferEnchantments(itemStack, ingredients)")
-                || !generated.contains("recordEnchantmentOutcomes(")) {
-            throw new AssertionError("The production enchantment/durability transfer implementation is missing.");
+                || !generated.contains("recordEnchantmentOutcomes(")
+                || !generated.contains("target.set(DataComponents.ATTRIBUTE_MODIFIERS, effectiveModifiers)")
+                || !generated.contains("installedModifiers.modifiers().equals(effectiveModifiers.modifiers())")
+                || !generated.contains("attributeModifiersTransferred")) {
+            throw new AssertionError("The production enchantment/durability/native attribute transfer implementation is missing.");
         }
-        System.out.println("[AICraft verification] Active enchantment transfer, durability mapping and save/reload runtime coverage: PASS");
+        System.out.println("[AICraft verification] Enchantments, durability and native attribute transfer/save-reload runtime coverage: PASS");
     }
 
     private static void verifyRuntimeSmokeBrush() throws Exception {
