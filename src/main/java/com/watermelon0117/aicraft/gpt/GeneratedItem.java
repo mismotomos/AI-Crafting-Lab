@@ -9,6 +9,8 @@ import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.init.ItemInit;
+import net.minecraft.world.item.Items;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -385,6 +387,86 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (value == null || value.isBlank()) return "No detailed mechanic evidence available.";
         String compact = value.replace('\n', ' ').trim();
         return compact.length() > 220 ? compact.substring(0, 217) + "..." : compact;
+    }
+
+    /**
+     * Live registry/runtime fixture for /aicraft debug selftest.
+     * This must run after Minecraft and mod registries are loaded.
+     */
+    public static boolean selfTestArmorAdapters() {
+        try {
+            if (!selfTestArmorAdapter("minecraft:iron_helmet", "AICraft Test Helmet",
+                    EquipmentSlot.HEAD, new int[]{0, 1, 2, 3, 5}, ItemInit.MAIN_HELMET.get())) return false;
+            if (!selfTestArmorAdapter("minecraft:iron_chestplate", "AICraft Test Chestplate",
+                    EquipmentSlot.CHEST, new int[]{0, 2, 3, 4, 5, 6, 7, 8}, ItemInit.MAIN_CHESTPLATE.get())) return false;
+            if (!selfTestArmorAdapter("minecraft:iron_leggings", "AICraft Test Leggings",
+                    EquipmentSlot.LEGS, new int[]{0, 1, 2, 3, 5, 6, 8}, ItemInit.MAIN_LEGGINGS.get())) return false;
+            if (!selfTestArmorAdapter("minecraft:iron_boots", "AICraft Test Boots",
+                    EquipmentSlot.FEET, new int[]{0, 2, 3, 5}, ItemInit.MAIN_BOOTS.get())) return false;
+
+            // Verify that an armor template with a different native slot can
+            // never turn a valid helmet-shaped recipe green.
+            ItemStack mismatch = makeItem(selfTestArmorResult("minecraft:iron_boots"),
+                    "aicraft_armor_debug_mismatch", "AICraft Test Helmet",
+                    new ItemStackArray(selfTestArmorGrid(new int[]{0, 1, 2, 3, 5})));
+            if (!(mismatch.getItem() instanceof ArmorItem mismatchArmor)
+                    || mismatchArmor.getEquipmentSlot() != EquipmentSlot.FEET) return false;
+            CompoundTag mismatchData = MainItem.getAICraftData(mismatch);
+            if (!"missing".equals(mismatchData.getString("mechanicStatus"))
+                    || !"MISSING".equals(mismatchData.getString("equipmentStatus"))
+                    || !mismatchData.getString("equipmentFailureReason").contains("recipe requests head")) {
+                return false;
+            }
+
+            return !GeneratedItemClassRegistry.isAllowedItemImplementation(ItemInit.MAIN_HELMET.get())
+                    && !GeneratedItemClassRegistry.isAllowedItemImplementation(ItemInit.MAIN_CHESTPLATE.get())
+                    && !GeneratedItemClassRegistry.isAllowedItemImplementation(ItemInit.MAIN_LEGGINGS.get())
+                    && !GeneratedItemClassRegistry.isAllowedItemImplementation(ItemInit.MAIN_BOOTS.get());
+        } catch (RuntimeException error) {
+            return false;
+        }
+    }
+
+    private static boolean selfTestArmorAdapter(
+            String templateId, String name, EquipmentSlot expectedSlot,
+            int[] occupiedSlots, Item expectedAICraftItem) {
+        ItemStack output = makeItem(selfTestArmorResult(templateId),
+                "aicraft_armor_debug_" + expectedSlot.getName(), name,
+                new ItemStackArray(selfTestArmorGrid(occupiedSlots)));
+        if (!(output.getItem() instanceof AICraftArmorItem)
+                || !(output.getItem() instanceof ArmorItem armor)) return false;
+
+        Item template = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(templateId)).orElse(null);
+        if (template == null || output.getItem() == template || output.getItem() != expectedAICraftItem) return false;
+        if (armor.getEquipmentSlot() != expectedSlot || !MainItem.isMainItem(output)) return false;
+        if (output.getMaxDamage() <= 0 || output.getDamageValue() != 0
+                || output.getOrDefault(DataComponents.MAX_STACK_SIZE, 64) != 1) return false;
+        if (output.getAttributeModifiers() == null
+                || output.getAttributeModifiers().modifiers().isEmpty()) return false;
+
+        CompoundTag data = MainItem.getAICraftData(output);
+        return "verified".equals(data.getString("mechanicStatus"))
+                && "APPLIED".equals(data.getString("equipmentStatus"))
+                && expectedSlot.getName().equals(data.getString("equipmentSlot"))
+                && templateId.equals(data.getString("equipmentTemplateRegistryId"));
+    }
+
+    private static ItemResult selfTestArmorResult(String templateId) {
+        ItemResult result = new ItemResult();
+        result.implementation_type = "item";
+        result.implementation_id = templateId;
+        result.item_class = templateId;
+        result.special_book_operation = "none";
+        result.texture_resolution = 16;
+        result.texture_resolution_reason = "Default Minecraft inventory-scale 16x16 icon.";
+        return result;
+    }
+
+    private static ItemStack[] selfTestArmorGrid(int[] occupiedSlots) {
+        ItemStack[] grid = new ItemStack[9];
+        java.util.Arrays.fill(grid, ItemStack.EMPTY);
+        for (int slot : occupiedSlots) grid[slot] = new ItemStack(Items.IRON_INGOT);
+        return grid;
     }
 
     private record ArmorAdapterResult(boolean verified, String failureReason) {
