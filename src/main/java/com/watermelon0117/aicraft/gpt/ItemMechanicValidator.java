@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Conservative runtime check for real item behavior. A model-provided string
@@ -36,6 +37,8 @@ import java.util.Set;
  */
 public final class ItemMechanicValidator {
     private static final int MAX_EVIDENCE_PER_MECHANIC = 3;
+    private static final Pattern EXPLICIT_BLOCK_WORD = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}])(?:blocks?|блок(?:а|у|и|ов|ом|е|ам|ами|ах)?)(?![\\p{L}\\p{N}])");
 
     private ItemMechanicValidator() {
     }
@@ -209,7 +212,7 @@ public final class ItemMechanicValidator {
                     confirmed ? "aicraft:book_modifier" : "");
         }
 
-        Set<Mechanic> requirements = detectRequirements(normalized);
+        Set<Mechanic> requirements = detectRequirements(normalized, concept);
         String unsupportedIntent = detectUnsupportedMechanicIntent(normalized);
         if (!unsupportedIntent.isBlank()) {
             return unsupportedIntentInspection(unsupportedIntent, requirements);
@@ -607,7 +610,7 @@ public final class ItemMechanicValidator {
                         + "Names, descriptions and images are not evidence." + known);
     }
 
-    private static Set<Mechanic> detectRequirements(String concept) {
+    private static Set<Mechanic> detectRequirements(String concept, String originalConcept) {
         Set<Mechanic> requirements = new LinkedHashSet<>();
 
         boolean decorative = containsAny(concept,
@@ -689,13 +692,27 @@ public final class ItemMechanicValidator {
                 "атрибут", "характеристик", "здоров", "скорост", "сил", "урон", "брон")) {
             requirements.add(Mechanic.ATTRIBUTE_MODIFIERS);
         }
-        if (containsAny(concept,
-                "placeable", "placeblock", "place", "block", "structure",
-                "ставить", "размест", "блок")) {
+        boolean explicitPlaceIntent = containsAny(concept,
+                "placeable", "placeblock", "place", "structure", "ставить", "размест");
+        boolean explicitBlockWord = originalConcept != null
+                && EXPLICIT_BLOCK_WORD.matcher(originalConcept).find();
+        if (explicitPlaceIntent || explicitBlockWord) {
             requirements.add(Mechanic.PLACEABLE);
         }
 
         return requirements;
+    }
+
+    /** A compound such as "блокнот" is not a request for a placeable block. */
+    public static boolean selfTestPlaceableIntentTokenization() {
+        return !detectRequirements(normalizeConcept("Блокнот"), "Блокнот")
+                .contains(Mechanic.PLACEABLE)
+                && detectRequirements(normalizeConcept("Блок высокой травы"), "Блок высокой травы")
+                .contains(Mechanic.PLACEABLE)
+                && detectRequirements(normalizeConcept("Stone Block"), "Stone Block")
+                .contains(Mechanic.PLACEABLE)
+                && !detectRequirements(normalizeConcept("обычный предмет"), "обычный предмет")
+                .contains(Mechanic.PLACEABLE);
     }
 
     private static String removeNegatedMechanicPhrases(String concept) {
