@@ -229,9 +229,13 @@ public final class VerificationSuite {
         if (generated.contains("AICraftEnergyStorage.selfTest() ?")) {
             throw new AssertionError("Energy self-tests must never execute inside the ordinary crafting path.");
         }
-        if (!generated.contains("PRESERVED_NOT_APPLIED\", source,")
-                || !generated.contains("Energy values and receive/extract flags were configured")) {
-            throw new AssertionError("Provenance-only and operational energy outcomes are not distinguished.");
+        if (!generated.contains("PRESERVED_NOT_APPLIED\\", source,")
+                || !generated.contains("selected template capability capacity was configured")
+                || !generated.contains("energy_charge") || !generated.contains("energy_capacity")) {
+            throw new AssertionError("Provenance-only, energy capacity and ingredient charge outcomes are not distinguished.");
+        }
+        if (!debug.contains("Transfer outcomes:") || !debug.contains("sourceRegistryId")) {
+            throw new AssertionError("The provenance debug command does not display field-level transfer outcomes.");
         }
         System.out.println("[AICraft verification] Field-level transfer outcome ledger source contract: PASS");
     }
