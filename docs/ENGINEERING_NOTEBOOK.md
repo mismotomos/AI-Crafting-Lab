@@ -1200,3 +1200,26 @@ Still open / limitations:
 - No authenticated graphical client launch, player login, crafting GUI interaction, multiplayer/reconnect, external provider call, or full original 2.0.0 gameplay parity has been tested.
 - Vanilla archaeology BrushItem use remains NOT TESTED; BRUSH_RUNTIME_NOT_TESTED_SKIPPED is deliberately not a PASS.
 - Whole Stage 1 estimate may move from approximately 52% to approximately 53% because accepted block-example retrieval is a real feature runtime-verified. This is not 60%; test infrastructure alone is not counted. main remains untouched; PR #14 remains Draft.
+
+
+## DEC-20261225-023 — owner clarification: start-testing is a full playable Minecraft environment
+
+The owner explicitly clarified that `start-testing` is intended to become a full, reproducible Minecraft launch environment where testing can be carried out as in the owner's own game instance. A Gradle build, complete game-file installation, or headless dedicated-server boot alone does not satisfy this target.
+
+### Required separate acceptance gates
+1. Install complete Minecraft 1.21.1 client files/assets and NeoForge 21.1.268 client profile.
+2. Reproduce the owner's actual mod collection and required libraries, with pinned versions and relevant configs, resource packs, datapacks and options. A hand-picked representative mod set is supplemental only.
+3. Launch the actual graphical Minecraft client under a usable virtual display and prove it reaches an observable main menu. Preserve client logs and screenshots. Never report client launch from file/profile installation alone.
+4. Connect the client to a matching local dedicated server and disposable owner test world; open and interact with the real AICraftingTable GUI.
+5. Test real player flows: idea generation/selection, crafting, item/block output, use/equip, textures/rendering, relevant third-party mod interactions, save/reload and client/server sync.
+6. Keep dedicated-server-only tests distinct; they are useful but cannot replace graphical client, GUI or gameplay acceptance.
+
+### Current evidence and limitations
+Earlier successful gates installed complete Minecraft 1.21.1 client files/assets and the official NeoForge 21.1.268 profile, then booted a dedicated server using a disposable copy of the owner's test world. This did **not** launch a graphical client, reach the main menu, log in a player, open the crafting GUI or exercise player interaction. The tracked clean testing instance did not contain an owner `minecraft/mods/` directory/JAR set at inspection time; its saved clean log listed only Minecraft and NeoForge. Therefore the exact owner modpack is not yet reproduced.
+
+The new JEI + Curios API + Waystones + Balm (+ required libraries) workflow is a representative **server-side** compatibility fixture only; it is not the owner's modpack and is not client/GUI compatibility evidence. Do not overstate it.
+
+### Constraints and implementation direction
+Build a persistent, reproducible `start-testing` client environment using a managed virtual display, the actual available owner mod manifest/configs and disposable world, and collected client/server logs plus screenshots. Do not request/store account credentials, fabricate authenticated profiles or bypass online authentication. If the authentication/session boundary blocks a player login, report that exact boundary; do not fake a graphical or authenticated test.
+
+This requirement is part of the central purpose of `start-testing`, not a later optional enhancement. Build, dedicated server, graphical client, login/connection, GUI, gameplay and persistence remain separately reported statuses.
