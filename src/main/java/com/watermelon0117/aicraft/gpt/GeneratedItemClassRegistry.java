@@ -264,18 +264,44 @@ public final class GeneratedItemClassRegistry {
      * Ensures registered BlockItem wrappers are discoverable only through the
      * BLOCK registry, while ordinary item templates remain available.
      */
-    public static boolean selfTestItemBlockTemplateSeparation() {
-        if (!(Items.STONE instanceof BlockItem)
-                || isAllowedItemImplementation(Items.STONE)
-                || !isAllowedBlockImplementation(Blocks.STONE)
-                || !isAllowedItemImplementation(Items.STICK)) {
-            return false;
+    public record ItemBlockSeparationDiagnostics(
+            boolean stoneIsBlockItem,
+            boolean stoneAllowedAsItem,
+            boolean stoneAllowedAsBlock,
+            boolean stickAllowedAsItem,
+            boolean stoneAppearsInItemSearch,
+            boolean stoneAppearsInBlockSearch) {
+        public boolean passed() {
+            return stoneIsBlockItem && !stoneAllowedAsItem && stoneAllowedAsBlock
+                    && stickAllowedAsItem && !stoneAppearsInItemSearch && stoneAppearsInBlockSearch;
         }
-        boolean stoneAppearsAsItem = RuntimeImplementationCatalog.searchItems("minecraft:stone", 0, 100)
+
+        public String summary() {
+            return "stoneIsBlockItem=" + stoneIsBlockItem
+                    + ", stoneAllowedAsItem=" + stoneAllowedAsItem
+                    + ", stoneAllowedAsBlock=" + stoneAllowedAsBlock
+                    + ", stickAllowedAsItem=" + stickAllowedAsItem
+                    + ", stoneAppearsInItemSearch=" + stoneAppearsInItemSearch
+                    + ", stoneAppearsInBlockSearch=" + stoneAppearsInBlockSearch;
+        }
+    }
+
+    public static ItemBlockSeparationDiagnostics inspectItemBlockTemplateSeparation() {
+        boolean stoneIsBlockItem = Items.STONE instanceof BlockItem;
+        boolean stoneAllowedAsItem = isAllowedItemImplementation(Items.STONE);
+        boolean stoneAllowedAsBlock = isAllowedBlockImplementation(Blocks.STONE);
+        boolean stickAllowedAsItem = isAllowedItemImplementation(Items.STICK);
+        boolean stoneAppearsInItemSearch = RuntimeImplementationCatalog.searchItems("minecraft:stone", 0, 100)
                 .entries().stream().anyMatch(entry -> "minecraft:stone".equals(entry.registryId()));
-        boolean stoneAppearsAsBlock = RuntimeImplementationCatalog.searchBlocks("minecraft:stone", 0, 100)
+        boolean stoneAppearsInBlockSearch = RuntimeImplementationCatalog.searchBlocks("minecraft:stone", 0, 100)
                 .entries().stream().anyMatch(entry -> "minecraft:stone".equals(entry.registryId()));
-        return !stoneAppearsAsItem && stoneAppearsAsBlock;
+        return new ItemBlockSeparationDiagnostics(
+                stoneIsBlockItem, stoneAllowedAsItem, stoneAllowedAsBlock, stickAllowedAsItem,
+                stoneAppearsInItemSearch, stoneAppearsInBlockSearch);
+    }
+
+    public static boolean selfTestItemBlockTemplateSeparation() {
+        return inspectItemBlockTemplateSeparation().passed();
     }
 
     /**

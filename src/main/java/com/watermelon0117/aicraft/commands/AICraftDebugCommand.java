@@ -979,7 +979,11 @@ public final class AICraftDebugCommand {
         boolean catalogChargeScope = RuntimeImplementationCatalog.selfTestChargeIsStackBound();
         boolean catalogBrushAllowed = GeneratedItemClassRegistry.isAllowedItemImplementation(Items.BRUSH);
         boolean catalogTntRejected = !GeneratedItemClassRegistry.isAllowedItemImplementation(Items.TNT);
-        boolean catalogItemBlockSeparated = GeneratedItemClassRegistry.selfTestItemBlockTemplateSeparation();
+        GeneratedItemClassRegistry.ItemBlockSeparationDiagnostics itemBlockDiagnostics =
+                GeneratedItemClassRegistry.inspectItemBlockTemplateSeparation();
+        boolean catalogItemBlockSeparated = itemBlockDiagnostics.passed();
+        source.sendSuccess(() -> Component.literal(
+                "Item/Block separation diagnostic: " + itemBlockDiagnostics.summary()), false);
         boolean catalogLegacyCompatible = GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility();
         boolean catalogPassed = catalogBrushFound && catalogStoneFound && catalogDescriptorIndex
                 && catalogNamespaceIdentity && catalogChargeScope && catalogBrushAllowed
@@ -1049,6 +1053,11 @@ public final class AICraftDebugCommand {
                         + ", Unbreaking=" + transferredUnbreaking
                         + ", Mending=" + preservedMending
                         + ", outputDamageable=" + enchantedOutput.isDamageableItem()
+                        + ", isPickaxe=" + MainItem.getAICraftData(enchantedOutput).getBoolean("isPickaxe")
+                        + ", template=" + MainItem.getAICraftData(enchantedOutput).getString("templateRegistryId")
+                        + ", supportsEfficiency=" + enchantedOutput.supportsEnchantment(efficiencyHolder)
+                        + ", supportsUnbreaking=" + enchantedOutput.supportsEnchantment(unbreakingHolder)
+                        + ", supportsMending=" + enchantedOutput.supportsEnchantment(mendingHolder)
                         + ", output=" + BuiltInRegistries.ITEM.getKey(enchantedOutput.getItem())), false);
 
         ItemResult unknownMechanicResult = new ItemResult();

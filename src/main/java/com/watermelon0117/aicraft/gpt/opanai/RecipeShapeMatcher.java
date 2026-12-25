@@ -430,7 +430,14 @@ public final class RecipeShapeMatcher {
                     .append(id == null ? "empty-or-unregistered" : id)
                     .append(stack.isEmpty() ? "" : (slot == 4 || slot == 7
                             ? " handle=" + isStickLike(stack)
-                            : " head=" + isMaterialCandidate(stack)));
+                            : " head=" + isMaterialCandidate(stack)
+                            + "|maxDamage=" + stack.getMaxDamage()
+                            + "|tool=" + stack.has(DataComponents.TOOL)
+                            + "|food=" + stack.has(DataComponents.FOOD)
+                            + "|container=" + stack.has(DataComponents.CONTAINER)
+                            + "|bundle=" + stack.has(DataComponents.BUNDLE_CONTENTS)
+                            + "|attributeComponent=" + stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
+                            + "|activeAttributes=" + hasActiveAttributeModifiers(stack)));
         }
         report.append("; matched=").append(matchMixedMaterialPickaxe(grid) != null);
         return report.toString();
@@ -558,6 +565,16 @@ public final class RecipeShapeMatcher {
         return ' ';
     }
 
+    private static boolean hasActiveAttributeModifiers(ItemStack stack) {
+        try {
+            var modifiers = stack.getAttributeModifiers();
+            return modifiers != null && !modifiers.modifiers().isEmpty();
+        } catch (RuntimeException error) {
+            // Unknown attribute state is not safe evidence for a generic material.
+            return true;
+        }
+    }
+
     private static boolean isMaterialCandidate(ItemStack stack) {
         if (stack == null || stack.isEmpty() || isStickLike(stack)) return false;
         if (hasAnyItemTag(stack, MATERIAL_TAGS)) return true;
@@ -580,7 +597,7 @@ public final class RecipeShapeMatcher {
         if (stack.getMaxDamage() > 0 || stack.has(DataComponents.TOOL)
                 || stack.has(DataComponents.FOOD)
                 || stack.has(DataComponents.CONTAINER) || stack.has(DataComponents.BUNDLE_CONTENTS)
-                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
+                || hasActiveAttributeModifiers(stack)
                 || stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
                 || stack.canPerformAction(ItemAbilities.AXE_DIG)
                 || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)

@@ -9,9 +9,12 @@ import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -28,6 +31,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -63,6 +67,26 @@ public class MainItem extends Item implements AICraftGeneratedOutput {
             return hoeUseOn(context);
         return InteractionResult.PASS;
     }
+    /**
+     * A generated mining tool accepts only enchantments supported by its exact
+     * saved source template. Generic MainItem outputs do not become globally
+     * enchantable merely because they share the same registered base item.
+     */
+    @Override
+    public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
+        if (stack == null || stack.isEmpty() || enchantment == null) return false;
+        CompoundTag data = getAICraftData(stack);
+        if (!data.getBoolean("isPickaxe") && !data.getBoolean("isAxe")
+                && !data.getBoolean("isShovel") && !data.getBoolean("isHoe")) {
+            return false;
+        }
+        ResourceLocation templateId = ResourceLocation.tryParse(data.getString("templateRegistryId"));
+        if (templateId == null) return false;
+        Item template = BuiltInRegistries.ITEM.get(templateId);
+        if (template == Items.AIR || template instanceof MainItem) return false;
+        return new ItemStack(template).supportsEnchantment(enchantment);
+    }
+
     @Override
     public boolean canPerformAction(ItemStack stack, ItemAbility itemAbility) {
         CompoundTag tag = getAICraftData(stack);

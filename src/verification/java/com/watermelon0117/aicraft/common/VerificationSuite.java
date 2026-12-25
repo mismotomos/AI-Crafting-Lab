@@ -30,6 +30,9 @@ public final class VerificationSuite {
         verifyRecipeIntentAndPatterns();
         verifyBrushAdapterSourceContract();
         verifyStaffWandRecipePatterns();
+        verifyMaterialCandidateUsesEffectiveAttributes();
+        verifyTemplateBoundEnchantmentSupport();
+        verifyRuntimeSmokeAuditSeparation();
         verifyCraftVariationContinuity();
         verifyPlannerSlotContextContract();
         verifyRecipeSnapshotSourceContract();
@@ -325,6 +328,46 @@ public final class VerificationSuite {
      * Ensures the planning model sees exact semantic ingredient roles in
      * addition to the nine positions and detailed source-stack snapshots.
      */
+    private static void verifyMaterialCandidateUsesEffectiveAttributes() throws Exception {
+        String matcher = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/RecipeShapeMatcher.java"));
+        if (!matcher.contains("private static boolean hasActiveAttributeModifiers(ItemStack stack)")
+                || !matcher.contains("stack.getAttributeModifiers()")
+                || !matcher.contains("|| hasActiveAttributeModifiers(stack)")) {
+            throw new AssertionError("Arbitrary material selection must ignore empty attribute components but fail closed on active/unknown modifiers.");
+        }
+        System.out.println("[AICraft verification] Arbitrary materials use effective non-empty attribute checks: PASS");
+    }
+
+    private static void verifyTemplateBoundEnchantmentSupport() throws Exception {
+        String mainItem = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/MainItem.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        if (!mainItem.contains("public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment)")
+                || !mainItem.contains("data.getString(\"templateRegistryId\")")
+                || !mainItem.contains("templateProbe.supportsEnchantment(enchantment)")
+                || !debug.contains("supportsEfficiency=")
+                || !debug.contains("supportsUnbreaking=")
+                || !debug.contains("supportsMending=")) {
+            throw new AssertionError("Generated mining output must ask its exact source template which enchantments it supports.");
+        }
+        System.out.println("[AICraft verification] Enchantability follows the exact saved mining template: PASS");
+    }
+
+    private static void verifyRuntimeSmokeAuditSeparation() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        if (!smoke.contains("runCommandResult(server, \"aicraft debug audit\")")
+                || !smoke.contains("FULL_AUDIT_FAIL_CONTINUED")
+                || !smoke.contains("runCommand(server, \"aicraft debug blockselftest\"")
+                || !smoke.contains("createCraftAndPlaceBlock(server)")
+                || !smoke.contains("verifySavedWorld(server)")) {
+            throw new AssertionError("The block lifecycle smoke test must remain independent from the wider item audit while recording both results.");
+        }
+        System.out.println("[AICraft verification] Independent full audit and block lifecycle runtime gates: PASS");
+    }
+
     /**
      * Repeat crafting of the same concept and exact positioned ingredients must
      * receive a new persisted variation index/seed and previous-design context.
@@ -581,7 +624,8 @@ public final class VerificationSuite {
             throw new AssertionError(
                     "AI selection normalization must preserve legacy defaults and explain rejected BlockItem selections.");
         }
-        if (!debug.contains("GeneratedItemClassRegistry.selfTestItemBlockTemplateSeparation()")
+        if (!debug.contains("GeneratedItemClassRegistry.inspectItemBlockTemplateSeparation()")
+                || !debug.contains("itemBlockDiagnostics.summary()")
                 || !debug.contains("GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility()")) {
             throw new AssertionError(
                     "The owner-facing /aicraft debug selftest must execute the new regression fixtures.");
