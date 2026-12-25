@@ -28,6 +28,7 @@ For detailed engineering history and handoff, read the files beside this documen
 - [Owner clarification](docs/OWNER_CLARIFICATION_2026-12-24.md) — charge transfer, Visual Architect and craft-example learning.
 - [Original binary audit](docs/RESTART_BINARY_AUDIT.md), [class parity](docs/CLASS_PARITY.md), and [resource parity](docs/RESOURCE_PARITY.md) — evidence about the exact 2.0.0 reference and gaps.
 - `AI_SWARM_MASTER_PROMPT.txt` — agent roles and restrictions.
+- `AI_SWARM_ENTRY_PROMPT.md` — short mandatory entry/synchronization prompt for every AI agent; read it immediately after this owner memory and re-check its SHA at every work checkpoint.
 - [Implementation branch README](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/README.md) — current code-branch summary; `docs/RESTART_BINARY_AUDIT.md` — original JAR parity findings.
 
 If a detailed project-wide document is absent from another branch, open its canonical copy on `archive/project-memory`; do not search for or rely on an outdated duplicate, and do not assume its absence means the requirement was cancelled. The implementation branch is the source of code, not the canonical home of project-wide specifications. The archive branch is the only owner-memory and engineering-journal source.
