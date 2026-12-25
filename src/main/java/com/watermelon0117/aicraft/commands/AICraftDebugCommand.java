@@ -410,6 +410,35 @@ public final class AICraftDebugCommand {
                     + preservedEnchants.getCompound(i)).withStyle(ChatFormatting.YELLOW));
         }
 
+        ListTag transferOutcomes = aicraft.getList("transferOutcomes", Tag.TAG_COMPOUND);
+        player.sendSystemMessage(Component.literal("Transfer outcomes: "
+                + transferOutcomes.size() + (aicraft.getBoolean("transferOutcomesTruncated")
+                ? " (TRUNCATED)" : "")).withStyle(ChatFormatting.AQUA));
+        for (int i = 0; i < transferOutcomes.size(); i++) {
+            CompoundTag outcome = transferOutcomes.getCompound(i);
+            String outcomeStatus = outcome.getString("status");
+            ChatFormatting outcomeColor = switch (outcomeStatus) {
+                case "APPLIED" -> ChatFormatting.GREEN;
+                case "PRESERVED_NOT_APPLIED" -> ChatFormatting.YELLOW;
+                case "MISSING" -> ChatFormatting.RED;
+                case "UNKNOWN" -> ChatFormatting.GOLD;
+                default -> ChatFormatting.GRAY;
+            };
+            player.sendSystemMessage(Component.literal("  "
+                    + outcome.getString("field") + " = " + outcomeStatus
+                    + " | source[" + outcome.getInt("sourceSlot") + "]="
+                    + outcome.getString("sourceRegistryId")
+                    + " | adapter=" + outcome.getString("adapterId"))
+                    .withStyle(outcomeColor));
+            player.sendSystemMessage(Component.literal("    input: "
+                    + outcome.getString("sourceValue") + " | output: "
+                    + outcome.getString("outputValue")));
+            if (!outcome.getString("reason").isBlank()) {
+                player.sendSystemMessage(Component.literal("    reason: "
+                        + outcome.getString("reason")).withStyle(ChatFormatting.GRAY));
+            }
+        }
+
         if (aicraft.contains("equipmentStatus")) {
             player.sendSystemMessage(Component.literal("Equipment: "
                     + aicraft.getString("equipmentStatus")
