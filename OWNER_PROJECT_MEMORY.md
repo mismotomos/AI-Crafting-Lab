@@ -1035,3 +1035,7 @@ The owner's newer direct instructions supersede the earlier SOLO-only activation
 - Do not merge/cherry-pick/rebase, change PR bases, edit another agent's files, or touch `main` without explicit authorization. Current branch divergence and PR #14 draft restrictions remain in force.
 - The queue is a planning/coordination tool, not feature completion. Stage 1 progress remains about 53% until implementation evidence closes checklist requirements. CI volume, agent activity and documentation do not increase the percentage.
 
+
+
+## Chief swarm-control update — 2026-12-25 UTC
+The owner has delegated active AI-Crafting-Lab swarm management to ChatGPT as Chief. The current rolling queue in SWARM_TASK_QUEUE.md now defines seven distinct lanes: original 2.0.0 parity, legitimate graphical-client feasibility, exact-primary runtime validation bridge, Elytra output-adapter research, owner modpack manifest audit, item-state transfer evidence matrix, and GUI/player-flow acceptance plan. The last three are read-only reports for the three additional owner-confirmed agent slots until unique agent IDs self-register in Control Room Issue #5. Every executor must refresh and cite the current canonical memory, entry prompt, queue, branch/HEAD and latest Issue #5 comment before each work package. Chief reviews every handoff and only then assigns the next unclaimed Stage 1 task with exclusive ownership and acceptance tests. No filler work, no unapproved overlap, no false test claims, and no background-session guarantees.
