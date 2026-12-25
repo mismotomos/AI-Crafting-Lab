@@ -816,3 +816,31 @@ The Chief-owned rolling backlog is `SWARM_TASK_QUEUE.md` on `archive/project-mem
 
 Do not claim agents can run after their sessions close or that work continues in the background. Keep `main` untouched; PR #14 remains Draft; no branch merge/cherry-pick until the integration report and explicit approval. Stage 1 remains approximately 53%; coordination/documentation do not change feature-completion percentage.
 
+
+
+## 2026-12-25 — latest Chief handoff: active swarm + exact-primary Q-01 CREATE/VERIFY
+
+**Current operating mode:** SWARM ACTIVE by direct owner instruction; historic SOLO activation gate and exact phrase are no longer blockers. Canonical truth lives in `OWNER_PROJECT_MEMORY.md`, `AI_SWARM_ENTRY_PROMPT.md`, `SWARM_ACTIVATION_COMMAND.md` and `SWARM_TASK_QUEUE.md`. Chief assigns one unique agent-id to one non-overlapping task. On a completed report, Chief validates exact branch/HEAD, files, tests and limitations, then issues the next highest-priority unclaimed Stage 1 task. If blocked, assign a bounded diagnostic/audit/test-design task only when it does not overlap another lane. Do not invent busywork or promise asynchronous/background agent sessions.
+
+**Current branches:**
+- Primary / PR #14 source remains `chief/restart-2.0.0-from-original@c8e78429f89587e11d6eec5a99f6e6b113bda2ec`.
+- Q-01 validation branch is `chief/q01-primary-runtime-acceptance@32ef73524d021c1e1921e4378140039c0afdd2a4`.
+- start-testing remains a separate world/environment fixture at `c47f3f82290bd8d455c1290c2360e679fc30059b`; the earlier feature-rich tested code SHA `d132ab2d855de45d067b71b69d05f250de148c99` is not imported/compiled by Q-01.
+- `main` remains untouched. PR #14 remains OPEN/DRAFT.
+
+**Q-01 implementation and test result:**
+- Exactly three paths added relative to primary: `.github/workflows/runtime-smoke.yml`, `.github/workflows/full-minecraft-runtime.yml`, and opt-in `src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java`. No existing production source/resources/build/GUI/network paths changed.
+- Runtime smoke run [51831770914](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770914): Build/verifyModLogic, installer, server, feature CREATE and second-process VERIFY PASS; overall workflow intentionally FAILURE at baseline audit gate.
+- Full install/server run [51831770934](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770934): vanilla Minecraft 1.21.1 files/assets (3,890 objects), NeoForge 21.1.268 client profile, primary build, dedicated server, feature CREATE/VERIFY all PASS; overall workflow intentionally FAILURE at baseline audit gate.
+- CREATE uses AICraft table authorization/result, AIBlockInstaller, real ItemStack.useOn block placement, AIBlockEntity metadata, texture files and a persistent ChestBlockEntity output item. VERIFY on a distinct second server process restores table/block/chest/texture state. Block self-test 8/8; save and graceful stop pass.
+- Corrected artifact paths verified: runtime artifact ID 17865344788 (six text files, sha256:c1f0e23437d5140de97de128d2323eb8c70e843937d23b49e78feb66ce47e9f2); full artifact ID 17866747493 (six text files, sha256:8335c5691649575626f7bf44568ba0800b6262dbeb3b75f82dc70e06ef804ff8). Both include distinct CREATE and VERIFY logs.
+- The primary baseline audit is 34/40 with six remaining failed checks: untagged material acceptance, BlockItem/BLOCK/legacy/TNT catalog handling, enchanted-book Efficiency transfer, Elytra flight capability Lore, staff/wand focus+shaft/handle semantics, trusted template-output adapter/fresh-stack/unknown-ID rejection. The separate final gates correctly keep both workflows red. No Stage 1 percentage uplift.
+- NOT TESTED: authenticated graphical client/main menu, player GUI/rendering, player login, multiplayer/reconnect, external AI response, exact owner modpack.
+
+**Handoff state:** Chief Q-01 executor posted [REPORT] Issue #5 comments 8073980611 and [HANDOFF] 8073981176. Await independent Q-09 read-only audit before final Q-01 acceptance. Q-03 owner modpack inventory, Q-05 item-state matrix and Q-08 GUI/player-flow plan are dispatched but their unique agent IDs have not yet posted claims/reports. Original parity, client-feasibility and Elytra specialists remain report-pending.
+
+**Next safe actions for a resumed Chief:**
+1. Refresh live Issue #5 and branch refs; inspect Q-09 report when posted and accept/return/block Q-01.
+2. Keep the six primary audit failures as separate production-fix work packages; do not make those changes on Q-01.
+3. Collect the unclaimed Q-03/Q-05/Q-08 reports and rotate each accepted agent to a new non-overlapping Stage 1 task.
+4. Work toward the 60% Stage 1 gate only through verified owner requirements, not additional CI/docs.
