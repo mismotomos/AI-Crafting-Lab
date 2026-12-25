@@ -9,6 +9,7 @@ import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -72,7 +73,9 @@ public final class ItemMechanicValidator {
         if (hasComponent(stack, "TOOL")) {
             features.add("Has Minecraft tool rules");
         }
-        if (hasComponent(stack, "EQUIPPABLE")) {
+        // Minecraft 1.21.1 uses the Equipable interface on ArmorItem;
+        // EQUIPPABLE as a DataComponent belongs to a later API version.
+        if (item instanceof Equipable || hasComponent(stack, "EQUIPPABLE")) {
             features.add("Can be equipped");
         }
         if (hasComponent(stack, "ATTRIBUTE_MODIFIERS")) {
