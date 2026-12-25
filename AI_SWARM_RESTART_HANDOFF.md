@@ -328,3 +328,15 @@ Self-review fixes:
 Changed files: ItemResult.java, GPTItemGenerator.java, GPTImageGenerator.java, SpritePixelizer.java, SpritePipeline.java, TextureManager.java, GeneratedItem.java, SSelectIdeaPacket.java, VerificationSuite.java.
 
 Exact-HEAD CI: run 51747327698 (push) and 51747330385 (pull_request) for SHA 9bcbbe2a13b078d173fe9047c1244625009a573a. They were in progress when this handoff update was prepared; check final result before treating compilation/verification as PASS. Client, dedicated-server, persistence, reconnect, networking and modpack runtime tests NOT TESTED. The package is not a Stage 1 completion certificate; continue the remaining checklist and do not send the JAR for user gameplay testing until all Stage 1 acceptance gates pass.
+
+### CI result for the Visual Architect slice — 2026-12-25
+
+The code-bearing commit 9bcbbe2a13b078d173fe9047c1244625009a573a passed both GitHub Actions Build runs:
+- push run 51747327698 — SUCCESS;
+- PR run 51747330385 — SUCCESS.
+
+Both ran the Gradle mod build, original-reference-JAR inclusion and artifact upload. Artifact 17833281790 contains aicraft-2.0.0.jar (684,804 bytes) plus the untouched original reference JAR. Built JAR SHA-256: 413ceef2007963955c1d383d7faa3f7dd7372fe6b8d649a025a0ed1a8558218b. Metadata confirms MC 1.21.1 / mod 2.0.0 / NeoForge minimum 21.1.244.
+
+The branch then received a documentation-only status update; the new branch/PR tip is 9193dfce8246020cc3edd4a61e1e8ef4f4a39511, whose parent is the successful code-bearing SHA 9bcbbe2a13b078d173fe9047c1244625009a573a. Only BRANCH_STATUS.md changed. Do not confuse these two SHAs.
+
+This remains one tested compile/automated-verification slice, not a finished Stage 1. Minecraft client/server runtime, actual art quality, save/reload, reconnect, networking and modpack tests remain NOT TESTED. Continue all remaining Stage 1 acceptance work before providing a final user gameplay-test build.
