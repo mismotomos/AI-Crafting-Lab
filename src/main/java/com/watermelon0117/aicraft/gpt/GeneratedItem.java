@@ -1090,9 +1090,19 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             writeEnergyProvenance(target, "TRANSFERRED",
                     "Transferred from " + BuiltInRegistries.ITEM.getKey(selectedStack.getItem()),
                     true);
-            recordTransferOutcome(target, ingredients, "energy", "APPLIED", selectedStack,
-                    stored + "/" + capacity + " FE", "Stored " + stored + "/" + capacity + " FE",
-                    "Energy values and receive/extract flags were configured on the new output ItemStack.",
+            boolean energyCameFromRecipeIngredient = findIngredientSlot(ingredients, selectedStack) >= 0;
+            recordTransferOutcome(target, ingredients, "energy_capacity", "APPLIED", selectedStack,
+                    String.valueOf(capacity), "Capacity " + capacity + " FE",
+                    "The selected template capability capacity was configured on the new output ItemStack.",
+                    "aicraft:energy_storage");
+            recordTransferOutcome(target, ingredients, "energy_charge",
+                    energyCameFromRecipeIngredient ? "APPLIED" : "PRESERVED_NOT_APPLIED",
+                    selectedStack, stored + "/" + capacity + " FE",
+                    energyCameFromRecipeIngredient ? "Stored " + stored + "/" + capacity + " FE"
+                            : "Template default capability only; no ingredient charge copied",
+                    energyCameFromRecipeIngredient
+                            ? "Stored energy was copied from the exact selected recipe ingredient or sole unambiguous energy ingredient."
+                            : "The template's default capability was used only to configure capacity; it was not a charged ingredient in the recipe.",
                     "aicraft:energy_storage");
         } catch (RuntimeException error) {
             AICraftEnergyStorage.markUnknown(target,
