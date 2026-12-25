@@ -550,6 +550,8 @@ public final class VerificationSuite {
     private static void verifyGeneratedOutputContract() throws Exception {
         String marker = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/items/AICraftGeneratedOutput.java"));
+        String outputAdapter = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/TrustedItemTemplateOutputAdapter.java"));
         String mainItem = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/items/MainItem.java"));
         String brush = Files.readString(Path.of(
@@ -563,13 +565,23 @@ public final class VerificationSuite {
         if (!marker.contains("interface AICraftGeneratedOutput")
                 || !marker.contains("initializeAICraftOutput(")
                 || !marker.contains("must not erase the existing aicraft")
+                || !outputAdapter.contains("returned Item must implement AICraftGeneratedOutput")
                 || !mainItem.contains("implements AICraftGeneratedOutput")
                 || !brush.contains("implements AICraftGeneratedOutput")
                 || !armor.contains("implements AICraftGeneratedOutput")
                 || !registry.contains("output.getItem() instanceof AICraftGeneratedOutput")
                 || !generated.contains("itemStack.getItem() instanceof AICraftGeneratedOutput generatedOutput")
-                || !generated.contains("generatedOutput.initializeAICraftOutput(itemStack, id, name, json)")) {
+                || !generated.contains("generatedOutput.initializeAICraftOutput(itemStack, id, name, json)")
+                || !generated.contains("customData.remove(\"aicraft\")")) {
             throw new AssertionError("A trusted adapter can still produce an unrelated Item without AICraft identity initialization.");
+        }
+        int recipeSnapshotPosition = generated.indexOf("writeRecipeSnapshot(itemStack, ingredients");
+        int transferPosition = generated.indexOf("transferEnchantments(itemStack, ingredients)");
+        int initializePosition = generated.indexOf("generatedOutput.initializeAICraftOutput(itemStack, id, name, json)");
+        int mechanicValidationPosition = generated.indexOf("ItemMechanicValidator.inspectIdeaOnStack(mechanicConcept, itemStack, specialBookModifier)");
+        if (recipeSnapshotPosition < 0 || transferPosition < recipeSnapshotPosition
+                || initializePosition < transferPosition || mechanicValidationPosition < initializePosition) {
+            throw new AssertionError("AICraft output initialization must follow recipe/transfer provenance and precede mechanic validation.");
         }
         if (!mainItem.contains("getGeneratedDisplayName")
                 || !brush.contains("MainItem.getGeneratedDisplayName(stack, \"Generated Brush\")")
