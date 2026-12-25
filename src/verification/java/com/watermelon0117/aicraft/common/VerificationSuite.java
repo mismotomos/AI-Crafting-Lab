@@ -1,12 +1,14 @@
 package com.watermelon0117.aicraft.common;
 
 import com.watermelon0117.aicraft.crafting.RepairDurability;
+import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
