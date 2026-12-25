@@ -326,15 +326,7 @@ public final class RuntimeSmokeTest {
                 CraftVariationHistorySavedData.get(server);
         CraftVariationHistorySavedData.CraftExampleContext blockExamples =
                 blockHistory.retrieveExamples(BLOCK_EXAMPLE_TEST_PLAYER,
-                        new ItemStackArray(table.getInventory().getStackInSlot(1),
-                                table.getInventory().getStackInSlot(2),
-                                table.getInventory().getStackInSlot(3),
-                                table.getInventory().getStackInSlot(4),
-                                table.getInventory().getStackInSlot(5),
-                                table.getInventory().getStackInSlot(6),
-                                table.getInventory().getStackInSlot(7),
-                                table.getInventory().getStackInSlot(8),
-                                table.getInventory().getStackInSlot(9)), 3);
+                        readTableRecipe(table), 3);
         if (!blockExamples.hasExamples() || blockExamples.examples().size() != 1
                 || !"BLOCK".equals(blockExamples.examples().get(0).outputKind())
                 || !BLOCK_ID.equals(blockExamples.examples().get(0).generatedId())
@@ -344,15 +336,7 @@ public final class RuntimeSmokeTest {
         }
         if (!BlockJudge.selfTestRetrievedExamplePrompt(
                 BLOCK_EXAMPLE_CONCEPT,
-                new ItemStackArray(table.getInventory().getStackInSlot(1),
-                        table.getInventory().getStackInSlot(2),
-                        table.getInventory().getStackInSlot(3),
-                        table.getInventory().getStackInSlot(4),
-                        table.getInventory().getStackInSlot(5),
-                        table.getInventory().getStackInSlot(6),
-                        table.getInventory().getStackInSlot(7),
-                        table.getInventory().getStackInSlot(8),
-                        table.getInventory().getStackInSlot(9)),
+                readTableRecipe(table),
                 "minecraft:stone", blockExamples)) {
             throw new IllegalStateException("The restored BLOCK craft example did not enter the block visual-learning prompt.");
         }
@@ -1382,6 +1366,14 @@ public final class RuntimeSmokeTest {
                 ambiguousData.getString("id"), ambiguousData.getString("sourceEnergyState"),
                 ambiguousStack.getCapability(Capabilities.EnergyStorage.ITEM) != null);
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENERGY_TRANSFER_RELOAD_PASS");
+    }
+
+    private static ItemStackArray readTableRecipe(AICraftingTableBlockEntity table) {
+        ItemStack[] grid = new ItemStack[9];
+        for (int slot = 0; slot < grid.length; slot++) {
+            grid[slot] = table.getInventory().getStackInSlot(slot + 1).copy();
+        }
+        return new ItemStackArray(grid);
     }
 
     private static BlockPos testPosition(ServerLevel level, int offsetX, int offsetY, int offsetZ) {
