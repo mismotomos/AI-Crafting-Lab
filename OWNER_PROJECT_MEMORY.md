@@ -824,3 +824,44 @@ Owner asked whether the `start-testing` Minecraft instance is ready. Verified cu
 Because audit fails, integration harness stops before the controlled 3x3 recipe result, fresh AICraft block placement and save/reload. Those are NOT verified. Current newer Build run `51784576863` and runtime run `51784576890` on docs/cleanup-only HEAD `be115953...` were still in progress at last check; source blobs unchanged so they do not represent a new code candidate.
 
 The `minecraft/` supplied world exists (`minecraft/saves/testing/level.dat` present) and duplicate upload archives have been removed, but tree inspection confirmed there is no `minecraft/mods/` directory and no AICraft JAR installed. Therefore the profile is NOT ready as a downloadable modded instance or owner gameplay test package. The real server boot under Gradle runServer is proven, but no graphical client launch/player GUI or live external AI provider call has been performed. Next: diagnose/fix each failed audit check, rerun CREATE and VERIFY until both pass, then put the exact passing JAR into `minecraft/mods/` and prepare a clean ZIP with only top-level `minecraft/`.
+
+
+## DEC-20261225-018 — Owner request: whole-list progress and full Minecraft client/server verification (2026-12-25)
+
+The owner asked for an honest completion percentage against the **entire Stage 1 owner checklist**, and for an actual check of the complete Minecraft installation, graphical client, and dedicated server. The owner also explicitly asked that every new requirement and validation result be persisted in project memory rather than existing only in chat. This update records that requirement and the latest evidence.
+
+### Progress accounting rule
+- Report the overall completion percentage against the complete canonical Stage 1 owner requirements/checklist, not against the 40 assertions in the AICraft debug self-test.
+- The latest recorded overall estimate remains **approximately 52%**. Do not convert the 34/40 debug audit result into 85% project completion: those 40 checks are one narrow runtime test suite, not the full project requirements.
+- No percentage increase is awarded for downloading Minecraft files, installing NeoForge, creating test workflows, starting a server, or adding test infrastructure. These are validation/environment milestones, not completion of the mod's feature requirements.
+- Keep the 60% owner target visible, and only increase the estimate when checklist requirements are closed with the appropriate source, automated, and/or actual-game evidence.
+
+### Latest complete Minecraft installation and dedicated-server evidence
+- Testing branch at workflow start: `start-testing`, HEAD `eefff716470638d0f854110450aef6d565858539`.
+- Full installation workflow: [run 51788154528](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51788154528), completed SUCCESS; 17 workflow steps completed.
+- The workflow downloaded Minecraft Java 1.21.1 client JAR and version metadata, libraries, asset index and 3,890 asset objects; verified the official NeoForge 21.1.268 installer SHA-256; installed the NeoForge 21.1.268 client profile; built AICraft against that exact NeoForge version; put the exact AICraft JAR into ephemeral client and dedicated-server mods directories.
+- A standalone NeoForge 21.1.268 server started with AICraft, used a disposable copy of the owner's `testing` world, kept `online-mode=true`, reached `Done`, accepted the normal console `stop` command, and saved Overworld/Nether/End chunks. The supplied original world was not used as a writable server copy.
+- The full installation workflow explicitly states: **client authentication and interactive GUI launch were not attempted**. Therefore the vanilla client files, full resources and NeoForge client profile are installed, but the graphical client itself has NOT been launched. No main menu, rendering, in-game resource loading, player login, client-to-server connection, player GUI, or client packet interaction is claimed PASS.
+- No account credentials or authentication tokens may be requested, stored in the repository, fabricated, or bypassed merely to force a client launch. If a valid authorized session is unavailable in the test environment, keep the graphical-client gate marked NOT TESTED/BLOCKED and report the exact limitation.
+- The mod JAR/profile installation took place on the ephemeral CI runner. This does not mean the tracked `minecraft/` folder has become a clean downloadable modded instance; re-check `minecraft/mods/` before claiming the owner package is ready.
+
+### Latest AICraft gameplay runtime audit
+- Independent server smoke workflow: [run 51788154524](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51788154524), FAILED at the in-game debug audit; the server itself reached `Done`.
+- The live audit reports **34/40 PASS** and **6 FAIL**. Exact failing checks:
+  1. Accept three arbitrary untagged distinct material Item identities.
+  2. Live catalog separates BlockItem from BLOCK templates, preserves legacy fallback and rejects TNT.
+  3. Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe.
+  4. Verified Elytra flight capability is described in item Lore.
+  5. Live staff/wand patterns require a real focus and preserve separate shaft/handle roles.
+  6. AI-selected trusted template output adapter creates a fresh AICraft stack and rejects unknown IDs.
+- The same audit reports block/resource self-tests 8/8 PASS and runtime safe catalogue 1,347 items / 1,067 blocks PASS. However the six red checks stop the harness before its controlled 3x3 generated-block craft, fresh AICraft block result, placement, and save/reload test. These are NOT VERIFIED.
+- Build passed in the full-runtime workflow, and the standalone server boot passed. Neither fact overrides the failed AICraft gameplay audit or proves a client launch.
+
+### New explicit acceptance gates
+- Treat full vanilla Minecraft client files/assets installed, NeoForge client profile installed, actual graphical client launched, client loaded resources, client joined the standalone server, player GUI exercised, and client/server interaction verified as separate evidence levels.
+- Treat standalone dedicated-server boot, mod discovery, supplied-world copy load, gameplay fixture execution, block creation/placement, save/reload, networking/reconnect, stress and multiplayer as separate evidence levels.
+- A test workflow must not label a client test PASS merely because it installed the client JAR and assets or placed a mod JAR in the client `mods` directory.
+- Include both client and dedicated-server checks in future reports, but explicitly say which were actually executed.
+- This owner clarification and the run outcomes must stay in the canonical checklist, owner memory, engineering notebook, restart handoff, continuity file, `start-testing/BRANCH_STATUS.md`, and Control Room Issue #5.
+
+Current conclusion: full Minecraft client files/resources + NeoForge profile installation PASS; real standalone NeoForge server boot with AICraft and the disposable supplied world PASS; graphical client launch/player interaction NOT TESTED; AICraft runtime gameplay acceptance FAIL pending the six audit items; Stage 1 remains NOT COMPLETE at approximately 52%.
