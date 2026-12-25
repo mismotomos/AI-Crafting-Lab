@@ -76,7 +76,7 @@ jobs:
               tail -n 260 "$log_file" || true
               return 1
             fi
-            grep -E '(: PASS|: FAIL|diagnostic:|\\[AICRAFT_RUNTIME_SMOKE\\]|Self-test result:|Block self-test:|DEBUG AUDIT|Done \\(\\))' "$log_file" | tail -n 260
+            grep -E '(: PASS|: FAIL|diagnostic:|\[AICRAFT_RUNTIME_SMOKE\]|Self-test result:|Block self-test:|DEBUG AUDIT|Done \(\))' "$log_file" | tail -n 260
           }
 
           run_smoke_mode create "[AICRAFT_RUNTIME_SMOKE] CREATE_PASS" \
