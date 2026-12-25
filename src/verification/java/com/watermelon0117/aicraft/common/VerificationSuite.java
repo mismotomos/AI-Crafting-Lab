@@ -689,6 +689,10 @@ public final class VerificationSuite {
                 "implementation_id = \"minecraft:brush\"",
                 "useStack.useOn(", "fakePlayer.startUsingItem(InteractionHand.MAIN_HAND)",
                 "firstBrushActionRemaining = Math.max(0, useDuration - 4)",
+                "fakePlayer.yRotO = fakePlayer.getYRot()",
+                "fakePlayer.xRotO = fakePlayer.getXRot()",
+                "ClipContext.Block.OUTLINE",
+                "fakePlayer.getViewVector(0.0F)",,
                 "useStack.getItem().onUseTick(level, fakePlayer, useStack",
                 "brushable.getHitDirection() == Direction.NORTH",
                 "BRUSH_RELOAD_PASS", "UseAnim.BRUSH", "Blocks.SUSPICIOUS_GRAVEL"
