@@ -1,0 +1,294 @@
+name: NeoForge third-party mod compatibility
+
+on:
+  push:
+    branches: [ start-testing ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mod-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out testing branch and supplied Minecraft world
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Python for pinned Modrinth compatibility fixtures
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build AICraft for the exact NeoForge runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew build -Pneo_version=21.1.268 --no-daemon --stacktrace
+          test -f build/libs/aicraft-2.0.0.jar
+
+      - name: Download pinned third-party NeoForge mods and required dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p run/mod-compat/mods
+          python - <<'PY'
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          import hashlib
+          import json
+
+          # Pinned Modrinth release IDs for Minecraft 1.21.1 + NeoForge.
+          # Required transitive dependencies are resolved and recorded too.
+          roots = [
+              "iv3KiVkE",  # JEI 19.64.0.455
+              "KJsZIQrT",  # Curios API 9.6.0+1.21.1
+              "sE6fMBGR",  # Waystones 21.1.47+neoforge-1.21.1
+              "CquiaiDj",  # Balm 21.0.66+neoforge-1.21.1
+          ]
+          root_projects = {"u6dRKJwZ", "vvuO3ImH", "LOpKHB2A", "MBAkmtvl"}
+          output = Path("run/mod-compat/mods")
+          seen_versions = set()
+          seen_projects = set(root_projects)
+          queue = list(roots)
+          manifest = []
+
+          def get_json(url):
+              request = Request(url, headers={
+                  "User-Agent": "AI-Crafting-Lab-Compatibility-Test/1.0",
+                  "Accept": "application/json",
+              })
+              with urlopen(request, timeout=40) as response:
+                  return json.loads(response.read().decode("utf-8"))
+
+          while queue:
+              version_id = queue.pop(0)
+              if version_id in seen_versions:
+                  continue
+              seen_versions.add(version_id)
+              version = get_json(f"https://api.modrinth.com/v2/version/{version_id}")
+
+              if version.get("version_type") != "release":
+                  raise SystemExit(f"Refusing non-release compatibility fixture: {version_id}")
+              if "1.21.1" not in version.get("game_versions", []):
+                  raise SystemExit(f"Wrong Minecraft version for {version_id}: {version.get('game_versions')}")
+              if "neoforge" not in [loader.lower() for loader in version.get("loaders", [])]:
+                  raise SystemExit(f"Wrong mod loader for {version_id}: {version.get('loaders')}")
+
+              files = version.get("files", [])
+              selected = next((item for item in files if item.get("primary")), files[0] if files else None)
+              if not selected:
+                  raise SystemExit(f"No distributable file in Modrinth version {version_id}")
+              filename = selected["filename"]
+              destination = output / filename
+              request = Request(selected["url"], headers={
+                  "User-Agent": "AI-Crafting-Lab-Compatibility-Test/1.0",
+              })
+              with urlopen(request, timeout=90) as response:
+                  payload = response.read()
+              expected_sha512 = selected.get("hashes", {}).get("sha512")
+              actual_sha512 = hashlib.sha512(payload).hexdigest()
+              if not expected_sha512 or actual_sha512.lower() != expected_sha512.lower():
+                  raise SystemExit(f"SHA-512 mismatch for {filename}")
+              destination.write_bytes(payload)
+
+              project_id = version.get("project_id")
+              if project_id:
+                  seen_projects.add(project_id)
+              manifest.append({
+                  "project_id": project_id,
+                  "version_id": version_id,
+                  "name": version.get("name"),
+                  "version_number": version.get("version_number"),
+                  "filename": filename,
+                  "sha512": actual_sha512,
+              })
+              print(f"[MOD_COMPAT] DOWNLOAD_PASS {filename} version={version.get('version_number')}")
+
+              for dependency in version.get("dependencies", []):
+                  if dependency.get("dependency_type") != "required":
+                      continue
+                  pinned_dependency = dependency.get("version_id")
+                  if pinned_dependency:
+                      if pinned_dependency not in seen_versions:
+                          queue.append(pinned_dependency)
+                      continue
+                  dependency_project = dependency.get("project_id")
+                  if not dependency_project or dependency_project in seen_projects:
+                      continue
+                  candidates = get_json(
+                      "https://api.modrinth.com/v2/project/"
+                      + dependency_project
+                      + "/version?game_versions=%5B%221.21.1%22%5D&loaders=%5B%22neoforge%22%5D"
+                  )
+                  compatible = [
+                      candidate for candidate in candidates
+                      if candidate.get("version_type") == "release"
+                      and "1.21.1" in candidate.get("game_versions", [])
+                      and "neoforge" in [loader.lower() for loader in candidate.get("loaders", [])]
+                  ]
+                  if not compatible:
+                      raise SystemExit(
+                          f"Required dependency {dependency_project} has no compatible "
+                          "Minecraft 1.21.1 NeoForge release."
+                      )
+                  compatible.sort(key=lambda candidate: candidate.get("date_published", ""), reverse=True)
+                  queue.append(compatible[0]["id"])
+
+          if len(manifest) < len(roots):
+              raise SystemExit("One or more root mod fixtures were not downloaded.")
+          Path("run/mod-compat/mod-manifest.json").write_text(
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+          )
+          print(f"[MOD_COMPAT] VERIFIED_MOD_JARS={len(manifest)}")
+          for item in manifest:
+              print(f"[MOD_COMPAT] MOD {item['filename']} {item['version_number']} {item['sha512']}")
+          PY
+
+      - name: Install official NeoForge standalone server and stage AICraft plus third-party mods
+        shell: bash
+        run: |
+          set -euo pipefail
+          installer_url="https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-installer.jar"
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url" -o neoforge-21.1.268-installer.jar
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url.sha256" -o neoforge-21.1.268-installer.jar.sha256
+          expected="$(awk '{print $1}' neoforge-21.1.268-installer.jar.sha256)"
+          actual="$(sha256sum neoforge-21.1.268-installer.jar | awk '{print $1}')"
+          test -n "$expected"
+          test "$actual" = "$expected"
+          mkdir -p run/installed-mod-compat
+          java -Djava.awt.headless=true -jar neoforge-21.1.268-installer.jar --installServer "$GITHUB_WORKSPACE/run/installed-mod-compat"
+          test -f run/installed-mod-compat/run.sh
+          mkdir -p run/installed-mod-compat/mods
+          install -m 0644 build/libs/aicraft-2.0.0.jar run/installed-mod-compat/mods/aicraft-2.0.0.jar
+          cp run/mod-compat/mods/*.jar run/installed-mod-compat/mods/
+          test "$(find run/installed-mod-compat/mods -maxdepth 1 -name '*.jar' | wc -l)" -ge 5
+          echo "[MOD_COMPAT] AICRAFT_AND_THIRD_PARTY_JARS_STAGED"
+
+      - name: Prepare disposable copy of the owner's test world
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f minecraft/saves/testing/level.dat
+          mkdir -p run/installed-mod-compat/testing
+          cp -a minecraft/saves/testing/. run/installed-mod-compat/testing/
+          rm -f run/installed-mod-compat/testing/session.lock
+          cat > run/installed-mod-compat/eula.txt <<'EOF'
+          eula=true
+          EOF
+          cat > run/installed-mod-compat/server.properties <<'EOF'
+          level-name=testing
+          server-ip=127.0.0.1
+          online-mode=true
+          server-port=25566
+          gamemode=creative
+          force-gamemode=true
+          difficulty=peaceful
+          spawn-protection=0
+          view-distance=5
+          simulation-distance=5
+          motd=AI Crafting Lab third-party mod compatibility test
+          EOF
+
+      - name: Boot the combined mod set, run AICraft diagnostics, and reload the world
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x run/installed-mod-compat/run.sh
+          mkdir -p run/installed-mod-compat/logs
+          cd "$GITHUB_WORKSPACE/run/installed-mod-compat"
+
+          run_compat_pass() {
+            local pass="$1"
+            local expected_marker="$2"
+            local logfile="$GITHUB_WORKSPACE/run/installed-mod-compat/compat-$pass.log"
+            local fifo="$RUNNER_TEMP/aicraft-mod-compat-$pass"
+            rm -f "$fifo"
+            mkfifo "$fifo"
+
+            echo "[MOD_COMPAT] START pass=$pass"
+            set +e
+            timeout --signal=TERM --kill-after=10s 240s ./run.sh nogui < "$fifo" > "$logfile" 2>&1 &
+            local pid=$!
+            exec 3> "$fifo"
+            set -e
+
+            local ready=0
+            for attempt in $(seq 1 180); do
+              if grep -Fq 'Done (' "$logfile" 2>/dev/null; then
+                ready=1
+                break
+              fi
+              if ! kill -0 "$pid" 2>/dev/null; then
+                break
+              fi
+              sleep 1
+            done
+            if [ "$ready" -ne 1 ]; then
+              echo "[MOD_COMPAT] SERVER_BOOT_FAIL pass=$pass"
+              tail -n 260 "$logfile" || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+
+            if ! grep -Fq 'aicraft@2.0.0' "$logfile" || ! grep -Fq 'jei' "$logfile" \
+                || ! grep -Fq 'curios' "$logfile" || ! grep -Fq 'waystones' "$logfile" \
+                || ! grep -Fq 'balm' "$logfile"; then
+              echo "[MOD_COMPAT] MOD_DISCOVERY_FAIL pass=$pass"
+              tail -n 260 "$logfile" || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+
+            printf 'aicraft debug selftest\n' >&3
+            sleep 7
+            printf 'aicraft debug blockselftest\n' >&3
+            sleep 5
+            printf 'save-all flush\n' >&3
+            sleep 3
+            printf 'stop\n' >&3
+            exec 3>&-
+            set +e
+            wait "$pid"
+            local exit_code=$?
+            set -e
+
+            if [ "$exit_code" -ne 0 ] || ! grep -Fq "$expected_marker" "$logfile" \
+                || ! grep -Fq 'Block self-test: 8/8 PASS' "$logfile" \
+                || ! grep -Fq 'Saved the game' "$logfile"; then
+              echo "[MOD_COMPAT] AICRAFT_DIAGNOSTIC_FAIL pass=$pass exit=$exit_code"
+              tail -n 260 "$logfile" || true
+              return 1
+            fi
+            grep -E 'Mod List:|aicraft@2.0.0|jei|curios|waystones|balm|Self-test result:|Block self-test:|Done \(|Stopping the server|Saved the game' "$logfile" | tail -n 160
+            echo "[MOD_COMPAT] PASS pass=$pass"
+          }
+
+          run_compat_pass create "Self-test result: 41/41 PASS"
+          run_compat_pass reload "Self-test result: 41/41 PASS"
+          echo "[MOD_COMPAT] COMBINED_MOD_SERVER_AND_RELOAD_PASS"
+
+      - name: Upload compatibility evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoforge-third-party-mod-compatibility
+          path: |
+            run/mod-compat/mod-manifest.json
+            run/installed-mod-compat/compat-create.log
+            run/installed-mod-compat/compat-reload.log
+          if-no-files-found: warn
+          retention-days: 14
