@@ -18,6 +18,7 @@ import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
