@@ -28,7 +28,7 @@ The assignments below were issued in Control Room Issue #5 comment 8073089368. A
 |---|---|---|---|
 | Original 2.0.0 parity auditor | Reconcile class/resource parity maps against primary source and reference evidence | `agent/2026-12-25-original-parity-audit`; only `docs/CLASS_PARITY.md` and `docs/RESOURCE_PARITY.md` | CLAIMED / awaiting report |
 | Client runtime feasibility auditor | Assess legitimate authenticated graphical-client launch and owner-assisted test boundary | Read-only; no branch writes | CLAIMED / awaiting report |
-| Branch integration auditor | Compare `start-testing` and primary refs; recommend exact-primary runtime validation route | Read-only; no branch writes | CLAIMED / awaiting report |
+| Branch integration / Q-01 bridge engineer | Exact-primary runtime acceptance bridge; keep primary production source separate from the start-testing world fixture | `agent/primary-runtime-acceptance-bridge`; only the new runtime workflows, test harness and optional `.github/scripts/primary-runtime/**` listed in Issue #5 comment 8073245315; no production Java | ASSIGNED; branch exists at base `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`; awaiting fresh [CLAIM] before edits |
 | Elytra output-adapter researcher | Research 1.21.1 / NeoForge 21.1.268 trusted Elytra adapter contract and tests | Read-only; no source writes | CLAIMED / awaiting report |
 | Additional owner-reported agents | Their exact roles/scopes must be registered by their own [SYNC]/[CLAIM] in Issue #5 before any work is attributed | Not yet individually identified in the Control Room records reviewed by Chief | Awaiting registration |
 
@@ -40,7 +40,11 @@ These are queued candidates, not permission to start overlapping work. Chief ass
 
 ### Q-01 — Run runtime acceptance on the exact primary implementation
 **Priority:** Critical  
-**Dependency:** Branch-integration audit accepted.  
+**Dependency:** Chief's read-only branch-integration audit has been reported and accepted as the prerequisite (Issue #5 comments 8073206880 and 8073247558).
+
+**Current assignment:** Owner/Chief assigned this package to `branch-integration-auditor` on `agent/primary-runtime-acceptance-bridge` (Issue #5 comment 8073245315). The branch currently points to the exact primary base `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`. The agent must publish a fresh exact-HEAD [CLAIM] using current canonical SHAs before any edits; the Chief has not claimed this agent-owned branch or its files.
+
+**Exclusive ownership:** `.github/workflows/runtime-smoke.yml`, `.github/workflows/full-minecraft-runtime.yml`, `.github/workflows/mod-compatibility.yml`, optional new `RuntimeSmokeTest.java`, test-only `VerificationSuite.java` wiring, and optional `.github/scripts/primary-runtime/**` only. No production Java changes. If a primary-source correction is necessary, stop and request a separate Chief handoff.  
 **Purpose:** obtain honest runtime evidence for the code on PR #14 rather than transferring `start-testing` PASS claims to a divergent branch.  
 **Possible ownership:** a fresh isolated validation branch based on the exact primary SHA; CI workflow/test-harness files only, with narrowly reviewed source adaptations if required.  
 **Acceptance:** Build + NeoForge runtime CREATE/VERIFY + full MC 1.21.1 / NeoForge 21.1.268 server install/boot on the exact SHA; report any code/runtime divergence. Do not merge or modify `main`.
