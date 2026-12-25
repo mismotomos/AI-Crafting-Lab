@@ -596,3 +596,8 @@ Overall weighted Stage 1 estimate remains **~52%** against the full owner list, 
 - [ ] **NOT TESTED — exact full owner modpack, external AI provider request/response/image, and complete original AICraftingTable 2.0.0 parity.**
 
 The representative compatibility workflow is a pinned server-side fixture (JEI, Curios API, Waystones, Balm and mezz_config), not the owner's full modpack. The BrushItem test uses a FakePlayer in a real NeoForge server; it verifies native server-side brushing and persistent loot, not a real user's GUI session. This was a test harness correction, not a new production feature increment; keep whole Stage 1 at approximately 53% and the >=60% owner target OPEN. `main` untouched; PR #14 remains Draft.
+
+## Coordination note — active swarm task rotation (2026-12-25)
+
+The swarm is active by the owner's newer direct instruction (Issue #5 comment 8073135719); the owner reports seven active agents and ChatGPT is Chief. See `SWARM_TASK_QUEUE.md` for current assignments, rolling follow-on backlog and handoff protocol. Assignments/agent activity are not checklist feature completion and do not increase the Stage 1 percentage. Preserve exact evidence gates and non-overlapping file ownership.
+
