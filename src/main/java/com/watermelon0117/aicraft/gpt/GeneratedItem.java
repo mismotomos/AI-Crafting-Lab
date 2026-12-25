@@ -8,6 +8,7 @@ import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.items.MainFoodItem;
+import com.watermelon0117.aicraft.items.AICraftArmorItem;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.init.ItemInit;
 import net.minecraft.world.item.Items;
