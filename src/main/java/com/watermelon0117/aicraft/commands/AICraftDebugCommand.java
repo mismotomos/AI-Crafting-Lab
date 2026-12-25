@@ -24,6 +24,7 @@ import com.watermelon0117.aicraft.common.FileUtil;
 import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
+import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
