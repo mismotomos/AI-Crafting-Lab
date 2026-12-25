@@ -219,7 +219,11 @@ public final class VerificationSuite {
                 "adapterId", "recordTransferOutcome", "findIngredientSlot",
                 "statefulSourceCount == 1", "Multiple stateful ingredients",
                 "\"durability\"", "\"custom_data\"", "\"attribute_modifiers\"",
-                "\"energy\"", "\"enchantment:\""
+                "\"energy\"", "\"enchantment:\"",
+                "\"armor_attributes\"", "\"armor_max_durability\"",
+                "\"armor_dyed_color\"", "\"armor_trim\"",
+                "\"stored_enchantment:\"", "previousLevel < level",
+                "target.getItem() instanceof ArmorItem"
         };
         for (String contract : requiredContracts) {
             if (!generated.contains(contract)) {
@@ -234,7 +238,9 @@ public final class VerificationSuite {
                 || !generated.contains("energy_charge") || !generated.contains("energy_capacity")) {
             throw new AssertionError("Provenance-only, energy capacity and ingredient charge outcomes are not distinguished.");
         }
-        if (!debug.contains("Transfer outcomes:") || !debug.contains("sourceRegistryId")) {
+        if (!debug.contains("Transfer outcomes:") || !debug.contains("sourceRegistryId")
+                || !debug.contains("PRESERVED_NOT_APPLIED") || !debug.contains("APPLIED")
+                || !debug.contains("UNKNOWN") || !debug.contains("MISSING")) {
             throw new AssertionError("The provenance debug command does not display field-level transfer outcomes.");
         }
         System.out.println("[AICraft verification] Field-level transfer outcome ledger source contract: PASS");
