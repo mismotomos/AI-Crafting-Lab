@@ -239,3 +239,12 @@ See DEC-20261225-006 and `docs/TRUSTED_ITEM_ADAPTERS.md`. Implementation status 
 - Server selftest goes through `GeneratedItem.makeItem`, checks fresh output ID/name and brushing mechanic, and rejects unmarked Item / unknown adapter.
 - Exact-head push Build 51766087108 and PR Build 51766092873 pending at time of record. Runtime Minecraft not tested.
 - Real modded staff/wand integrations, large craft example data/training, repeated-item variations, energy/enchantment save sync, multiplayer and full original 2.0.0 parity remain open. Stage 1 NOT COMPLETE; PR #14 draft; main untouched.
+
+
+## Full owner-list audit — 2026-12-25
+
+See docs/ENGINEERING_NOTEBOOK.md, section FULL OWNER REQUIREMENTS AUDIT — STAGE 1 for the full table of DONE/PARTIAL/NOT IMPLEMENTED/NOT TESTED requirements and exact CI evidence.
+
+Overall owner-list estimate corrected to ~50%. Package M exact head (PR #14 head 079cbcb486dc53e52233e78f7785f685fb0be62c) now has Push 51766864913 PASS and PR 51766869078 PASS after fixing stale Brush test. Runtime Minecraft acceptance remains NOT TESTED.
+
+Standing rule: each code audit is paired with checklist execution. Identify next safe gap, implement it, add tests, and record every meaningful idea/change/fix in BRANCH_STATUS, archive and Issue #5. Stage 1 only. PR #14 Draft. main untouched.
