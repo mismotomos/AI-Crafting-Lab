@@ -31,22 +31,46 @@ public final class AICraftArmorItem extends ArmorItem {
         super(material, type, properties);
     }
 
+    private static ArmorItem getTemplateArmor(ItemStack stack) {
+        String templateId = MainItem.getAICraftData(stack).getString("templateRegistryId");
+        ResourceLocation id = ResourceLocation.tryParse(templateId);
+        if (id == null) return null;
+        var template = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+        return template instanceof ArmorItem armorTemplate ? armorTemplate : null;
+    }
+
+    @Override
+    public boolean isValidRepairItem(ItemStack stack, ItemStack repair) {
+        ArmorItem template = getTemplateArmor(stack);
+        return template == null
+                ? super.isValidRepairItem(stack, repair)
+                : template.isValidRepairItem(stack, repair);
+    }
+
+    /**
+     * NeoForge's stack-sensitive enchantment value keeps gold/leather/etc.
+     * template enchantability instead of always using the iron output base.
+     */
+    @Override
+    public int getEnchantmentValue(ItemStack stack) {
+        ArmorItem template = getTemplateArmor(stack);
+        return template == null
+                ? super.getEnchantmentValue(stack)
+                : template.getEnchantmentValue();
+    }
+
     @Override
     public ResourceLocation getArmorTexture(
             ItemStack stack, Entity entity, EquipmentSlot slot,
             ArmorMaterial.Layer layer, boolean innerModel) {
-        String templateId = MainItem.getAICraftData(stack).getString("templateRegistryId");
-        ResourceLocation id = ResourceLocation.tryParse(templateId);
-        if (id != null) {
-            var template = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-            if (template instanceof ArmorItem armorTemplate) {
-                List<ArmorMaterial.Layer> layers = armorTemplate.getMaterial().value().layers();
-                if (!layers.isEmpty()) {
+        ArmorItem armorTemplate = getTemplateArmor(stack);
+        if (armorTemplate != null) {
+            List<ArmorMaterial.Layer> layers = armorTemplate.getMaterial().value().layers();
+            if (!layers.isEmpty()) {
                     // The initial Stage 1 renderer transfers the selected
                     // template's first wearable texture layer. Extra custom
                     // overlays are recorded as partial visual provenance.
-                    return layers.get(0).texture(innerModel);
-                }
+                return layers.get(0).texture(innerModel);
             }
         }
         return layer.texture(innerModel);
