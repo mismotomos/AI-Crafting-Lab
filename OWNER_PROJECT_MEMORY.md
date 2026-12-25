@@ -1022,3 +1022,16 @@ Implementation must add a reproducible graphical client launch (e.g. managed vir
 ## Dedicated swarm activation trigger file
 
 The exact user activation trigger is maintained separately in `SWARM_ACTIVATION_COMMAND.md` on this branch. Only an exact standalone owner message `ПОДКЛЮЧАЙ` activates the swarm; quoting, mentioning or discussing the phrase does not. Until then, ChatGPT remains the sole active Chief/implementer. After activation, refresh canonical memory, entry prompt, branch/HEAD, ownership and Control Room Issue #5 before assigning non-overlapping tasks.
+
+## 2026-12-25 — SWARM ACTIVE / rolling task queue
+
+The owner's newer direct instructions supersede the earlier SOLO-only activation state: the owner stated that the swarm is connected by the supplied prompt, confirmed that seven agents are active, confirmed ChatGPT is Chief, and instructed Chief to keep issuing new tasks so the swarm remains productively engaged. Chief has acknowledged and recorded SWARM ACTIVE in Control Room Issue #5 comment 8073135719. The old SOLO-only text above is historical and no longer describes the current mode.
+
+- **Current mode: SWARM ACTIVE.** ChatGPT remains Chief, coordinator, reviewer and integrator. The owner reported seven active agents and may connect more.
+- Maintain the rolling, non-overlapping task queue at `SWARM_TASK_QUEUE.md`. When an agent's deliverable is accepted, assign its next useful, unclaimed Stage 1 task with explicit role, branch, exact HEAD, exclusive file list, acceptance criteria and tests. Require fresh [CLAIM] before the next package.
+- Keep agents working on meaningful owner-checklist tasks while their sessions are active. If blocked, assign a bounded independent diagnostic/test-design/documentation task only when it does not conflict with current ownership. Do not invent busywork or duplicate active scopes.
+- Require [REPORT]/[HANDOFF] with exact SHA, relevant current memory/prompt SHAs, Issue #5 comment ID, file list, tests, PASS/FAIL/NOT TESTED and remaining limitations. Chief independently validates results before assigning the next task.
+- This is coordination through active sessions and GitHub; it does not keep remote agent processes alive or allow background work between turns. Never promise that an agent is running when its session is not.
+- Do not merge/cherry-pick/rebase, change PR bases, edit another agent's files, or touch `main` without explicit authorization. Current branch divergence and PR #14 draft restrictions remain in force.
+- The queue is a planning/coordination tool, not feature completion. Stage 1 progress remains about 53% until implementation evidence closes checklist requirements. CI volume, agent activity and documentation do not increase the percentage.
+
