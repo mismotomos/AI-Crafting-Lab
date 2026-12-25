@@ -628,3 +628,90 @@ The template output adapter fixture now performs a full `GeneratedItem.makeItem(
 
 ### Boundaries
 The API does not mean every modded staff/wand already has a functioning integration. A specific integration must register both a supported source-template output adapter and a mechanic inspector for the fresh output; until then the requested ability stays UNKNOWN/MISSING. No million-example training dataset or concept-variation memory is introduced by this work. No live Minecraft test has yet been run. CI runs 51766087108 / 51766092873 were pending at time of writing. Stage 1 not complete; PR #14 draft; main untouched.
+
+# FULL OWNER REQUIREMENTS AUDIT — STAGE 1 (2026-12-25)
+
+**Overall completion estimate: ~50%. Stage 1 is NOT COMPLETE.** This is a weighted estimate of the owner's requirements, not a count of code lines or files.
+
+## Current branch and CI evidence
+
+Implementation branch: chief/restart-2.0.0-from-original. PR #14 remains OPEN/DRAFT, base main; do not merge. Latest PR head at audit time: 079cbcb486dc53e52233e78f7785f685fb0be62c.
+
+- Package H: Push 51747327698 PASS; PR 51747330385 PASS.
+- Package I: Push 51753899833 PASS; PR 51753902677 PASS.
+- Package J: Push 51756084181 PASS; PR 51756091214 PASS.
+- Package K exact-head runs on interim code were CANCELLED; later builds include the source, but runtime transfer semantics remain unverified.
+- Package L: Push 51761745115 PASS; PR 51761749600 PASS.
+- Package M first Push 51766087108 / PR 51766092873 FAILED on an outdated brush source-contract assertion: code correctly changed to verify BrushItem inheritance on the new output, but test still expected fixed adapter ID aicraft:brush.
+- Corrected the assertion in 079cbcb486dc53e52233e78f7785f685fb0be62c. Then Push 51766864913 PASS and PR 51766869078 PASS.
+- CI proves compilation and automated VerificationSuite at that head, not actual Minecraft gameplay acceptance.
+- An audit file was accidentally committed to main and deleted immediately. Tree comparison against baseline d3a7ca200c6831ecb138d1611afe615dc2a61721 shows no changed files and the tree is restored; two add/delete bookkeeping commits remain in main history. No mod code/feature change remains on main.
+
+## Complete requirement status matrix
+
+| Owner requirement | Status | What exists / what remains |
+|---|---|---|
+| Preserve original AICraftingTable 2.0.0; avoid unnecessary rewrite | PARTIAL | Restart is based on original 2.0.0 and keeps core table/crafting flow. Original JAR is an immutable reference. Full parity matrix for 183 classes, 63 assets and 28 data resources remains open. |
+| Craft a new item, not output the template | MOSTLY IMPLEMENTED | Ordinary craft creates a fresh AICraft output; template is only a behavior/state reference. Explicit original-flow exception: special book modifier changes an existing AICraft target preserving identity. |
+| Collect all vanilla and loaded-mod templates | FOUNDATION IMPLEMENTED | Runtime index covers registered Items/Blocks in loaded registries with IDs, mod IDs, class hierarchy and available tags/components/attributes/block properties/evidence. It cannot discover private/unregistered helper classes inside arbitrary mod JARs without a mod API. |
+| AI searches the whole catalogue | PARTIAL | Full local index, bounded search and pagination; AI can ask for up to three more pages of 20 entries (offset 0/20/40). Initial prompt is ranked and bounded, not the entire registry in one request. |
+| Pickaxe/axe/shovel/hoe/armor/brush/food/block/basic and modded staffs/wands | PARTIAL | Built-in patterns and output adapters cover mining tools, 4 armor slots, brush, food/basic item and block foundation. Staff/rod/wand terms participate in search, but complete patterns and real per-mod mechanics/output adapters are not implemented. |
+| Use existing classes as templates but create custom AICraft outputs | PARTIAL / STRONG FOUNDATION | MainItem, MainFoodItem, MainBrushItem, four AICraftArmorItem outputs and block foundation. TrustedItemTemplateOutputAdapter and AICraftGeneratedOutput contracts exist; every mod still needs an actual integration. |
+| Many unique compiled mechanic classes | PARTIAL | Safe compiled output/mechanic adapter APIs exist, not a library of many completed unique abilities. Teleport/heal/invisibility/etc. remain UNKNOWN/MISSING until genuinely implemented and checked on the exact output. No green placeholder classes. |
+| Distinguish tool/armor patterns from ordinary shaped recipes | PARTIAL | Separate Pickaxe, 2 Axe layouts, Shovel, 2 Hoe layouts, Helmet/Chestplate/Leggings/Boots and Brush. Real stack pattern plus concept intent are considered. Need broader negative/positive fixtures, staff/wand patterns and modded materials. |
+| Brush must be a real functional brush | SOURCE + CI IMPLEMENTED; GAME NOT TESTED | MainBrushItem extends Minecraft BrushItem. Brush recipe roles: bristle slot 1, core slot 4, handle slot 7. Output is fresh AICraft, not vanilla Items.BRUSH. Mechanics checked on exact output. Latest Push/PR PASS; actual archaeology-block interaction untested in game. |
+| Understand the full 9-slot crafting context/order | PARTIAL / STRONG FOUNDATION | AI gets row-major slot positions, IDs/classes/counts, durability, charge, enchantments, attributes, CustomData and recognized semantic roles. Snapshot v2 persists these. Not every possible recipe pattern/semantic role is implemented. |
+| Name matches intended item | PARTIAL | Generated name saved to AICraft metadata/CUSTOM_NAME; MainItem/Brush/Armor share red mechanic status logic. No universal semantic arbiter proves arbitrary names match actual capability. |
+| Red when missing mechanics; green only when it works | PARTIAL | VERIFIED/MISSING/UNKNOWN, explanations/Lore, cumulative AND and red names for MainItem/food inheritance/brush/armor. UNKNOWN is not green. Exact-output trusted inspectors exist. Generic mechanic coverage for all items/blocks is not complete. |
+| Turquoise/special book is not a useless item | STRICT GATE IMPLEMENTED | Requires exact registered special-book ID/tag and valid special-book + existing AICraft target pair. Name/color alone cannot prove behavior. Runtime book operation/save/load tests remain. |
+| Battery charge/capacity preserved | PARTIAL | Per-stack NeoForge EnergyStorage with charge/capacity/receive/extract. Exact template ingredient or unique energy input selected; ambiguity becomes UNKNOWN. Template probe capacity is distinguished from actual transferred charge. Foreign APIs and live persistence/sync tests remain. |
+| Enchanted pickaxe preserves enchantments | PARTIAL | Compatible active enchantments merged into fresh output; per-enchantment outcomes recorded. Incompatible enchantments provenance-only; stored enchantments have separate rules. No dedicated live enchanted-pickaxe/save/sync test. |
+| Transfer durability/attributes/CustomData/components/other state | PARTIAL | Durability ratio, armor properties/durability/dye/trim, compatible enchants. Generic CustomData and attributes often provenance-only, not applied to a different class. Not all container/fluid/mod-specific components are operationally transferred. |
+| Record exactly what transferred | PARTIAL | Ledger APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN, field, source slot/registry ID, input/output summaries, reason, adapter ID, 128-entry cap and truncation flag. Runtime verification per field remains. |
+| Preserve all crafting input data | PARTIAL | Snapshot v2 covers 9 slots, empty/present, IDs/classes/count/durability, roles, enchantments, attribute/component summaries and bounded CustomData. Missing full provider/model/profile/quality trace, dataset refs, variation IDs/seeds, texture hash, runtime persistence/sync evidence. |
+| Default texture 16x16; 24/32 only when justified | IMPLEMENTED IN CODE + CI | Default 16; 24/32 need rationale; dimensions preserved through pixelizer/texture fallback. H Push/PR PASS. Live renderer/reload/sync tests remain. |
+| Texture harmonizes with ingredients and Minecraft pixel-art | PARTIAL | Visual prompt guides material/palette/shape harmony and pixel-art. This is not learned from a verified large craft dataset; no in-game visual acceptance yet. |
+| Train AI on millions of crafts | NOT IMPLEMENTED | No confirmed million-example dataset, retrieval index, training run/model version or evaluation pipeline. Registry search/prompt examples do not equal training. |
+| Same concept repeated -> suggest variants of same item | NOT IMPLEMENTED | No persistent concept ID, variation ID/seed, similarity grouping, repeat-craft selector or linked variation history. |
+| Full debug commands | PARTIAL | Permission level 2; held/provenance/specialbook/grid/registry/implementation/descriptors/adapters/catalogrefresh/catalogsearch/stackmechanic/selftest/energytest/audit/resourceaudit/placedblock/blockselftest/blocktextures/blockheld/concept exist. Missing full model/profile/quality/budget trace, variations, texture hash/network/sync/persistence/reconnect and complete parity diagnostics. |
+| Only one development stage: base functionality during craft | SCOPE PRESERVED | Current work is Stage 1: create base item/block, initial mechanics, compatible ingredient state, initial visual and provenance. No later design stage is claimed complete. |
+| Record every idea/change for AI swarm continuity | MOSTLY PRESERVED | Owner memory, engineering notebook, checklist, handoff, continuity, BRANCH_STATUS and Issue #5 are updated per package. This audit must be propagated to all. |
+
+## Package summary
+
+- H: adaptive visual resolution — source and exact Push/PR PASS.
+- I: armor output adapter — source and exact Push/PR PASS; live equip/render/repair tests not run.
+- J: recipe provenance v2 — source and exact Push/PR PASS.
+- K: field transfer outcome ledger — source implemented; dedicated interim exact-head runs cancelled; live field semantics not proven.
+- L: full registry index/search pagination, nine-slot semantic context, stricter tool patterns, special-book gate and brush — source and exact Push/PR PASS.
+- M: trusted compiled template-output adapter, AICraftGeneratedOutput identity contract, exact-output mechanic inspector and shared red name status — source; stale brush test fixed; latest Push/PR PASS.
+
+## Evidence boundaries
+
+1. CI/source tests do not mean /aicraft debug selftest has been run in Minecraft.
+2. A complete local registry does not mean every entry is sent to one AI prompt.
+3. Finding a staff class does not mean its special ability works on the generated output.
+4. Provenance retention does not equal active transfer.
+5. EnergyStorage code does not prove save/reload/reconnect/client sync.
+6. Build PASS does not mean original 2.0.0 parity or owner acceptance.
+7. Adapter interfaces do not mean every mod is integrated.
+
+## Remaining Stage 1 blockers
+
+1. Run /aicraft debug selftest in an actual 1.21.1 NeoForge world and retain per-check logs.
+2. Test brush on archaeology blocks; armor equip/render/repair/dye/trim; tool patterns; enchanted pickaxe; charged battery.
+3. Verify state through save/reload, reconnect, client/server sync, dedicated server, multiplayer and modpack.
+4. Implement actual adapters for specific modded staffs/wands after inspecting each mod's real API; no placeholders.
+5. Add staff/wand patterns; improve semantic name/intent gates and positive/negative fixtures.
+6. Extend operational transfer for compatible components/attributes/CustomData/fluids/containers/foreign energy. Do not label provenance-only as APPLIED.
+7. Build traceable craft-example corpus/retrieval, then training/evaluation. Million-example target is open.
+8. Implement persistent same-concept IDs, variation IDs/seeds and repeat-craft choices.
+9. Complete model/profile/quality/budget/texture/variation/network/persistence debug.
+10. Complete original 2.0.0 parity and client/dedicated-server/modpack matrix.
+11. Obtain owner acceptance. Until then Stage 1 remains incomplete; do not issue final gameplay-test release.
+
+## Overall estimate and execution rule
+
+**~50% of the entire owner list.** The earlier 57% estimate was too high because it underweighted the absent million-example corpus/training, variations, per-mod mechanics, broad operational transfer, original parity and live runtime acceptance.
+
+Going forward, code audit must happen together with checklist execution: compare the actual code to the owner list, implement the next safe missing requirement, add regression tests, and record each idea/change/fix in BRANCH_STATUS, canonical archive and Control Room Issue #5. Keep PR #14 Draft. No intended feature/code changes on main.
