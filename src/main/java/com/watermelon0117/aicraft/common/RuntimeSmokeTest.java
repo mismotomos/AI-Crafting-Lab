@@ -1,6 +1,5 @@
 package com.watermelon0117.aicraft.common;
 
-                outlineOnlyRay.getType(), outlineOnlyRay.getBlockPos(), outlineOnlyRay.getDirection(), suspiciousPos);
 import com.mojang.logging.LogUtils;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
@@ -941,12 +940,16 @@ public final class RuntimeSmokeTest {
         fakePlayer.setYHeadRot(0.0F);
         fakePlayer.setYBodyRot(0.0F);
         fakePlayer.setXRot(29.0F);
+        // BrushItem's native raycast interpolates from the previous rotation.
+        // Match previous/current rotations as if the player already completed a tick.
+        fakePlayer.yRotO = fakePlayer.getYRot();
+        fakePlayer.xRotO = fakePlayer.getXRot();
 
         // Diagnose the exact vanilla BrushItem target query before use. The
         // brush does its own ProjectileUtil raycast and ignores the supplied
         // UseOnContext hit result when deciding what to brush.
         Vec3 brushEye = fakePlayer.getEyePosition();
-        Vec3 brushLook = fakePlayer.getViewVector(1.0F);
+        Vec3 brushLook = fakePlayer.getViewVector(0.0F);
         double brushRange = fakePlayer.blockInteractionRange();
         HitResult brushRay = ProjectileUtil.getHitResultOnViewVector(
                 fakePlayer, entity -> !entity.isSpectator() && entity.isPickable(), brushRange);
@@ -955,12 +958,13 @@ public final class RuntimeSmokeTest {
                 brushEye, brushRayEnd, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, fakePlayer));
         BlockHitResult blockOnlyRay = level.clip(new ClipContext(
                 brushEye, brushRayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, fakePlayer));
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RAY eye={} look={} range={} end={} projectileType={} projectileBlock={} projectileFace={} clipType={} clipBlock={} clipFace={} expectedBlock={}",
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RAY eye={} look={} range={} end={} projectileType={} projectileBlock={} projectileFace={} colliderType={} colliderBlock={} colliderFace={} outlineType={} outlineBlock={} outlineFace={} expectedBlock={}",
                 brushEye, brushLook, brushRange, brushRayEnd,
                 brushRay.getType(),
                 brushRay instanceof BlockHitResult projectileBlock ? projectileBlock.getBlockPos() : "n/a",
                 brushRay instanceof BlockHitResult projectileBlock ? projectileBlock.getDirection() : "n/a",
-                blockOnlyRay.getType(), blockOnlyRay.getBlockPos(), blockOnlyRay.getDirection(), suspiciousPos);
+                blockOnlyRay.getType(), blockOnlyRay.getBlockPos(), blockOnlyRay.getDirection(),
+                outlineOnlyRay.getType(), outlineOnlyRay.getBlockPos(), outlineOnlyRay.getDirection(), suspiciousPos);
 
         ItemStack useStack = output.copy();
         fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, useStack);
@@ -989,7 +993,8 @@ public final class RuntimeSmokeTest {
             throw new IllegalStateException("The native BrushItem use tick did not update suspicious gravel: "
                     + "hitDirection=" + brushable.getHitDirection() + " useResult=" + useResult
                     + " useDuration=" + useDuration + " eye=" + brushEye + " look=" + brushLook
-                    + " range=" + brushRange + " projectileRay=" + brushRay + " clipRay=" + blockOnlyRay
+                    + " range=" + brushRange + " projectileRay=" + brushRay
+                    + " colliderRay=" + blockOnlyRay + " outlineRay=" + outlineOnlyRay
                     + " expectedBlock=" + suspiciousPos + " data=" + data);
         }
 
