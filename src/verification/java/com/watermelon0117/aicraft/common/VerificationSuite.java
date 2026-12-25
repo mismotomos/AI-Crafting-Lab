@@ -29,6 +29,7 @@ public final class VerificationSuite {
         verifyVisualArchitectResponseCompatibility();
         verifyRecipeIntentAndPatterns();
         verifyRecipeSnapshotSourceContract();
+        verifyTransferOutcomeSourceContract();
         verifyAICraftArmorAdapterSourceContract();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
@@ -201,6 +202,38 @@ public final class VerificationSuite {
      * Build-time source/resource contract. Live registry ItemStack behavior is
      * exercised separately by /aicraft debug selftest after game startup.
      */
+    /**
+     * Confirms that every supported transfer path emits explicit outcomes and
+     * that ambiguous source selection cannot silently pick the first ingredient.
+     * This is a source contract; actual ItemStack behavior still requires runtime tests.
+     */
+    private static void verifyTransferOutcomeSourceContract() throws Exception {
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String[] requiredContracts = {
+                "transferOutcomes", "transferOutcomeVersion", "transferOutcomesTruncated",
+                "APPLIED", "PRESERVED_NOT_APPLIED", "MISSING", "UNKNOWN",
+                "sourceSlot", "sourceRegistryId", "sourceValue", "outputValue",
+                "adapterId", "recordTransferOutcome", "findIngredientSlot",
+                "statefulSourceCount == 1", "Multiple stateful ingredients",
+                "\"durability\"", "\"custom_data\"", "\"attribute_modifiers\"",
+                "\"energy\"", "\"enchantment:\""
+        };
+        for (String contract : requiredContracts) {
+            if (!generated.contains(contract)) {
+                throw new AssertionError("Field-level transfer outcome contract is missing: " + contract);
+            }
+        }
+        if (generated.contains("AICraftEnergyStorage.selfTest() ?")) {
+            throw new AssertionError("Energy self-tests must never execute inside the ordinary crafting path.");
+        }
+        if (!generated.contains("PRESERVED_NOT_APPLIED\", source,")
+                || !generated.contains("Energy values and receive/extract flags were configured")) {
+            throw new AssertionError("Provenance-only and operational energy outcomes are not distinguished.");
+        }
+        System.out.println("[AICraft verification] Field-level transfer outcome ledger source contract: PASS");
+    }
+
     private static void verifyAICraftArmorAdapterSourceContract() throws Exception {
         String itemInit = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/init/ItemInit.java"));
