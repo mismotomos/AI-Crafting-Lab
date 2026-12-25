@@ -62,7 +62,7 @@ public final class GPTBlockGenerator {
                         byte[] raw = decode(encoded);
                         byte[] texture = CrossTexture.process(raw, "above".equals(plan.attach()), true);
                         return GeneratedBlock.fromResponse(response(plan, Base64.getEncoder().encodeToString(texture),
-                                null, null, null));
+                                null, null, null)).withVisualDescription(visualPlanSummary(plan));
                     });
         }
 
@@ -75,8 +75,19 @@ public final class GPTBlockGenerator {
                     return GeneratedBlock.fromResponse(response(plan, null,
                             Base64.getEncoder().encodeToString(faces.get(0)),
                             Base64.getEncoder().encodeToString(faces.get(1)),
-                            Base64.getEncoder().encodeToString(faces.get(2))));
+                            Base64.getEncoder().encodeToString(faces.get(2))))
+                            .withVisualDescription(visualPlanSummary(plan));
                 });
+    }
+
+    private static String visualPlanSummary(BlockJudge.Plan plan) {
+        StringBuilder summary = new StringBuilder(256);
+        summary.append(plan.description());
+        if (!plan.top().isBlank()) summary.append(" Top face: ").append(plan.top());
+        if (!plan.front().isBlank()) summary.append(" Front face: ").append(plan.front());
+        if (!plan.side().isBlank()) summary.append(" Side face: ").append(plan.side());
+        String value = summary.toString().replaceAll("\\s+", " ").trim();
+        return value.length() > 384 ? value.substring(0, 384) : value;
     }
 
     private static byte[] decode(String encoded) {
