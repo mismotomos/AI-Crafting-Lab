@@ -4,6 +4,42 @@ public class ItemResult {
     public String visual_description;
     public boolean is_shapeless_crafting;
 
+    /**
+     * Native square item-icon size selected by the Visual Architect.
+     * Older provider responses omit this field and safely default to 16.
+     * Only 16, 24 and 32 are currently supported by the dynamic renderer.
+     */
+    public Integer texture_resolution;
+    /** Required rationale when selecting 24x24 or 32x32 instead of the default. */
+    public String texture_resolution_reason;
+
+    public int resolvedTextureResolution() {
+        int requested = texture_resolution == null ? 16 : texture_resolution;
+        if (requested == 16) return 16;
+        if ((requested == 24 || requested == 32)
+                && texture_resolution_reason != null
+                && !texture_resolution_reason.isBlank()) {
+            return requested;
+        }
+        return 16;
+    }
+
+    public String resolvedTextureResolutionReason() {
+        int resolved = resolvedTextureResolution();
+        if (resolved == 16) {
+            if (texture_resolution == null) {
+                return "Legacy response omitted a Visual Architect size; kept the original 16x16 default.";
+            }
+            if (texture_resolution != 16) {
+                return "Requested size was unsupported or lacked a rationale; safely defaulted to 16x16.";
+            }
+            return texture_resolution_reason == null || texture_resolution_reason.isBlank()
+                    ? "Default Minecraft inventory-scale 16x16 icon."
+                    : texture_resolution_reason.trim();
+        }
+        return texture_resolution_reason.trim();
+    }
+
     /** "item", "block", or "legacy". */
     public String implementation_type;
 
