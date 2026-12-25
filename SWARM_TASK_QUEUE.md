@@ -26,14 +26,15 @@ The assignments below were issued in Control Room Issue #5 comment 8073089368. A
 
 | Assignment | Scope | Ownership / write mode | State |
 |---|---|---|---|
-| Original 2.0.0 parity auditor | Reconcile class/resource parity maps against primary source and reference evidence | `agent/2026-12-25-original-parity-audit`; only `docs/CLASS_PARITY.md` and `docs/RESOURCE_PARITY.md` | CLAIMED / awaiting report |
-| Client runtime feasibility auditor | Assess legitimate authenticated graphical-client launch and owner-assisted test boundary | Read-only; no branch writes | CLAIMED / awaiting report |
+| Original 2.0.0 parity auditor | Reconcile class/resource parity maps against primary source and reference evidence | `agent/2026-12-25-original-parity-audit`; only `docs/CLASS_PARITY.md` and `docs/RESOURCE_PARITY.md` | Assignment retained; fresh SYNC/REPORT pending |
+| Client runtime feasibility auditor | Assess legitimate authenticated graphical-client launch and owner-assisted test boundary | Read-only; no branch writes | Assignment retained; fresh SYNC/REPORT pending |
 | Chief Q-01 primary runtime validation | Exact-primary server-side generated-block lifecycle and evidence packaging | `chief/q01-primary-runtime-acceptance`; three new paths only: the two Q-01 workflows and opt-in `RuntimeSmokeTest.java`; no existing production source | HANDOFF PENDING INDEPENDENT Q-09 REVIEW. Exact HEAD `32ef73524d021c1e1921e4378140039c0afdd2a4`; feature CREATE/VERIFY PASS in runs 51831770914 and 51831770934; both final workflow results intentionally FAIL at primary 34/40 audit gate; both six-file artifacts verified. `main`, primary and start-testing unchanged. |
 | Q-09 — independent primary CREATE/VERIFY harness auditor | Read-only review of Q-01 exact-head helper, source guards, logs and artifacts | READ ONLY; no branch writes, no reruns | DISPATCHED to `branch-integration-auditor`; awaiting fresh [SYNC][CLAIM] and [REPORT] on `chief/q01-primary-runtime-acceptance` @ `32ef73524d021c1e1921e4378140039c0afdd2a4` |
-| Elytra output-adapter researcher | Research 1.21.1 / NeoForge 21.1.268 trusted Elytra adapter contract and tests | Read-only; no source writes | CLAIMED / awaiting report |
-| Q-03 — owner modpack manifest audit | Read-only inventory of present mod JARs, configs, resource packs and datapacks on `start-testing` @ `c47f3f82290bd8d455c1290c2360e679fc30059b`; distinguish absent/unknown inputs and representative fixtures from the owner's actual pack | READ ONLY; no branch writes | AWAITING first previously unassigned unique agent-id [SYNC][CLAIM] |
-| Q-05 — item-state transfer matrix | Read-only evidence matrix against tested source `d132ab2d855de45d067b71b69d05f250de148c99` and exact workflow runs 51825280618 / 51825280612 / 51825280615 / 51825280620; do not attribute those results to primary | READ ONLY; no branch writes | AWAITING second distinct previously unassigned unique agent-id [SYNC][CLAIM] |
-| Q-08 — GUI/player-flow acceptance plan | Read-only ordered acceptance plan against primary `chief/restart-2.0.0-from-original` @ `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`; trace table open through player output/use and reconnect/save-reload | READ ONLY; no branch writes | AWAITING third distinct previously unassigned unique agent-id [SYNC][CLAIM] |
+| Q-10 — alternative owner-authored runtime branch comparison | Compare alternate runtime validation branch to the completed Q-01 branch; identify independently useful improvements and risks without integration | READ ONLY; no branch writes | FUTURE ROTATION after Q-09 handoff; alternate ref `chief/q01-runtime-validation-2026-12-25@14145c32e6f544237af018a15a13a8a6bb413582` has no verified workflow runs yet |
+| Elytra output-adapter researcher | Research 1.21.1 / NeoForge 21.1.268 trusted Elytra adapter contract and tests | Read-only; no source writes | Assignment retained; fresh SYNC/REPORT pending |
+| Q-03 — owner modpack manifest audit | Read-only inventory of present mod JARs, configs, resource packs and datapacks on `start-testing` @ `c47f3f82290bd8d455c1290c2360e679fc30059b`; distinguish absent/unknown inputs and representative fixtures from the owner's actual pack | READ ONLY; no branch writes | DISPATCHED in Issue #5 comment 8073992327; no unique agent-id claim observed yet |
+| Q-05 — item-state transfer matrix | Read-only evidence matrix against tested source `d132ab2d855de45d067b71b69d05f250de148c99` and exact workflow runs 51825280618 / 51825280612 / 51825280615 / 51825280620; do not attribute those results to primary | READ ONLY; no branch writes | DISPATCHED in Issue #5 comment 8073992815; no unique agent-id claim observed yet |
+| Q-08 — GUI/player-flow acceptance plan | Read-only ordered acceptance plan against primary `chief/restart-2.0.0-from-original` @ `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`; trace table open through player output/use and reconnect/save-reload | READ ONLY; no branch writes | DISPATCHED in Issue #5 comment 8073993405; no unique agent-id claim observed yet |
 
 Chief is also actively reviewing integration; Chief's work is not counted as one of the seven independent agents.
 
@@ -148,9 +149,24 @@ Latest Control Room dispatch: Issue #5 comment 8073346980 (supersedes earlier qu
 - Q-03, Q-05 and Q-08 remain three READ_ONLY slots allocated to three distinct previously unassigned agent IDs. Existing parity/client/Elytra specialists keep their respective lanes and cannot take additional slots.
 - Chief rotates an agent to a new meaningful task only after independently accepting its handoff; no filler or invented progress.
 
-## Latest live dispatch record
+## Latest live dispatch record — 2026-12-25
 
-Issue #5 comment 8073366796 established the seven independent lanes and canonical SHA set. The subsequent Chief ownership transfer in comments 8073366886, 8073370108 and 8073371390 moves Q-01 implementation exclusively to Chief on `chief/q01-primary-runtime-acceptance`; comment 8073371390 is the latest explicit ownership decision. This queue update records that transfer; all seven independent agent lanes remain separate from Chief's Q-01 work.
+Owner/Chief Q-01 reports and handoff are Issue #5 comments 8073950079, 8073980611 and 8073981176. Exact validation head is `chief/q01-primary-runtime-acceptance@32ef73524d021c1e1921e4378140039c0afdd2a4`, based on primary c8e78429. Runtime smoke 51831770914 and full Minecraft server run 51831770934 both passed feature CREATE/VERIFY across separate server processes, with six-file text artifacts (IDs 17865344788 and 17866747493); the overall workflows correctly fail at the separate 34/40 primary baseline audit gate. Q-09 read-only review was refreshed in comment 8073991851 and is still pending a specialist CLAIM/REPORT. Q-03, Q-05 and Q-08 are dispatched in comments 8073992327, 8073992815 and 8073993405 but have no unique agent-ID claims observed at this sync.
+
+The owner also created a separate alternate validation branch `chief/q01-runtime-validation-2026-12-25@14145c32e6f544237af018a15a13a8a6bb413582`. It is not the Q-01 source of truth and has no verified workflow run evidence on its HEAD. Preserve it unchanged; Q-10 comparison is future rotation only after Q-09 handoff.
+
+Canonical documentation currently records:
+- OWNER_PROJECT_MEMORY blob: `461ae242366e55e2aa4e7c9ed2976b009071e932`
+- ENTRY_PROMPT blob: `bea241324879e69630ea75c99539805f49bd679f`
+- ACTIVATION_COMMAND blob: `7bb8c889e7f1792a727f396c68e0b351dd0a1017`
+- ENGINEERING_NOTEBOOK blob: `41dcf36ba80e86162bc9993b289c3fa7c523f114`
+- STAGE1_CHECKLIST blob: `89a5b021559c3dbe8fc0df4db29908bc766451dd`
+- AI_SWARM_CONTINUITY blob: `6e019e2aa4f2ad840770f7c01ffdf72820259efa`
+- RESTART_HANDOFF blob: `ffed527e8b7f060ededfa3ce0f8e4263c81ba481`
+- BRANCH_INDEX blob: `52e37b3c3f5342d26ff0ce8a31999f6e4a413e0b`
+- SWARM_TASK_QUEUE blob before this update: `c14929d34faf948dcc667fccfce6d942f6f6f9ee`
+
+Current rule: owner-confirmed seven-agent swarm remains active; ChatGPT is Chief. Old SOLO activation text is historical/superseded. Each independent agent gets one non-overlapping task, posts exact CLAIM and REPORT, and receives the next task only after review. No claims that independent sessions can be kept alive in the background.
 
 
 ## Q-01 completed exact-primary validation snapshot — 2026-12-25 UTC
