@@ -173,6 +173,61 @@ public final class BlockOutputIntent {
     }
 
     /**
+     * Maps the selected native block's actually supported base properties onto
+     * the new AICraft output. AI-generated descriptions/textures never override
+     * the exact source BlockState facts.
+     */
+    public static GeneratedBlock applyTemplateProperties(GeneratedBlock generated, String templateRegistryId) {
+        if (generated == null || templateRegistryId == null || templateRegistryId.isBlank()) {
+            return generated;
+        }
+        BlockDescriptor template = RuntimeImplementationCatalog.findBlock(templateRegistryId).orElse(null);
+        if (template == null) return generated.withTemplateRegistryId(templateRegistryId);
+        BlockState state = template.block().defaultBlockState();
+        AIBlockTool tool = AIBlockTool.of(state);
+        AIBlockHardness hardness = AIBlockHardness.nearest(
+                state.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
+        AIBlockLight light = AIBlockLight.nearest(state.getLightEmission());
+        AIBlockSound sound = AIBlockSound.of(state.getSoundType());
+        boolean flammable = state.getFlammability(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP) > 0;
+        AIBlockTransparency transparency = generated.transparency();
+        if (state.canOcclude()) transparency = AIBlockTransparency.OPAQUE;
+        else if (transparency == AIBlockTransparency.OPAQUE) transparency = AIBlockTransparency.CUTOUT;
+        if (generated.shape() == AIBlockShape.CROSS) transparency = AIBlockTransparency.OPAQUE;
+        return new GeneratedBlock(
+                generated.shape(), tool, hardness, light, sound, template.registryId(),
+                flammable, transparency, generated.count(), generated.shapeless(),
+                generated.attach(), generated.faces(), template.registryId());
+    }
+
+    /** Enforces the selected template's structural family before texture generation. */
+    public static com.watermelon0117.aicraft.gpt.opanai.BlockJudge.Plan enforceTemplateShape(
+            String concept, String templateRegistryId,
+            com.watermelon0117.aicraft.gpt.opanai.BlockJudge.Plan plan) {
+        if (plan == null || templateRegistryId == null || templateRegistryId.isBlank()) return plan;
+        BlockDescriptor template = RuntimeImplementationCatalog.findBlock(templateRegistryId).orElse(null);
+        if (template == null) return plan;
+        AIBlockShape selectedShape = shapeFor(concept, template);
+        String model = switch (selectedShape) {
+            case CUBE -> plan.model().startsWith("cube_") ? plan.model() : "cube_material";
+            case SLAB -> "slab";
+            case STAIRS -> "stairs";
+            case FENCE -> "fence";
+            case WALL -> "wall";
+            case CROSS -> "cross";
+        };
+        if (model.equals(plan.model())) return plan;
+        String kind = switch (selectedShape) {
+            case CUBE, SLAB, STAIRS, FENCE, WALL -> "material";
+            case CROSS -> "plant";
+        };
+        return new com.watermelon0117.aicraft.gpt.opanai.BlockJudge.Plan(
+                model, kind, plan.tool(), plan.hardness(), plan.light(), plan.sound(),
+                plan.flammable(), plan.seeThrough(), plan.count(), plan.shapeless(),
+                plan.attach(), plan.description(), plan.top(), plan.front(), plan.side());
+    }
+
+    /**
      * Returns an evidence-backed compatibility failure for template behavior
      * that the current generic AICraft block adapters do not reproduce.
      */
@@ -389,17 +444,33 @@ public final class BlockOutputIntent {
             GeneratedBlock slab = fromProxyImage(
                     "Блок", out.toByteArray(), false, "minecraft:stone_slab");
             ItemMechanicValidator.IdeaInspection grassIdea = inspectIdea("Блок высокой травы", null);
+            BlockJudge.Plan texturePlan = new BlockJudge.Plan(
+                    "cube_material", "material", "none", "normal", "none", "stone",
+                    false, false, 1, false, "below", "stone texture", "", "", "");
+            BlockJudge.Plan enforcedSlab = enforceTemplateShape(
+                    "Block", "minecraft:stone_slab", texturePlan);
+            GeneratedBlock mappedStone = applyTemplateProperties(
+                    new GeneratedBlock(AIBlockShape.CUBE, AIBlockTool.NONE, AIBlockHardness.SOFT,
+                            AIBlockLight.NONE, AIBlockSound.WOOD, null, false,
+                            AIBlockTransparency.OPAQUE, 1, false, AIBlockAttach.BELOW,
+                            stone.faces(), ""), "minecraft:stone");
             return generated.shape() == AIBlockShape.CROSS
                     && generated.faces().validatedCross() != null
                     && generated.faces().plantBounds() != null
                     && generated.count() == 1
                     && "minecraft:tall_grass".equals(grassIdea.supportingImplementationId())
-                    && grassIdea.mechanicVerified()
+                    && !grassIdea.mechanicVerified()
+                    && grassIdea.description().startsWith("UNKNOWN —")
                     && "minecraft:tall_grass".equals(generated.templateRegistryId())
                     && stone.shape() == AIBlockShape.CUBE
                     && stone.tool() == AIBlockTool.PICKAXE
                     && stone.sound() == AIBlockSound.STONE
                     && "minecraft:stone".equals(stone.templateRegistryId())
+                    && mappedStone.tool() == AIBlockTool.PICKAXE
+                    && mappedStone.hardness() == AIBlockHardness.NORMAL
+                    && mappedStone.sound() == AIBlockSound.STONE
+                    && "minecraft:stone".equals(mappedStone.templateRegistryId())
+                    && "slab".equals(enforcedSlab.model())
                     && slab.shape() == AIBlockShape.SLAB
                     && "minecraft:stone_slab".equals(slab.templateRegistryId())
                     && !templateCompatibilityFailure(
