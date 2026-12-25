@@ -107,13 +107,6 @@ public final class RecipeShapeMatcher {
                 default -> "INGREDIENT";
             };
         }
-        if (shape.equals("Staff") || shape.equals("Wand")) {
-            return switch (patternCharacterForSlot(grid, shape, slot)) {
-                case 'C' -> shape.equals("Staff") ? "STAFF_FOCUS" : "WAND_FOCUS";
-                case 'S' -> shape.equals("Staff") ? "STAFF_SHAFT" : "WAND_HANDLE";
-                default -> "INGREDIENT";
-            };
-        }
         if (shape.equals("Brush")) {
             return switch (patternCharacterForSlot(grid, shape, slot)) {
                 case 'F' -> "BRUSH_BRISTLE";
@@ -154,6 +147,13 @@ public final class RecipeShapeMatcher {
         if (shape.equals("Helmet") || shape.equals("Chestplate")
                 || shape.equals("Leggings") || shape.equals("Boots")) {
             return "ARMOR_MATERIAL";
+        }
+        if (shape.equals("Staff") || shape.equals("Wand")) {
+            return switch (patternCharacterForSlot(grid, shape, slot)) {
+                case 'C' -> shape.equals("Staff") ? "STAFF_FOCUS" : "WAND_FOCUS";
+                case 'S' -> shape.equals("Staff") ? "STAFF_SHAFT" : "WAND_HANDLE";
+                default -> "INGREDIENT";
+            };
         }
         if (shape.equals("Brush")) {
             return switch (patternCharacterForSlot(grid, shape, slot)) {
