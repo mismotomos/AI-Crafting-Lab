@@ -724,6 +724,7 @@ public final class AICraftDebugCommand {
         boolean blockStateIdentityPassed = RuntimeImplementationCatalog.selfTestBlockStateIdentity();
         boolean energyAdapterPassed = AICraftEnergyStorage.selfTest();
         boolean remainingMapPassed = ResultSlotItemHandler.selfTestRemainingItemMapping();
+        boolean armorAdaptersPassed = GeneratedItem.selfTestArmorAdapters();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
@@ -737,7 +738,7 @@ public final class AICraftDebugCommand {
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
                 adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed,
-                energyAdapterPassed, remainingMapPassed
+                energyAdapterPassed, remainingMapPassed, armorAdaptersPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -771,7 +772,8 @@ public final class AICraftDebugCommand {
                 "Trusted Item/Block adapters receive the exact supplied stack/state and bind evidence to its candidate ID",
                 "A BlockState from another registered block cannot satisfy the selected block candidate",
                 "New AICraft item exposes a live EnergyStorage; charge/receive/extract values survive stack copy",
-                "Positioned recipe remainders map back to the correct 3x3 ingredient slots"
+                "Positioned recipe remainders map back to the correct 3x3 ingredient slots",
+                "Four AICraft armor slots apply real attributes/durability; mismatched templates remain RED"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {
