@@ -627,7 +627,9 @@ public final class VerificationSuite {
                 "enchantment:minecraft:mending",
                 "source.getAttributeModifiers()", "output.getAttributeModifiers()",
                 "attribute_modifiers", "attributeModifiersTransferred",
-                "equippedAttackDamage", "equippedAttackSpeed"
+                "source.forEachModifier(EquipmentSlot.MAINHAND",
+                "output.forEachModifier(EquipmentSlot.MAINHAND",
+                "sourceEquippedModifiers.equals(outputEquippedModifiers)"
         }) {
             if (!smoke.contains(required)) {
                 throw new AssertionError("The live enchanted-tool transfer test is missing " + required);
