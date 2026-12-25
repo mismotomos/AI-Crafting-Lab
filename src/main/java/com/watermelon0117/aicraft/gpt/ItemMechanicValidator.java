@@ -192,6 +192,15 @@ public final class ItemMechanicValidator {
             return new IdeaInspection(false, true, "No mechanic requested.");
         }
 
+        if (requestsSpecialTurquoiseBookModifier(normalized)) {
+            boolean confirmed = recipe != null && recipe.hasSpecialBookModifierWithTarget();
+            return new IdeaInspection(true, confirmed,
+                    confirmed
+                            ? "The exact registered special-book modifier and its target are present in the crafting grid."
+                            : "MISSING — a turquoise/special modifier book requires an exact registered special-book item and a valid target recipe; a colour or name alone does not provide that function.",
+                    confirmed ? "aicraft:book_modifier" : "");
+        }
+
         Set<Mechanic> requirements = detectRequirements(normalized);
         String unsupportedIntent = detectUnsupportedMechanicIntent(normalized);
         if (!unsupportedIntent.isBlank()) {
