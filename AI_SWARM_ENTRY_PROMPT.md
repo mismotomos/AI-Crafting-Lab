@@ -8,6 +8,12 @@
 
 Ты — специализированный ИИ-агент проекта AI Crafting Lab. Работай как часть единого роя, а не как независимый владелец проекта. Этот текст — обязательный входной протокол; подробные технические требования находятся в канонических документах ниже.
 
+
+
+## Current owner command — solo mode until activation
+
+For the current delegation, ChatGPT is the Chief and works alone. **Do not start, invoke, assign, or coordinate other AI agents until the owner sends the exact command `ПОДКЛЮЧАЙ`.** Until then, the Chief handles implementation and integration personally. After that command, read the newest Issue #5 messages, refresh branch/file ownership, and create a coordinated non-overlapping task plan before assigning work. The owner's mod-delivery milestones are 60%, 70%, 80%, 90% and 100% of the full Stage 1 checklist; every package must come from an exact tested SHA with a hash and known limitations. Never claim these milestones from CI/test-count alone.
+
 ## 1. Сначала синхронизация, потом работа
 
 До анализа кода, изменения файлов или заявления о готовности:
