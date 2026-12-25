@@ -291,3 +291,20 @@ This exact-head CI-passing mod build is now suitable for targeted in-game testin
 - Exact-head Push/PR Build was still running when this record was written. No PASS claim until both complete on the exact current head.
 - No owner in-game retest of the two reported cases has yet been observed. Do not claim the screenshot issue fixed in a live session until it is retested.
 - Overall owner-list estimate remains **~51%**; this bug fix does not close Stage 1. Stage 1 remains NOT COMPLETE. Keep PR #14 Draft and do not modify/merge `main`.
+
+## Package O — exact-head verification and owner retest package (2026-12-25)
+
+**Code-bearing verified head:** `1aea68f543d23d6b8d76686ed4959177b31debe2`. PR #14 HEAD matches this commit at verification time.
+**Exact-head CI:** Push Build `51770387174` PASS; PR Build `51770393168` PASS.
+**Focused verifier:** `:verifyModLogic` PASS. Logs specifically report `BlockItem catalogue separation and original legacy fallback: PASS`, followed by `All focused regression checks passed.`
+**Owner retest artifact:** CI artifact `17843135088`, `AI-Crafting-Lab-Minecraft-1.21.1`.
+- Built mod JAR SHA-256: `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9` (757,519 bytes).
+- Full artifact ZIP SHA-256: `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4` (1,127,793 bytes).
+- Untouched original reference JAR SHA-256: `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
+- ZIP contents verified: current mod JAR + original reference JAR. The compiled JAR contains both new runtime regression fixture methods and the debug command class.
+
+Initial exact-head Build attempt `51770015594` exposed one unrelated compile error in `AICraftDebugCommand`: `MainItem` was used but not imported. Added the missing import in commit `e8a244bfcb5208122bcaa9ca3b26b9a25e182f92`; final Push/PR runs above then passed at the same code head. Deprecated NeoForge client-extension warnings remain existing warnings, not build failures.
+
+**Owner gameplay retest NOT YET DONE.** CI/source tests prove filtering and legacy normalization contracts, not a live Minecraft generation session. Retest in a throwaway/backup world with the new artifact: (1) request a normal generated block and verify it routes through BLOCK and yields a fresh AICraft block; (2) request a basic generated item/food through the configured old provider path if it still emits legacy-shaped responses; (3) run `/aicraft debug selftest` and retain `latest.log` if the selection error recurs.
+
+Overall owner-list estimate remains **~51%**; Stage 1 NOT COMPLETE. PR #14 OPEN/DRAFT, base `main`; do not merge. Main remains untouched.
