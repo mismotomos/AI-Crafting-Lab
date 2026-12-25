@@ -147,6 +147,13 @@ public class GPTItemGenerator {
                 detectedShape.addProperty("handle_slots", "4,7");
                 detectedShape.addProperty("handle_items_may_be", "any registered stick, rod, shaft, or handle implementation");
                 detectedShape.addProperty("mechanic_evidence_required", "actual pickaxe mining behavior on the selected implementation");
+            } else if ("Brush".equals(shape.shapeName())) {
+                detectedShape.addProperty("required_result_type", "functional_archaeology_brush");
+                detectedShape.addProperty("bristle_slots", "1");
+                detectedShape.addProperty("bristle_items_may_be", "minecraft:feather or a registered item tagged as a feather/bristle");
+                detectedShape.addProperty("core_material_slots", "4");
+                detectedShape.addProperty("handle_slots", "7");
+                detectedShape.addProperty("mechanic_evidence_required", "the selected implementation must be a genuine BrushItem and the fresh AICraft output must retain archaeology brushing behavior");
             }
             payload.add("detected_recipe_shape", detectedShape);
         }
