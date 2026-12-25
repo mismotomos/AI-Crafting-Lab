@@ -230,3 +230,21 @@ Next coding packages must continue in the existing original-mod integration bran
 - Fix recorded: SHA 2aad9cec failed because snapshotText helper had been dropped; restored in b8292d5, exact-head push and PR both pass.
 - Runtime command/selftest, save/reload, reconnect, network sync and multiplayer remain NOT TESTED.
 - Next package: common transfer outcome records APPLIED / PRESERVED_NOT_APPLIED / MISSING / UNKNOWN with exact source slot/ID/reason.
+
+## AUDIT-20261225-001 — actual implementation status (2026-12-25)
+
+The complete point-by-point audit is in docs/ENGINEERING_NOTEBOOK.md under AUDIT-20261225-001. Overall conclusion: Stage 1 is NOT complete.
+
+- RED/MISSING display: implemented path, but intent/adapter coverage incomplete; UNKNOWN remains yellow and must not be green.
+- Fresh AICraft outputs: implemented for ordinary item/block paths; special-book modifier intentionally edits an existing AICraft target only.
+- Template index: all loaded registered Items/Blocks are indexed locally; AI prompt is capped to 80 item + 48 block candidates and has no search/pagination/cursor flow.
+- Pattern matching: pickaxe/axe/shovel/hoe + four armor patterns, mixed pickaxe. No staff/rod pattern or generic learned pattern coverage.
+- Adapters: dynamic item/tools, food, brush, armor slots and dynamic block. Broad mod-specific/staff adapters not implemented.
+- Recipe context and snapshot v2: foundation present, but unified per-field transfer ledger and complete provenance are missing.
+- Energy/enchantments: implementation paths exist; foreign energy APIs and in-game persistence/sync remain unverified. Normal pre-enchanted pickaxe transfer lacks a dedicated live fixture.
+- Visual Architect 16/24/32: source and CI pass; live rendering not tested; craft-example input/retrieval not implemented.
+- Million-example dataset/training: NOT IMPLEMENTED.
+- Same-concept repeat variations: NOT IMPLEMENTED.
+- Full debug suite: PARTIAL; no search pagination, quality/model/budget trace, variation, complete transfer outcome or network/persistence diagnostics.
+- Full original binary behavior parity, client/dedicated server, multiplayer, save/reload and modpack runtime: NOT TESTED.
+- Latest audited branch tip e17753e3baead1d55d702a5e2459e48f57882bd7 is documentation-only after code-bearing Package J SHA b8292d50dd99c26c1f4680abe9cc0732c6ade9ba. Latest tip CI push 51756522784 and PR 51756528895: SUCCESS. main remains untouched; PR #14 remains draft.
