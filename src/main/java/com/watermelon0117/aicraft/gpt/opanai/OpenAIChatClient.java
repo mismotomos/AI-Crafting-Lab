@@ -32,6 +32,10 @@ public class OpenAIChatClient {
     }
 
     public CompletableFuture<String> chat(String message, String type, String user) {
+        if (apiKey == null || apiKey.isBlank()) {
+            return CompletableFuture.failedFuture(
+                    new IllegalStateException("OpenAI API key is not configured"));
+        }
         ArrayList<Message> list=new ArrayList<>();
         list.add(new Message("system", systemMessage));
         list.add(new Message("user", message));
@@ -49,14 +53,25 @@ public class OpenAIChatClient {
                 .build();
         return http.sendAsync(req, HttpResponse.BodyHandlers.ofString())
                 .thenCompose(resp -> {
-                    if (resp.statusCode() != 200) {
+                    if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                         return CompletableFuture.failedFuture(
-                                new RuntimeException("OpenAI error " +
-                                        resp.statusCode() + ": " +
-                                        resp.body()));
+                                OpenAIHttpException.fromResponse(resp.statusCode(), resp.body()));
                     }
-                    ChatResponse chat = gson.fromJson(resp.body(), ChatResponse.class);
-                    return CompletableFuture.completedFuture(chat.choices.get(0).message.content);
+                    try {
+                        ChatResponse response = gson.fromJson(resp.body(), ChatResponse.class);
+                        if (response == null || response.choices == null || response.choices.isEmpty()
+                                || response.choices.get(0) == null
+                                || response.choices.get(0).message == null
+                                || response.choices.get(0).message.content == null
+                                || response.choices.get(0).message.content.isBlank()) {
+                            return CompletableFuture.failedFuture(
+                                    new IllegalStateException("OpenAI returned an empty chat response"));
+                        }
+                        return CompletableFuture.completedFuture(response.choices.get(0).message.content);
+                    } catch (RuntimeException exception) {
+                        return CompletableFuture.failedFuture(
+                                new IllegalStateException("OpenAI returned an invalid chat response", exception));
+                    }
                 });
     }
 

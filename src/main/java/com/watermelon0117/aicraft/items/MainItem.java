@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.items;
 import com.mojang.datafixers.util.Pair;
 import com.watermelon0117.aicraft.client.renderer.MyBlockEntityWithoutLevelRenderer;
 import com.watermelon0117.aicraft.init.ItemInit;
+import com.watermelon0117.aicraft.items.AIBlockItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
@@ -41,7 +42,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-public class MainItem extends Item {
+public class MainItem extends Item implements AICraftGeneratedOutput {
     public static MyBlockEntityWithoutLevelRenderer renderer;
     public MainItem(Properties p_41383_) {
         super(p_41383_);
@@ -64,8 +65,62 @@ public class MainItem extends Item {
     }
     @Override
     public boolean canPerformAction(ItemStack stack, ItemAbility itemAbility) {
-        String id = getID(stack);
-        return (id != null && id.contains("Sword")) || itemAbility != ItemAbilities.SWORD_SWEEP;
+        CompoundTag tag = getAICraftData(stack);
+
+        // Only expose the abilities actually configured on this generated item.
+        // In particular, never advertise every non-sword action by default.
+        if (tag.getBoolean("isPickaxe") && itemAbility == ItemAbilities.PICKAXE_DIG) {
+            return true;
+        }
+        if (tag.getBoolean("isAxe") && (itemAbility == ItemAbilities.AXE_DIG
+                || itemAbility == ItemAbilities.AXE_STRIP
+                || itemAbility == ItemAbilities.AXE_SCRAPE
+                || itemAbility == ItemAbilities.AXE_WAX_OFF)) {
+            return true;
+        }
+        if (tag.getBoolean("isShovel") && (itemAbility == ItemAbilities.SHOVEL_DIG
+                || itemAbility == ItemAbilities.SHOVEL_FLATTEN)) {
+            return true;
+        }
+        return tag.getBoolean("isHoe") && (itemAbility == ItemAbilities.HOE_DIG
+                || itemAbility == ItemAbilities.HOE_TILL);
+    }
+
+    /** Package-independent fixture used by /aicraft debug selftest. */
+    public static boolean selfTestActionMapping() {
+        ItemStack bare = new ItemStack(ItemInit.MAIN_ITEM.get());
+        if (bare.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                || bare.canPerformAction(ItemAbilities.AXE_DIG)
+                || bare.canPerformAction(ItemAbilities.SHOVEL_DIG)
+                || bare.canPerformAction(ItemAbilities.HOE_TILL)) {
+            return false;
+        }
+
+        ItemStack pickaxe = abilityProbe("isPickaxe");
+        ItemStack axe = abilityProbe("isAxe");
+        ItemStack shovel = abilityProbe("isShovel");
+        ItemStack hoe = abilityProbe("isHoe");
+        return pickaxe.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                && !pickaxe.canPerformAction(ItemAbilities.AXE_DIG)
+                && axe.canPerformAction(ItemAbilities.AXE_DIG)
+                && axe.canPerformAction(ItemAbilities.AXE_STRIP)
+                && !axe.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                && shovel.canPerformAction(ItemAbilities.SHOVEL_DIG)
+                && shovel.canPerformAction(ItemAbilities.SHOVEL_FLATTEN)
+                && !shovel.canPerformAction(ItemAbilities.HOE_TILL)
+                && hoe.canPerformAction(ItemAbilities.HOE_DIG)
+                && hoe.canPerformAction(ItemAbilities.HOE_TILL)
+                && !hoe.canPerformAction(ItemAbilities.SHOVEL_DIG);
+    }
+
+    private static ItemStack abilityProbe(String mechanic) {
+        ItemStack stack = new ItemStack(ItemInit.MAIN_ITEM.get());
+        CompoundTag root = new CompoundTag();
+        CompoundTag aicraft = new CompoundTag();
+        aicraft.putBoolean(mechanic, true);
+        root.put("aicraft", aicraft);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        return stack;
     }
     private static boolean isCorrectTool(ItemStack stack, BlockState state){
         CompoundTag tag = getAICraftData(stack);
@@ -161,16 +216,45 @@ public class MainItem extends Item {
 
     @Override
     public Component getName(ItemStack itemStack) {
-        CompoundTag tag = getAICraftData(itemStack);
+        return getGeneratedDisplayName(itemStack, "Main Item");
+    }
+
+    /**
+     * One shared name renderer ensures every built-in AICraft output, including
+     * brush and armor subclasses, uses the same red status for missing or
+     * unverified required mechanics.
+     */
+    public static Component getGeneratedDisplayName(ItemStack stack, String fallback) {
+        CompoundTag tag = getAICraftData(stack);
         String name = tag.getString("name");
-        if (name.contentEquals("")) {
-            name = "Main Item";
-        }
+        if (name == null || name.isBlank()) name = fallback;
         Component displayName = Component.literal(name);
         if (tag.getBoolean("mechanicRequired") && !tag.getBoolean("mechanicVerified")) {
             displayName = displayName.copy().withStyle(ChatFormatting.RED);
         }
         return displayName;
+    }
+
+    public static void validateGeneratedIdentity(ItemStack stack, String generatedId, String displayName) {
+        if (stack == null || stack.isEmpty()
+                || generatedId == null || generatedId.isBlank()
+                || displayName == null || displayName.isBlank()) {
+            throw new IllegalStateException(
+                    "Generated AICraft output is missing its stack, generated ID or display name.");
+        }
+        CompoundTag tag = getAICraftData(stack);
+        if (!generatedId.equals(tag.getString("id"))
+                || !displayName.equals(tag.getString("name"))) {
+            throw new IllegalStateException(
+                    "Generated AICraft output did not retain the common generated ID and display name.");
+        }
+    }
+
+    @Override
+    public void initializeAICraftOutput(
+            ItemStack output, String generatedId, String displayName,
+            com.watermelon0117.aicraft.gpt.opanai.ItemResult design) {
+        validateGeneratedIdentity(output, generatedId, displayName);
     }
     public static String getID(ItemStack stack) {
         if (stack == null || stack.isEmpty() || !MainItem.isMainItem(stack))
@@ -182,7 +266,12 @@ public class MainItem extends Item {
         if (stack == null || stack.isEmpty()) return false;
         if (stack.is(ItemInit.MAIN_ITEM.get())
                 || stack.is(ItemInit.MAIN_FOOD_ITEM.get())
-                || stack.is(ItemInit.MAIN_BRUSH_ITEM.get())) {
+                || stack.is(ItemInit.MAIN_BRUSH_ITEM.get())
+                || stack.is(ItemInit.MAIN_HELMET.get())
+                || stack.is(ItemInit.MAIN_CHESTPLATE.get())
+                || stack.is(ItemInit.MAIN_LEGGINGS.get())
+                || stack.is(ItemInit.MAIN_BOOTS.get())
+                || stack.getItem() instanceof AIBlockItem) {
             return true;
         }
 

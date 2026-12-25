@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -30,7 +30,9 @@ jobs:
         run: chmod +x ./gradlew
       - name: Build mod
         run: ./gradlew build --no-daemon --stacktrace
-      - name: Upload mod JAR
+      - name: Include untouched original 2.0.0 reference JAR in parity artifact
+        run: cp 'reference/AICraftingTable-1.21.1-2.0.0 (1).jar' build/libs/aicraft-2.0.0-original-reference.jar
+      - name: Upload mod JAR and original reference
         uses: actions/upload-artifact@v4
         with:
           name: AI-Crafting-Lab-Minecraft-1.21.1

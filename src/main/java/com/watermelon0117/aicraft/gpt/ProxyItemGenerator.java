@@ -9,12 +9,82 @@ public class ProxyItemGenerator {
     JsonHttpClient<ItemRequest, ItemRespond> client = new JsonHttpClient<>("https://mod.aicraftingtable.com/textures", ItemRespond.class);
 
     public CompletableFuture<GeneratedItem> generate(String id, String name, ItemStackArray recipe, String user) {
-        ItemRequest request = new ItemRequest(recipe.getDisplayNames(), id, name);
-        return client.send(request, user).thenApply(itemRespond -> {
-            byte[] bytes = Base64.getDecoder().decode(itemRespond.b64Image);
-            return GeneratedItem.fromJson(itemRespond.json, id, name, bytes);
+        return generate(id, name, recipe, user, "");
+    }
+
+    /**
+     * Original provider fallback. A non-empty candidate ID comes from local
+     * mechanic inspection on the exact idea/recipe; it is resolved through the
+     * same live-registry template path as the local GPT provider.
+     */
+    public CompletableFuture<GeneratedItem> generate(
+            String id, String name, ItemStackArray recipe, String user,
+            String requiredImplementationId) {
+        return request(id, name, recipe, user).thenApply(itemRespond -> {
+            byte[] bytes = decodeImage(itemRespond);
+            String json = itemRespond.json;
+            if (requiredImplementationId != null && !requiredImplementationId.isBlank()) {
+                com.google.gson.JsonObject object = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+                object.addProperty("implementation_type", "item");
+                object.addProperty("implementation_id", requiredImplementationId);
+                json = object.toString();
+            }
+            return GeneratedItem.fromJson(json, id, name, bytes, recipe);
         });
     }
+    /**
+     * The remote 2.0.0 provider is item-oriented. Preserve its existing request
+     * and image response, but route explicit block concepts through AICraft's
+     * own dynamic block installer instead of creating a generic MainItem.
+     */
+    public CompletableFuture<GeneratedItem> generateBlock(
+            String id, String name, ItemStackArray recipe, String user, String requestedBlockId) {
+        return request(id, name, recipe, user).thenApply(response -> {
+            byte[] image = decodeImage(response);
+            if (image == null || image.length == 0) {
+                throw new IllegalArgumentException(
+                        "The configured AICraft provider returned no image for this block. The result was not downgraded to an ordinary item.");
+            }
+            com.watermelon0117.aicraft.gpt.opanai.ItemResult itemResult =
+                    new com.google.gson.Gson().fromJson(response.json, com.watermelon0117.aicraft.gpt.opanai.ItemResult.class);
+            boolean shapeless = itemResult != null && itemResult.is_shapeless_crafting;
+            String templateId = BlockOutputIntent.selectTemplateRegistryId(name, requestedBlockId);
+            GeneratedBlock block;
+            try {
+                block = BlockOutputIntent.fromProxyImage(name, image, shapeless, templateId);
+            } catch (java.io.IOException error) {
+                throw new IllegalArgumentException("Could not convert the existing provider image into a block texture.", error);
+            }
+            return new GeneratedItem(net.minecraft.world.item.ItemStack.EMPTY, null, block.shapeless(), block);
+        });
+    }
+
+    private CompletableFuture<ItemRespond> request(
+            String id, String name, ItemStackArray recipe, String user) {
+        if (recipe == null || recipe.isEmpty()) {
+            return CompletableFuture.failedFuture(
+                    new IllegalArgumentException("Cannot generate a result from an empty recipe."));
+        }
+        return client.send(new ItemRequest(recipe.getDisplayNames(), id, name), user)
+                .thenApply(response -> {
+                    if (response == null || response.json == null || response.json.isBlank()) {
+                        throw new IllegalArgumentException(
+                                "The configured AICraft provider returned an empty item result.");
+                    }
+                    return response;
+                });
+    }
+
+    private static byte[] decodeImage(ItemRespond response) {
+        if (response == null || response.b64Image == null || response.b64Image.isBlank()) return null;
+        try {
+            return Base64.getDecoder().decode(response.b64Image);
+        } catch (IllegalArgumentException error) {
+            throw new IllegalArgumentException(
+                    "The configured AICraft provider returned invalid texture data.", error);
+        }
+    }
+
     public record ItemRequest(String[] craftingGrid, String id, String name) {
     }
     public static class ItemRespond {

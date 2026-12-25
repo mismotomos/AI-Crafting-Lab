@@ -8,6 +8,9 @@ import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.network.SGenIdeaPacket;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.BlockFaces;
+import com.watermelon0117.aicraft.common.ShapedBlockRecipe;
+import com.watermelon0117.aicraft.client.block.BlockFaceReader;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import com.watermelon0117.aicraft.network.PacketHandler;
 import com.watermelon0117.aicraft.network.SSelectIdeaPacket;
@@ -118,7 +121,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         if (state != State.GENERATING)
             throw new IllegalStateException();
         setRegenerateButtonAvailable(false);
-        options.setMessage(idea.names);
+        options.setMessage(idea);
         this.itemIdeas = idea;
         state = State.GENERATED;
     }
@@ -160,7 +163,24 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         if (state == State.GENERATED) {
             String id = itemIdeas.id[i];
             String name = itemIdeas.names[i];
-            PacketHandler.sendToServer(new SSelectIdeaPacket(menu.blockEntity.getBlockPos(), id, name, currentRecipe.items, false));
+            String candidateImplementationId = itemIdeas.candidateImplementationIds[i] == null
+                    ? "" : itemIdeas.candidateImplementationIds[i];
+            // A shaped block recipe copies the actual model faces of the selected
+            // full block. Only the client has the baked model/resource view.
+            BlockFaces copiedFaces = null;
+            var shaped = ShapedBlockRecipe.match(currentRecipe.items, id);
+            if (shaped.isPresent() && shaped.get().copiedBlock() != null) {
+                try {
+                    copiedFaces = BlockFaceReader.faces(shaped.get().copiedBlock());
+                } catch (RuntimeException ignored) {
+                    // The server will fall back to normal generation when a model
+                    // cannot be read as three simple 16x16 faces.
+                    copiedFaces = null;
+                }
+            }
+            PacketHandler.sendToServer(new SSelectIdeaPacket(
+                    menu.blockEntity.getBlockPos(), id, name, candidateImplementationId,
+                    currentRecipe.items, false, copiedFaces));
             awaitItemGeneration();
         }
     }
@@ -314,11 +334,13 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
 
     @Override
     public void resize(Minecraft minecraft, int width, int height) {
-        String[] msg = options.visible ? options.idea : null;
+        ItemIdeas cachedIdeas = options.visible ? itemIdeas : null;
+        String[] cachedNames = options.visible && cachedIdeas == null ? options.idea : null;
         super.init(minecraft, width, height);
         leftPos = recipeBookComponent.updateScreenPosition(this.width, imageWidth);
         updateWidgetPos();
-        if (msg != null) options.setMessage(msg);
+        if (cachedIdeas != null) options.setMessage(cachedIdeas);
+        else if (cachedNames != null) options.setMessage(cachedNames);
     }
 
     @Override

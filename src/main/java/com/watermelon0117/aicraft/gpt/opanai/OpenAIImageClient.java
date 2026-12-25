@@ -31,7 +31,11 @@ public final class OpenAIImageClient {
 
 
     public CompletableFuture<String> generateAsync(String prompt, String size, String background, String moderation, String quality) {
-        Request body = new Request(prompt, "gpt-image-1", 1, size, background, moderation, quality, "jpeg");
+        if (apiKey == null || apiKey.isBlank()) {
+            return CompletableFuture.failedFuture(
+                    new IllegalStateException("OpenAI API key is not configured"));
+        }
+        Request body = new Request(prompt, "gpt-image-1", 1, size, background, moderation, quality, "png");
         String json  = gson.toJson(body);
 
         HttpRequest req = HttpRequest.newBuilder()
@@ -44,16 +48,25 @@ public final class OpenAIImageClient {
 
         return http.sendAsync(req, HttpResponse.BodyHandlers.ofString())
                 .thenCompose(resp -> {
-                    if (resp.statusCode() != 200) {
+                    if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                         return CompletableFuture.failedFuture(
-                                new RuntimeException("OpenAI error " +
-                                        resp.statusCode() + ": " +
-                                        resp.body()));
+                                OpenAIHttpException.fromResponse(resp.statusCode(), resp.body()));
                     }
 
-                    Response parsed = gson.fromJson(resp.body(), Response.class);
-                    Data     d      = parsed.data.get(0);          // n == 1
-                    return CompletableFuture.completedFuture(d.b64_json);
+                    try {
+                        Response parsed = gson.fromJson(resp.body(), Response.class);
+                        if (parsed == null || parsed.data == null || parsed.data.isEmpty()
+                                || parsed.data.get(0) == null
+                                || parsed.data.get(0).b64_json == null
+                                || parsed.data.get(0).b64_json.isBlank()) {
+                            return CompletableFuture.failedFuture(
+                                    new IllegalStateException("OpenAI returned an empty image response"));
+                        }
+                        return CompletableFuture.completedFuture(parsed.data.get(0).b64_json);
+                    } catch (RuntimeException exception) {
+                        return CompletableFuture.failedFuture(
+                                new IllegalStateException("OpenAI returned an invalid image response", exception));
+                    }
                 });
     }
 

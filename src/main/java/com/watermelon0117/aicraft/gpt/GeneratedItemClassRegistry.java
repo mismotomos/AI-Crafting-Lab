@@ -1,14 +1,23 @@
 package com.watermelon0117.aicraft.gpt;
 
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
+import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.items.AICraftGeneratedOutput;
+import com.watermelon0117.aicraft.items.MainBrushItem;
+import com.watermelon0117.aicraft.items.MainFoodItem;
+import com.watermelon0117.aicraft.items.AICraftArmorItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DiggerItem;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
@@ -19,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -34,6 +44,19 @@ public final class GeneratedItemClassRegistry {
     public static final String BRUSH = "brush";
 
     private static final Map<String, Implementation> IMPLEMENTATIONS = new LinkedHashMap<>();
+    private static final Map<String, TrustedItemTemplateOutputAdapter> TEMPLATE_OUTPUT_ADAPTERS = new LinkedHashMap<>();
+    private static final Set<String> DISALLOWED_CLASS_NAMES = Set.of(
+            "sworditem", "bowitem", "crossbowitem", "tridentitem", "maceitem",
+            "shielditem", "fireworkrocketitem", "tntminecart", "projectileweaponitem",
+            "rangedweaponitem", "gunitem", "rifleitem", "pistolitem", "ammoitem",
+            "nuclearbombitem", "nukeitem", "warheaditem", "missileitem", "launcheritem"
+    );
+    private static final String[] DISALLOWED_ID_PARTS = {
+            "_sword", "_bow", "_crossbow", "_trident", "_mace", "_shield",
+            "_gun", "_rifle", "_pistol", "_ammo", "_bullet", "_projectile",
+            "weapon", "tnt", "explosive", "dynamite", "grenade", "rocket",
+            "nuclear", "nuke", "warhead", "missile", "launcher"
+    };
 
     static {
         register(STANDARD,
@@ -50,6 +73,56 @@ public final class GeneratedItemClassRegistry {
     }
 
     private GeneratedItemClassRegistry() {
+    }
+
+    /**
+     * Registers a compiled mapping from an exact source template class to a
+     * fresh AICraft output implementation. The AI may select only this stable
+     * adapter ID; it cannot provide code or arbitrary class-loading requests.
+     */
+    public static synchronized boolean registerTemplateOutputAdapter(
+            TrustedItemTemplateOutputAdapter adapter) {
+        Objects.requireNonNull(adapter, "adapter");
+        String rawId = adapter.id();
+        ResourceLocation parsed = rawId == null ? null : ResourceLocation.tryParse(rawId);
+        if (parsed == null || !parsed.toString().equals(rawId)) {
+            throw new IllegalArgumentException("Template output adapter ID must be a lowercase namespaced resource ID.");
+        }
+        if (adapter.description() == null || adapter.description().isBlank()) {
+            throw new IllegalArgumentException("Template output adapter description cannot be blank.");
+        }
+        return TEMPLATE_OUTPUT_ADAPTERS.putIfAbsent(rawId, adapter) == null;
+    }
+
+    public static synchronized List<String> templateOutputAdapterIdsFor(Item template) {
+        if (template == null) return List.of();
+        return TEMPLATE_OUTPUT_ADAPTERS.values().stream()
+                .filter(adapter -> safelySupportsTemplate(adapter, template))
+                .map(TrustedItemTemplateOutputAdapter::id)
+                .sorted()
+                .toList();
+    }
+
+    public static synchronized List<TrustedItemTemplateOutputAdapter> templateOutputAdaptersFor(Item template) {
+        if (template == null) return List.of();
+        return TEMPLATE_OUTPUT_ADAPTERS.values().stream()
+                .filter(adapter -> safelySupportsTemplate(adapter, template))
+                .sorted(java.util.Comparator.comparing(TrustedItemTemplateOutputAdapter::id))
+                .toList();
+    }
+
+    public static synchronized List<TrustedItemTemplateOutputAdapter> getTemplateOutputAdapters() {
+        return TEMPLATE_OUTPUT_ADAPTERS.values().stream()
+                .sorted(java.util.Comparator.comparing(TrustedItemTemplateOutputAdapter::id))
+                .toList();
+    }
+
+    private static boolean safelySupportsTemplate(TrustedItemTemplateOutputAdapter adapter, Item template) {
+        try {
+            return adapter.supports(template);
+        } catch (RuntimeException error) {
+            return false;
+        }
     }
 
     /** Register an optional implementation supplied by trusted mod code. */
@@ -74,6 +147,84 @@ public final class GeneratedItemClassRegistry {
         if (IMPLEMENTATIONS.putIfAbsent(key, implementation) != null) {
             throw new IllegalStateException("Generated item class already registered: " + key);
         }
+    }
+
+
+    /**
+     * Only non-combat implementations may be generated as outputs. The
+     * complete registry is still available to the game, but the AI catalogue
+     * and resolver reject known combat/explosive item classes and IDs.
+     */
+    public static boolean isAllowedItemImplementation(Item item) {
+        if (item == null || item == Items.AIR) return false;
+        // AICraft's own dynamic output bases are adapters, not templates.
+        // Excluding them prevents the model from selecting an adapter as its
+        // own implementation template on later crafts.
+        if (item instanceof MainItem || item instanceof MainFoodItem
+                || item instanceof MainBrushItem || item instanceof AICraftArmorItem) return false;
+        // BlockItem entries belong exclusively to the BLOCK template catalogue.
+        // Their separate registered Block identity is the source of truth.
+        if (item instanceof BlockItem) return false;
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
+        try {
+            if (new ItemStack(item).canPerformAction(ItemAbilities.SWORD_SWEEP)) return false;
+        } catch (RuntimeException ignored) {
+            // Unknown action state is not admitted as a generation candidate.
+            return false;
+        }
+
+        for (Class<?> type = item.getClass(); type != null && type != Item.class;
+             type = type.getSuperclass()) {
+            String simpleName = type.getSimpleName().toLowerCase(Locale.ROOT);
+            if (DISALLOWED_CLASS_NAMES.contains(simpleName)
+                    || simpleName.contains("explosive")
+                    || simpleName.contains("dynamite")
+                    || simpleName.contains("grenade")
+                    || simpleName.contains("bomb")
+                    || simpleName.contains("weapon")
+                    || simpleName.contains("projectile")
+                    || simpleName.contains("firearm")
+                    || simpleName.contains("gun")
+                    || simpleName.contains("rifle")
+                    || simpleName.contains("pistol")
+                    || simpleName.contains("ammo")
+                    || simpleName.contains("bullet")
+                    || simpleName.contains("nuke")
+                    || simpleName.contains("warhead")
+                    || simpleName.contains("missile")
+                    || simpleName.contains("launcher")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Rejects known explosive block adapters while retaining ordinary building blocks. */
+    public static boolean isAllowedBlockImplementation(Block block) {
+        if (block == null || block == Blocks.AIR) return false;
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
+        String simpleName = block.getClass().getSimpleName().toLowerCase(Locale.ROOT);
+        return !simpleName.contains("tnt")
+                && !simpleName.contains("explosive")
+                && !simpleName.contains("dynamite")
+                && !simpleName.contains("grenade")
+                && !simpleName.contains("bomb")
+                && !simpleName.contains("weapon")
+                && !simpleName.contains("projectile")
+                && !simpleName.contains("nuke")
+                && !simpleName.contains("warhead")
+                && !simpleName.contains("missile")
+                && !simpleName.contains("launcher");
+    }
+
+    private static boolean containsDisallowedIdPart(String path) {
+        String normalized = path.toLowerCase(Locale.ROOT);
+        for (String part : DISALLOWED_ID_PARTS) {
+            if (normalized.contains(part)) return true;
+        }
+        return false;
     }
 
     public static synchronized boolean isRegistered(String id) {
@@ -110,16 +261,166 @@ public final class GeneratedItemClassRegistry {
     }
 
     /**
+     * Ensures registered BlockItem wrappers are discoverable only through the
+     * BLOCK registry, while ordinary item templates remain available.
+     */
+    public static boolean selfTestItemBlockTemplateSeparation() {
+        if (!(Items.STONE instanceof BlockItem)
+                || isAllowedItemImplementation(Items.STONE)
+                || !isAllowedBlockImplementation(Blocks.STONE)
+                || !isAllowedItemImplementation(Items.STICK)) {
+            return false;
+        }
+        boolean stoneAppearsAsItem = RuntimeImplementationCatalog.searchItems("minecraft:stone", 0, 100)
+                .entries().stream().anyMatch(entry -> "minecraft:stone".equals(entry.registryId()));
+        boolean stoneAppearsAsBlock = RuntimeImplementationCatalog.searchBlocks("minecraft:stone", 0, 100)
+                .entries().stream().anyMatch(entry -> "minecraft:stone".equals(entry.registryId()));
+        return !stoneAppearsAsItem && stoneAppearsAsBlock;
+    }
+
+    /**
+     * Confirms compatibility with old 2.0.0 responses which omit a usable
+     * item_class, while still rejecting an explicitly unknown legacy factory.
+     */
+    public static boolean selfTestLegacySelectionCompatibility() {
+        try {
+            ItemResult oldBasic = new ItemResult();
+            ResolvedImplementation basic = resolve(oldBasic);
+            if (basic.stack().getItem() != ItemInit.MAIN_ITEM.get()
+                    || !STANDARD.equals(basic.id())) {
+                return false;
+            }
+
+            ItemResult oldFood = new ItemResult();
+            oldFood.is_edible = true;
+            ResolvedImplementation food = resolve(oldFood);
+            if (food.stack().getItem() != ItemInit.MAIN_FOOD_ITEM.get()
+                    || !FOOD.equals(food.id())) {
+                return false;
+            }
+
+            ItemResult invalid = new ItemResult();
+            invalid.implementation_type = "legacy";
+            invalid.implementation_id = "aicraft:unregistered_legacy_fixture";
+            invalid.item_class = STANDARD;
+            try {
+                resolve(invalid);
+                return false;
+            } catch (IllegalArgumentException expected) {
+                return expected.getMessage().contains("unregistered legacy implementation");
+            }
+        } catch (RuntimeException error) {
+            return false;
+        }
+    }
+
+    /**
+     * Runtime fixture for explicit output-adapter routing. It registers a
+     * temporary compiled adapter for the vanilla brush template, verifies a
+     * new AICraft BrushItem is returned, and always restores the adapter map.
+     */
+    public static boolean selfTestTemplateOutputAdapterSelection() {
+        final String adapterId = "aicraft:debug_template_output_fixture";
+        final String invalidAdapterId = "aicraft:debug_invalid_template_output_fixture";
+        TrustedItemTemplateOutputAdapter fixture = new TrustedItemTemplateOutputAdapter() {
+            @Override public String id() { return adapterId; }
+            @Override public boolean supports(Item template) { return template == Items.BRUSH; }
+            @Override public ItemStack createOutput(Item template, ItemResult design) {
+                return new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get());
+            }
+            @Override public String description() { return "Temporary debug fixture only."; }
+        };
+        TrustedItemTemplateOutputAdapter invalidFixture = new TrustedItemTemplateOutputAdapter() {
+            @Override public String id() { return invalidAdapterId; }
+            @Override public boolean supports(Item template) { return template == Items.BRUSH; }
+            @Override public ItemStack createOutput(Item template, ItemResult design) {
+                // A new Item is not enough. It must explicitly implement
+                // the AICraft generated-output contract.
+                return new ItemStack(new Item(new Item.Properties()));
+            }
+            @Override public String description() { return "Temporary invalid debug fixture."; }
+        };
+
+        TrustedItemTemplateOutputAdapter previous;
+        TrustedItemTemplateOutputAdapter previousInvalid;
+        synchronized (GeneratedItemClassRegistry.class) {
+            previous = TEMPLATE_OUTPUT_ADAPTERS.put(adapterId, fixture);
+            previousInvalid = TEMPLATE_OUTPUT_ADAPTERS.put(invalidAdapterId, invalidFixture);
+        }
+        try {
+            ItemResult requested = new ItemResult();
+            requested.implementation_type = "item";
+            requested.implementation_id = "minecraft:brush";
+            requested.output_adapter_id = adapterId;
+            ResolvedImplementation resolved = resolve(requested);
+            boolean selectedFreshOutput = resolved.stack().getItem() == ItemInit.MAIN_BRUSH_ITEM.get()
+                    && resolved.stack().getItem() != Items.BRUSH
+                    && resolved.adapterId().equals("trusted_output:" + adapterId)
+                    && resolved.adapterMechanicsVerified();
+
+            ItemStack finalizedOutput = GeneratedItem.makeItem(
+                    requested, "debug_adapter_output", "Debug Brush", null);
+            net.minecraft.nbt.CompoundTag finalizedData = MainItem.getAICraftData(finalizedOutput);
+            boolean identityInitialized = finalizedOutput.getItem() instanceof AICraftGeneratedOutput
+                    && "debug_adapter_output".equals(finalizedData.getString("id"))
+                    && "Debug Brush".equals(finalizedData.getString("name"))
+                    && finalizedData.getBoolean("mechanicRequired")
+                    && finalizedData.getBoolean("mechanicVerified");
+
+            requested.output_adapter_id = invalidAdapterId;
+            boolean unrelatedNewItemRejected = false;
+            try {
+                resolve(requested);
+            } catch (IllegalStateException expected) {
+                unrelatedNewItemRejected = expected.getMessage().contains("AICraftGeneratedOutput");
+            }
+
+            requested.output_adapter_id = "aicraft:missing_output_adapter";
+            boolean unknownAdapterRejected = false;
+            try {
+                resolve(requested);
+            } catch (IllegalArgumentException expected) {
+                unknownAdapterRejected = true;
+            }
+            return selectedFreshOutput && identityInitialized
+                    && unrelatedNewItemRejected && unknownAdapterRejected;
+        } finally {
+            synchronized (GeneratedItemClassRegistry.class) {
+                if (previous == null) TEMPLATE_OUTPUT_ADAPTERS.remove(adapterId, fixture);
+                else TEMPLATE_OUTPUT_ADAPTERS.put(adapterId, previous);
+                if (previousInvalid == null) TEMPLATE_OUTPUT_ADAPTERS.remove(invalidAdapterId, invalidFixture);
+                else TEMPLATE_OUTPUT_ADAPTERS.put(invalidAdapterId, previousInvalid);
+            }
+        }
+    }
+
+    /**
      * Resolve the exact AI selection against live Minecraft registries.
      * Unknown IDs are errors: silently substituting another implementation
      * would create a result whose behavior does not match the request.
      */
     public static ResolvedImplementation resolve(ItemResult result) {
+        return resolve(result, true);
+    }
+
+    /**
+     * Resolves a registered Item/Block template. Special-book modifier
+     * operations pass false because they preserve an existing AICraft target
+     * and must not instantiate an unrelated template-output adapter.
+     */
+    public static ResolvedImplementation resolve(
+            ItemResult result, boolean allowTrustedTemplateOutputAdapters) {
         if (result == null) {
             throw new IllegalArgumentException("AI returned no implementation selection.");
         }
 
         String requestedType = normalizeKey(result.implementation_type);
+        // Original 2.0.0 provider responses predate implementation_type and
+        // carry only item_class. Treat those as trusted legacy AICraft output
+        // factories, never as registry Item/Block outputs.
+        if (requestedType.isBlank()) {
+            requestedType = "legacy";
+        }
         String requestedId = result.implementation_id == null ? "" : result.implementation_id.trim();
 
         if ("item".equals(requestedType)) {
@@ -128,8 +429,128 @@ public final class GeneratedItemClassRegistry {
             if (item == null || item == Items.AIR) {
                 throw new IllegalArgumentException("AI selected an unknown item implementation: " + requestedId);
             }
-            return new ResolvedImplementation("item", id.toString(),
-                    new ItemStack(item), item.getClass().getName());
+            if (!isAllowedItemImplementation(item)) {
+                throw new IllegalArgumentException("Selected implementation is outside the safe generation catalogue: " + requestedId);
+            }
+            ItemStack templateProbe = new ItemStack(item);
+            ItemStack output;
+            String adapterId;
+            boolean adapterVerified = true;
+            String adapterFailureReason = "";
+
+            String requestedOutputAdapterId = normalizeKey(result.output_adapter_id);
+            if ("none".equals(requestedOutputAdapterId)) requestedOutputAdapterId = "";
+            if (!allowTrustedTemplateOutputAdapters && !requestedOutputAdapterId.isBlank()) {
+                throw new IllegalArgumentException(
+                        "Trusted template output adapters are disabled for identity-preserving special-book recipes.");
+            }
+            List<TrustedItemTemplateOutputAdapter> matchingOutputAdapters = allowTrustedTemplateOutputAdapters
+                    ? templateOutputAdaptersFor(item) : List.of();
+            TrustedItemTemplateOutputAdapter selectedOutputAdapter = null;
+            if (!requestedOutputAdapterId.isBlank()) {
+                synchronized (GeneratedItemClassRegistry.class) {
+                    selectedOutputAdapter = TEMPLATE_OUTPUT_ADAPTERS.get(requestedOutputAdapterId);
+                }
+                if (selectedOutputAdapter == null || !safelySupportsTemplate(selectedOutputAdapter, item)) {
+                    throw new IllegalArgumentException(
+                            "AI selected an unregistered or incompatible trusted output adapter: "
+                                    + requestedOutputAdapterId + " for " + requestedId);
+                }
+            } else if (!matchingOutputAdapters.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "This template has trusted output adapters; AI must explicitly select one exact output_adapter_id: "
+                                + matchingOutputAdapters.stream().map(TrustedItemTemplateOutputAdapter::id).toList());
+            }
+
+            if (selectedOutputAdapter != null) {
+                output = selectedOutputAdapter.createOutput(item, result);
+                if (output == null || output.isEmpty() || output.getItem() == item) {
+                    throw new IllegalStateException(
+                            "Trusted output adapter must return a non-empty, fresh output ItemStack distinct from the source template: "
+                                    + selectedOutputAdapter.id());
+                }
+                if (!(output.getItem() instanceof AICraftGeneratedOutput)) {
+                    throw new IllegalStateException(
+                            "Trusted output adapter must return an Item implementing AICraftGeneratedOutput; "
+                                    + "an unrelated vanilla/mod Item is not a generated AICraft result: "
+                                    + selectedOutputAdapter.id());
+                }
+                output.setCount(1);
+                adapterId = "trusted_output:" + selectedOutputAdapter.id();
+                // Adapter registration proves a trusted fresh-output route,
+                // not that every requested mechanic exists. Exact output
+                // mechanics are checked by ItemMechanicValidator below.
+                adapterVerified = true;
+                adapterFailureReason = "";
+            } else if (item instanceof ArmorItem armorTemplate) {
+                EquipmentSlot slot = armorTemplate.getEquipmentSlot();
+                output = switch (slot) {
+                    case HEAD -> new ItemStack(ItemInit.MAIN_HELMET.get());
+                    case CHEST -> new ItemStack(ItemInit.MAIN_CHESTPLATE.get());
+                    case LEGS -> new ItemStack(ItemInit.MAIN_LEGGINGS.get());
+                    case FEET -> new ItemStack(ItemInit.MAIN_BOOTS.get());
+                    default -> ItemStack.EMPTY;
+                };
+                if (output.isEmpty()) {
+                    throw new IllegalArgumentException(
+                            "Unsupported armor equipment slot on template " + requestedId + ": " + slot);
+                }
+                adapterId = "aicraft:armor:" + slot.getName();
+                // This becomes verified only after GeneratedItem copies the
+                // exact template's armor attributes/durability and validates
+                // the requested recipe slot on the fresh AICraft output.
+                adapterVerified = false;
+                adapterFailureReason =
+                        "MISSING — the selected armor template has not passed the AICraft equipment transfer checks.";
+            } else if (item instanceof net.minecraft.world.item.BrushItem) {
+                output = new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get());
+                adapterId = "aicraft:brush";
+            } else if (templateProbe.has(net.minecraft.core.component.DataComponents.FOOD)) {
+                output = new ItemStack(ItemInit.MAIN_FOOD_ITEM.get());
+                adapterId = "aicraft:food";
+            } else if (item instanceof BlockItem) {
+                throw new IllegalArgumentException(
+                        "A BlockItem is a block template, not an item output. Select its exact BLOCK registry entry.");
+            } else {
+                output = new ItemStack(ItemInit.MAIN_ITEM.get());
+                if (item instanceof DiggerItem) {
+                    adapterId = "aicraft:dynamic_mining_tool";
+                    // Class family alone is not enough. GeneratedItem verifies
+                    // the exact Pickaxe/Axe/Shovel/Hoe pattern against the
+                    // corresponding native template subtype before going green.
+                    adapterVerified = false;
+                    adapterFailureReason = "UNKNOWN — the selected DiggerItem template must match a recognized 3x3 tool pattern before its mining mechanics can be verified.";
+                } else if (item.getClass() == Item.class) {
+                    // A plain Item has no subclass-specific use behavior to
+                    // imitate. The generic AICraft item is the trusted base adapter.
+                    adapterId = "aicraft:dynamic_basic_item";
+                    adapterVerified = true;
+                } else {
+                    // Never silently claim that MainItem reproduces arbitrary
+                    // mod/vanilla subclass behavior. The complete catalogue
+                    // can still select this template, but a trusted adapter is
+                    // required before its special mechanics can be green.
+                    adapterId = "aicraft:dynamic_item_unverified_template";
+                    adapterVerified = false;
+                    adapterFailureReason = "UNKNOWN — the selected template uses a specialized Item subclass with no matching trusted AICraft adapter. Its class is indexed, but its unique behavior is not reproduced by a generic item.";
+                }
+
+                try {
+                    if (templateProbe.getCapability(
+                            net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM) != null) {
+                        // The output can receive a real AICraft EnergyStorage
+                        // capability even when other template mechanics remain unknown.
+                        adapterId += "+energy_storage";
+                    }
+                } catch (RuntimeException error) {
+                    adapterVerified = false;
+                    adapterId += "+unknown_energy_capability";
+                    adapterFailureReason = "UNKNOWN — the selected template EnergyStorage capability could not be inspected safely.";
+                }
+            }
+            return new ResolvedImplementation("template_item", id.toString(),
+                    output, item.getClass().getName(), id.toString(), adapterId,
+                    adapterVerified, adapterFailureReason);
         }
 
         if ("block".equals(requestedType)) {
@@ -138,22 +559,37 @@ public final class GeneratedItemClassRegistry {
             if (block == null || block == Blocks.AIR) {
                 throw new IllegalArgumentException("AI selected an unknown block implementation: " + requestedId);
             }
+            if (!isAllowedBlockImplementation(block)) {
+                throw new IllegalArgumentException("Selected block is outside the safe generation catalogue: " + requestedId);
+            }
             Item blockItem = block.asItem();
             if (!(blockItem instanceof BlockItem) || blockItem == Items.AIR) {
                 throw new IllegalArgumentException("Selected block has no registered placeable BlockItem: " + requestedId);
             }
-            return new ResolvedImplementation("block", id.toString(),
-                    new ItemStack(blockItem), block.getClass().getName());
+            // The registered block is descriptive template data only.
+            // GPTBlockGenerator creates a distinct AICraft AIBlock/AIBlockItem.
+            return new ResolvedImplementation("template_block", id.toString(),
+                    ItemStack.EMPTY, block.getClass().getName(), id.toString(),
+                    "aicraft:dynamic_block", true, "");
         }
 
         if (!"legacy".equals(requestedType)) {
             throw new IllegalArgumentException("AI must select implementation_type=item, block, or legacy; received: " + requestedType);
         }
 
-        String legacyId = normalizeKey(requestedId.isBlank() ? result.item_class : requestedId);
-        if ("brush_item".equals(legacyId) || "minecraft:brush".equals(legacyId)) legacyId = BRUSH;
-        if ("food_item".equals(legacyId)) legacyId = FOOD;
-        if ("item".equals(legacyId) || "main_item".equals(legacyId) || "tool".equals(legacyId)) legacyId = STANDARD;
+        // Preserve the original 2.0.0 proxy compatibility path: when a legacy
+        // response omits its implementation ID (or sends an unknown old class
+        // label), normalize() selects the safe standard/food fallback. An
+        // explicitly supplied implementation_id, however, must be registered.
+        String legacyId;
+        if (requestedId.isBlank()) {
+            legacyId = normalize(result.item_class, result.is_edible);
+        } else {
+            legacyId = normalizeKey(requestedId);
+            if ("brush_item".equals(legacyId) || "minecraft:brush".equals(legacyId)) legacyId = BRUSH;
+            if ("food_item".equals(legacyId)) legacyId = FOOD;
+            if ("item".equals(legacyId) || "main_item".equals(legacyId) || "tool".equals(legacyId)) legacyId = STANDARD;
+        }
 
         Implementation implementation;
         synchronized (GeneratedItemClassRegistry.class) {
@@ -168,11 +604,37 @@ public final class GeneratedItemClassRegistry {
             throw new IllegalStateException("Generated item implementation returned an empty stack: " + legacyId);
         }
         return new ResolvedImplementation("legacy", legacyId, stack,
-                stack.getItem().getClass().getName());
+                stack.getItem().getClass().getName(), "", "aicraft:" + legacyId, true, "");
+    }
+
+    /**
+     * Every registered BLOCK selection is a template for an AICraft-generated
+     * block. No external Block or BlockItem can become the crafting output.
+     */
+    public static boolean isGeneratedBlockAdapter(ItemResult result) {
+        return result != null && "block".equalsIgnoreCase(result.implementation_type);
     }
 
     public static boolean usesGeneratedTexture(ItemResult result) {
-        return resolve(result).stack().getItem() instanceof MainItem;
+        return usesGeneratedTexture(result, true);
+    }
+
+    public static boolean usesGeneratedTexture(
+            ItemResult result, boolean allowTrustedTemplateOutputAdapters) {
+        ResolvedImplementation resolved = resolve(result, allowTrustedTemplateOutputAdapters);
+        if (resolved.adapterId().startsWith("trusted_output:")) {
+            String adapterId = resolved.adapterId().substring("trusted_output:".length());
+            TrustedItemTemplateOutputAdapter adapter;
+            synchronized (GeneratedItemClassRegistry.class) {
+                adapter = TEMPLATE_OUTPUT_ADAPTERS.get(adapterId);
+            }
+            return adapter != null && adapter.usesGeneratedTexture();
+        }
+        ItemStack output = resolved.stack();
+        return !output.isEmpty()
+                && (output.getItem() instanceof MainItem
+                || output.getItem() instanceof MainBrushItem
+                || output.getItem() instanceof com.watermelon0117.aicraft.items.AICraftArmorItem);
     }
 
     /**
@@ -181,55 +643,15 @@ public final class GeneratedItemClassRegistry {
      * explicitly names or which mods are declared as dependencies.
      */
     public static String promptDescription() {
-        StringBuilder prompt = new StringBuilder(32_768);
-        prompt.append("IMPLEMENTATION CATALOGUE (live Minecraft registries; exact IDs only):\n");
-        prompt.append("Every loaded mod and the vanilla game are already represented below.\n");
-        prompt.append("ITEMS (select implementation_type=\"item\"): \n");
+        return RuntimeImplementationCatalog.promptDescription(getImplementations());
+    }
 
-        for (Item item : BuiltInRegistries.ITEM) {
-            if (item == Items.AIR) {
-                continue;
-            }
-            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
-            prompt.append("ITEM ").append(itemId)
-                    .append(" | class=").append(item.getClass().getName())
-                    .append(" | name_key=").append(item.getDescriptionId())
-                    .append('\n');
-        }
-
-        prompt.append("BLOCKS (select implementation_type=\"block\"; use the block ID, not its item ID):\n");
-        for (Block block : BuiltInRegistries.BLOCK) {
-            if (block == Blocks.AIR) {
-                continue;
-            }
-            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
-            Item blockItem = block.asItem();
-            if (!(blockItem instanceof BlockItem) || blockItem == Items.AIR) {
-                continue;
-            }
-            prompt.append("BLOCK ").append(blockId)
-                    .append(" | class=").append(block.getClass().getName())
-                    .append(" | block_item=").append(BuiltInRegistries.ITEM.getKey(blockItem))
-                    .append(" | name_key=").append(block.getDescriptionId())
-                    .append('\n');
-        }
-
-        prompt.append("ADDITIONAL FACTORY IMPLEMENTATIONS (select implementation_type=\"legacy\"): \n");
-        for (Implementation implementation : getImplementations()) {
-            prompt.append("LEGACY ").append(implementation.id())
-                    .append(" | ").append(implementation.description().replace('\n', ' '))
-                    .append('\n');
-        }
-
-        prompt.append("\nSelection rules:\n")
-                .append("- Choose the single best existing implementation by actual gameplay behavior, not just by name or appearance.\n")
-                .append("- Prefer a BLOCK when the requested result is a placeable structure/block; otherwise choose an ITEM.\n")
-                .append("- Use the exact registry ID copied from this catalogue, including its namespace.\n")
-                .append("- Do not invent IDs, class names, or implementations.\n")
-                .append("- For a block, return its BLOCK ID; the mod will create its registered BlockItem.\n")
-                .append("- Use LEGACY standard/food/brush when a new dynamic item is a better fit than reusing an existing game item.\n")
-                .append("- Return implementation_type and implementation_id in the JSON.");
-        return prompt.toString();
+    public static String promptDescription(
+            String requestedResult, ItemStackArray recipe,
+            com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher.Match shape,
+            String requiredImplementationId) {
+        return RuntimeImplementationCatalog.promptDescription(
+                getImplementations(), requestedResult, recipe, shape, requiredImplementationId);
     }
 
     private static ItemStack createLegacyStack(String requestedClass, ItemResult result) {
@@ -258,11 +680,30 @@ public final class GeneratedItemClassRegistry {
     ) {
     }
 
+    /**
+     * A registry selection is a template identity. stack is always a fresh
+     * AICraft output adapter, except the dedicated generated-item factories.
+     * For a block template, stack is EMPTY because the block generator creates
+     * the new AICraft block result.
+     */
     public record ResolvedImplementation(
             String type,
             String id,
             ItemStack stack,
-            String javaClass
+            String javaClass,
+            String templateRegistryId,
+            String adapterId,
+            boolean adapterMechanicsVerified,
+            String adapterFailureReason
     ) {
+        public ResolvedImplementation {
+            type = type == null ? "" : type;
+            id = id == null ? "" : id;
+            stack = stack == null ? ItemStack.EMPTY : stack;
+            javaClass = javaClass == null ? "" : javaClass;
+            templateRegistryId = templateRegistryId == null ? "" : templateRegistryId;
+            adapterId = adapterId == null ? "" : adapterId;
+            adapterFailureReason = adapterFailureReason == null ? "" : adapterFailureReason;
+        }
     }
 }

@@ -18,6 +18,16 @@ public class ImageGridProcessor {
     private static final int BLACK_RGB = Color.BLACK.getRGB();
     private static final CannyEdgeDetector cannyEdgeDetector = new CannyEdgeDetector(100, 200);
 
+    /** Safe non-debug image processor used to verify legacy texture encodings. */
+    public static BufferedImage tryProcess(BufferedImage image) {
+        if (image == null || image.getWidth() < 1 || image.getHeight() < 1) return null;
+        try {
+            return process(image, false);
+        } catch (RuntimeException error) {
+            return null;
+        }
+    }
+
     public static BufferedImage process(BufferedImage image, boolean save) {
         try {
             //System.out.println("Image shape: " + image.getWidth() + "x" + image.getHeight());
