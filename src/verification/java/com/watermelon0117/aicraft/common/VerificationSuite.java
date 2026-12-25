@@ -34,6 +34,7 @@ public final class VerificationSuite {
         verifyTemplateBoundEnchantmentSupport();
         verifyRuntimeSmokeAuditSeparation();
         verifyRuntimeSmokeBlockShapeMatrix();
+        verifyRuntimeSmokeFoodDrink();
         verifyCraftVariationContinuity();
         verifyPlannerSlotContextContract();
         verifyRecipeSnapshotSourceContract();
@@ -371,6 +372,29 @@ public final class VerificationSuite {
             throw new AssertionError("The block lifecycle smoke test must remain independent from the wider item audit while recording both results.");
         }
         System.out.println("[AICraft verification] Independent full audit and block lifecycle runtime gates: PASS");
+    }
+
+    private static void verifyRuntimeSmokeFoodDrink() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String food = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/MainFoodItem.java"));
+        String registry = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
+        for (String required : new String[]{"minecraft:apple", "minecraft:honey_bottle",
+                "UseAnim.EAT", "UseAnim.DRINK", "properties.saturation()",
+                "FOOD_TEMPLATE_CREATE", "FOOD_TEMPLATE_RELOAD", "recipeSnapshotVersion"}) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live food/drink runtime matrix is missing " + required);
+            }
+        }
+        if (!food.contains("UseAnim.EAT") || !food.contains("UseAnim.DRINK")
+                || !registry.contains("new ItemStack(ItemInit.MAIN_FOOD_ITEM.get())")
+                || !smoke.contains("GeneratedItem.makeItem(")
+                || !smoke.contains("new ItemStackArray(grid)")) {
+            throw new AssertionError("Original MainFoodItem EAT/DRINK adapter or recipe provenance is not covered by the live runtime test.");
+        }
+        System.out.println("[AICraft verification] Original MainFoodItem solid-food/liquid-drink behavior and save/reload contract: PASS");
     }
 
     private static void verifyRuntimeSmokeBlockShapeMatrix() throws Exception {

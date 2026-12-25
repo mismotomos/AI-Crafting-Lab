@@ -1,6 +1,7 @@
 package com.watermelon0117.aicraft.common;
 
 import com.mojang.logging.LogUtils;
+import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
@@ -8,8 +9,11 @@ import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
+import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
+import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
@@ -22,6 +26,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -54,9 +60,19 @@ public final class RuntimeSmokeTest {
     private static final String BLOCK_ID = "runtime_smoke_stone";
     private static final String BLOCK_NAME = "Runtime Smoke Stone";
     private static final String SHAPE_CHEST_ID_PREFIX = "runtime_shape_";
+    private static final String FOOD_ID = "runtime_food_";
 
     private record ShapeTemplateCase(String registryId, AIBlockShape shape, String suffix) {
     }
+
+    private record FoodTemplateCase(String registryId, String suffix, int nutrition,
+                                    boolean liquid, UseAnim expectedUseAnimation) {
+    }
+
+    private static final FoodTemplateCase[] SAFE_FOOD_TEMPLATES = {
+            new FoodTemplateCase("minecraft:apple", "solid", 8, false, UseAnim.EAT),
+            new FoodTemplateCase("minecraft:honey_bottle", "drink", 6, true, UseAnim.DRINK)
+    };
 
     private static final ShapeTemplateCase[] SAFE_SHAPE_TEMPLATES = {
             new ShapeTemplateCase("minecraft:stone", AIBlockShape.CUBE, "cube"),
@@ -171,6 +187,7 @@ public final class RuntimeSmokeTest {
         }
 
         createAndStoreSafeShapeTemplates(level);
+        createAndStoreFoodDrink(level);
 
         // Test the BlockItem's real useOn path with a NeoForge FakePlayer,
         // rather than setting the output BlockState directly.
@@ -241,12 +258,15 @@ public final class RuntimeSmokeTest {
         BlockFaces restoredFaces = BlockTextureStore.load(FileUtil.getBlockTextureFolder(), BLOCK_ID);
         restoredFaces.validated();
         verifySavedSafeShapeTemplates(level);
+        verifySavedFoodDrink(level);
 
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] RELOAD_DETAILS tableReady={} outputId={} placedId={} template={} textureBytes={}",
                 table.isGeneratedResultReady(), AIBlockItem.getGeneratedId(output),
                 placedData.getString("id"), placedData.getString("templateRegistryId"), restoredFaces.byteSize());
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_MATRIX_RELOAD_PASS templates={}",
                 SAFE_SHAPE_TEMPLATES.length);
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FOOD_DRINK_RELOAD_PASS templates={}",
+                SAFE_FOOD_TEMPLATES.length);
         runCommand(server, "aicraft debug blockselftest", "Block self-test:");
         runCommand(server, "save-all flush", "Saved the game");
     }
@@ -337,6 +357,100 @@ public final class RuntimeSmokeTest {
             BlockTextureStore.load(FileUtil.getBlockTextureFolder(), expectedId).validated();
             LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_TEMPLATE_RELOAD id={} expectedShape={} output={} status=verified",
                     testCase.registryId(), testCase.shape(), expectedId);
+        }
+    }
+
+    /**
+     * Verifies the original separate MainFoodItem adapter for a solid food and
+     * liquid drink using real registered vanilla FOOD templates. The test
+     * exercises GeneratedItem's real result construction, nutrition/use
+     * metadata and save/reload through a chest in the disposable test world.
+     * It does not simulate a player eating or client particles.
+     */
+    private static void createAndStoreFoodDrink(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The block/food verification chest is missing.");
+        }
+
+        for (int i = 0; i < SAFE_FOOD_TEMPLATES.length; i++) {
+            FoodTemplateCase testCase = SAFE_FOOD_TEMPLATES[i];
+            ItemResult result = new ItemResult();
+            result.implementation_type = "item";
+            result.implementation_id = testCase.registryId();
+            result.item_class = testCase.registryId();
+            result.is_edible = true;
+            result.nutrition_value = testCase.nutrition();
+            result.food_is_solid_or_liquid = testCase.liquid() ? "liquid" : "solid";
+
+            ItemStack[] grid = new ItemStack[9];
+            for (int slot = 0; slot < grid.length; slot++) grid[slot] = ItemStack.EMPTY;
+            grid[4] = new ItemStack(testCase.liquid() ? Items.HONEY_BOTTLE : Items.APPLE);
+            // Persist the exact source 3x3 in the same way as a normal generated output.
+            ItemStackArray recipe = new ItemStackArray(grid);
+            ItemStack output = GeneratedItem.makeItem(
+                    result, FOOD_ID + testCase.suffix(), "Runtime " + testCase.suffix(), recipe);
+            if (!(output.getItem() instanceof MainFoodItem foodItem)
+                    || !MainItem.getAICraftData(output).getString("id")
+                            .equals(FOOD_ID + testCase.suffix())) {
+                throw new IllegalStateException("The food template did not create a fresh AICraft MainFoodItem: "
+                        + testCase);
+            }
+
+            FoodProperties properties = foodItem.getFoodProperties(output, null);
+            if (properties == null
+                    || properties.nutrition() != testCase.nutrition()
+                    || properties.saturation() <= 0.0F
+                    || foodItem.getUseAnimation(output) != testCase.expectedUseAnimation()) {
+                throw new IllegalStateException("Generated food/drink did not preserve nutrition, saturation or use animation: "
+                        + testCase + " properties=" + properties);
+            }
+            CompoundTag data = MainItem.getAICraftData(output);
+            if (data.getByte("nutrition") != (byte) testCase.nutrition()
+                    || data.getBoolean("isDrink") != testCase.liquid()
+                    || data.getBoolean("isFood") == testCase.liquid()
+                    || data.getInt("recipeSnapshotVersion") != 2
+                    || !"verified".equals(data.getString("mechanicStatus"))) {
+                throw new IllegalStateException("Generated food/drink has invalid persisted AICraft metadata: "
+                        + testCase + " data=" + data);
+            }
+            chest.setItem(6 + i, output.copy());
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FOOD_TEMPLATE_CREATE template={} id={} nutrition={} saturation={} use={} verified={}",
+                    testCase.registryId(), data.getString("id"), properties.nutrition(),
+                    properties.saturation(), foodItem.getUseAnimation(output), data.getBoolean("mechanicVerified"));
+        }
+    }
+
+    private static void verifySavedFoodDrink(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The food/drink verification chest did not survive reload.");
+        }
+
+        for (int i = 0; i < SAFE_FOOD_TEMPLATES.length; i++) {
+            FoodTemplateCase testCase = SAFE_FOOD_TEMPLATES[i];
+            ItemStack output = chest.getItem(6 + i);
+            if (!(output.getItem() instanceof MainFoodItem foodItem)) {
+                throw new IllegalStateException("The generated food/drink stack lost its MainFoodItem adapter: "
+                        + testCase);
+            }
+            CompoundTag data = MainItem.getAICraftData(output);
+            FoodProperties properties = foodItem.getFoodProperties(output, null);
+            if (!(FOOD_ID + testCase.suffix()).equals(data.getString("id"))
+                    || data.getByte("nutrition") != (byte) testCase.nutrition()
+                    || data.getBoolean("isDrink") != testCase.liquid()
+                    || data.getBoolean("isFood") == testCase.liquid()
+                    || data.getInt("recipeSnapshotVersion") != 2
+                    || properties == null || properties.nutrition() != testCase.nutrition()
+                    || properties.saturation() <= 0.0F
+                    || foodItem.getUseAnimation(output) != testCase.expectedUseAnimation()
+                    || !"verified".equals(data.getString("mechanicStatus"))) {
+                throw new IllegalStateException("Generated food/drink lost its mechanics after world reload: "
+                        + testCase + " data=" + data + " properties=" + properties);
+            }
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FOOD_TEMPLATE_RELOAD template={} id={} nutrition={} saturation={} use={}",
+                    testCase.registryId(), data.getString("id"), properties.nutrition(),
+                    properties.saturation(), foodItem.getUseAnimation(output));
         }
     }
 
