@@ -68,7 +68,7 @@ public class MainItem extends Item implements AICraftGeneratedOutput {
         return InteractionResult.PASS;
     }
     /**
-     * A generated mining tool accepts only enchantments supported by its exact
+     * A generated pickaxe accepts only enchantments supported by its exact
      * saved source template. Generic MainItem outputs do not become globally
      * enchantable merely because they share the same registered base item.
      */
@@ -76,15 +76,13 @@ public class MainItem extends Item implements AICraftGeneratedOutput {
     public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
         if (stack == null || stack.isEmpty() || enchantment == null) return false;
         CompoundTag data = getAICraftData(stack);
-        if (!data.getBoolean("isPickaxe") && !data.getBoolean("isAxe")
-                && !data.getBoolean("isShovel") && !data.getBoolean("isHoe")) {
-            return false;
-        }
+        if (!data.getBoolean("isPickaxe")) return false;
         ResourceLocation templateId = ResourceLocation.tryParse(data.getString("templateRegistryId"));
         if (templateId == null) return false;
         Item template = BuiltInRegistries.ITEM.get(templateId);
         if (template == Items.AIR || template instanceof MainItem) return false;
-        return new ItemStack(template).supportsEnchantment(enchantment);
+        ItemStack templateProbe = new ItemStack(template);
+        return templateProbe.supportsEnchantment(enchantment);
     }
 
     @Override
