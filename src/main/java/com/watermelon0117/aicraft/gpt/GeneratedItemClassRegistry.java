@@ -257,6 +257,53 @@ public final class GeneratedItemClassRegistry {
     }
 
     /**
+     * Runtime fixture for explicit output-adapter routing. It registers a
+     * temporary compiled adapter for the vanilla brush template, verifies a
+     * new AICraft BrushItem is returned, and always restores the adapter map.
+     */
+    public static boolean selfTestTemplateOutputAdapterSelection() {
+        final String adapterId = "aicraft:debug_template_output_fixture";
+        TrustedItemTemplateOutputAdapter fixture = new TrustedItemTemplateOutputAdapter() {
+            @Override public String id() { return adapterId; }
+            @Override public boolean supports(Item template) { return template == Items.BRUSH; }
+            @Override public ItemStack createOutput(Item template, ItemResult design) {
+                return new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get());
+            }
+            @Override public String description() { return "Temporary debug fixture only."; }
+        };
+
+        TrustedItemTemplateOutputAdapter previous;
+        synchronized (GeneratedItemClassRegistry.class) {
+            previous = TEMPLATE_OUTPUT_ADAPTERS.put(adapterId, fixture);
+        }
+        try {
+            ItemResult requested = new ItemResult();
+            requested.implementation_type = "item";
+            requested.implementation_id = "minecraft:brush";
+            requested.output_adapter_id = adapterId;
+            ResolvedImplementation resolved = resolve(requested);
+            boolean selectedFreshOutput = resolved.stack().getItem() == ItemInit.MAIN_BRUSH_ITEM.get()
+                    && resolved.stack().getItem() != Items.BRUSH
+                    && resolved.adapterId().equals("trusted_output:" + adapterId)
+                    && resolved.adapterMechanicsVerified();
+
+            requested.output_adapter_id = "aicraft:missing_output_adapter";
+            boolean unknownAdapterRejected = false;
+            try {
+                resolve(requested);
+            } catch (IllegalArgumentException expected) {
+                unknownAdapterRejected = true;
+            }
+            return selectedFreshOutput && unknownAdapterRejected;
+        } finally {
+            synchronized (GeneratedItemClassRegistry.class) {
+                if (previous == null) TEMPLATE_OUTPUT_ADAPTERS.remove(adapterId, fixture);
+                else TEMPLATE_OUTPUT_ADAPTERS.put(adapterId, previous);
+            }
+        }
+    }
+
+    /**
      * Resolve the exact AI selection against live Minecraft registries.
      * Unknown IDs are errors: silently substituting another implementation
      * would create a result whose behavior does not match the request.
