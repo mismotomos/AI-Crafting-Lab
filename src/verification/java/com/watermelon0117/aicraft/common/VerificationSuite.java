@@ -133,6 +133,47 @@ public final class VerificationSuite {
         assert RecipeShapeMatcher.match(brush, "Iron Shovel") == null
                 : "A brush pattern must not be misclassified as a shovel by its vertical silhouette.";
 
+        String[] staff = {
+                "example:mana_crystal", "empty", "empty",
+                "empty", "minecraft:stick", "empty",
+                "empty", "empty", "minecraft:stick"
+        };
+        RecipeShapeMatcher.Match staffMatch = RecipeShapeMatcher.match(staff, "Arcane Staff");
+        assert staffMatch != null && "Staff".equals(staffMatch.shapeName())
+                : "A gem focus and diagonal two-part shaft must match a requested staff.";
+        assert "STAFF_FOCUS".equals(RecipeShapeMatcher.roleForSlot(staff, staffMatch, 0))
+                && "STAFF_SHAFT".equals(RecipeShapeMatcher.roleForSlot(staff, staffMatch, 4))
+                && "STAFF_SHAFT".equals(RecipeShapeMatcher.roleForSlot(staff, staffMatch, 8))
+                : "A staff pattern must preserve focus and both shaft roles.";
+        assert RecipeShapeMatcher.match(staff, "Iron Shovel") == null
+                && RecipeShapeMatcher.match(staff, "Arcane Wand") == null
+                : "A staff pattern must not be mistaken for a shovel or shorter wand.";
+
+        String[] wand = {
+                "empty", "example:mana_crystal", "empty",
+                "empty", "minecraft:stick", "empty",
+                "empty", "empty", "empty"
+        };
+        RecipeShapeMatcher.Match wandMatch = RecipeShapeMatcher.match(wand, "Arcane Wand");
+        assert wandMatch != null && "Wand".equals(wandMatch.shapeName())
+                : "A separate focus-and-handle pattern must match a requested wand.";
+        assert "WAND_FOCUS".equals(RecipeShapeMatcher.roleForSlot(wand, wandMatch, 1))
+                && "WAND_HANDLE".equals(RecipeShapeMatcher.roleForSlot(wand, wandMatch, 4))
+                : "A wand pattern must preserve focus and handle roles.";
+        assert RecipeShapeMatcher.match(wand, "Iron Shovel") == null
+                && RecipeShapeMatcher.match(wand, "Arcane Staff") == null
+                : "A wand pattern must not be mistaken for shovel or staff.";
+
+        String[] invalidStaffFocus = staff.clone();
+        invalidStaffFocus[0] = "minecraft:oak_planks";
+        assert RecipeShapeMatcher.match(invalidStaffFocus, "Arcane Staff") == null
+                : "Ordinary planks must not be accepted as a magical staff focus.";
+        assert RecipeShapeMatcher.matchesRequestedShape("Staff", "Магический посох")
+                && RecipeShapeMatcher.matchesRequestedShape("Wand", "Кристальный жезл")
+                : "Staff/wand recipe intent must support Russian item names.";
+        assert !RecipeShapeMatcher.matchesRequestedShape("Staff", "Oak Planks")
+                : "An ordinary plank request must not become a staff.";
+
         String[] helmet = {
                 "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot",
                 "minecraft:iron_ingot", "empty", "minecraft:iron_ingot",
