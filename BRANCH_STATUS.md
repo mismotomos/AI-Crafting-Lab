@@ -109,3 +109,15 @@ Build history:
 - Full errors, fixes, files and verification boundaries are recorded in the canonical archive engineering notebook/handoff/checklist.
 
 This is one Stage 1 work package, not Stage 1 completion. Keep main untouched.
+
+## Stage 1 Package J — structured recipe provenance v2 (2026-12-25)
+
+**Status:** source implemented; exact-head push and PR Build PASS. In-game runtime NOT TESTED.
+
+Code-bearing SHA: b8292d50dd99c26c1f4680abe9cc0732c6ade9ba. Push run 51756084181 and PR run 51756091214 both succeeded. Artifact 17836283966. Built JAR: 706,426 bytes; 384 entries; SHA-256 46f20577db23c1f59d870d28a08693ad7c7f431f07903d1bb0c8ac2ed1abb037. Downloaded artifact ZIP SHA-256 959125977dec939a90faab0a508e8b97cdce486f18615741fb5f677f58db86a8. Original reference JAR is included unchanged and its SHA-256 matches the canonical binary.
+
+The new recipe snapshot v2 records all nine positions, EMPTY/PRESENT states, exact item IDs/classes/counts/durability, semantic slot roles, structured active/stored enchantments, attribute summaries, bounded components and exact bounded CustomData provenance, plus each ingredient's energy capability state. Added /aicraft debug provenance. Armor server selftest checks the snapshot survives final mechanic metadata writes.
+
+The first attempt SHA 2aad9cec failed both workflows because snapshotText(String,int) was accidentally removed in method replacement. Restored the helper at b8292d5. Exact-head push and PR checks then passed. This failure and fix are recorded in the canonical archive notebook.
+
+Remaining: live game execution of debug provenance/armor selftests; runtime save/reload, reconnect, sync, multiplayer; common transfer-result ledger with APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN and exact source slot/ID/reason; full registry pagination; battery operational persistence/sync validation; craft-example retrieval/evaluation; same-concept variant persistence; complete visual/equipment functionality and remaining acceptance gates. Package J is not Stage 1 completion. Keep main untouched and PR #14 draft.
