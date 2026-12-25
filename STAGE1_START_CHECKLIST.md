@@ -287,3 +287,22 @@ The complete point-by-point audit is in docs/ENGINEERING_NOTEBOOK.md under AUDIT
 - [ ] Battery charge, durability, active enchantments, save/reload, reconnect, sync and multiplayer tests.
 - [ ] Full original 2.0.0 binary parity and client/dedicated-server/modpack acceptance.
 - **Stage 1 remains incomplete; do not send a final gameplay-test build.**
+
+## Package M — trusted AICraft output contract (2026-12-25)
+
+- [x] Explicit compiled template-output adapter contract from exact registered source Item to new output.
+- [x] AI must select exact listed `output_adapter_id` when the selected template offers one; unknown/incompatible IDs fail closed.
+- [x] Reject output adapters that return an unrelated Item not implementing `AICraftGeneratedOutput`.
+- [x] Generated output identity callback writes/validates ID/name after recipe and transfer provenance.
+- [x] Remove stale nested AICraft metadata from a fresh adapter output while retaining other mod CustomData.
+- [x] Shared red mechanic-name state applies to MainItem, brush and armor outputs.
+- [x] Exact final generated output can be checked by separate trusted mechanic inspector.
+- [x] Late mechanic adapter registration refreshes cached registry index.
+- [x] Server selftest exercises full GeneratedItem.makeItem through temporary template adapter, identity/name/status and invalid outputs.
+- [x] Documented third-party adapter integration contract in `docs/TRUSTED_ITEM_ADAPTERS.md`.
+- [ ] Exact-head push Build 51766087108 and PR Build 51766092873: pending at this update.
+- [ ] Real modded staff/wand/rod integrations and actual per-mod mechanics are still absent until mod authors register/test them.
+- [ ] Actual launched Minecraft brush/staff interaction, output identity/name rendering, battery/enchantment save/reload, client sync, reconnect, dedicated server, multiplayer and modpack tests.
+- [ ] Million-example corpus/retrieval/training/evaluation; repeat-concept variation IDs/seeds.
+- [ ] Broad custom-data, attribute and foreign-energy transfer; original binary parity.
+- **Stage 1 remains incomplete; no final gameplay-test build yet.**
