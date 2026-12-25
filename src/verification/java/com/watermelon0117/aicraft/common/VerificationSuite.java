@@ -477,8 +477,9 @@ public final class VerificationSuite {
                 "BRUSH_CREATE_PASS", "BRUSH_RELOAD_PASS",
                 "Items.FEATHER", "Items.COPPER_INGOT", "Items.STICK",
                 "implementation_id = \"minecraft:brush\"",
-                "useStack.useOn(", "brushable.getHitDirection() != Direction.NORTH",
-                "brushable.getHitDirection() != Direction.NORTH",
+                "useStack.useOn(", "fakePlayer.startUsingItem(InteractionHand.MAIN_HAND)",
+                "useStack.getItem().onUseTick(level, fakePlayer, useStack",
+                "brushable.getHitDirection() == Direction.NORTH",
                 "BRUSH_RELOAD_PASS", "UseAnim.BRUSH", "Blocks.SUSPICIOUS_GRAVEL"
         }) {
             if (!smoke.contains(required)) {

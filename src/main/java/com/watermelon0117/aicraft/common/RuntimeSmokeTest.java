@@ -580,9 +580,9 @@ public final class RuntimeSmokeTest {
                 Registries.LOOT_TABLE,
                 ResourceLocation.parse("minecraft:archaeology/trail_ruins_common")), 0xA1C2A3L);
 
-        fakePlayer.setPos(suspiciousPos.getX() + 0.5, suspiciousPos.getY() + 0.5, suspiciousPos.getZ() - 2.0);
+        fakePlayer.setPos(suspiciousPos.getX() + 0.5, suspiciousPos.getY(), suspiciousPos.getZ() - 2.0);
         fakePlayer.setYRot(0.0F);
-        fakePlayer.setXRot(0.0F);
+        fakePlayer.setXRot(29.0F);
         ItemStack useStack = output.copy();
         fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, useStack);
         BlockHitResult hit = new BlockHitResult(
@@ -594,22 +594,26 @@ public final class RuntimeSmokeTest {
             throw new IllegalStateException("The fresh AICraft BrushItem was not accepted by suspicious gravel: "
                     + useResult + " data=" + data);
         }
-        // A successful BrushItem.useOn call must pass through the native
-        // Block state interaction and leave the BrushableBlockEntity's hit
-        // direction updated. Do not call brush() a second time here: that API
-        // is cooldown-gated and its boolean is not a useOn acceptance signal.
-        if (brushable.getHitDirection() != Direction.NORTH) {
-            throw new IllegalStateException("Suspicious gravel accepted useOn but did not record the native brush direction: "
-                    + "hitDirection=" + brushable.getHitDirection()
-                    + " useResult=" + useResult + " data=" + data);
+        // FakePlayer does not run the regular server player tick loop. Start
+        // the actual vanilla use state and execute the inherited BrushItem tick
+        // callback against the targeted world block.
+        fakePlayer.startUsingItem(InteractionHand.MAIN_HAND);
+        int useDuration = useStack.getItem().getUseDuration(useStack, fakePlayer);
+        useStack.getItem().onUseTick(level, fakePlayer, useStack, Math.max(0, useDuration - 1));
+        boolean brushTickAccepted = brushable.getHitDirection() == Direction.NORTH;
+        fakePlayer.stopUsingItem();
+        if (!brushTickAccepted) {
+            throw new IllegalStateException("The native BrushItem use tick did not update suspicious gravel: "
+                    + "hitDirection=" + brushable.getHitDirection() + " useResult=" + useResult
+                    + " useDuration=" + useDuration + " data=" + data);
         }
 
         chest.setItem(12, output.copy());
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} action={} hitDirection={} status={}",
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} action={} nativeUseTick={} hitDirection={} status={}",
                 BRUSH_TEST_ID, data.getString("templateRegistryId"),
                 output.getItem().getClass().getName(), output.getItem().getUseAnimation(output),
-                output.getItem().getUseDuration(output, fakePlayer), useResult,
-                brushable.getHitDirection(), data.getString("mechanicStatus"));
+                useDuration, useResult, brushTickAccepted, brushable.getHitDirection(),
+                data.getString("mechanicStatus"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS");
     }
 
