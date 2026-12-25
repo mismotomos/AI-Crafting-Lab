@@ -80,3 +80,14 @@ Do not package this as a tested release or tell the owner that generated block c
 3. Include the standalone server test and its world-save result in each runtime readiness assessment.
 4. Never state that the client ran unless the graphical Minecraft process actually launched and reached an observable client state.
 5. Continue writing every new owner requirement, validation result, defect, failed attempt and limitation into canonical project memory and Issue #5.
+
+
+## DEC-20261225-019 — owner target 60% / stricter exact-shape runtime checks (2026-12-25)
+
+- Owner requested >=60% **of the full Stage 1 requirements**, not of the 40-case self-test. Last confirmed full-list estimate is ~52%; no percentage increase is claimed from adding tests alone.
+- Baseline HEAD `32f4cd5d1101fb5113569a499bee4299940f3d6b`: Build, runtime smoke and full Minecraft + NeoForge standalone-server workflows passed. Live audit was 39/40, with staff/wand focus/role diagnostics the remaining red. Single cube output passed actual useOn placement and save/reload. Six shape outputs were created/stored and reloaded but had not each been placed.
+- Candidate code commit: `3d623e32565f7fe6f9095fc4605da5fba20a4673`. Changes: effective-attribute staff/wand focus filter + richer diagnostics; each of six supported block shapes now goes through real useOn placement and placed BlockEntity save/reload checks; runtime workflow independently hard-gates the full debug audit and CREATE/VERIFY shape lifecycle.
+- Exact-head runs: Build [51797691043](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51797691043), runtime [51797690513](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51797690513), full Minecraft/NeoForge server [51797690509](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51797690509). All were in progress at this status update; update with final outcomes before any pass claim.
+- Test evidence baseline: run [51797329717](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51797329717) had successful block create/reload and six shape inventory/template/texture checks, but full audit was 39/40. It is not proof of six independent placements or full audit pass.
+- Never mark CI green if DEBUG AUDIT FAILED; the new workflow should fail unless DEBUG AUDIT PASSED in both create and verify runs.
+- Original world remains protected by disposable test-world copies. main untouched; PR #14 remains Draft.
