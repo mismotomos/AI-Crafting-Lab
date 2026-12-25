@@ -349,22 +349,51 @@ public final class RecipeShapeMatcher {
         return id == null ? stack.getItem().getClass().getName() : id.toString();
     }
 
+    public record StaffWandPatternDiagnostics(
+            String staffMatch, String staffFocusRole, String staffFirstShaftRole,
+            String staffSecondShaftRole, boolean staffRejectedAsShovel,
+            String wandMatch, String wandFocusRole, String wandHandleRole,
+            boolean wandRejectedAsShovel, boolean ordinaryFocusRejected) {
+        public boolean passed() {
+            return "Staff".equals(staffMatch)
+                    && "STAFF_FOCUS".equals(staffFocusRole)
+                    && "STAFF_SHAFT".equals(staffFirstShaftRole)
+                    && "STAFF_SHAFT".equals(staffSecondShaftRole)
+                    && staffRejectedAsShovel
+                    && "Wand".equals(wandMatch)
+                    && "WAND_FOCUS".equals(wandFocusRole)
+                    && "WAND_HANDLE".equals(wandHandleRole)
+                    && wandRejectedAsShovel
+                    && ordinaryFocusRejected;
+        }
+
+        public String summary() {
+            return "staff=" + staffMatch + "/" + staffFocusRole + "/"
+                    + staffFirstShaftRole + "/" + staffSecondShaftRole
+                    + "/shovelRejected=" + staffRejectedAsShovel
+                    + "; wand=" + wandMatch + "/" + wandFocusRole + "/"
+                    + wandHandleRole + "/shovelRejected=" + wandRejectedAsShovel
+                    + "; ordinaryFocusRejected=" + ordinaryFocusRejected;
+        }
+    }
+
     /**
      * Live fixtures for the name-constrained staff and wand families.
      * A focus must be a recognized gem/crystal/metal, not an arbitrary item.
+     * Every role and negative case is exposed so a failure is actionable.
      */
-    public static boolean selfTestStaffWandPatterns() {
+    public static StaffWandPatternDiagnostics inspectStaffWandPatterns() {
         ItemStack[] staff = {
                 new ItemStack(Items.AMETHYST_SHARD), ItemStack.EMPTY, ItemStack.EMPTY,
                 ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
                 ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.STICK)
         };
         Match staffMatch = match(staff, "Arcane Staff");
-        boolean validStaff = staffMatch != null && "Staff".equals(staffMatch.shapeName())
-                && "STAFF_FOCUS".equals(roleForSlot(staff, staffMatch, 0))
-                && "STAFF_SHAFT".equals(roleForSlot(staff, staffMatch, 4))
-                && "STAFF_SHAFT".equals(roleForSlot(staff, staffMatch, 8))
-                && match(staff, "Iron Shovel") == null;
+        String staffName = staffMatch == null ? "NONE" : staffMatch.shapeName();
+        String staffFocus = staffMatch == null ? "NONE" : roleForSlot(staff, staffMatch, 0);
+        String staffShaftA = staffMatch == null ? "NONE" : roleForSlot(staff, staffMatch, 4);
+        String staffShaftB = staffMatch == null ? "NONE" : roleForSlot(staff, staffMatch, 8);
+        boolean staffNotShovel = match(staff, "Iron Shovel") == null;
 
         ItemStack[] wand = {
                 ItemStack.EMPTY, new ItemStack(Items.AMETHYST_SHARD), ItemStack.EMPTY,
@@ -372,16 +401,39 @@ public final class RecipeShapeMatcher {
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
         };
         Match wandMatch = match(wand, "Arcane Wand");
-        boolean validWand = wandMatch != null && "Wand".equals(wandMatch.shapeName())
-                && "WAND_FOCUS".equals(roleForSlot(wand, wandMatch, 1))
-                && "WAND_HANDLE".equals(roleForSlot(wand, wandMatch, 4))
-                && match(wand, "Iron Shovel") == null;
+        String wandName = wandMatch == null ? "NONE" : wandMatch.shapeName();
+        String wandFocus = wandMatch == null ? "NONE" : roleForSlot(wand, wandMatch, 1);
+        String wandHandle = wandMatch == null ? "NONE" : roleForSlot(wand, wandMatch, 4);
+        boolean wandNotShovel = match(wand, "Iron Shovel") == null;
 
         ItemStack[] invalidFocus = staff.clone();
         invalidFocus[0] = new ItemStack(Items.OAK_PLANKS);
         boolean rejectsOrdinaryFocus = match(invalidFocus, "Arcane Staff") == null;
+        return new StaffWandPatternDiagnostics(
+                staffName, staffFocus, staffShaftA, staffShaftB, staffNotShovel,
+                wandName, wandFocus, wandHandle, wandNotShovel, rejectsOrdinaryFocus);
+    }
 
-        return validStaff && validWand && rejectsOrdinaryFocus;
+    public static boolean selfTestStaffWandPatterns() {
+        return inspectStaffWandPatterns().passed();
+    }
+
+    /** Explain which live ItemStack caused a mixed-material pickaxe fixture to fail. */
+    public static String describeMixedMaterialPickaxeFixture(ItemStack[] grid) {
+        if (grid == null || grid.length != 9) return "invalid-grid";
+        StringBuilder report = new StringBuilder();
+        for (int slot : new int[]{0, 1, 2, 4, 7}) {
+            ItemStack stack = grid[slot] == null ? ItemStack.EMPTY : grid[slot];
+            ResourceLocation id = stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem());
+            if (!report.isEmpty()) report.append("; ");
+            report.append("slot").append(slot).append('=')
+                    .append(id == null ? "empty-or-unregistered" : id)
+                    .append(stack.isEmpty() ? "" : (slot == 4 || slot == 7
+                            ? " handle=" + isStickLike(stack)
+                            : " head=" + isMaterialCandidate(stack)));
+        }
+        report.append("; matched=").append(matchMixedMaterialPickaxe(grid) != null);
+        return report.toString();
     }
 
     /**

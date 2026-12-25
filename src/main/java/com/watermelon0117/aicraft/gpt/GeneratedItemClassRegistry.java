@@ -334,9 +334,10 @@ public final class GeneratedItemClassRegistry {
             @Override public String id() { return invalidAdapterId; }
             @Override public boolean supports(Item template) { return template == Items.BRUSH; }
             @Override public ItemStack createOutput(Item template, ItemResult design) {
-                // A new Item is not enough. It must explicitly implement
-                // the AICraft generated-output contract.
-                return new ItemStack(new Item(new Item.Properties()));
+                // A registered non-AICraft item is enough to prove the output
+                // contract. Never construct an unregistered Item after the
+                // BuiltInRegistries have frozen during a live server test.
+                return new ItemStack(Items.STICK);
             }
             @Override public String description() { return "Temporary invalid debug fixture."; }
         };

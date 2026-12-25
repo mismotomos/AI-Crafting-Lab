@@ -857,7 +857,11 @@ public final class AICraftDebugCommand {
         boolean wrongPassed = RecipeShapeMatcher.match(wrongHandlePosition) == null;
         boolean distinctPassed = RecipeShapeMatcher.match(repeatedMaterial) == null;
         boolean brushPatternPassed = RecipeShapeMatcher.selfTestBrushPattern();
-        boolean staffWandPatternsPassed = RecipeShapeMatcher.selfTestStaffWandPatterns();
+        RecipeShapeMatcher.StaffWandPatternDiagnostics staffWandDiagnostics =
+                RecipeShapeMatcher.inspectStaffWandPatterns();
+        boolean staffWandPatternsPassed = staffWandDiagnostics.passed();
+        source.sendSuccess(() -> Component.literal(
+                "Staff/wand diagnostic: " + staffWandDiagnostics.summary()), false);
         boolean variationFingerprintPassed = CraftVariationHistorySavedData.selfTestRecipeFingerprint();
         ItemStackArray brushGrid = new ItemStackArray(new ItemStack[]{
                 ItemStack.EMPTY, new ItemStack(Items.FEATHER), ItemStack.EMPTY,
@@ -892,6 +896,10 @@ public final class AICraftDebugCommand {
                 ItemStack.EMPTY, new ItemStack(Items.BLAZE_ROD), ItemStack.EMPTY
         };
         boolean arbitraryMaterialsPassed = RecipeShapeMatcher.match(arbitraryMaterials) != null;
+        String arbitraryMaterialDiagnostics =
+                RecipeShapeMatcher.describeMixedMaterialPickaxeFixture(arbitraryMaterials);
+        source.sendSuccess(() -> Component.literal(
+                "Mixed-material pickaxe diagnostic: " + arbitraryMaterialDiagnostics), false);
 
         ItemMechanicValidator.IdeaInspection decorativeWings =
                 ItemMechanicValidator.inspectIdeaOnStack("Decorative Wings", new ItemStack(Items.LEATHER_CHESTPLATE));
@@ -964,15 +972,28 @@ public final class AICraftDebugCommand {
 
         boolean blockEvidencePassed = ItemMechanicValidator.inspect(new ItemStack(Items.STONE))
                 .features().contains("Can be placed as a block");
-        boolean catalogPassed = RuntimeImplementationCatalog.findItem("minecraft:brush").isPresent()
-                && RuntimeImplementationCatalog.findBlock("minecraft:stone").isPresent()
-                && RuntimeImplementationCatalog.selfTestDescriptorIndex()
-                && RuntimeImplementationCatalog.selfTestFullNamespaceIdentity()
-                && RuntimeImplementationCatalog.selfTestChargeIsStackBound()
-                && GeneratedItemClassRegistry.isAllowedItemImplementation(Items.BRUSH)
-                && !GeneratedItemClassRegistry.isAllowedItemImplementation(Items.TNT)
-                && GeneratedItemClassRegistry.selfTestItemBlockTemplateSeparation()
-                && GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility();
+        boolean catalogBrushFound = RuntimeImplementationCatalog.findItem("minecraft:brush").isPresent();
+        boolean catalogStoneFound = RuntimeImplementationCatalog.findBlock("minecraft:stone").isPresent();
+        boolean catalogDescriptorIndex = RuntimeImplementationCatalog.selfTestDescriptorIndex();
+        boolean catalogNamespaceIdentity = RuntimeImplementationCatalog.selfTestFullNamespaceIdentity();
+        boolean catalogChargeScope = RuntimeImplementationCatalog.selfTestChargeIsStackBound();
+        boolean catalogBrushAllowed = GeneratedItemClassRegistry.isAllowedItemImplementation(Items.BRUSH);
+        boolean catalogTntRejected = !GeneratedItemClassRegistry.isAllowedItemImplementation(Items.TNT);
+        boolean catalogItemBlockSeparated = GeneratedItemClassRegistry.selfTestItemBlockTemplateSeparation();
+        boolean catalogLegacyCompatible = GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility();
+        boolean catalogPassed = catalogBrushFound && catalogStoneFound && catalogDescriptorIndex
+                && catalogNamespaceIdentity && catalogChargeScope && catalogBrushAllowed
+                && catalogTntRejected && catalogItemBlockSeparated && catalogLegacyCompatible;
+        source.sendSuccess(() -> Component.literal(
+                "Catalogue diagnostic: brush=" + catalogBrushFound
+                        + ", stoneBlock=" + catalogStoneFound
+                        + ", descriptors=" + catalogDescriptorIndex
+                        + ", namespaces=" + catalogNamespaceIdentity
+                        + ", chargeScope=" + catalogChargeScope
+                        + ", brushAllowed=" + catalogBrushAllowed
+                        + ", TNTRejected=" + catalogTntRejected
+                        + ", BlockItemSeparated=" + catalogItemBlockSeparated
+                        + ", legacyFallback=" + catalogLegacyCompatible), false);
         boolean blockOutputPassed = BlockOutputIntent.selfTest()
                 && ItemMechanicValidator.selfTestPlaceableIntentTokenization();
 
@@ -1023,6 +1044,12 @@ public final class AICraftDebugCommand {
         int preservedMending = transferred.getLevel(mendingHolder);
         boolean enchantTransferPassed = transferredEfficiency == 3
                 && transferredUnbreaking == 2 && preservedMending == 1;
+        source.sendSuccess(() -> Component.literal(
+                "Enchantment transfer diagnostic: Efficiency=" + transferredEfficiency
+                        + ", Unbreaking=" + transferredUnbreaking
+                        + ", Mending=" + preservedMending
+                        + ", outputDamageable=" + enchantedOutput.isDamageableItem()
+                        + ", output=" + BuiltInRegistries.ITEM.getKey(enchantedOutput.getItem())), false);
 
         ItemResult unknownMechanicResult = new ItemResult();
         unknownMechanicResult.implementation_type = "item";
@@ -1055,8 +1082,17 @@ public final class AICraftDebugCommand {
         ItemStack verifiedMechanicOutput = GeneratedItem.makeItem(
                 verifiedMechanicResult, "debug_verified_mechanic", "Debug Verified Glider", null);
         ItemLore verifiedLore = verifiedMechanicOutput.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
-        boolean verifiedMechanicDescriptionVisible = verifiedLore.lines().stream()
-                .anyMatch(line -> line.getString().startsWith("AICraft: Verified -"));
+        CompoundTag elytraOutputData = verifiedMechanicOutput
+                .getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                .copyTag().getCompound("aicraft");
+        // Elytra is only a template here. The selected output is MainItem and
+        // does not inherit ElytraItem's canElytraFly behavior. It must remain
+        // visibly UNKNOWN until a real AICraft flight output adapter exists.
+        boolean verifiedMechanicDescriptionVisible = elytraOutputData.getBoolean("mechanicRequired")
+                && !elytraOutputData.getBoolean("mechanicVerified")
+                && "unknown".equals(elytraOutputData.getString("mechanicStatus"))
+                && verifiedLore.lines().stream()
+                        .anyMatch(line -> line.getString().startsWith("AICraft: UNKNOWN -"));
         boolean bookStateVisualPassed = TextureManager.selfTestBookStateMarks();
 
         BufferedImage spriteFixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
@@ -1123,7 +1159,7 @@ public final class AICraftDebugCommand {
                 "Unrecognized requested mechanics remain UNKNOWN instead of being marked verified by a generic hook",
                 "Missing required mechanic forces the generated item name to RED",
                 "Missing required mechanic explanation is visible in item Lore",
-                "Verified Elytra flight capability is described in item Lore",
+                "Elytra template without a real AICraft flight adapter remains UNKNOWN in item Lore",
                 "Live vanilla brush pattern maps feather, core and handle slots exactly",
                 "Generated brush is a fresh AICraft BrushItem with verified archaeology behavior",
                 "Live staff/wand patterns require a real focus and preserve separate shaft/handle roles",
