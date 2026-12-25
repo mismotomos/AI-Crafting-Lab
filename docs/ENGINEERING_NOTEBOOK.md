@@ -431,3 +431,40 @@ Refresh CI for the new tip before making any claim that the current PR head itse
 
 #### Additional vanilla integration discovered and fixed
 - Inspection of 1.21.1 item tags showed armor uses four separate enchantable tags in addition to the base slot tags. Added all four AICraft outputs to their slot-specific enchantable tags, plus dyeable and trimmable_armor. The source/resource verifier and in-game resourceaudit now require these assets.
+
+## Package J — structured nine-slot recipe provenance v2 (2026-12-25)
+
+Code SHA: b8292d50dd99c26c1f4680abe9cc0732c6ade9ba
+PR: #14 draft
+Status: source + exact-head push/PR Build PASS; launched-game runtime NOT TESTED.
+
+### Implementation
+- Ordinary generated crafts with a recipe grid store recipeSnapshotVersion=2 and schema aicraft:recipe_snapshot_v2.
+- Snapshot contains all nine 0–8 slots, with explicit EMPTY/PRESENT states.
+- Present slots store namespaced item ID, Java class, count, damage/max damage, durability state and semantic role.
+- Role labels distinguish armor material, mixed-pickaxe head material, handle, tool material, ingredient, empty and unclassified.
+- Active and stored enchantments are stored as structured namespaced IDs/levels and as human-readable summaries.
+- Raw attribute component and effective attribute summary are stored.
+- Component summary is bounded; exact source CustomData is nested as provenance only if under the size limit. Oversized values are marked PARTIAL, not silently treated as complete.
+- Each source stack records EnergyStorage as NO_CAPABILITY / CHARGED / EMPTY / UNKNOWN, with stored/capacity/receive/extract data where readable.
+- Added /aicraft debug provenance, which reads the immutable snapshot from the held output's CustomData and displays template, adapter, mechanic status and slot-level source data.
+- Armor live selftest now also asserts that the finalized output still contains exactly 9 snapshot entries and correct occupied/empty slot data after mechanic-status finalization.
+
+### Failed attempt and fix
+- SHA 2aad9cec3c5ea2877b20ddd373c22f1072dd1a6f failed both Build jobs 51755861352 / 51755867855 because replacing the snapshot method accidentally removed the pre-existing snapshotText(String,int) helper.
+- Restored the bounded formatter in b8292d50dd99c26c1f4680abe9cc0732c6ade9ba; no other behavior was changed for that compile fix.
+- Exact SHA runs 51756084181 (push) and 51756091214 (pull_request): both SUCCESS.
+
+### Artifact evidence
+- Artifact ID 17836283966, size 1,078,290 bytes.
+- ZIP SHA-256: 959125977dec939a90faab0a508e8b97cdce486f18615741fb5f677f58db86a8.
+- Built mod JAR: 706,426 bytes; 384 entries; SHA-256 46f20577db23c1f59d870d28a08693ad7c7f431f07903d1bb0c8ac2ed1abb037.
+- Confirmed compiled entries: GeneratedItem.class, RecipeShapeMatcher.class, AICraftDebugCommand.class.
+- Original reference JAR: 465,010 bytes; SHA-256 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971 (matches original).
+
+### Boundaries / remaining work
+- /aicraft debug provenance and the live armor snapshot selftest have NOT BEEN EXECUTED in a launched Minecraft server.
+- Snapshot is evidence/provenance, not proof that every source component is operational on the output.
+- The next package is a unified per-field transfer-result ledger with APPLIED / PRESERVED_NOT_APPLIED / MISSING / UNKNOWN, exact source slot + registry ID + reason. Provenance-only values must never be mislabeled APPLIED.
+- Save/reload, reconnect, network sync and multiplayer persistence remain NOT TESTED.
+- Package J does not complete Stage 1.
