@@ -315,3 +315,21 @@ The complete item-by-item matrix and evidence boundaries are recorded in docs/EN
 Package M correction: stale brush test expected fixed adapter ID; changed to actual BrushItem output behavior. Push 51766864913 and PR 51766869078 both PASS on PR head 079cbcb486dc53e52233e78f7785f685fb0be62c. No in-game runtime acceptance has yet been done.
 
 Audit execution rule: do not stop at inspection. While checking code, compare to this list and implement the next safe missing checklist item; add tests, update BRANCH_STATUS, archive and Issue #5.
+
+
+## Package N — staff/wand recognition (2026-12-25)
+
+- [x] Separate 9-cell Staff pattern: crystal/gem focus at 0; staff shaft handles at 4 and 8.
+- [x] Separate 9-cell Wand pattern: crystal/gem focus at 1; wand handle at 4.
+- [x] Reject ordinary plank/tool/food/handle as staff/wand focus; accept registered gem/crystal/metal and supported magical ingredients.
+- [x] Pass STAFF_FOCUS / STAFF_SHAFT / WAND_FOCUS / WAND_HANDLE semantic roles to the AI prompt.
+- [x] Request-aware matcher prevents staff/wand silhouette misclassification as shovel or each other.
+- [x] Require trusted mechanic inspection on exact output for staff use/wand casting; no inspector -> UNKNOWN/RED.
+- [x] Add runtime ItemStack selftest and VerificationSuite positive/negative/Russian-name fixtures.
+- [x] Fix C-focus result material recording in both matcher overloads.
+- [x] Exact-head Push 51768360283 PASS / PR 51768367645 PASS.
+- [ ] User in-game checkpoint: run /aicraft debug selftest; test brush, Staff pattern and Wand pattern in backup world.
+- [ ] Actual per-mod staff/wand output + mechanic adapters.
+- [ ] Million craft dataset/training/retrieval; persisted repeat-concept variations.
+- [ ] Energy/enchantment and other field transfer runtime persistence/sync; full parity/client/server/modpack acceptance.
+- **Overall owner-list estimate ~51%; Stage 1 remains incomplete.**
