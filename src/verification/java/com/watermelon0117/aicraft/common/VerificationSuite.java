@@ -195,6 +195,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
         String catalogue = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
         if (!brush.contains("extends BrushItem")
                 || !registry.contains("item instanceof net.minecraft.world.item.BrushItem")
                 || !registry.contains("new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get())")
@@ -206,7 +208,13 @@ public final class VerificationSuite {
                 || !generated.contains("requiredBrushFeature")
                 || !generated.contains("brushShape && !\"aicraft:brush\".equals(resolved.adapterId())")
                 || !planner.contains("functional_archaeology_brush")
-                || !catalogue.contains("brush brushitem archaeology brushing feather bristle")) {
+                || !planner.contains("slot.addProperty(\"semantic_role\"")
+                || !catalogue.contains("brush brushitem archaeology brushing feather bristle")
+                || !debug.contains("boolean brushPatternPassed = RecipeShapeMatcher.selfTestBrushPattern()")
+                || !debug.contains("generatedBrush.getItem() instanceof BrushItem")
+                || !debug.contains("generatedBrush.getItem() != Items.BRUSH")
+                || !debug.contains("brushMechanic.mechanicRequired() && brushMechanic.mechanicVerified()")
+                || !debug.contains("Generated brush is a fresh AICraft BrushItem with verified archaeology behavior")) {
             throw new AssertionError("The Brush output mechanic is not validated or communicated to the AI planner.");
         }
         System.out.println("[AICraft verification] Real archaeology BrushItem adapter and recipe roles: PASS");
