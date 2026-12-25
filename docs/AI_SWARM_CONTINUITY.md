@@ -412,3 +412,14 @@ Owner asked whether the `start-testing` Minecraft instance is ready. Verified cu
 Because audit fails, integration harness stops before the controlled 3x3 recipe result, fresh AICraft block placement and save/reload. Those are NOT verified. Current newer Build run `51784576863` and runtime run `51784576890` on docs/cleanup-only HEAD `be115953...` were still in progress at last check; source blobs unchanged so they do not represent a new code candidate.
 
 The `minecraft/` supplied world exists (`minecraft/saves/testing/level.dat` present) and duplicate upload archives have been removed, but tree inspection confirmed there is no `minecraft/mods/` directory and no AICraft JAR installed. Therefore the profile is NOT ready as a downloadable modded instance or owner gameplay test package. The real server boot under Gradle runServer is proven, but no graphical client launch/player GUI or live external AI provider call has been performed. Next: diagnose/fix each failed audit check, rerun CREATE and VERIFY until both pass, then put the exact passing JAR into `minecraft/mods/` and prepare a clean ZIP with only top-level `minecraft/`.
+
+## 2026-12-25 handoff — full install vs actual graphical client
+
+Read DEC-20261225-018 in the canonical Engineering Notebook and section M in the Stage 1 checklist before continuing.
+- Latest `start-testing` HEAD at run start: `eefff716470638d0f854110450aef6d565858539`.
+- Full client files/assets (3,890 objects), libraries, vanilla 1.21.1 JAR and NeoForge 21.1.268 client profile installed; exact AICraft JAR staged in ephemeral client/server mods folders.
+- Run 51788154528 PASS: standalone NeoForge 21.1.268 server + AICraft + disposable `testing` world booted with online-mode=true, reached Done, stopped cleanly, saved dimensions.
+- The graphical client was NOT launched. Authentication, main menu, client resource loading/rendering, player connection, GUI, and external AI provider remain NOT TESTED. Do not imply client test passed from installation alone; don't store/bypass account credentials.
+- Run 51788154524 FAIL: live audit 34/40, six failures detailed in DEC-20261225-018. It aborts before controlled block craft/placement/save-reload.
+- Full Stage 1 estimate remains ~52%; never substitute 34/40 for the complete owner checklist percentage or add progress for test infrastructure.
+- Continue with: diagnose six exact failures; re-run audit; only then execute block craft -> fresh AICraft output -> placement -> save/reload; arrange an authorized real graphical client runtime only if a legitimate session is available; keep client and server evidence separate. Update all canonical memory files and Issue #5 after every material change.
