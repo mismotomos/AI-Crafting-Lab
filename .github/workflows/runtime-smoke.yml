@@ -241,20 +241,38 @@ jobs:
           run_audit_pass reload
           echo "[PRIMARY_RUNTIME] PRIMARY_SOURCE_SERVER_CREATE_AND_SECOND_PROCESS_RELOAD_AUDIT_PASS"
 
-      - name: Write the exact scope and test-limit report
+      - name: Write an evidence-derived scope and test-limit report
         if: always()
         shell: bash
         run: |
+          set -euo pipefail
           {
             echo "Source base: $PRIMARY_BASE_SHA"
             echo "Validation source HEAD: $GITHUB_SHA"
-            echo "Environment fixture ref: $TEST_FIXTURE_REF (world directory only)"
+            echo "Environment fixture ref: $TEST_FIXTURE_REF (sparse world-data checkout only)"
             echo "Minecraft: 1.21.1; NeoForge: $NEOFORGE_VERSION; Java: 21"
-            echo "Build and verifyModLogic: see workflow log."
-            echo "Live audit: /aicraft debug audit on two distinct dedicated-server processes."
-            echo "This workflow DOES NOT claim generated-block CREATE/placement/save-reload feature coverage, native BrushItem archaeology, player GUI, graphical client launch, player login, multiplayer, reconnect, external AI provider response, or full owner-modpack compatibility."
-            echo "It verifies the primary-derived server loads AICraft, executes its existing in-game/server-side audit, saves the disposable test world, and boots/reloads it in a second process."
+            if [ -f primary-source-proof.txt ]; then echo "Source ancestry/test-only boundary: PASS"; else echo "Source ancestry/test-only boundary: NOT COMPLETED"; fi
+            if [ -f _test_environment/minecraft/saves/testing/level.dat ]; then echo "Separate world fixture checkout: PASS"; else echo "Separate world fixture checkout: NOT COMPLETED"; fi
+            if [ -f build/libs/aicraft-2.0.0.jar ]; then echo "Primary-derived mod build: COMPLETED (see build step/log)"; else echo "Primary-derived mod build: NOT COMPLETED"; fi
+            for pass in create reload; do
+              log="run/primary-server/primary-$pass.log"
+              if [ -f "$log" ]; then
+                if grep -Fq 'DEBUG AUDIT PASSED' "$log"; then
+                  echo "Server $pass audit: PASS"
+                elif grep -Fq 'DEBUG AUDIT FAILED' "$log"; then
+                  echo "Server $pass audit: FAIL"
+                else
+                  echo "Server $pass audit: NOT COMPLETED"
+                fi
+                if grep -Fq 'Saved the game' "$log"; then echo "Server $pass save: PASS"; else echo "Server $pass save: NOT PROVEN"; fi
+              else
+                echo "Server $pass process: NOT STARTED"
+              fi
+            done
+            echo "Feature limits: this workflow does NOT claim generated-block CREATE/placement/save-reload coverage, native BrushItem archaeology, player GUI, graphical client launch, player login, multiplayer, reconnect, external AI provider response, or full owner-modpack compatibility."
+            echo "The intended positive evidence is restricted to gates explicitly completed above: primary-source ancestry, build, server mod discovery, existing AICraft runtime audit, world save, and second-process reload."
           } > primary-runtime-scope-report.txt
+          cat primary-runtime-scope-report.txt
 
       - name: Upload text-only runtime evidence
         if: always()
