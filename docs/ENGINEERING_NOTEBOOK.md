@@ -883,3 +883,19 @@ Stage 1 remains incomplete; overall estimate stays ~51%; PR #14 remains Draft; `
 - `~` = partial implementation, source-only, automated-only where runtime is required, or compatibility is not yet complete.
 - `—` = no implementation/evidence yet.
 - Keep CI PASS, source confirmed, server runtime, client runtime, save/reload, multiplayer and owner acceptance as distinct evidence levels.
+
+
+## DEC-20261225-011 — Persistent real NeoForge test branch and runtime environment (2026-12-25)
+
+**Owner decision:** create and use the exact branch name `start-testing` as the persistent test line. Each candidate code/JAR must be ported there for testing; never run tests against an untracked/stale package. Goal is to reduce pointless owner-side manual testing by running actual Minecraft 1.21.1 / NeoForge 21.1.244+ / Java 21 server/client commands, original-behavior regression, block template/placement tests, persistence/network checks and stress tests.
+
+**Environment inspection:** local execution container has OpenJDK 21.0.12.1, Xvfb, Mesa GL libraries and 32 GB overlay disk, but only 3 CPU cores, no `/dev/dri`, and DNS/network access is unavailable (`curl` to Mojang metadata and GitHub failed with DNS resolution errors). Therefore downloading a full Minecraft runtime and launching a real client locally is BLOCKED. Do not claim a local Minecraft launch or gameplay test. GitHub Actions runner is network-enabled and uses Java 21, so a real dedicated-server smoke workflow was added to `start-testing/.github/workflows/runtime-smoke.yml`; it launches Gradle's actual `runServer` task, waits for the NeoForge server `Done` state, and uploads logs. This tests a real dedicated server if it passes, but is not a graphical client or a player-command interaction test.
+
+**Build failure discovered:** exact candidate HEAD `414edc4973b874e7d3a3400ae47ab8c91d59d5ae` had failed Build run `51778411190`. Job `160071944807` log confirms compile errors:
+- `GPTBlockGenerator.java` referenced `BlockOutputIntent` without importing it.
+- `BlockOutputIntent.java` referenced `BlockJudge.Plan` without importing `com.watermelon0117.aicraft.gpt.opanai.BlockJudge`.
+These are compile-time missing imports, not a runtime block-placement root cause. Import-only fixes were ported to both `chief/restart-2.0.0-from-original` and `start-testing`; exact-head CI must confirm them.
+
+**Testing branch setup:** `start-testing` existed already at parent `414edc...`; it is not newly created in this session. Added `BRANCH_STATUS.md` test environment/owner invariants, added `.github/workflows/runtime-smoke.yml`, and added `start-testing` to the build workflow push branches. Runtime workflow has not yet been observed passing. Next: verify branch heads, exact-head Build, runtime smoke, inspect logs, then implement actual command/GameTest tests. Keep main untouched and PR #14 Draft.
+
+**Status boundary:** no overall completion percentage increase from this setup alone; no block-crafting success claim. The owner's request for full real Minecraft runtime remains active.
