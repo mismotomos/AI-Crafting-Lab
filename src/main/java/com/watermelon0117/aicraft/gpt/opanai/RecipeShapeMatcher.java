@@ -301,6 +301,24 @@ public final class RecipeShapeMatcher {
         return id == null ? stack.getItem().getClass().getName() : id.toString();
     }
 
+    /**
+     * Live registry-backed fixture for the vanilla archaeology brush recipe.
+     * Called only after Minecraft registries and ItemStacks are initialized.
+     */
+    public static boolean selfTestBrushPattern() {
+        ItemStack[] grid = {
+                ItemStack.EMPTY, new ItemStack(Items.FEATHER), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.COPPER_INGOT), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY
+        };
+        Match match = match(grid, "Turquoise Brush");
+        return match != null && "Brush".equals(match.shapeName())
+                && "BRUSH_BRISTLE".equals(roleForSlot(grid, match, 1))
+                && "BRUSH_CORE_MATERIAL".equals(roleForSlot(grid, match, 4))
+                && "HANDLE".equals(roleForSlot(grid, match, 7))
+                && match(grid, "Iron Shovel") == null;
+    }
+
     private static boolean isBrushBristle(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         if (stack.is(Items.FEATHER)
