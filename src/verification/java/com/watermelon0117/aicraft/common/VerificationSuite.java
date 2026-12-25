@@ -32,6 +32,7 @@ public final class VerificationSuite {
         verifyTransferOutcomeSourceContract();
         verifySpecializedTemplateAdapterSafety();
         verifyCataloguePaginationSourceContract();
+        verifyTurquoiseBookIntentSafety();
         verifyAICraftArmorAdapterSourceContract();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
@@ -347,6 +348,31 @@ public final class VerificationSuite {
             throw new AssertionError("Russian item concepts are not expanded to searchable template class vocabulary.");
         }
         System.out.println("[AICraft verification] AI full-registry search/pagination contract: PASS");
+    }
+
+    /**
+     * A turquoise/special book is not green from its colour or label. The exact
+     * special-book registry and the validated target recipe must be present.
+     */
+    private static void verifyTurquoiseBookIntentSafety() throws Exception {
+        String validator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String stackArray = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/ItemStackArray.java"));
+        if (!validator.contains("requestsSpecialTurquoiseBookModifier")
+                || !validator.contains("recipe.hasSpecialBookModifierWithTarget()")
+                || !validator.contains("SpecialBookRegistry.isModifier(stack)")
+                || !validator.contains("EvidenceState.MISSING")
+                || !validator.contains("a turquoise/special modifier book requires an exact registered special-book item")) {
+            throw new AssertionError("Turquoise book name can still be accepted without a real registered modifier mechanic.");
+        }
+        if (!generated.contains("inspectIdeaOnStack(mechanicConcept, itemStack, specialBookModifier)")
+                || !stackArray.contains("hasSpecialBookModifierWithTarget()")) {
+            throw new AssertionError("The exact validated special-book recipe state is not passed to output mechanic validation.");
+        }
+        System.out.println("[AICraft verification] Turquoise special-book mechanic gate: PASS");
     }
 
     private static void verifyAICraftArmorAdapterSourceContract() throws Exception {
