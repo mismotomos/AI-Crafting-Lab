@@ -1006,15 +1006,34 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 try {
                     ItemAttributeModifiers effectiveModifiers = source.getAttributeModifiers();
                     if (effectiveModifiers != null && !effectiveModifiers.modifiers().isEmpty()) {
+                        // ItemAttributeModifiers is a native Minecraft stack
+                        // component. Copy the exact effective modifiers to the
+                        // fresh AICraft output, then verify the installed list.
+                        // Armor continues through its dedicated slot-aware adapter.
+                        target.set(DataComponents.ATTRIBUTE_MODIFIERS, effectiveModifiers);
+                        ItemAttributeModifiers installedModifiers =
+                                target.get(DataComponents.ATTRIBUTE_MODIFIERS);
+                        boolean applied = installedModifiers != null
+                                && installedModifiers.modifiers().equals(effectiveModifiers.modifiers());
+
                         CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
                         CompoundTag targetAicraft = root.getCompound("aicraft").copy();
                         String attributes = String.valueOf(effectiveModifiers);
-                        targetAicraft.putString("sourceAttributeModifiers", attributes);
+                        targetAicraft.putString("sourceAttributeModifiers", snapshotText(attributes, 1536));
+                        targetAicraft.putBoolean("attributeModifiersTransferred", applied);
+                        targetAicraft.putString("attributeModifierTransferStatus",
+                                applied ? "APPLIED" : "UNKNOWN");
                         root.put("aicraft", targetAicraft);
                         target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
-                        recordTransferOutcome(target, ingredients, "attribute_modifiers", "PRESERVED_NOT_APPLIED", source,
-                                snapshotText(attributes, 512), "Stored as sourceAttributeModifiers",
-                                "The source's effective modifiers are retained for inspection but are not installed without a compatible, validated attribute adapter.",
+
+                        recordTransferOutcome(target, ingredients, "attribute_modifiers",
+                                applied ? "APPLIED" : "UNKNOWN", source,
+                                snapshotText(attributes, 512),
+                                applied ? "Installed native ATTRIBUTE_MODIFIERS component"
+                                        : "Component install did not verify",
+                                applied
+                                        ? "The exact effective native Minecraft attribute modifiers were installed on the fresh AICraft output and read back for verification."
+                                        : "The source modifiers were readable, but the output component did not match after installation.",
                                 "aicraft:state_transfer");
                     } else {
                         recordTransferOutcome(target, ingredients, "attribute_modifiers", "MISSING", source,
@@ -1024,8 +1043,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     }
                 } catch (RuntimeException error) {
                     recordTransferOutcome(target, ingredients, "attribute_modifiers", "UNKNOWN", source,
-                            "Effective attribute modifiers could not be inspected",
-                            "not_applied", "The source's attribute modifiers could not be read safely.",
+                            "Effective attribute modifiers could not be inspected or installed",
+                            "not_applied", "The source's attribute modifiers could not be read and installed safely.",
                             "aicraft:state_transfer");
                 }
             }
