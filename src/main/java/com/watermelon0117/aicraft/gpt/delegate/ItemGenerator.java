@@ -6,6 +6,7 @@ import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.Variatio
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
+import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.opanai.GPTBlockGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.GPTItemGeneratorResult;
