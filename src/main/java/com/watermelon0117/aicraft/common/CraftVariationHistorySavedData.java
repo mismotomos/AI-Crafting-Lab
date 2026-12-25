@@ -134,21 +134,21 @@ public final class CraftVariationHistorySavedData extends SavedData {
             records.remove(0);
         }
         // Keep only the most recent bounded set for each player/concept/recipe.
-        List<VariantRecord> keep = new ArrayList<>(records);
-        for (VariantRecord record : records) {
+        List<String> groups = records.stream()
+                .map(record -> record.playerId() + "|" + record.concept() + "|" + record.recipeFingerprint())
+                .distinct()
+                .toList();
+        for (String group : groups) {
             List<VariantRecord> same = records.stream()
-                    .filter(value -> value.playerId().equals(record.playerId()))
-                    .filter(value -> value.concept().equals(record.concept()))
-                    .filter(value -> value.recipeFingerprint().equals(record.recipeFingerprint()))
+                    .filter(value -> group.equals(value.playerId() + "|" + value.concept()
+                            + "|" + value.recipeFingerprint()))
                     .sorted(Comparator.comparingLong(VariantRecord::createdAt))
                     .toList();
-            if (same.size() > MAX_VARIANTS_PER_CONCEPT) {
-                VariantRecord oldest = same.get(0);
-                keep.remove(oldest);
+            int excess = Math.max(0, same.size() - MAX_VARIANTS_PER_CONCEPT);
+            for (int i = 0; i < excess; i++) {
+                records.remove(same.get(i));
             }
         }
-        records.clear();
-        records.addAll(keep);
     }
 
     @Override
