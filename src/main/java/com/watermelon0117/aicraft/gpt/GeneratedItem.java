@@ -275,7 +275,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 + (requiredEquipmentShape || armorTemplate ? "equipment armor attributes " : "")
                 + (json == null || json.mechanic_description == null ? "" : json.mechanic_description);
         ItemMechanicValidator.IdeaInspection conceptInspection =
-                ItemMechanicValidator.inspectIdeaOnStack(mechanicConcept, itemStack);
+                ItemMechanicValidator.inspectIdeaOnStack(mechanicConcept, itemStack, specialBookModifier);
         ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(itemStack);
 
         boolean declaredToolMechanic = json != null && (json.is_tool
