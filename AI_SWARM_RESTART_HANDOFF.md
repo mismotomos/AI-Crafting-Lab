@@ -775,3 +775,14 @@ Still open / limitations:
 - No authenticated graphical client launch, player login, crafting GUI interaction, multiplayer/reconnect, external provider call, or full original 2.0.0 gameplay parity has been tested.
 - Vanilla archaeology BrushItem use remains NOT TESTED; BRUSH_RUNTIME_NOT_TESTED_SKIPPED is deliberately not a PASS.
 - Whole Stage 1 estimate may move from approximately 52% to approximately 53% because accepted block-example retrieval is a real feature runtime-verified. This is not 60%; test infrastructure alone is not counted. main remains untouched; PR #14 remains Draft.
+
+
+## DEC-20261225-026 — native BrushItem archaeology and persistent loot verified
+
+Exact tested code HEAD on `start-testing`: `d132ab2d855de45d067b71b69d05f250de148c99`. The owner subsequently recorded this evidence in `start-testing/BRANCH_STATUS.md` in documentation-only commit `758979856f8908c90e7f43759054885bb9551a95`.
+
+The corrected opt-in runtime test now distinguishes transient `BrushableBlockEntity.hitDirection` from persistent generated archaeology loot. CREATE executed the inherited native BrushItem use tick on a fresh generated `MainBrushItem` (not `Items.BRUSH`), was accepted by suspicious gravel, and produced one `minecraft:oak_hanging_sign`. A separate VERIFY server process reloaded the world and confirmed the stored loot remained in the brushable block entity and the chest still held the generated AICraft brush. Both `BRUSH_CREATE_PASS` and `BRUSH_RELOAD_PASS` were required and emitted.
+
+The last test-contract correction changed only `src/verification/java/com/watermelon0117/aicraft/common/VerificationSuite.java`; production `MainBrushItem` was unchanged. Exact-head workflows all PASS on the code SHA above: Build 51825280618, NeoForge runtime smoke 51825280612, full Minecraft install + NeoForge 21.1.268 standalone-server boot 51825280615, representative server-side mod compatibility 51825280620. Runtime audit 41/41 and block self-test 8/8 passed in both runtime CREATE and VERIFY. The standalone server loaded AICraft, reached Done, stopped gracefully and saved the disposable supplied-world copy.
+
+Limits remain: no authenticated graphical client launch, player GUI, exact owner modpack, external AI provider response/image, multiplayer/reconnect, client rendering/sync, or complete original 2.0.0 parity. Do not equate server-side FakePlayer smoke with real player GUI acceptance. This verification correction does not change the whole Stage 1 estimate (~53%); >=60% remains open. `main` untouched; PR #14 Draft.
