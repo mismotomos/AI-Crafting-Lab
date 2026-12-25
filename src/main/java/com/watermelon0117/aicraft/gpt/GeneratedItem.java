@@ -297,9 +297,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 ? armorAdapter.verified() : resolved.adapterMechanicsVerified();
         String adapterFailureReason = armorTemplate
                 ? armorAdapter.failureReason() : resolved.adapterFailureReason();
-        if (brushShape && !"aicraft:brush".equals(resolved.adapterId())) {
+        if (brushShape && !(itemStack.getItem() instanceof net.minecraft.world.item.BrushItem)) {
             adapterMechanicsVerified = false;
-            adapterFailureReason = "MISSING — the recognized brush recipe requires the genuine AICraft BrushItem output adapter.";
+            adapterFailureReason = "MISSING — the recognized brush recipe requires a fresh output that inherits Minecraft BrushItem behavior.";
         }
         if (!armorTemplate && resolved.adapterId().startsWith("aicraft:dynamic_mining_tool")
                 && functionalTool && requiredToolShape
