@@ -192,9 +192,10 @@ public final class BlockOutputIntent {
         AIBlockLight light = AIBlockLight.nearest(state.getLightEmission());
         AIBlockSound sound = AIBlockSound.of(state.getSoundType());
         boolean flammable = state.getFlammability(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP) > 0;
+        // Shape/occlusion is not the same thing as pixel transparency:
+        // slabs, stairs and fences do not occlude like cubes but their pixels
+        // are still opaque. Keep transparency derived from the actual texture.
         AIBlockTransparency transparency = generated.transparency();
-        if (state.canOcclude()) transparency = AIBlockTransparency.OPAQUE;
-        else if (transparency == AIBlockTransparency.OPAQUE) transparency = AIBlockTransparency.CUTOUT;
         if (generated.shape() == AIBlockShape.CROSS) transparency = AIBlockTransparency.OPAQUE;
         return new GeneratedBlock(
                 generated.shape(), tool, hardness, light, sound, template.registryId(),
