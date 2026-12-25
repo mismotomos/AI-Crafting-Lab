@@ -164,7 +164,7 @@ Canonical documentation currently records:
 - AI_SWARM_CONTINUITY blob: `6e019e2aa4f2ad840770f7c01ffdf72820259efa`
 - RESTART_HANDOFF blob: `ffed527e8b7f060ededfa3ce0f8e4263c81ba481`
 - BRANCH_INDEX blob: `d76ca94f9be34729831fa0b01c042fb576614c24`
-- SWARM_TASK_QUEUE blob before this update: `c14929d34faf948dcc667fccfce6d942f6f6f9ee`
+- SWARM_TASK_QUEUE blob before this refresh: `9b27f4b3870cbe76d9e8b4d89a176e7bd647e76b`
 
 Current rule: owner-confirmed seven-agent swarm remains active; ChatGPT is Chief. Old SOLO activation text is historical/superseded. Each independent agent gets one non-overlapping task, posts exact CLAIM and REPORT, and receives the next task only after review. No claims that independent sessions can be kept alive in the background.
 
