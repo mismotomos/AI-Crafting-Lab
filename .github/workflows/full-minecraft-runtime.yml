@@ -159,27 +159,70 @@ jobs:
           set -euo pipefail
           chmod +x run/installed-server/run.sh
           mkdir -p run/installed-server/logs
-          set +e
+          server_log="$GITHUB_WORKSPACE/run/installed-server/aicraft-full-server-boot.log"
+          console_fifo="$RUNNER_TEMP/aicraft-neoforge-console"
+          rm -f "$console_fifo"
+          mkfifo "$console_fifo"
+
+          # Keep the real installed server's stdin open so the test can issue
+          # the normal "stop" command after the server reaches Ready.
           (
             cd run/installed-server
-            timeout --signal=INT --kill-after=20s 90s ./run.sh nogui
-          ) > run/installed-server/aicraft-full-server-boot.log 2>&1
+            timeout --signal=TERM --kill-after=10s 180s ./run.sh nogui < "$console_fifo" > "$server_log" 2>&1
+          ) &
+          server_pid=$!
+          exec 3> "$console_fifo"
+
+          ready=0
+          for attempt in $(seq 1 120); do
+            if grep -Fq 'Done (' "$server_log" 2>/dev/null; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            echo "NeoForge 21.1.268 did not reach the server-ready state within 120 seconds."
+            cat "$server_log" || true
+            printf 'stop\n' >&3 || true
+            exec 3>&-
+            set +e
+            wait "$server_pid"
+            server_exit=$?
+            set -e
+            echo "Server exit code after failed boot: $server_exit"
+            exit 1
+          fi
+
+          if ! grep -Eq 'aicraft@2.0.0|Found mod file.*aicraft-2.0.0.jar' "$server_log"; then
+            echo "The standalone server did not prove that AICraft 2.0.0 was loaded."
+            cat "$server_log"
+            printf 'stop\n' >&3 || true
+            exec 3>&-
+            set +e
+            wait "$server_pid"
+            set -e
+            exit 1
+          fi
+
+          echo "[FULL_MINECRAFT_RUNTIME] SERVER_READY_AND_AICRAFT_LOADED"
+          printf 'stop\n' >&3
+          exec 3>&-
+          set +e
+          wait "$server_pid"
           server_exit=$?
           set -e
-          cat run/installed-server/aicraft-full-server-boot.log
-          if ! grep -Fq 'Done (' run/installed-server/aicraft-full-server-boot.log; then
-            echo "NeoForge 21.1.268 did not reach the server-ready state."
-            exit 1
-          fi
-          if ! grep -Eq 'aicraft@2.0.0|Found mod file.*aicraft-2.0.0.jar' run/installed-server/aicraft-full-server-boot.log; then
-            echo "The standalone server did not prove that AICraft 2.0.0 was loaded."
-            exit 1
-          fi
-          if [ "$server_exit" -ne 0 ] && [ "$server_exit" -ne 124 ]; then
-            echo "Unexpected server exit code: $server_exit"
+          cat "$server_log"
+          if [ "$server_exit" -ne 0 ]; then
+            echo "The standalone NeoForge server did not stop cleanly after the stop command: $server_exit"
             exit "$server_exit"
           fi
-          echo "[FULL_MINECRAFT_RUNTIME] SERVER_BOOT_PASS exit=$server_exit"
+          grep -Fq 'Stopping the server' "$server_log"
+          echo "[FULL_MINECRAFT_RUNTIME] SERVER_BOOT_AND_GRACEFUL_STOP_PASS"
 
       - name: Verify the full client install and write a compact evidence report
         shell: bash
