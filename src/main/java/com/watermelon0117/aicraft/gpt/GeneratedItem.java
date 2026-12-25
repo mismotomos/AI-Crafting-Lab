@@ -451,15 +451,19 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         target.set(DataComponents.MAX_DAMAGE, maxDamage);
         target.set(DataComponents.MAX_STACK_SIZE, 1);
 
-        // These cosmetic components are copied only from the actual matching
-        // recipe stack; a default template probe is never mistaken for player state.
+        // Durability and cosmetic stack state are transferred only from the
+        // exact selected armor ItemStack when it is an actual ingredient.
+        // A default template probe establishes the output baseline only.
         if (actualIngredientState) {
+            target.set(DataComponents.DAMAGE, Math.max(0, Math.min(maxDamage, source.getDamageValue())));
             if (source.has(DataComponents.DYED_COLOR)) {
                 target.set(DataComponents.DYED_COLOR, source.get(DataComponents.DYED_COLOR));
             }
             if (source.has(DataComponents.TRIM)) {
                 target.set(DataComponents.TRIM, source.get(DataComponents.TRIM));
             }
+        } else {
+            target.set(DataComponents.DAMAGE, 0);
         }
 
         ItemAttributeModifiers applied = target.getAttributeModifiers();
