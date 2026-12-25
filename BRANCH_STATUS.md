@@ -262,3 +262,32 @@ This exact-head CI-passing mod build is now suitable for targeted in-game testin
 - No runtime game acceptance has been performed by the developer; owner should test in a backup/throwaway world and send the exact selftest output and any crash/latest.log if something fails.
 - Energy charge/enchantment transfer persistence, armor equip/render/repair, multiplayer/client sync, dedicated server, full original-binary parity, million-example corpus/training and repeat-concept variations remain open.
 - Overall owner-list estimate: **~51%**. This is a small verified step, not Stage 1 completion.
+
+
+## Package O — ITEM/BLOCK registry separation and legacy-provider fallback (2026-12-25)
+
+**Code commits:** `c59bbb1e4a6795bae980ff27468e20da8387fd0b`, `8d8727064b0da748a37e0e3ca30c44cb9ebacc07`, `2c19233219c03d4a92e1a1c1f1667d825772346d`, `52dbe5c9be49de53ce28b5a5cade98750235afbc`.
+**Current exact branch/PR head at recording:** `8832f2a3ae257ee3d3f679f9bf8f79f6f676546c` (also includes the parallel repeat-variation continuity correction).
+**Exact-head Build:** Push run 51770015594 and PR Build run 51770020534 are IN_PROGRESS; refresh before claiming PASS.
+**PR #14:** OPEN/DRAFT, base `main`. `main` untouched.
+
+### Observed owner error
+- The AI Workbench reported: `A BlockItem is a block template, not an item output. Select its exact BLOCK registry entry.`
+- A second failure reported: `AI selected an unregistered legacy implementation:`.
+- The errors exposed two independent compatibility/routing defects in selection handling.
+
+### Source-confirmed causes and fixes
+1. `GeneratedItemClassRegistry.isAllowedItemImplementation` did not reject `BlockItem`. Consequently its ITEM registry wrapper could be included as a generation-allowed item candidate even though the corresponding `Block` is the correct BLOCK template. Added an early `item instanceof BlockItem` rejection. The registered Block remains in the BLOCK catalogue and still generates a fresh AICraft block.
+2. The original 2.0.0 provider may use the older `item_class` field and omit the newer `implementation_type` / `implementation_id`. Normalization previously copied arbitrary `item_class` text into `implementation_id`, converting a legacy descriptive class into a strict unregistered factory ID. It now preserves the legacy path and lets the legacy resolver normalize known old aliases or safely select `standard` / `food`; an explicitly supplied unknown `implementation_id` remains rejected.
+3. AI correction prompts now include the actual server validation reason, explicitly remind the model that BlockItem is not an ITEM template, and explain the original legacy-ID omission rule.
+
+### Regression coverage
+- Added `selfTestItemBlockTemplateSeparation`: verifies stone's BlockItem is excluded from ITEM candidates, its Block is allowed in BLOCK candidates, and an ordinary item remains eligible.
+- Added `selfTestLegacySelectionCompatibility`: checks an old empty basic response resolves to standard, an edible empty response resolves to food, and an explicitly unregistered legacy ID is still rejected.
+- Added both fixtures to `/aicraft debug selftest`.
+- Added VerificationSuite source-contract coverage for filtering, compatibility normalization, contextual retry messaging and debug wiring.
+
+### Verification boundary / remaining
+- Exact-head Push/PR Build was still running when this record was written. No PASS claim until both complete on the exact current head.
+- No owner in-game retest of the two reported cases has yet been observed. Do not claim the screenshot issue fixed in a live session until it is retested.
+- Overall owner-list estimate remains **~51%**; this bug fix does not close Stage 1. Stage 1 remains NOT COMPLETE. Keep PR #14 Draft and do not modify/merge `main`.
