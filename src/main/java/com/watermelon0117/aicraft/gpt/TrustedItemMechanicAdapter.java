@@ -22,11 +22,15 @@ public interface TrustedItemMechanicAdapter {
 
     /**
      * Inspect this exact stack. During index construction it is a default
-     * probe stack and requestedMechanics is empty. During crafting validation
-     * it is the real ingredient stack and contains the requested mechanic
-     * labels (the exact display labels returned by ItemMechanicValidator).
-     * Return only relevant, evidence-backed facts. Never create or substitute
-     * another ItemStack.
+     * probe stack and requestedMechanics is empty. During craft validation it
+     * is either the actual source ingredient or the exact fresh generated
+     * output stack; requestedMechanics contains the exact mechanic labels
+     * returned by ItemMechanicValidator. The caller—not the adapter—owns the
+     * stack's role and candidate identity.
+     *
+     * Return only relevant, evidence-backed facts about this supplied stack.
+     * Never create or substitute another ItemStack, and never claim that
+     * inspecting a source template proves behavior on a distinct output.
      */
     List<MechanicAdapterEvidence> inspect(ItemStack stack, Set<String> requestedMechanics);
 }
