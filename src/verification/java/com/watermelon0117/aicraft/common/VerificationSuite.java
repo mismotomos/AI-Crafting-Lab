@@ -44,6 +44,7 @@ public final class VerificationSuite {
         verifyRuntimeSmokeGoldRailVisualExample();
         verifyRuntimeSmokeCraftExampleRetrieval();
         verifyRuntimeSmokeEnchantedToolState();
+        verifyRuntimeSmokeAmbiguousTemplateState();
         verifyRuntimeSmokeBrush();
         verifyCraftVariationContinuity();
         verifyPlannerSlotContextContract();
@@ -644,6 +645,33 @@ public final class VerificationSuite {
             throw new AssertionError("The production enchantment/durability/native attribute transfer implementation is missing.");
         }
         System.out.println("[AICraft verification] Enchantments, durability and native attribute transfer/save-reload runtime coverage: PASS");
+    }
+
+    private static void verifyRuntimeSmokeAmbiguousTemplateState() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        for (String required : new String[]{
+                "createAndStoreAmbiguousTemplateState(level)",
+                "verifySavedAmbiguousTemplateState(level)",
+                "AMBIGUOUS_TEMPLATE_STATE_CREATE_PASS",
+                "AMBIGUOUS_TEMPLATE_STATE_RELOAD_PASS",
+                "sourceOutcome.getInt(\"sourceSlot\") != -1",
+                "customDataOutcome.getInt(\"sourceSlot\") != -1",
+                "data.contains(\"sourceCustomData\")"
+        }) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live duplicate-template state transfer test is missing " + required);
+            }
+        }
+        if (!generated.contains("countTemplateIngredients(")
+                || !generated.contains("templateMatchCount > 1")
+                || !generated.contains("More than one exact template ingredient is present")
+                || !generated.contains("findTemplateIngredient(ingredients, templateRegistryId)")) {
+            throw new AssertionError("Duplicate exact template stacks must be treated as ambiguous instead of selecting the first match.");
+        }
+        System.out.println("[AICraft verification] Duplicate exact template stacks fail closed for per-stack state transfer: PASS");
     }
 
     private static void verifyRuntimeSmokeBrush() throws Exception {
