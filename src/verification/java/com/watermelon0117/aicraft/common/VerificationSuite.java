@@ -973,7 +973,8 @@ public final class VerificationSuite {
                 || !intent.contains("enforceTemplateShape(")
                 || !intent.contains("templateCompatibilityFailure(")
                 || !intent.contains("UNKNOWN — exact BLOCK template")
-                || !intent.contains("return applyTemplateProperties(generated")) {
+                || !intent.contains("return applyTemplateProperties(")
+                || !intent.contains("generated.withVisualDescription(visualSummary)")) {
             throw new AssertionError("The selected BLOCK template is not mapped through the safe AICraft block adapter.");
         }
         if (!localGenerator.contains("BlockOutputIntent.enforceTemplateShape(name, templateRegistryId, plan)")
@@ -981,7 +982,7 @@ public final class VerificationSuite {
             throw new AssertionError("The local provider can still ignore the selected block template's shape or properties.");
         }
         if (!proxyGenerator.contains("BlockOutputIntent.fromProxyImage")
-                || !intent.contains("return applyTemplateProperties(generated")) {
+                || !intent.contains("generated.withVisualDescription(visualSummary)")) {
             throw new AssertionError("The original provider block path does not apply the same block-template properties.");
         }
         if (!installer.contains("templatePropertyMismatch(selectedTemplate, block)")
