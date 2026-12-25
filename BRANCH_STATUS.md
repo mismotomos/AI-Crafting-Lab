@@ -115,3 +115,31 @@ Do not package this as a tested release or tell the owner that generated block c
 - Local GPT prompt JSON self-tests passed in CREATE and VERIFY. Prompt labels historical mechanic status as not evidence. Public legacy proxy request unchanged.
 - Package I is PARTIAL / VERIFIED, not complete. Gold+gold+rails owner scenario, global dataset, millions corpus, licensing/privacy/provenance catalogue, model training/evaluation, block retrieval and legacy proxy context remain OPEN.
 - Overall Stage 1 remains ~52%; 60% target open.
+
+
+## DEC-20261225-022 — item + block craft-example retrieval and full exact-head runtime acceptance
+
+Exact tested HEAD: `4516f9b5910574d8c5dd8ccd6152702f5704f2d6`.
+
+All three exact-head workflows **PASS**:
+- Build [51810281074](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51810281074)
+- Real NeoForge CREATE/VERIFY smoke [51810281055](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51810281055)
+- Full Minecraft 1.21.1 client-file/profile install + NeoForge 21.1.268 standalone-server install/boot [51810281031](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51810281031)
+
+Runtime smoke evidence:
+- Live AICraft debug audit **41/41 PASS** and `DEBUG AUDIT PASSED` in both CREATE and VERIFY server processes.
+- Accepted block result `runtime_smoke_stone` is stored as `outputKind=BLOCK`, template `minecraft:stone`, nine recipe slots and visual description. `BLOCK_CRAFT_EXAMPLE_CREATE_PASS` and `BLOCK_CRAFT_EXAMPLE_RELOAD_PASS` both emitted after the second server process reload.
+- The accepted block example is serialized through the block-jury visual-only prompt self-test after creation and reload. The prompt marks historical examples as untrusted visual context, never mechanic evidence, and requires original composition/no sprite-copy/collage.
+- Previously verified item craft-example retrieval remains passing: exact vs moved recipe scoring, full slot evidence and prompt JSON before/after reload. Owner scenario `gold + gold + rails` passes with warm gold-metal palette and rail-inspired line-motif description; exact similarity 150, related moved-layout similarity 20.
+- Same-concept variants indices 1/2 restore; next index 3 with both previous variants.
+- All six generated block shapes individually place through `ItemStack.useOn` and retain template/mechanic metadata after restart.
+- Food/drink state passes; energy transfer 735/1200 -> 785/1200 passes after restart; ambiguous two-source case remains UNKNOWN/no capability; enchanted tool state/durability passes.
+- Full installed standalone server booted AICraft 2.0.0 against a **disposable copy** of the owner's `testing` world, reached `Done`, stopped gracefully and saved all dimensions. The full install workflow also verified Minecraft 1.21.1 client files/assets and the official NeoForge 21.1.268 profile.
+
+Implementation changes included: SavedData v3 with backward-compatible item-kind fallback for older records; explicit ITEM/BLOCK output kind; generated-block visualDescription preservation into the block output's AICraft metadata; accepted block results recorded only after the crafting table arms/accepts them; per-player retrieval supplied to local item and block prompts; public proxy request/fallback remains unchanged.
+
+Package I is now **PARTIAL / VERIFIED for accepted item and block examples**, not complete. Still OPEN: million-example corpus, global/cross-player dataset, dataset provenance/licensing/privacy, training, model/version/evaluation, visual-quality comparison against real AI results, retrieval cards/GUI and legacy-proxy retrieval extensions.
+
+Limitations remain distinct: no authenticated graphical client launch, player login, crafting GUI interaction, external AI provider response/image, multiplayer/reconnect, or full original 2.0.0 gameplay parity. The actual vanilla archaeology use of the BrushItem remains explicitly NOT TESTED (the smoke workflow logs `BRUSH_RUNTIME_NOT_TESTED_SKIPPED`).
+
+Whole Stage 1 estimate may move from ~52% to approximately **53%** because accepted block-example retrieval is a real feature now runtime verified. This is not 60%; the owner target remains >=60%. Build/test infrastructure alone is not counted. `main` untouched; PR #14 remains Draft.
