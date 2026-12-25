@@ -713,8 +713,8 @@ public final class SpritePixelizer {
 
     /**
      * Canonicalizes a recovered item sprite to the native Minecraft inventory
-     * canvas. The alpha bounds are fitted into a 14x14 area on a transparent
-     * 16x16 canvas, preserving aspect ratio and using nearest-neighbor sampling.
+     * canvas. The alpha bounds are fitted inside a one-pixel transparent margin on
+     * the requested native 16x16, 24x24 or 32x32 canvas, preserving aspect ratio.
      *
      * This is intentionally the final image step: callers must not pixelize the
      * returned image again.
@@ -793,6 +793,10 @@ public final class SpritePixelizer {
             if (fitted.getWidth() != requested || fitted.getHeight() != requested) return false;
             if (fitted.getRGB(0, 0) != 0 || fitted.getRGB(requested - 1, requested - 1) != 0) return false;
             if (contentBoxIsEmpty(fitted)) return false;
+            if (fitNativeInventoryIcon(fitted, requested) != fitted) return false;
+            BufferedImage fallback = pixelizeGuaranteed(source, requested);
+            if (fallback.getWidth() != requested || fallback.getHeight() != requested
+                    || contentBoxIsEmpty(fallback)) return false;
         }
         return normalizeInventoryResolution(0) == 16
                 && normalizeInventoryResolution(20) == 16
