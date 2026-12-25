@@ -1299,3 +1299,16 @@ The live AICraft audit was `41/41 PASS` with `DEBUG AUDIT PASSED` in both CREATE
 This verifies the server-side inherited BrushItem archaeology action and persistence of generated loot across a distinct server process restart. It does **not** prove graphical client launch, authenticated player login, player GUI/table interaction, the owner's complete modpack, client rendering/synchronization, multiplayer/reconnect, external AI provider response/image, or full original AICraftingTable 2.0.0 parity. Those remain NOT TESTED / OPEN.
 
 This is a test-contract correction and verification closure, not a new production feature increment. Keep whole Stage 1 at approximately 53%; the owner's >=60% target remains open. Keep `main` untouched and PR #14 Draft.
+
+## DEC-20261225-027 — swarm active and rolling task queue
+
+Owner's newer direct instruction activates the swarm and supersedes the earlier SOLO-only state: owner stated the swarm was connected by the supplied prompt, confirmed seven active agents, and confirmed ChatGPT is Chief. Chief recorded this activation in Issue #5 comment 8073135719 and issued the keep-active directive in comment 8073172466.
+
+Created canonical planning file `SWARM_TASK_QUEUE.md` with:
+- active assignment register and separate current task status;
+- sequential handoff validation and re-assignment protocol;
+- prioritized follow-on backlog for exact-primary runtime acceptance, graphical client gates, owner modpack manifest, Elytra adapter, item-state transfer audit, original 2.0.0 parity fixes, artifact packaging, real GUI/player regression, external provider acceptance and repeated Stage 1 gap audits;
+- exact-SHA, file-ownership, evidence and integration rules.
+
+This records project coordination only. It does not complete a gameplay feature, does not by itself increase Stage 1 percentage, and does not guarantee independent agent processes remain alive in the background. Every new task must be meaningful, non-overlapping and explicitly assigned by Chief after the previous report is reviewed. Main remains untouched; PR #14 remains Draft; current Stage 1 estimate remains approximately 53%.
+
