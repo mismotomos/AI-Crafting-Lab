@@ -579,3 +579,19 @@ Confirmed present: normal item/block paths create new AICraft outputs; exact 3x3
 Still partial/not implemented: no complete AI registry pagination (prompt only 80 item/48 block ranked candidates); no general staff/rod and broad modded mechanic output adapters; naming has no general semantic consistency validator; no comprehensive transfer result ledger or application of most generic attribute/CustomData state; non-NeoForge energy integrations unsupported; craft-example retrieval/database/million-example training/evaluation absent; same-concept variations absent; full debug surface incomplete; full provenance and runtime save/load/network/reconnect evidence absent; normal enchanted-pickaxe direct ingredient fixture not specifically complete; multi-layer armor visuals partial; full original parity and client/server/multiplayer/modpack runtime not tested.
 
 See AUDIT-20261225-001 in docs/ENGINEERING_NOTEBOOK.md and the refreshed STAGE1_START_CHECKLIST.md. Do not present an artifact as the final Stage 1 user-test build until every acceptance gate and owner acceptance pass.
+
+
+## Package K — field-level transfer outcome ledger (2026-12-25)
+
+Implementation is on `chief/restart-2.0.0-from-original`, latest code/test commit `b4f4f1bdefedd046ef9db8cb774238e6524b4483`. Stage 1 remains incomplete; exact-head CI is pending at this note.
+
+`GeneratedItem` now writes bounded `aicraft.transferOutcomes` entries with schema version, field, status (`APPLIED`, `PRESERVED_NOT_APPLIED`, `MISSING`, `UNKNOWN`), source slot, source registry ID, source/output summaries, reason and adapter ID. Ledger is capped at 128 entries and records truncation explicitly. It covers durability ratio mapping, CustomData provenance-only preservation, generic attribute-modifier provenance-only preservation, NeoForge energy, and per-enchantment transfer outcomes. `/aicraft debug provenance` prints the ledger with status colors and source/adapter/reason.
+
+Important safety/correctness refinements:
+- Removed the old "first stateful ingredient wins" fallback. If multiple stateful ingredients exist and no exact template stack identifies the source, source state is UNKNOWN rather than silently taken from the first stack.
+- Split energy capacity setup from actual ingredient charge transfer. A template probe can define the output capability's capacity but cannot be reported as an applied ingredient charge; that case is explicitly `PRESERVED_NOT_APPLIED`.
+- Kept energy self-tests out of the crafting path; tests must never execute on each craft.
+- Provenance-only CustomData and generic attribute summaries are never labelled APPLIED.
+- Added VerificationSuite source-contract assertions for ledger fields and debug visibility. These are build/source checks, not live Minecraft runtime proof.
+
+Known limitations remain: generic source attribute modifiers and arbitrary mod CustomData are still provenance-only without a compatible trusted adapter; foreign energy APIs are not supported by this package; enchantment and charged-battery end-to-end behavior still require live fixtures and save/reload/sync testing. The ledger is not proof that every mechanic was transferred. Exact-head Build run IDs: push 51758240963 and PR 51758249318; both were IN_PROGRESS at note time. Do not claim PASS until both finish on this exact SHA. PR #14 stays draft; main untouched.
