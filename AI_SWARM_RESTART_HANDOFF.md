@@ -451,3 +451,21 @@ The point-by-point owner requirements audit and remaining Stage 1 blockers are i
 Current PR #14 head 079cbcb486dc53e52233e78f7785f685fb0be62c. After fixing stale brush source test, Push 51766864913 PASS and PR 51766869078 PASS. Do not mistake CI for live gameplay tests.
 
 Critical workflow: every code inspection must proceed into the next safe missing Stage 1 implementation item, not just report findings. Add regression tests and record each change/fix/idea in implementation BRANCH_STATUS, archive docs and Issue #5. Keep PR #14 Draft. Do not alter main.
+
+
+## Package N — staff/wand patterns and owner gameplay test package (2026-12-25)
+
+Code head `1e029f5432d2318853328e085ffe468fa7da3fc8`; Push Build 51768360283 PASS; PR Build 51768367645 PASS. See implementation BRANCH_STATUS.md Package N.
+
+Staff: focus slot 0; two shaft pieces at 4 and 8. Wand: focus slot 1; handle slot 4. Focus is strict gem/crystal/metal; regular plank/tool/food/handle fails. The nine-slot AI context receives separate semantic roles. Selecting Staff/Wand adds exact-output mechanic requirement: `staff use` or `wand casting`; if no trusted mechanic inspector supports the fresh output, status is UNKNOWN/RED, not green. Do not claim a functioning spellcasting staff without an integration.
+
+There was a matcher C-token bug: focus was validated but not returned as matched material. Both ItemStack and string matchers now store it. Server selftest and VerificationSuite fixtures added.
+
+Owner test build is ready:
+- JAR SHA-256 `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`.
+- CI artifact 17840889824; ZIP SHA-256 `ca1582125f92cbe6c330757d9690ce526c433463e304da8df6c83b2b46190680`.
+- Original reference JAR SHA remains `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
+
+Test in backup/throwaway world: run `/aicraft debug selftest`; test brush archaeology; staff slots 0/4/8; wand slots 1/4; expected staff/wand output RED/UNKNOWN until true mod adapters exist. Keep logs/crash/latest.log. Runtime acceptance remains NOT TESTED.
+
+Overall list estimate ~51%; Stage 1 NOT COMPLETE. No final release. PR #14 stays Draft.
