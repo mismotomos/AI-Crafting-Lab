@@ -1007,6 +1007,7 @@ public final class AICraftDebugCommand {
         boolean chargeStackBoundPassed = RuntimeImplementationCatalog.selfTestChargeIsStackBound();
         boolean adapterChargeScopePassed = RuntimeImplementationCatalog.selfTestAdapterChargeScope();
         boolean adapterDispatchPassed = RuntimeImplementationCatalog.selfTestAdapterDispatch();
+        boolean trustedOutputAdapterPassed = RuntimeImplementationCatalog.selfTestOutputMechanicAdapterBridge();
         boolean blockStateIdentityPassed = RuntimeImplementationCatalog.selfTestBlockStateIdentity();
         boolean energyAdapterPassed = AICraftEnergyStorage.selfTest();
         boolean remainingMapPassed = ResultSlotItemHandler.selfTestRemainingItemMapping();
@@ -1024,8 +1025,8 @@ public final class AICraftDebugCommand {
                 bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
-                adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed,
-                energyAdapterPassed, remainingMapPassed, armorAdaptersPassed
+                adapterChargeScopePassed, adapterDispatchPassed, trustedOutputAdapterPassed,
+                blockStateIdentityPassed, energyAdapterPassed, remainingMapPassed, armorAdaptersPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -1059,6 +1060,7 @@ public final class AICraftDebugCommand {
                 "Default-stack energy is never treated as proof of live charged ingredient",
                 "Trusted adapter charge evidence is UNKNOWN for default probes and usable for actual stacks",
                 "Trusted Item/Block adapters receive the exact supplied stack/state and bind evidence to its candidate ID",
+                "Trusted output mechanic adapter verifies a requested new capability on the exact generated stack",
                 "A BlockState from another registered block cannot satisfy the selected block candidate",
                 "New AICraft item exposes a live EnergyStorage; charge/receive/extract values survive stack copy",
                 "Positioned recipe remainders map back to the correct 3x3 ingredient slots",
