@@ -1341,6 +1341,8 @@ public final class RuntimeImplementationCatalog {
 
         prompt.append("\nSELECTION RULES:\n")
                 .append("- Select only an exact candidate ID shown above or a listed trusted legacy output adapter.\n")
+                .append("- If the selected ITEM candidate lists trusted_output_adapters, choose one exact adapter ID in output_adapter_id; use an empty output_adapter_id when it says none.\n")
+                .append("- Never use output_adapter_id for a BLOCK or legacy selection; never invent or infer adapter IDs.\n")
                 .append("- The selected Item/Block is a behavior template only; output must be a new AICraft item/block.\n")
                 .append("- Prefer the implementation whose real class/evidence matches the requested base behavior.\n")
                 .append("- All requested mechanics must be supported by the SAME output adapter; never combine evidence across candidates.\n")
