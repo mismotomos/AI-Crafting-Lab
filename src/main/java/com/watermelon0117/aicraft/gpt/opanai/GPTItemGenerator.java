@@ -426,7 +426,12 @@ public class GPTItemGenerator {
                 }
 
                 String correctionPrompt = prompt
-                        + "\n\nYour previous response did not satisfy the required JSON contract or did not "
+                        + "\n\nSERVER VALIDATION REJECTED YOUR PREVIOUS SELECTION: "
+                        + safeCorrectionText(validationError.getMessage())
+                        + "\nCorrect the exact cause above. A BlockItem is never an ITEM template; choose its exact BLOCK registry ID instead. "
+                        + "For legacy compatibility, omit implementation_id when using the original 2.0.0 legacy response format; "
+                        + "do not invent or return an unregistered legacy factory ID. "
+                        + "Your previous response did not satisfy the required JSON contract or did not "
                         + "select a resolvable registered implementation. Return one corrected JSON object "
                         + "with every required field, a valid exact implementation ID from the supplied "
                         + "catalogue (or standard/food/brush legacy factory). "
@@ -500,6 +505,12 @@ public class GPTItemGenerator {
         }
     }
 
+    private static String safeCorrectionText(String message) {
+        if (message == null || message.isBlank()) return "The implementation selection could not be validated.";
+        String compact = message.replace('\n', ' ').replace('\r', ' ').trim();
+        return compact.length() <= 360 ? compact : compact.substring(0, 360);
+    }
+
     private static void requireString(JsonObject object, String field) {
         if (!object.has(field) || object.get(field).isJsonNull()
                 || !object.get(field).isJsonPrimitive()
@@ -549,24 +560,25 @@ public class GPTItemGenerator {
         }
 
         if (result.implementation_type == null || result.implementation_type.isBlank()) {
-            if (result.item_class == null || result.item_class.isBlank()) {
-                throw new IllegalArgumentException("Missing implementation_type and legacy item_class.");
-            }
+            // Original 2.0.0 provider responses may omit both newer selection
+            // fields. Keep them on the legacy path and let the registry apply
+            // its documented standard/food fallback when item_class is absent
+            // or uses an older, unknown class label.
             result.implementation_type = "legacy";
-            result.implementation_id = result.item_class;
         }
-
-        if ("legacy".equalsIgnoreCase(result.implementation_type)
-                && (result.implementation_id == null || result.implementation_id.isBlank())) {
-            result.implementation_id = result.item_class;
-        }
+        // Do not eagerly copy item_class into implementation_id. An old
+        // provider may return a descriptive Java class name rather than one of
+        // the three registered legacy factory IDs; the resolver normalizes it
+        // to the safe standard/food fallback. Explicit implementation_id
+        // values remain strict and must resolve to a registered factory.
 
         if (!"item".equalsIgnoreCase(result.implementation_type)
                 && !"block".equalsIgnoreCase(result.implementation_type)
                 && !"legacy".equalsIgnoreCase(result.implementation_type)) {
             throw new IllegalArgumentException("Unsupported implementation_type: " + result.implementation_type);
         }
-        if (result.implementation_id == null || result.implementation_id.isBlank()) {
+        if ((result.implementation_id == null || result.implementation_id.isBlank())
+                && !"legacy".equalsIgnoreCase(result.implementation_type)) {
             throw new IllegalArgumentException("Missing exact implementation_id.");
         }
         if (result.output_adapter_id != null && !result.output_adapter_id.isBlank()
