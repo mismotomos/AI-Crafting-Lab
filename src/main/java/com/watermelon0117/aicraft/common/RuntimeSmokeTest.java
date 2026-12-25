@@ -17,7 +17,6 @@ import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.items.MainItem;
-import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -42,7 +41,6 @@ import org.slf4j.Logger;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
-import java.util.UUID;
 
 /**
  * Test-only, opt-in primary-source runtime acceptance helper.
@@ -203,8 +201,7 @@ public final class RuntimeSmokeTest {
                 taskId, table.getProgress(), AIBlockItem.getGeneratedId(tableOutput));
 
         level.setBlock(positions.support(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
-        FakePlayer fakePlayer = FakePlayerFactory.get(level,
-                new GameProfile(UUID.fromString("6b5412d1-ae95-4fac-a4c4-b1bb90a9e31a"), "AICraftPrimaryRuntime"));
+        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
         fakePlayer.setPos(
                 positions.support().getX() + 0.5,
                 positions.support().getY() + 1.0,
