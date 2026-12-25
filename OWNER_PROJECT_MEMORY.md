@@ -1017,3 +1017,8 @@ Implementation must add a reproducible graphical client launch (e.g. managed vir
 - After the 60% milestone, continue work toward 70%, 80%, 90% and 100%; do not stop at an intermediate package. Stage 2/Stage 3 boundaries remain governed by the roadmap and owner approval.
 - Never package the original reference JAR or redistribute Mojang client/assets. Distribute only the new AICraft mod artifact and permitted test instructions/evidence.
 - Work cannot continue in the background between chat turns. Make progress during active work sessions and resume from canonical GitHub state when the owner returns; never promise asynchronous completion.
+
+
+## Dedicated swarm activation trigger file
+
+The exact user activation trigger is maintained separately in `SWARM_ACTIVATION_COMMAND.md` on this branch. Only an exact standalone owner message `ПОДКЛЮЧАЙ` activates the swarm; quoting, mentioning or discussing the phrase does not. Until then, ChatGPT remains the sole active Chief/implementer. After activation, refresh canonical memory, entry prompt, branch/HEAD, ownership and Control Room Issue #5 before assigning non-overlapping tasks.
