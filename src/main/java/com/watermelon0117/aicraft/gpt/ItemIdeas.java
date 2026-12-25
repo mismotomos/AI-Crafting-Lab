@@ -57,9 +57,14 @@ public class ItemIdeas {
             // catalogue candidate. Validate the target's real implementation.
             net.minecraft.world.item.ItemStack bookTarget = recipe == null
                     ? net.minecraft.world.item.ItemStack.EMPTY : recipe.getBookModifierTarget();
+            // A BLOCK idea must resolve against the BLOCK registry. The item
+            // mechanic scanner is intentionally ITEM-only; using it here left
+            // block candidates empty or pointed at unrelated Item templates.
             ItemMechanicValidator.IdeaInspection inspection = !bookTarget.isEmpty()
                     ? ItemMechanicValidator.inspectIdeaOnStack(concept, bookTarget)
-                    : ItemMechanicValidator.inspectIdea(concept, recipe);
+                    : BlockOutputIntent.requestsBlockOutput(concept, "")
+                        ? BlockOutputIntent.inspectIdea(concept, recipe)
+                        : ItemMechanicValidator.inspectIdea(concept, recipe);
             mechanicRequired[i] = inspection.mechanicRequired();
             mechanicVerified[i] = inspection.mechanicVerified();
             mechanicDescriptions[i] = inspection.description();
