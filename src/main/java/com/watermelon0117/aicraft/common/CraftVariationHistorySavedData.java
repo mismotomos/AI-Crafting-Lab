@@ -11,6 +11,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -153,7 +154,7 @@ public final class CraftVariationHistorySavedData extends SavedData {
 
             candidates.add(new CraftExample(
                     record.concept(), record.generatedId(), record.displayName(),
-                    record.templateId(), record.outputItemId(), record.visualSummary(),
+                    record.templateId(), record.outputItemId(), record.outputKind(), record.visualSummary(),
                     record.mechanicStatus(), record.recipeShape(), record.materialSummary(),
                     record.variationIndex(), record.seed(), record.recipeFingerprint(),
                     score, record.createdAt(), record.recipeSlots()));
@@ -305,6 +306,7 @@ public final class CraftVariationHistorySavedData extends SavedData {
         String outputItemId = BuiltInRegistries.ITEM.getKey(output.getItem()).toString();
         String visualSummary = aicraft.getString("visualDescription");
         if (visualSummary.isBlank()) visualSummary = aicraft.getString("visual_description");
+        String outputKind = output.getItem() instanceof BlockItem ? "BLOCK" : "ITEM";
 
         if (!normalizedConcept.equals(aicraft.getString("variationConcept"))
                 || !fingerprint.equals(aicraft.getString("variationRecipeFingerprint"))
@@ -330,7 +332,7 @@ public final class CraftVariationHistorySavedData extends SavedData {
                 generatedId, limit(displayName, 128), limit(templateId, 128),
                 limit(outputItemId, 128), limit(visualSummary, MAX_DESCRIPTION_LENGTH),
                 context.variationIndex(), context.seed(), System.currentTimeMillis(),
-                recipeShape, materialSummary, mechanicStatus, recipeSlots));
+                recipeShape, materialSummary, mechanicStatus, recipeSlots, outputKind));
 
         trimHistory();
         setDirty();
@@ -377,6 +379,7 @@ public final class CraftVariationHistorySavedData extends SavedData {
             entry.putString("RecipeShape", record.recipeShape());
             entry.putString("MaterialSummary", limit(record.materialSummary(), 256));
             entry.putString("MechanicStatus", record.mechanicStatus());
+            entry.putString("OutputKind", record.outputKind());
             ListTag recipeSlots = new ListTag();
             for (RecipeSlotEvidence slot : record.recipeSlots()) {
                 CompoundTag slotTag = new CompoundTag();
@@ -397,7 +400,7 @@ public final class CraftVariationHistorySavedData extends SavedData {
             list.add(entry);
         }
         tag.put("Variants", list);
-        tag.putInt("SchemaVersion", 2);
+        tag.putInt("SchemaVersion", 3);
         return tag;
     }
 
@@ -451,7 +454,8 @@ public final class CraftVariationHistorySavedData extends SavedData {
                     limit(entry.getString("RecipeShape"), 64),
                     limit(entry.getString("MaterialSummary"), 256),
                     limit(entry.getString("MechanicStatus"), 32),
-                    recipeSlots));
+                    recipeSlots,
+                    "BLOCK".equalsIgnoreCase(entry.getString("OutputKind")) ? "BLOCK" : "ITEM"));
         }
         data.trimHistory();
         return data;
@@ -500,9 +504,10 @@ public final class CraftVariationHistorySavedData extends SavedData {
             String generatedId, String displayName, String templateId,
             String outputItemId, String visualSummary, int variationIndex,
             long seed, long createdAt, String recipeShape, String materialSummary,
-            String mechanicStatus, List<RecipeSlotEvidence> recipeSlots) {
+            String mechanicStatus, List<RecipeSlotEvidence> recipeSlots, String outputKind) {
         private VariantRecord {
             recipeSlots = List.copyOf(recipeSlots == null ? List.of() : recipeSlots);
+            outputKind = "BLOCK".equalsIgnoreCase(outputKind) ? "BLOCK" : "ITEM";
         }
 
         private VariantRecord(
@@ -512,7 +517,7 @@ public final class CraftVariationHistorySavedData extends SavedData {
                 long seed, long createdAt) {
             this(playerId, concept, recipeFingerprint, generatedId, displayName,
                     templateId, outputItemId, visualSummary, variationIndex, seed,
-                    createdAt, "UNCLASSIFIED", "", "", List.of());
+                    createdAt, "UNCLASSIFIED", "", "", List.of(), "ITEM");
         }
     }
 
@@ -527,11 +532,12 @@ public final class CraftVariationHistorySavedData extends SavedData {
 
     public record CraftExample(
             String concept, String generatedId, String displayName,
-            String templateId, String outputItemId, String visualSummary,
+            String templateId, String outputItemId, String outputKind, String visualSummary,
             String mechanicStatus, String recipeShape, String materialSummary,
             int variationIndex, long seed, String recipeFingerprint,
             int similarityScore, long createdAt, List<RecipeSlotEvidence> recipeSlots) {
         public CraftExample {
+            outputKind = "BLOCK".equalsIgnoreCase(outputKind) ? "BLOCK" : "ITEM";
             recipeSlots = List.copyOf(recipeSlots == null ? List.of() : recipeSlots);
         }
     }
