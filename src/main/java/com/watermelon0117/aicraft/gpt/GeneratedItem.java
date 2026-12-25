@@ -764,9 +764,19 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                             + " but selected template/output slot is " + templateSlot.getName() + ".");
         }
 
-        ItemStack exactIngredient = findTemplateIngredient(ingredients, templateRegistryId);
+        int exactTemplateMatchCount = countTemplateIngredients(ingredients, templateRegistryId);
+        boolean ambiguousExactIngredient = exactTemplateMatchCount > 1;
+        ItemStack exactIngredient = exactTemplateMatchCount == 1
+                ? findTemplateIngredient(ingredients, templateRegistryId) : ItemStack.EMPTY;
         boolean actualIngredientState = !exactIngredient.isEmpty();
         ItemStack source = actualIngredientState ? exactIngredient : new ItemStack(templateArmor);
+        if (ambiguousExactIngredient) {
+            recordTransferOutcome(target, ingredients, "armor_ingredient_state", "UNKNOWN", null,
+                    "Template matches " + exactTemplateMatchCount + " recipe slots",
+                    "Default template mechanics only",
+                    "Multiple exact armor template stacks are present; no individual stack state was selected.",
+                    "aicraft:armor");
+        }
 
         ItemAttributeModifiers modifiers;
         try {
@@ -907,9 +917,17 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             boolean allowUnmatchedStateFallback) {
         if (target == null || target.isEmpty() || ingredients == null) return;
 
-        ItemStack source = findTemplateIngredient(ingredients, templateRegistryId);
-        boolean ambiguousStateSource = false;
-        if (source.isEmpty() && allowUnmatchedStateFallback) {
+        int templateMatchCount = countTemplateIngredients(ingredients, templateRegistryId);
+        ItemStack source = templateMatchCount == 1
+                ? findTemplateIngredient(ingredients, templateRegistryId) : ItemStack.EMPTY;
+        boolean ambiguousStateSource = templateMatchCount > 1;
+        if (ambiguousStateSource) {
+            recordTransferOutcome(target, ingredients, "ingredient_state_source",
+                    "UNKNOWN", null, "Template matches " + templateMatchCount + " recipe slots",
+                    "No source selected",
+                    "More than one exact template ingredient is present; refusing to choose an arbitrary stack.",
+                    "aicraft:state_transfer");
+        } else if (source.isEmpty() && allowUnmatchedStateFallback) {
             ItemStack onlyStatefulSource = ItemStack.EMPTY;
             int statefulSourceCount = 0;
             boolean sourceInspectionUnknown = false;
@@ -1118,10 +1136,24 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         return -1;
     }
 
-    private static ItemStack findTemplateIngredient(ItemStackArray ingredients, String templateRegistryId) {
-        if (ingredients == null || templateRegistryId == null || templateRegistryId.isBlank()) {
-            return ItemStack.EMPTY;
+    private static int countTemplateIngredients(ItemStackArray ingredients, String templateRegistryId) {
+        if (ingredients == null || templateRegistryId == null || templateRegistryId.isBlank()) return 0;
+        int matches = 0;
+        for (ItemStack candidate : ingredients.items) {
+            if (candidate == null || candidate.isEmpty()) continue;
+            var key = BuiltInRegistries.ITEM.getKey(candidate.getItem());
+            if (key != null && templateRegistryId.equals(key.toString())) matches++;
         }
+        return matches;
+    }
+
+    /**
+     * Returns an exact template stack only when it is unique in the recipe.
+     * Returning the first of several matching stacks would silently assign
+     * unrelated per-stack state to the generated output.
+     */
+    private static ItemStack findTemplateIngredient(ItemStackArray ingredients, String templateRegistryId) {
+        if (countTemplateIngredients(ingredients, templateRegistryId) != 1) return ItemStack.EMPTY;
         for (ItemStack candidate : ingredients.items) {
             if (candidate == null || candidate.isEmpty()) continue;
             var key = BuiltInRegistries.ITEM.getKey(candidate.getItem());
@@ -1137,7 +1169,18 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
      */
     private static void transferEnergyState(
             ItemStack target, ItemStackArray ingredients, String templateRegistryId) {
-        ItemStack selectedStack = findTemplateIngredient(ingredients, templateRegistryId);
+        int templateMatchCount = countTemplateIngredients(ingredients, templateRegistryId);
+        if (templateMatchCount > 1) {
+            String reason = "More than one recipe ingredient matches the exact selected template; energy source is ambiguous.";
+            AICraftEnergyStorage.markUnknown(target, reason);
+            writeEnergyProvenance(target, "UNKNOWN", reason, false);
+            recordTransferOutcome(target, ingredients, "energy", "UNKNOWN", null,
+                    "Template matches " + templateMatchCount + " recipe slots",
+                    "No charge applied", reason, "aicraft:energy_storage");
+            return;
+        }
+        ItemStack selectedStack = templateMatchCount == 1
+                ? findTemplateIngredient(ingredients, templateRegistryId) : ItemStack.EMPTY;
         IEnergyStorage selectedStorage = null;
         boolean inspectionUnknown = false;
 
