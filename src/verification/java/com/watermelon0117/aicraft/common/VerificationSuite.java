@@ -415,7 +415,8 @@ public final class VerificationSuite {
                 "transferred.receiveEnergy(100, true)", "transferred.extractEnergy(50, false)",
                 "ENERGY_TRANSFER_CREATE_PASS", "ENERGY_TRANSFER_RELOAD_PASS",
                 "ENERGY_AMBIGUOUS_CREATE", "ENERGY_AMBIGUOUS_RELOAD",
-                "sourceEnergyState"
+                "sourceEnergyState", "findTransferOutcome(generatedData, \"energy_charge\")",
+                "sourceSlot", "sourceRegistryId", "aicraft:energy_storage"
         }) {
             if (!smoke.contains(required)) {
                 throw new AssertionError("The live EnergyStorage transfer test is missing " + required);

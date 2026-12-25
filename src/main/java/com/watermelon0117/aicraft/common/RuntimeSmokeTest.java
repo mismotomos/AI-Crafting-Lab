@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -509,6 +510,15 @@ public final class RuntimeSmokeTest {
         }
     }
 
+    private static CompoundTag findTransferOutcome(CompoundTag aicraftData, String field) {
+        ListTag outcomes = aicraftData.getList("transferOutcomes", CompoundTag.TAG_COMPOUND);
+        for (int index = 0; index < outcomes.size(); index++) {
+            CompoundTag outcome = outcomes.getCompound(index);
+            if (field.equals(outcome.getString("field"))) return outcome;
+        }
+        return null;
+    }
+
     /**
      * Exercises charge transfer from a real NeoForge EnergyStorage ingredient
      * into a fresh AICraft output. It also checks that ambiguous multiple energy
@@ -545,13 +555,24 @@ public final class RuntimeSmokeTest {
         }
         var transferred = generated.getCapability(Capabilities.EnergyStorage.ITEM);
         CompoundTag generatedData = MainItem.getAICraftData(generated);
+        CompoundTag appliedEnergyCapacity = findTransferOutcome(generatedData, "energy_capacity");
+        CompoundTag appliedEnergyCharge = findTransferOutcome(generatedData, "energy_charge");
         if (transferred == null
                 || transferred.getEnergyStored() != 735
                 || transferred.getMaxEnergyStored() != 1_200
                 || !transferred.canReceive() || !transferred.canExtract()
                 || !"TRANSFERRED".equals(generatedData.getString("sourceEnergyState"))
-                || !generatedData.getBoolean("sourceEnergyOperationallyTransferred")) {
-            throw new IllegalStateException("A fresh AICraft output did not receive the exact charged ingredient state: "
+                || !generatedData.getBoolean("sourceEnergyOperationallyTransferred")
+                || appliedEnergyCapacity == null
+                || !"APPLIED".equals(appliedEnergyCapacity.getString("status"))
+                || appliedEnergyCapacity.getInt("sourceSlot") != 4
+                || !"aicraft:main_item".equals(appliedEnergyCapacity.getString("sourceRegistryId"))
+                || appliedEnergyCharge == null
+                || !"APPLIED".equals(appliedEnergyCharge.getString("status"))
+                || appliedEnergyCharge.getInt("sourceSlot") != 4
+                || !"aicraft:main_item".equals(appliedEnergyCharge.getString("sourceRegistryId"))
+                || !"aicraft:energy_storage".equals(appliedEnergyCharge.getString("adapterId"))) {
+            throw new IllegalStateException("A fresh AICraft output did not receive/record the exact charged ingredient state: "
                     + generatedData);
         }
         if (transferred.receiveEnergy(100, true) != 100 || transferred.getEnergyStored() != 735
@@ -572,11 +593,16 @@ public final class RuntimeSmokeTest {
         ItemStack ambiguous = GeneratedItem.makeItem(
                 design, ENERGY_AMBIGUOUS_ID, "Runtime Ambiguous Energy Item", new ItemStackArray(ambiguousGrid));
         CompoundTag ambiguousData = MainItem.getAICraftData(ambiguous);
+        CompoundTag ambiguousEnergyOutcome = findTransferOutcome(ambiguousData, "energy");
         if (!"UNKNOWN".equals(ambiguousData.getString("sourceEnergyState"))
                 || ambiguous.getCapability(Capabilities.EnergyStorage.ITEM) != null
                 || ambiguousData.getInt("energyStored") != 0
-                || ambiguousData.getInt("energyCapacity") != 0) {
-            throw new IllegalStateException("Ambiguous energy sources must not be silently summed or exposed: "
+                || ambiguousData.getInt("energyCapacity") != 0
+                || ambiguousEnergyOutcome == null
+                || !"UNKNOWN".equals(ambiguousEnergyOutcome.getString("status"))
+                || ambiguousEnergyOutcome.getInt("sourceSlot") != -1
+                || !"aicraft:energy_storage".equals(ambiguousEnergyOutcome.getString("adapterId"))) {
+            throw new IllegalStateException("Ambiguous energy sources must not be silently summed, exposed or misreported: "
                     + ambiguousData);
         }
         chest.setItem(9, ambiguous.copy());
@@ -607,8 +633,11 @@ public final class RuntimeSmokeTest {
                 || transferred == null
                 || transferred.getEnergyStored() != 785
                 || transferred.getMaxEnergyStored() != 1_200
-                || !transferred.canReceive() || !transferred.canExtract()) {
-            throw new IllegalStateException("Transferred charge/capacity did not survive save and server restart: "
+                || !transferred.canReceive() || !transferred.canExtract()
+                || findTransferOutcome(transferredData, "energy_charge") == null
+                || !"APPLIED".equals(findTransferOutcome(transferredData, "energy_charge").getString("status"))
+                || findTransferOutcome(transferredData, "energy_charge").getInt("sourceSlot") != 4) {
+            throw new IllegalStateException("Transferred charge/capacity/provenance did not survive save and server restart: "
                     + transferredData);
         }
 
@@ -618,8 +647,11 @@ public final class RuntimeSmokeTest {
                 || !"UNKNOWN".equals(ambiguousData.getString("sourceEnergyState"))
                 || ambiguousStack.getCapability(Capabilities.EnergyStorage.ITEM) != null
                 || ambiguousData.getInt("energyStored") != 0
-                || ambiguousData.getInt("energyCapacity") != 0) {
-            throw new IllegalStateException("Ambiguous source energy decision changed after save/reload: "
+                || ambiguousData.getInt("energyCapacity") != 0
+                || findTransferOutcome(ambiguousData, "energy") == null
+                || !"UNKNOWN".equals(findTransferOutcome(ambiguousData, "energy").getString("status"))
+                || findTransferOutcome(ambiguousData, "energy").getInt("sourceSlot") != -1) {
+            throw new IllegalStateException("Ambiguous source energy decision/provenance changed after save/reload: "
                     + ambiguousData);
         }
 
