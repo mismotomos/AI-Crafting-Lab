@@ -113,12 +113,23 @@ Status labels are intentionally conservative:
 
 ### I. Learn/retrieve craft examples
 
-- [~] **PARTIAL / VERIFIED** — per-player accepted-item-craft database and bounded retrieval are implemented. SavedData v2 captures all nine row-major slots with registry IDs, classes, display names, counts, damage, semantic roles, component summaries and item tags; record metadata includes recipe shape/material, output/template/design, variation and provenance details. Exact/moved-slot ranking and full nine-slot save/reload were verified on a real NeoForge server.
-- [x] **VERIFIED SUBFEATURE** — current player's previously accepted AICraft item crafts can retrieve up to three examples for local GPT idea planning; exact positional recipe ranked above the moved-slot example (observed scores 150 vs 35). Structured JSON serialization passed before and after server restart; historical mechanic status is explicitly marked as not evidence.
-- [x] **VERIFIED COMPATIBILITY** — existing public legacy proxy request remains unchanged; retrieval context is only passed into the local GPT idea planner.
-- [ ] Owner example: `gold + gold + rails` should teach reusable harmonious gold/metallic palette and rail-like geometry for suitable similar crafts, never a hard-coded exception or pasted sprite collage.
+- [~] **PARTIAL / VERIFIED** — per-player accepted item- and block-craft database and bounded retrieval are implemented. SavedData v3 records explicit `ITEM`/`BLOCK` kind, full nine row-major slot evidence (registry IDs, classes, display names, counts, damage, semantic roles, component summaries and item tags), plus concept/output/template/visual-description/variation/provenance metadata. Older records without `OutputKind` load as `ITEM`. Exact/moved-slot ranking and full nine-slot save/reload were verified on a real NeoForge server.
+- [x] **VERIFIED SUBFEATURE** — current player's accepted AICraft item and block crafts can retrieve up to three examples for local GPT idea planning and block visual planning. Exact positional recipes rank above moved/related layouts. Item example JSON and block visual-only prompt serialization pass before and after real server restart; historical mechanic status is explicitly marked as not evidence, and output kind remains distinct.
+- [x] **VERIFIED COMPATIBILITY** — existing public legacy proxy requests remain unchanged. Retrieved examples are routed to local GPT idea/block generation; the old proxy fallback is preserved without adding retrieval fields.
+- [x] **VERIFIED OWNER EXAMPLE** — `gold + gold + rails` is stored as an accepted craft example and retrieved for exact/related recipes. Runtime checks preserve the warm gold-metal palette and rail-inspired geometry description across restart; exact similarity 150, related moved-layout similarity 20. Prompt policy requires a new composition and forbids copied sprites, pasted ingredient icons and collages.
 - [ ] The long-term target is millions of craft examples. Do not claim a million-example dataset or model training until data, training pipeline/run, model/version and evaluation actually exist.
-- [ ] Separate retrieval from model training. Record dataset provenance, license/privacy, version and evaluation. Current retrieval is per-player, bounded to accepted item crafts, and has no training/evaluation run.
+- [ ] Separate retrieval from model training. Record dataset provenance, license/privacy, version and evaluation. Current retrieval is per-player, bounded to accepted item and block crafts, and has no training/evaluation run.
+
+
+
+#### Package I — accepted block examples, visual provenance and gold+gold+rails owner scenario (2026-12-25)
+
+- [x] **BLOCK RETRIEVAL VERIFIED** — accepted generated block results are now recorded as `outputKind=BLOCK` only after the crafting table successfully arms/accepts the result; their visual plan is saved in AICraft provenance.
+- [x] **BLOCK PROMPT VERIFIED** — player-scoped accepted block examples are retrievable with nine-slot recipe evidence and are serialized into the local block visual/judge prompt as untrusted appearance-only context, never mechanic evidence. Original composition is required; sprite copying/collage is forbidden.
+- [x] **SAVE/RELOAD VERIFIED** — `BLOCK_CRAFT_EXAMPLE_CREATE_PASS` and `BLOCK_CRAFT_EXAMPLE_RELOAD_PASS` both pass on a real NeoForge server across two distinct server processes; output kind, template, nine slots and visual description survive reload.
+- [x] **OWNER GOLD+GOLD+RAILS EXAMPLE VERIFIED** — warm gold-metal palette and rail-like line geometry are retained; exact/moved-layout scoring is tested; output is not a hard-coded exception and no sprite copy is used.
+- Exact-head evidence at `4516f9b5910574d8c5dd8ccd6152702f5704f2d6`: Build [51810281074](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51810281074) PASS; real NeoForge runtime smoke [51810281055](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51810281055) PASS; full Minecraft 1.21.1 / NeoForge 21.1.268 install + standalone-server boot [51810281031](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51810281031) PASS.
+- Still OPEN: million-example corpus, cross-player/global dataset, licensing/privacy/provenance catalogue, training, model/version/evaluation, real model responses and visual-quality evaluation, GUI retrieval cards, legacy proxy retrieval extensions. Package I remains PARTIAL / VERIFIED, not complete.
 
 ### J. Same-concept variations
 
