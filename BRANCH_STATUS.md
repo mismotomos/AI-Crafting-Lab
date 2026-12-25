@@ -223,3 +223,42 @@ Important main-branch correction: an audit file was briefly created on main by m
 **Standing execution rule from owner:** Every time the code is checked, simultaneously compare against and execute the next safe missing Stage 1 checklist item. Do not stop at reporting audit. Implement the next item where possible, add regression/source/live fixtures, then update BRANCH_STATUS, Owner Memory, Engineering Notebook, Stage 1 checklist, handoff, swarm continuity and Control Room Issue #5. Always show the overall %; only change it from verified progress. Preserve original mod architecture; Stage 1 only; PR #14 Draft; main untouched.
 
 Highest remaining priority from audit: real in-game acceptance of debug selftests and actual transfer mechanics; next code work should add specific staff/wand pattern and exact trusted integration fixture only where the source class/API can be established. Million-example training and concept variations remain not implemented.
+
+
+## Stage 1 Package N — staff/wand recipe patterns and exact-output mechanic gates (2026-12-25)
+
+**Code head:** `1e029f5432d2318853328e085ffe468fa7da3fc8`  
+**CI:** Push Build 51768360283 PASS; PR Build 51768367645 PASS. Both ran against the same exact head.  
+**PR #14:** remains OPEN/DRAFT, base `main`.  
+**Owner test checkpoint artifact:** workflow artifact 17840889824, `AI-Crafting-Lab-Minecraft-1.21.1`.  
+**Mod JAR SHA-256:** `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`.  
+**Artifact ZIP SHA-256:** `ca1582125f92cbe6c330757d9690ce526c433463e304da8df6c83b2b46190680`.  
+**Untouched original reference JAR SHA-256:** `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971` (verified exact).
+
+### Implemented
+- Distinct name-constrained 3x3 Staff and Wand patterns; both are exactly nine slots:
+  - Staff focus = slot 0; shaft pieces = slots 4 and 8 (diagonal).
+  - Wand focus = slot 1; handle = slot 4.
+- Focus slot is strict: accepts registered/tagged gems, crystals, ingots/metal and explicitly listed vanilla magical materials; rejects ordinary planks, stick/rod handles, tools, food, wearables, containers and arbitrary unclassified items.
+- Slot roles: STAFF_FOCUS, STAFF_SHAFT, WAND_FOCUS, WAND_HANDLE.
+- Request-aware matching searches the requested Staff/Wand family first, preventing structurally similar tools from winning solely due declaration order.
+- AI planner receives exact focus/shaft/handle positions and is instructed that the shape/class alone proves only the base archetype, not a magic ability.
+- Catalogue boosts actual StaffItem/StaveItem/WandItem/RodItem class matches and includes staff/rod/wand focus/shaft synonyms.
+- GeneratedItem adds explicit `staff use` / `wand casting` mechanic intent when the matching recipe shape is selected. ItemMechanicValidator only returns VERIFIED when a trusted mechanic inspector proves the requested label on the exact generated output; absent evidence stays UNKNOWN (red).
+- Added live registered-ItemStack fixture `selfTestStaffWandPatterns()`, exposed through `/aicraft debug selftest`.
+- VerificationSuite covers string fixtures for separate staff/wand patterns, focus/handle roles, Russian names, rejection of ordinary planks and anti-confusion with shovel/each other.
+- Found and fixed a real matcher bug: focus C validated the item but failed to record it as the first matched material, which made a correct staff/wand shape appear unmatched. Both ItemStack and string matcher paths now retain C as the matched material.
+
+### Owner gameplay-test checkpoint
+This exact-head CI-passing mod build is now suitable for targeted in-game testing of:
+1. `/aicraft debug selftest` (all focused fixture checks, including staff/wand and brush).
+2. Brush crafting/archaeology behavior.
+3. Staff pattern: slot 0 amethyst shard, slot 4 stick, slot 8 stick; expected result is a generated AICraft item with RED/UNKNOWN staff use until a real integration adapter is installed.
+4. Wand pattern: slot 1 amethyst shard, slot 4 stick; expected RED/UNKNOWN wand casting until a real integration adapter is installed.
+5. Confirm a staff/wand arrangement is not auto-classified as a shovel or each other.
+
+### Limits / remaining
+- No concrete modded Staff/Wand implementation is bundled yet; this package deliberately does not fake spellcasting. It tests base pattern selection and fail-closed UNKNOWN status only.
+- No runtime game acceptance has been performed by the developer; owner should test in a backup/throwaway world and send the exact selftest output and any crash/latest.log if something fails.
+- Energy charge/enchantment transfer persistence, armor equip/render/repair, multiplayer/client sync, dedicated server, full original-binary parity, million-example corpus/training and repeat-concept variations remain open.
+- Overall owner-list estimate: **~51%**. This is a small verified step, not Stage 1 completion.
