@@ -648,3 +648,14 @@ Server result distinction:
 The independent AICraft debug audit on the same secure branch still reports 34/40, with six failing checks: untagged materials; BlockItem/BLOCK catalog/TNT; Efficiency enchanted book transfer; Elytra lore; staff/wand focus pattern; trusted template output adapter. The audit aborts before controlled block crafting, placement and save/reload. Stage 1 runtime gate is still NOT READY.
 
 Do not claim a graphical client launch, player GUI flow, authorized account login, external AI-provider response, or generated-block gameplay test. The complete client assets were downloaded on the ephemeral CI runner for testing and must not be committed or redistributed through public artifacts. Only text evidence may be uploaded. See DEC-20261225-018 in docs/ENGINEERING_NOTEBOOK.md for full run IDs, exact commits and evidence.
+
+
+## 2026-12-25 final full Minecraft install/server result
+
+Correction to the pending run note above: exact-head full install run 51787530452 on start-testing HEAD 8014d6ab08ae36d0e11f4dbb028aae8c64fa40b0 completed SUCCESS. All 17 steps passed: vanilla Minecraft 1.21.1 client JAR/version/libraries/asset index, 3,890 Mojang asset objects, NeoForge 21.1.268 installer SHA-256, client profile install, exact 21.1.268 AICraft build, standalone server install, disposable copy of the owner's testing world, and server boot/graceful stop.
+
+The standalone server log explicitly shows the aicraft-2.0.0.jar mod file found, identifies AI Crafting Table 2.0.0, identifies NeoForge 21.1.268 for MC 1.21.1, reaches Done (0.845s), then accepts stop, saves the overworld/Nether/End chunks, and emits SERVER_BOOT_AND_GRACEFUL_STOP_PASS. The earlier exit 137 was only the previous timeout-based stop harness and is fixed by the FIFO console command at commit 8014d6ab08ae36d0e11f4dbb028aae8c64fa40b0.
+
+Important separate result: Build 51787530449 is PASS, but runtime smoke 51787530435 still fails AICraft debug audit at 34/40 with the same six failed assertions. It reaches Done but aborts before controlled block crafting/placement/save/reload. Stage 1 acceptance and owner gameplay-test readiness remain NOT READY.
+
+The full vanilla game client files/assets and NeoForge client profile were installed on the ephemeral CI runner, not saved into the public repo. Only textual evidence was uploaded; do not redistribute Mojang game assets. No graphical client launch, authenticated player connection, crafting GUI or external provider call was tested. Server uses online-mode=true; do not weaken that setting.
