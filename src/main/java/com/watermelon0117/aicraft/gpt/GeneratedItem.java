@@ -171,12 +171,15 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // crafts always keep the fresh output adapter selected above.
         String preservedTextureId = "";
         if (ingredients != null) {
-            if (ingredients.hasBookModifierWithTarget()) {
+            // Only the explicitly registered special-book flow preserves an
+            // existing AICraft target. A normal enchanted book is an ingredient
+            // which transfers stored enchantments onto a fresh generated output.
+            if (specialBookModifier) {
                 ItemStack baseItem = ingredients.getBookModifierTarget();
                 if (baseItem.isEmpty() || baseItem.getItem() != itemStack.getItem()
                         || !MainItem.isMainItem(baseItem)) {
                     throw new IllegalArgumentException(
-                            "Book modifier must preserve an exact existing AICraft target implementation.");
+                            "Special book modifier must preserve an exact existing AICraft target implementation.");
                 }
             }
             preservedTextureId = ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem());
