@@ -122,6 +122,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             case "Hoe" -> "Can mine with hoe-compatible blocks";
             default -> null;
         };
+        String requiredBrushFeature = recipeShape != null && "Brush".equals(recipeShape.shapeName())
+                ? "Can perform archaeology brushing" : null;
         String requiredEquipmentFeature = recipeShape == null ? null : switch (recipeShape.shapeName()) {
             case "Helmet", "Chestplate", "Leggings", "Boots" -> "Can be equipped";
             default -> null;
@@ -130,6 +132,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean axeShape = recipeShape != null && "Axe".equals(recipeShape.shapeName());
         boolean shovelShape = recipeShape != null && "Shovel".equals(recipeShape.shapeName());
         boolean hoeShape = recipeShape != null && "Hoe".equals(recipeShape.shapeName());
+        boolean brushShape = recipeShape != null && "Brush".equals(recipeShape.shapeName());
         boolean requiredToolShape = requiredToolFeature != null;
         boolean requiredEquipmentShape = requiredEquipmentFeature != null;
         boolean armorTemplate = resolved.adapterId().startsWith("aicraft:armor:");
@@ -294,6 +297,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 ? armorAdapter.verified() : resolved.adapterMechanicsVerified();
         String adapterFailureReason = armorTemplate
                 ? armorAdapter.failureReason() : resolved.adapterFailureReason();
+        if (brushShape && !"aicraft:brush".equals(resolved.adapterId())) {
+            adapterMechanicsVerified = false;
+            adapterFailureReason = "MISSING — the recognized brush recipe requires the genuine AICraft BrushItem output adapter.";
+        }
         if (!armorTemplate && resolved.adapterId().startsWith("aicraft:dynamic_mining_tool")
                 && functionalTool && requiredToolShape
                 && isCompatibleMiningTemplate(resolved.templateRegistryId(), recipeShape.shapeName())) {
@@ -308,7 +315,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             adapterFailureReason = "MISSING — the selected DiggerItem template family does not match the requested recipe pattern.";
         }
         boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
-                || requiredEquipmentShape || armorTemplate || !adapterMechanicsVerified
+                || requiredEquipmentShape || brushShape || armorTemplate || !adapterMechanicsVerified
                 || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible))
                 || hasDeclaredMechanicDescription;
         // A generic custom use/tick hook proves only that some custom behavior
@@ -322,6 +329,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 && (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
                 && (requiredEquipmentFeature == null || inspection.features().contains(requiredEquipmentFeature))
+                && (requiredBrushFeature == null || inspection.features().contains(requiredBrushFeature))
                 && (!declaredToolMechanic || (requiredToolShape && hasToolAction))
                 && (json == null || !json.is_edible || hasConsumableBehavior)
                 && (json == null || !json.requires_mechanic || inspection.hasMechanics());
