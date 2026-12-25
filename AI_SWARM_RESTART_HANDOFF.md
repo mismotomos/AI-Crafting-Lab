@@ -354,3 +354,9 @@ Self-review fixes: Holder<ArmorMaterial> constructor; missing AICraftArmorItem i
 Important packaging discovery: root data/minecraft/tags/item was stored in git but was absent from the earlier successful JAR. A narrow build.gradle processResources rule now copies that root data into JAR /data/. Latest exact HEAD b9b2ebf13325b5cdd584fcf3c01367f992af79d2 workflows were in progress; inspect their results and verify the tag paths inside the new JAR before declaring this package compiled/packaged.
 
 Do not claim live runtime tested: armor item registration, equip behavior, worn textures, enchantment, repair, damage, save/reload, reconnect, resource reload and multiplayer remain NOT TESTED. Multi-layer source armor currently copies only the first worn texture layer and reports extra layers as partial. Continue the owner Stage 1 checklist; this is not Stage 1 completion.
+
+### Package I exact build and JAR evidence — 2026-12-25
+
+Code SHA 094ff0d9654fa873d5566a640090da46c92a7555 passed push Build run 51753899833. Artifact 17836226103 was downloaded and inspected. Built mod JAR SHA-256: e5bdb090eb2229f971c254cb133d16181b65f6e480e6c43ed9653d39aef0fe59; 700,681 bytes; 384 entries. It contains four armor item models; four base armor slot tags; four enchantable armor slot tags; durability, dyeable and trimmable_armor tags. The original reference JAR was included and its SHA-256 matches the canonical original binary exactly. ZIP SHA-256: 30987e224c42b6111d3ab63befab4abb2226f3d4db66b79b4bea582e87d6d45d.
+
+PR Build run 51753902677 was still in progress at handoff time. Client/server runtime and live /aicraft debug selftest remain NOT TESTED. Multi-layer armor visuals still partial. Do not treat this as user gameplay-test build or Stage 1 complete.
