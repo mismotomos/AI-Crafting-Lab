@@ -281,6 +281,7 @@ jobs:
                 if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] ${pass^^}_PASS" "$log"; then echo "AICraft feature $pass: PASS"; elif grep -Fq "[AICRAFT_PRIMARY_RUNTIME] FAIL mode=$pass" "$log"; then echo "AICraft feature $pass: FAIL"; else echo "AICraft feature $pass: NOT COMPLETED"; fi
                 if grep -Fq 'DEBUG AUDIT PASSED' "$log"; then echo "Primary baseline debug audit: PASS"; elif grep -Fq 'DEBUG AUDIT FAILED' "$log"; then echo "Primary baseline debug audit: FAIL (red checks remain visible; not masked by the feature test)"; else echo "Primary baseline debug audit: NOT COMPLETED"; fi
                 grep -E 'Self-test result:|Block self-test:' "$log" | tail -n 4 || true
+                if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$log"; then echo "Persistent chest output CREATE: PASS"; elif grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$log"; then echo "Persistent chest output reload: PASS"; else echo "Persistent chest output: NOT PROVEN in this process"; fi
                 if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS' "$log"; then echo "Server $pass save: PASS"; else echo "Server $pass save: NOT PROVEN"; fi
                 if grep -Fq 'Stopping the server' "$log"; then echo "Server $pass graceful stop: PASS"; else echo "Server $pass graceful stop: NOT PROVEN"; fi
               else
