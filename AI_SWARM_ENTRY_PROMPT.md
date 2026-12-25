@@ -14,6 +14,10 @@
 
 For the current delegation, ChatGPT is the Chief and works alone. **Do not start, invoke, assign, or coordinate other AI agents until the owner sends the exact command `ПОДКЛЮЧАЙ`.** Until then, the Chief handles implementation and integration personally. After that command, read the newest Issue #5 messages, refresh branch/file ownership, and create a coordinated non-overlapping task plan before assigning work. The owner's mod-delivery milestones are 60%, 70%, 80%, 90% and 100% of the full Stage 1 checklist; every package must come from an exact tested SHA with a hash and known limitations. Never claim these milestones from CI/test-count alone.
 
+## Exact activation trigger — dedicated rule
+
+Read `SWARM_ACTIVATION_COMMAND.md` as the definitive trigger. Activate only when the owner sends the exact standalone message `ПОДКЛЮЧАЙ`. A quoted, mentioned, or discussed occurrence is not activation. Until that standalone owner command arrives, ChatGPT alone remains Chief and implementer; do not launch or delegate to other agents. Upon activation, refresh the canonical memory, branch/HEAD, file ownership and newest Control Room Issue #5 comments before delegating non-overlapping tasks.
+
 ## 1. Сначала синхронизация, потом работа
 
 До анализа кода, изменения файлов или заявления о готовности:
