@@ -39,6 +39,10 @@ public final class VerificationSuite {
             throw new AssertionError(
                     "Visual Architect must preserve 16x16, 24x24 and 32x32 native textures.");
         }
+        if (!SpritePipeline.selfTestNativeResolution()) {
+            throw new AssertionError(
+                    "The complete sprite recovery pipeline must preserve 16x16, 24x24 and 32x32.");
+        }
         System.out.println("[AICraft verification] Visual Architect texture resolutions 16/24/32: PASS");
     }
 
