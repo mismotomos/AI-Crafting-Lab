@@ -166,9 +166,10 @@ public final class BlockOutputIntent {
             return new ItemMechanicValidator.IdeaInspection(true, false,
                     failure + " Template: " + template.registryId(), template.registryId());
         }
-        return new ItemMechanicValidator.IdeaInspection(true, true,
-                "The exact registered BLOCK template " + template.registryId()
-                        + " is placeable and its supported base properties can be applied to a fresh AICraft block.",
+        return new ItemMechanicValidator.IdeaInspection(true, false,
+                "UNKNOWN — exact BLOCK template " + template.registryId()
+                        + " is compatible with the supported AICraft block adapter, but mechanics are not green "
+                        + "until the fresh output is generated and inspected by the server.",
                 template.registryId());
     }
 
