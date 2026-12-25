@@ -866,6 +866,46 @@ public final class RuntimeImplementationCatalog {
                 && blockEvidence.state() == ItemMechanicValidator.EvidenceState.VERIFIED;
     }
 
+    /**
+     * End-to-end fixture proving a trusted compiled adapter can verify a new
+     * mechanic on the exact generated output stack. The temporary adapter is
+     * removed and the immutable catalogue snapshot is restored afterward.
+     */
+    public static boolean selfTestOutputMechanicAdapterBridge() {
+        final String adapterId = "aicraft:debug_output_mechanic_fixture";
+        Item fixtureOutputItem = new Item(new Item.Properties());
+        TrustedItemMechanicAdapter fixtureAdapter = new TrustedItemMechanicAdapter() {
+            @Override public String id() { return adapterId; }
+            @Override public boolean supports(Item item) { return item == fixtureOutputItem; }
+            @Override public List<MechanicAdapterEvidence> inspect(
+                    ItemStack stack, Set<String> requestedMechanics) {
+                if (stack.isEmpty() || stack.getItem() != fixtureOutputItem) return List.of();
+                if (!requestedMechanics.contains("teleportation")) return List.of();
+                return List.of(new MechanicAdapterEvidence(
+                        "teleportation", ItemMechanicValidator.EvidenceState.VERIFIED,
+                        adapterId, "Fixture adapter verified the exact output stack."));
+            }
+        };
+
+        TrustedItemMechanicAdapter previous = ITEM_ADAPTERS.put(adapterId, fixtureAdapter);
+        refresh();
+        try {
+            ItemStack exactOutput = new ItemStack(fixtureOutputItem);
+            ItemMechanicValidator.IdeaInspection inspected =
+                    ItemMechanicValidator.inspectIdeaOnStack("Teleporting Wand", exactOutput);
+            return inspected.mechanicRequired()
+                    && inspected.mechanicVerified()
+                    && inspected.description().contains("Fixture adapter verified the exact output stack.");
+        } finally {
+            if (previous == null) {
+                ITEM_ADAPTERS.remove(adapterId, fixtureAdapter);
+            } else {
+                ITEM_ADAPTERS.put(adapterId, previous);
+            }
+            refresh();
+        }
+    }
+
     /** Confirms a default-stack adapter cannot mark charge VERIFIED in the static index. */
     public static boolean selfTestAdapterChargeScope() {
         MechanicAdapterEvidence probeEvidence = new MechanicAdapterEvidence(
