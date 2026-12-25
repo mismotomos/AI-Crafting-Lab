@@ -295,11 +295,17 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         String adapterFailureReason = armorTemplate
                 ? armorAdapter.failureReason() : resolved.adapterFailureReason();
         if (!armorTemplate && resolved.adapterId().startsWith("aicraft:dynamic_mining_tool")
-                && functionalTool && (requiredToolShape || declaredToolMechanic)) {
-            // The output's validated MainItem mining/tilling behavior now
-            // matches the recognized DiggerItem template intent.
+                && functionalTool && requiredToolShape
+                && isCompatibleMiningTemplate(resolved.templateRegistryId(), recipeShape.shapeName())) {
+            // Only a matching native DiggerItem family plus a matching 3x3
+            // intent can verify the generated MainItem mining behavior.
             adapterMechanicsVerified = true;
             adapterFailureReason = "";
+        } else if (!armorTemplate
+                && resolved.adapterId().startsWith("aicraft:dynamic_mining_tool")
+                && functionalTool && requiredToolShape) {
+            adapterMechanicsVerified = false;
+            adapterFailureReason = "MISSING — the selected DiggerItem template family does not match the requested recipe pattern.";
         }
         boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
                 || requiredEquipmentShape || armorTemplate || !adapterMechanicsVerified
@@ -1305,6 +1311,21 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             mergeCompatibleEnchantments(target, incoming);
             recordEnchantmentOutcomes(target, ingredients, source, incoming, before, "enchantment:");
         }
+    }
+
+    private static boolean isCompatibleMiningTemplate(String templateRegistryId, String shapeName) {
+        if (templateRegistryId == null || templateRegistryId.isBlank() || shapeName == null) return false;
+        ResourceLocation templateId = ResourceLocation.tryParse(templateRegistryId);
+        Item template = templateId == null ? null
+                : BuiltInRegistries.ITEM.getOptional(templateId).orElse(null);
+        if (template == null) return false;
+        return switch (shapeName) {
+            case "Pickaxe" -> template instanceof net.minecraft.world.item.PickaxeItem;
+            case "Axe" -> template instanceof net.minecraft.world.item.AxeItem;
+            case "Shovel" -> template instanceof net.minecraft.world.item.ShovelItem;
+            case "Hoe" -> template instanceof net.minecraft.world.item.HoeItem;
+            default -> false;
+        };
     }
 
     private static void putBooleanIfTrue(CompoundTag tag, String key, boolean condition) {
