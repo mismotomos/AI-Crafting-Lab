@@ -588,6 +588,13 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         aicraft.putString("equipmentStateSource", stateSource == null ? "" : stateSource);
         aicraft.putInt("equipmentAttributeCount", attributeCount);
         aicraft.putInt("equipmentMaxDamage", maxDamage);
+        Item templateItem = templateRegistryId == null || templateRegistryId.isBlank()
+                ? null : BuiltInRegistries.ITEM.getOptional(
+                        ResourceLocation.tryParse(templateRegistryId)).orElse(null);
+        int templateEnchantmentValue = templateItem == null ? 0 : templateItem.getEnchantmentValue();
+        aicraft.putInt("equipmentTemplateEnchantmentValue", templateEnchantmentValue);
+        aicraft.putString("equipmentRepairSemantics",
+                templateItem instanceof ArmorItem ? "TEMPLATE_REPAIR_RULES_DELEGATED" : "UNKNOWN");
         aicraft.putInt("equipmentVisualLayerCount", visualLayers);
         aicraft.putString("equipmentVisualStatus", visualStatus == null ? "" : visualStatus);
         aicraft.putString("equipmentFailureReason", reason == null ? "" : reason);
