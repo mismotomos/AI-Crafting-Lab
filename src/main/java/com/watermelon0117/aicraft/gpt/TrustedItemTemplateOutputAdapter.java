@@ -33,4 +33,12 @@ public interface TrustedItemTemplateOutputAdapter {
 
     /** Human-readable routing hint for the AI catalogue; never mechanic evidence. */
     String description();
+
+    /**
+     * True when the fresh output uses the mod's generated Visual Architect
+     * texture pipeline. Adapters with a fixed bundled model may return false.
+     */
+    default boolean usesGeneratedTexture() {
+        return true;
+    }
 }
