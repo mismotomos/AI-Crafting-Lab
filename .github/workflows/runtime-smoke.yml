@@ -194,6 +194,13 @@ jobs:
               wait "$pid" || true
               return 1
             fi
+            if ! grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BASELINE_DEBUG_AUDIT_RESULT=' "$logfile"; then
+              echo "[PRIMARY_RUNTIME] BASELINE_DEBUG_AUDIT_NOT_EXECUTED mode=$pass"
+              tail -n 180 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
             if ! grep -Eq 'Self-test result: [0-9]+/[0-9]+ PASS' "$logfile"; then
               echo "[PRIMARY_RUNTIME] ITEM_AUDIT_SUMMARY_MISSING mode=$pass"
               tail -n 220 "$logfile" || true
@@ -237,6 +244,21 @@ jobs:
           run_feature_pass verify
           test -f primary-verify.log
           echo "[PRIMARY_RUNTIME] PRIMARY_SOURCE_REAL_BLOCK_CREATE_AND_SECOND_PROCESS_VERIFY_PASS"
+
+      - name: Enforce the primary baseline audit as a separate hard acceptance gate
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pass in create verify; do
+            log="run/primary-server/primary-$pass.log"
+            if ! grep -Fq 'DEBUG AUDIT PASSED' "$log"; then
+              echo "[PRIMARY_RUNTIME] FINAL_ACCEPTANCE_FAIL: primary built-in debug audit did not pass in $pass."
+              grep -E 'Self-test result:|: FAIL|DEBUG AUDIT (PASSED|FAILED)' "$log" | tail -n 120 || true
+              exit 1
+            fi
+          done
+          echo "[PRIMARY_RUNTIME] FINAL_ACCEPTANCE_PASS: both feature CREATE/VERIFY and primary baseline debug audit passed."
 
       - name: Write an evidence-derived scope and test-limit report
         if: always()
