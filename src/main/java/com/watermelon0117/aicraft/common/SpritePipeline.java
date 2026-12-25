@@ -84,13 +84,16 @@ public final class SpritePipeline {
         // If a compatibility encoding is found, the old client would reconstruct
         // exactly the same texture. The current renderer needs only that final sprite.
         if (encoded.isPresent()) {
-            return new Output(encoded.get().playerTexture(), Route.SPRITE,
+            BufferedImage selectedSprite = SpritePixelizer.fitNativeInventoryIcon(
+                    encoded.get().playerTexture(), resolution);
+            return new Output(selectedSprite, Route.SPRITE,
                     found.contentWidth(), found.contentHeight());
         }
 
         // A valid grid was recovered but the legacy 1024px transport could not be
         // reconstructed exactly. Keep the true bounded sprite for this direct renderer.
-        return new Output(found.sprite(), Route.FALLBACK_NOT_REPRODUCIBLE,
+        BufferedImage selectedSprite = SpritePixelizer.fitNativeInventoryIcon(found.sprite(), resolution);
+        return new Output(selectedSprite, Route.FALLBACK_NOT_REPRODUCIBLE,
                 found.contentWidth(), found.contentHeight());
     }
 
@@ -120,5 +123,32 @@ public final class SpritePipeline {
                 && result.route() != Route.FALLBACK_UNREADABLE
                 && unreadable.route() == Route.FALLBACK_UNREADABLE
                 && unreadable.sprite() == null;
+    }
+
+    /** Verifies that every route returns the Visual Architect's selected native size. */
+    public static boolean selfTestNativeResolution() {
+        BufferedImage fixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 16; y < 112; y++) {
+            for (int x = 16; x < 112; x++) {
+                int color = ((x / 8) + (y / 8)) % 2 == 0 ? 0xFF2F8F5B : 0xFFB77A42;
+                fixture.setRGB(x, y, color);
+            }
+        }
+
+        byte[] png;
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (!ImageIO.write(fixture, "png", output)) return false;
+            png = output.toByteArray();
+        } catch (IOException error) {
+            return false;
+        }
+
+        for (int size : new int[]{16, 24, 32}) {
+            Output selected = process(png, size);
+            if (!selected.usable()
+                    || selected.sprite().getWidth() != size
+                    || selected.sprite().getHeight() != size) return false;
+        }
+        return true;
     }
 }
