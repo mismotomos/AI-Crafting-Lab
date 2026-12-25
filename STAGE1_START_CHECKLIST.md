@@ -218,3 +218,15 @@ Next coding packages must continue in the existing original-mod integration bran
 - Manual JAR inspection confirms all four armor models, four slot tags, four slot-specific enchantable tags, durability, dyeable, and trimmable_armor tags are packaged.
 - Original reference included in artifact with exact canonical SHA-256.
 - PR Build run 51753902677 still IN_PROGRESS at note time. Client/server runtime and live debug selftest remain NOT TESTED. Multi-layer armor texture support remains partial.
+
+## Package J — structured nine-slot recipe provenance v2 (2026-12-25)
+
+- Status: SOURCE + exact-head Build/Verification PASS at b8292d50dd99c26c1f4680abe9cc0732c6ade9ba.
+- Push run 51756084181 PASS; PR run 51756091214 PASS.
+- Artifact 17836283966; ZIP SHA-256 959125977dec939a90faab0a508e8b97cdce486f18615741fb5f677f58db86a8.
+- Mod JAR 706,426 bytes; 384 entries; SHA-256 46f20577db23c1f59d870d28a08693ad7c7f431f07903d1bb0c8ac2ed1abb037.
+- All 9 slots, exact IDs/classes/counts/damage, roles, structured active/stored enchantments, attribute summaries, bounded components/CustomData provenance and per-stack energy state are persisted.
+- /aicraft debug provenance reads stored snapshot from held output.
+- Fix recorded: SHA 2aad9cec failed because snapshotText helper had been dropped; restored in b8292d5, exact-head push and PR both pass.
+- Runtime command/selftest, save/reload, reconnect, network sync and multiplayer remain NOT TESTED.
+- Next package: common transfer outcome records APPLIED / PRESERVED_NOT_APPLIED / MISSING / UNKNOWN with exact source slot/ID/reason.
