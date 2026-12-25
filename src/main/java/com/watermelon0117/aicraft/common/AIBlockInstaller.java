@@ -6,13 +6,16 @@ import com.watermelon0117.aicraft.blocks.AIBlockLight;
 import com.watermelon0117.aicraft.blocks.AIBlockTransparency;
 import com.watermelon0117.aicraft.blocks.AIBlockSound;
 import com.watermelon0117.aicraft.blocks.AIBlockTool;
+import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
 import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.blocks.PlantBounds;
 import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
+import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import java.util.regex.Pattern;
 import com.watermelon0117.aicraft.init.BlockInit;
+import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.network.CAddBlockTexturePacket;
 import com.watermelon0117.aicraft.network.PacketHandler;
 import net.minecraft.ChatFormatting;
@@ -72,9 +75,24 @@ public final class AIBlockInstaller {
         if (!templateRegistryId.isBlank() && selectedTemplate == null) {
             required = true;
             missing.add("UNKNOWN — selected block template is no longer present in the registry");
-        } else if (selectedTemplate != null && selectedTemplate.hasBlockEntity()) {
-            required = true;
-            missing.add("MISSING — the selected template uses a BlockEntity, but the AICraft dynamic block does not implement that template's block-entity logic");
+        } else if (selectedTemplate != null) {
+            String templateFailure = BlockOutputIntent.templateCompatibilityFailure(selectedTemplate, block.shape());
+            if (!templateFailure.isBlank()) {
+                required = true;
+                missing.add(templateFailure);
+            }
+        }
+
+        // Placeability is the base contract of every generated block, not an
+        // optional mechanic inferred from the result's name. Verify the exact
+        // fresh BlockItem that will enter the result slot.
+        required = true;
+        boolean realPlaceableOutput = stack.getItem() instanceof AIBlockItem blockItem
+                && blockItem.getBlock() instanceof AIPlacedBlock;
+        if (realPlaceableOutput) {
+            verified.add("Fresh AICraft BlockItem uses a registered AIPlacedBlock implementation and can be placed");
+        } else {
+            missing.add("MISSING — the generated result is not a placeable fresh AICraft BlockItem");
         }
 
         if (containsAny(concept, "light", "lamp", "glow", "illuminat", "свет", "ламп", "свеч")) {
@@ -131,7 +149,9 @@ public final class AIBlockInstaller {
             missing.add("This generated block has no teleportation or flight behavior");
         }
 
-        boolean mechanicVerified = required && missing.isEmpty();
+        boolean mechanicVerified = required && missing.isEmpty() && !verified.isEmpty();
+        boolean mechanicUnknown = !mechanicVerified
+                && missing.stream().anyMatch(reason -> reason.startsWith("UNKNOWN"));
         String properties = "Placeable " + block.shape().name().toLowerCase(Locale.ROOT)
                 + " block; mining tool=" + block.tool().getSerializedName()
                 + "; hardness=" + block.hardness().getSerializedName()
@@ -150,22 +170,26 @@ public final class AIBlockInstaller {
         data.putString("outputAdapterId", "aicraft:dynamic_block");
         data.putBoolean("mechanicRequired", required);
         data.putBoolean("mechanicVerified", mechanicVerified);
-        data.putString("mechanicStatus", !required ? "not_required" : mechanicVerified ? "verified" : "missing");
+        data.putString("mechanicStatus", !required ? "not_required"
+                : mechanicVerified ? "verified" : mechanicUnknown ? "unknown" : "missing");
         data.putString("mechanicDescription", required && mechanicVerified ? description : "");
         data.putString("mechanicFailureReason", required && !mechanicVerified ? description : "");
         root.put(AIBlockEntity.DATA_KEY, data);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
 
         Component nameComponent = Component.literal(name == null ? "" : name);
-        if (required && !mechanicVerified) nameComponent = nameComponent.copy().withStyle(ChatFormatting.RED);
+        if (required && !mechanicVerified) {
+            nameComponent = nameComponent.copy().withStyle(mechanicUnknown ? ChatFormatting.YELLOW : ChatFormatting.RED);
+        }
         stack.set(DataComponents.CUSTOM_NAME, nameComponent);
-        ChatFormatting color = required
-                ? mechanicVerified ? ChatFormatting.GREEN : ChatFormatting.RED
-                : ChatFormatting.GRAY;
+        ChatFormatting color = !required ? ChatFormatting.GRAY
+                : mechanicVerified ? ChatFormatting.GREEN
+                : mechanicUnknown ? ChatFormatting.YELLOW : ChatFormatting.RED;
+        String statusLabel = !required ? "AICraft: Block properties - "
+                : mechanicVerified ? "AICraft: Verified - "
+                : mechanicUnknown ? "AICraft: UNKNOWN - " : "AICraft: MISSING - ";
         ItemLore lore = ItemLore.EMPTY.withLineAdded(
-                Component.literal((required
-                        ? mechanicVerified ? "AICraft: Verified - " : "AICraft: MISSING - "
-                        : "AICraft: Block properties - ") + trimLore(description)).withStyle(color));
+                Component.literal(statusLabel + trimLore(description)).withStyle(color));
         stack.set(DataComponents.LORE, lore);
     }
 
@@ -224,7 +248,14 @@ public final class AIBlockInstaller {
                     DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompound(AIBlockEntity.DATA_KEY);
             boolean noLightFalsePositive = !flightData.getString("mechanicFailureReason").contains("Light emission");
 
-            return lightVerified && unsupportedMissing && noLightFalsePositive;
+            boolean placeabilityVerified = "verified".equals(verifiedData.getString("mechanicStatus"))
+                    && verifiedData.getBoolean("mechanicRequired")
+                    && verifiedData.getString("mechanicDescription").contains("can be placed");
+            boolean missingTemplateMechanicsRemainRed = "missing".equals(machineData.getString("mechanicStatus"))
+                    && machineData.getString("mechanicFailureReason").contains("can be placed")
+                    && machineData.getString("mechanicFailureReason").contains("storage");
+            return lightVerified && unsupportedMissing && noLightFalsePositive
+                    && placeabilityVerified && missingTemplateMechanicsRemainRed;
         } catch (RuntimeException | IOException error) {
             return false;
         }
