@@ -76,7 +76,7 @@ jobs:
               tail -n 260 "$log_file" || true
               return 1
             fi
-            grep -E '\[AICRAFT_RUNTIME_SMOKE\]|Self-test result:|Block self-test:|DEBUG AUDIT PASSED|Done \(' "$log_file" | tail -n 160
+            grep -E '(: PASS|: FAIL|diagnostic:|\\[AICRAFT_RUNTIME_SMOKE\\]|Self-test result:|Block self-test:|DEBUG AUDIT|Done \\(\\))' "$log_file" | tail -n 260
           }
 
           run_smoke_mode create "[AICRAFT_RUNTIME_SMOKE] CREATE_PASS" \
@@ -84,6 +84,31 @@ jobs:
 
           run_smoke_mode verify "[AICRAFT_RUNTIME_SMOKE] VERIFY_PASS" \
             run/server/aicraft-supplied-world-reload.log
+
+          # CREATE/VERIFY markers prove the block lifecycle; the audit is a
+          # separate gate. A passing block fixture must never hide a red audit.
+          test -f run/server/aicraft-supplied-world-create.log
+          test -f run/server/aicraft-supplied-world-reload.log
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] SHAPE_MATRIX_CREATE_PASS' \
+            run/server/aicraft-supplied-world-create.log
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] SHAPE_MATRIX_RELOAD_PASS' \
+            run/server/aicraft-supplied-world-reload.log
+
+          audit_failed=0
+          for log_file in \
+            run/server/aicraft-supplied-world-create.log \
+            run/server/aicraft-supplied-world-reload.log; do
+            if ! grep -Fq 'DEBUG AUDIT PASSED' "$log_file"; then
+              echo "Full AICraft live audit did not pass in $log_file:"
+              grep -E ': FAIL|Self-test result:|DEBUG AUDIT FAILED|FULL_AUDIT_FAIL_CONTINUED' \
+                "$log_file" || true
+              audit_failed=1
+            fi
+          done
+          if [ "$audit_failed" -ne 0 ]; then
+            echo "Block lifecycle tests completed, but the independent full AICraft audit is still red."
+            exit 1
+          fi
 
           echo "Supplied-world NeoForge runtime tests passed."
       - name: Upload real-server logs and test-world metadata

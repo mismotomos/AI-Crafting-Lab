@@ -273,9 +273,9 @@ public final class RuntimeSmokeTest {
 
     /**
      * Exercises the selected native block family across every supported safe
-     * shape. Each result is a fresh AICraft BlockItem stored in a real chest so
-     * template ID, verified base properties and textures can be checked after
-     * a second dedicated-server process reloads the supplied world.
+     * shape. Each fresh AICraft BlockItem is placed through its real useOn path,
+     * retained in a real chest, and checked again after a second server process
+     * reloads the disposable supplied world.
      */
     private static void createAndStoreSafeShapeTemplates(ServerLevel level) throws Exception {
         BlockPos chestPos = testPosition(level, 20, 0, 8);
@@ -327,8 +327,43 @@ public final class RuntimeSmokeTest {
                         + testCase + " data=" + data);
             }
             chest.setItem(slot, output.copy());
-            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_TEMPLATE_CREATE id={} expectedShape={} output={} status={}",
-                    testCase.registryId(), testCase.shape(), generatedId, data.getString("mechanicStatus"));
+
+            BlockPos supportPos = testPosition(level, 32 + slot * 3, 0, 8);
+            BlockPos placedPos = supportPos.above();
+            level.getChunkAt(supportPos);
+            Block supportBlock = testCase.shape() == AIBlockShape.CROSS
+                    ? Blocks.GRASS_BLOCK : Blocks.STONE;
+            level.setBlock(supportPos, supportBlock.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(placedPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+
+            FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+            fakePlayer.setPos(supportPos.getX() + 0.5, supportPos.getY() + 1.0, supportPos.getZ() + 0.5);
+            ItemStack placementStack = output.copy();
+            fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, placementStack);
+            BlockHitResult hit = new BlockHitResult(
+                    Vec3.atCenterOf(supportPos), Direction.UP, supportPos, false);
+            InteractionResult placement = placementStack.useOn(
+                    new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, hit));
+            if (!placement.consumesAction()
+                    || level.getBlockState(placedPos).getBlock() != blockItem.getBlock()) {
+                throw new IllegalStateException("Selected " + testCase.shape()
+                        + " AICraft shape failed real ItemStack.useOn placement: " + testCase
+                        + " result=" + placement);
+            }
+            if (!(level.getBlockEntity(placedPos) instanceof AIBlockEntity placedEntity)) {
+                throw new IllegalStateException("Placed " + testCase.shape()
+                        + " AICraft shape did not create its AIBlockEntity: " + testCase);
+            }
+            CompoundTag placedData = placedEntity.getAicraftTag();
+            if (!generatedId.equals(placedData.getString("id"))
+                    || !testCase.registryId().equals(placedData.getString("templateRegistryId"))
+                    || !"verified".equals(placedData.getString("mechanicStatus"))) {
+                throw new IllegalStateException("Placed shape lost generated identity, exact template or mechanic status: "
+                        + testCase + " data=" + placedData);
+            }
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_TEMPLATE_CREATE id={} expectedShape={} output={} placed={} status={}",
+                    testCase.registryId(), testCase.shape(), generatedId, placedPos,
+                    placedData.getString("mechanicStatus"));
         }
     }
 
@@ -341,7 +376,7 @@ public final class RuntimeSmokeTest {
             ShapeTemplateCase testCase = SAFE_SHAPE_TEMPLATES[slot];
             String expectedId = SHAPE_CHEST_ID_PREFIX + testCase.suffix();
             ItemStack output = chest.getItem(slot);
-            if (!(output.getItem() instanceof AIBlockItem)
+            if (!(output.getItem() instanceof AIBlockItem blockItem)
                     || !expectedId.equals(AIBlockItem.getGeneratedId(output))) {
                 throw new IllegalStateException("A fresh AICraft shape output did not survive chest/world reload: "
                         + testCase + " stack=" + output);
@@ -354,9 +389,22 @@ public final class RuntimeSmokeTest {
                 throw new IllegalStateException("Saved shape output lost its selected template/mechanic evidence: "
                         + testCase + " data=" + data);
             }
+
+            BlockPos placedPos = testPosition(level, 32 + slot * 3, 0, 8).above();
+            if (level.getBlockState(placedPos).getBlock() != blockItem.getBlock()
+                    || !(level.getBlockEntity(placedPos) instanceof AIBlockEntity placedEntity)) {
+                throw new IllegalStateException("Placed shape did not survive save and server restart: " + testCase);
+            }
+            CompoundTag placedData = placedEntity.getAicraftTag();
+            if (!expectedId.equals(placedData.getString("id"))
+                    || !testCase.registryId().equals(placedData.getString("templateRegistryId"))
+                    || !"verified".equals(placedData.getString("mechanicStatus"))) {
+                throw new IllegalStateException("Reloaded placed shape lost its exact output/template/mechanics: "
+                        + testCase + " data=" + placedData);
+            }
             BlockTextureStore.load(FileUtil.getBlockTextureFolder(), expectedId).validated();
-            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_TEMPLATE_RELOAD id={} expectedShape={} output={} status=verified",
-                    testCase.registryId(), testCase.shape(), expectedId);
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_TEMPLATE_RELOAD id={} expectedShape={} output={} placed={} status=verified",
+                    testCase.registryId(), testCase.shape(), expectedId, placedPos);
         }
     }
 

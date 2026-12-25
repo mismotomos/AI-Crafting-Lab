@@ -302,6 +302,10 @@ public final class VerificationSuite {
                 || !matcher.contains("WAND_HANDLE")
                 || !matcher.contains("isStaffFocusCandidate(actual)")
                 || !matcher.contains("isStaffFocusMaterialName")
+                || !matcher.contains("hasActiveAttributeModifiers(stack)")
+                || !matcher.contains("activeAttributeFocusRejected")
+                || !matcher.contains("focusHasAttributeComponent")
+                || !matcher.contains("focusHasActiveAttributes")
                 || !matcher.contains("selfTestStaffWandPatterns()")) {
             throw new AssertionError("Staff/wand patterns or strict focus/shaft role validation are incomplete.");
         }
@@ -411,6 +415,9 @@ public final class VerificationSuite {
         }
         if (!smoke.contains("createAndStoreSafeShapeTemplates(level)")
                 || !smoke.contains("verifySavedSafeShapeTemplates(level)")
+                || !smoke.contains("placementStack.useOn(")
+                || !smoke.contains("Placed shape lost generated identity")
+                || !smoke.contains("Placed shape did not survive save and server restart")
                 || !smoke.contains("SHAPE_MATRIX_CREATE_PASS")
                 || !smoke.contains("SHAPE_MATRIX_RELOAD_PASS")
                 || !blockIntent.contains("public static AIBlockShape shapeFor(String concept, BlockDescriptor template)")) {

@@ -5,12 +5,16 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.neoforged.neoforge.common.ItemAbilities;
 
 import java.util.ArrayList;
@@ -351,36 +355,48 @@ public final class RecipeShapeMatcher {
 
     public record StaffWandPatternDiagnostics(
             String staffMatch, String staffFocusRole, String staffFirstShaftRole,
-            String staffSecondShaftRole, boolean staffRejectedAsShovel,
+            String staffSecondShaftRole, boolean staffFocusAccepted, boolean staffShaftsAccepted,
+            boolean staffRejectedAsShovel,
             String wandMatch, String wandFocusRole, String wandHandleRole,
-            boolean wandRejectedAsShovel, boolean ordinaryFocusRejected) {
+            boolean wandFocusAccepted, boolean wandHandleAccepted, boolean wandRejectedAsShovel,
+            boolean ordinaryFocusRejected, boolean activeAttributeFocusRejected,
+            boolean focusHasAttributeComponent, boolean focusHasActiveAttributes) {
         public boolean passed() {
             return "Staff".equals(staffMatch)
                     && "STAFF_FOCUS".equals(staffFocusRole)
                     && "STAFF_SHAFT".equals(staffFirstShaftRole)
                     && "STAFF_SHAFT".equals(staffSecondShaftRole)
-                    && staffRejectedAsShovel
+                    && staffFocusAccepted && staffShaftsAccepted && staffRejectedAsShovel
                     && "Wand".equals(wandMatch)
                     && "WAND_FOCUS".equals(wandFocusRole)
                     && "WAND_HANDLE".equals(wandHandleRole)
-                    && wandRejectedAsShovel
-                    && ordinaryFocusRejected;
+                    && wandFocusAccepted && wandHandleAccepted && wandRejectedAsShovel
+                    && ordinaryFocusRejected && activeAttributeFocusRejected
+                    && !focusHasActiveAttributes;
         }
 
         public String summary() {
             return "staff=" + staffMatch + "/" + staffFocusRole + "/"
                     + staffFirstShaftRole + "/" + staffSecondShaftRole
+                    + "/focusAccepted=" + staffFocusAccepted
+                    + "/shaftsAccepted=" + staffShaftsAccepted
                     + "/shovelRejected=" + staffRejectedAsShovel
-                    + "; wand=" + wandMatch + "/" + wandFocusRole + "/"
-                    + wandHandleRole + "/shovelRejected=" + wandRejectedAsShovel
-                    + "; ordinaryFocusRejected=" + ordinaryFocusRejected;
+                    + "; wand=" + wandMatch + "/" + wandFocusRole + "/" + wandHandleRole
+                    + "/focusAccepted=" + wandFocusAccepted
+                    + "/handleAccepted=" + wandHandleAccepted
+                    + "/shovelRejected=" + wandRejectedAsShovel
+                    + "; ordinaryFocusRejected=" + ordinaryFocusRejected
+                    + "; activeAttributeFocusRejected=" + activeAttributeFocusRejected
+                    + "; focusHasAttributeComponent=" + focusHasAttributeComponent
+                    + "; focusHasActiveAttributes=" + focusHasActiveAttributes;
         }
     }
 
     /**
      * Live fixtures for the name-constrained staff and wand families.
      * A focus must be a recognized gem/crystal/metal, not an arbitrary item.
-     * Every role and negative case is exposed so a failure is actionable.
+     * Empty default attribute components are allowed; effective modifiers and
+     * unknown modifier reads remain rejected. Every negative case is exposed.
      */
     public static StaffWandPatternDiagnostics inspectStaffWandPatterns() {
         ItemStack[] staff = {
@@ -393,6 +409,8 @@ public final class RecipeShapeMatcher {
         String staffFocus = staffMatch == null ? "NONE" : roleForSlot(staff, staffMatch, 0);
         String staffShaftA = staffMatch == null ? "NONE" : roleForSlot(staff, staffMatch, 4);
         String staffShaftB = staffMatch == null ? "NONE" : roleForSlot(staff, staffMatch, 8);
+        boolean staffFocusAccepted = isStaffFocusCandidate(staff[0]);
+        boolean staffShaftsAccepted = isStickLike(staff[4]) && isStickLike(staff[8]);
         boolean staffNotShovel = match(staff, "Iron Shovel") == null;
 
         ItemStack[] wand = {
@@ -404,14 +422,31 @@ public final class RecipeShapeMatcher {
         String wandName = wandMatch == null ? "NONE" : wandMatch.shapeName();
         String wandFocus = wandMatch == null ? "NONE" : roleForSlot(wand, wandMatch, 1);
         String wandHandle = wandMatch == null ? "NONE" : roleForSlot(wand, wandMatch, 4);
+        boolean wandFocusAccepted = isStaffFocusCandidate(wand[1]);
+        boolean wandHandleAccepted = isStickLike(wand[4]);
         boolean wandNotShovel = match(wand, "Iron Shovel") == null;
 
         ItemStack[] invalidFocus = staff.clone();
         invalidFocus[0] = new ItemStack(Items.OAK_PLANKS);
         boolean rejectsOrdinaryFocus = match(invalidFocus, "Arcane Staff") == null;
+
+        ItemStack activeAttributeFocus = new ItemStack(Items.AMETHYST_SHARD);
+        activeAttributeFocus.set(DataComponents.ATTRIBUTE_MODIFIERS,
+                ItemAttributeModifiers.builder().add(Attributes.MOVEMENT_SPEED,
+                        new AttributeModifier(ResourceLocation.fromNamespaceAndPath(
+                                "aicraft", "staff_focus_probe"), 0.05,
+                                AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND).build());
+        boolean rejectsActiveAttributeFocus = !isStaffFocusCandidate(activeAttributeFocus);
+
         return new StaffWandPatternDiagnostics(
-                staffName, staffFocus, staffShaftA, staffShaftB, staffNotShovel,
-                wandName, wandFocus, wandHandle, wandNotShovel, rejectsOrdinaryFocus);
+                staffName, staffFocus, staffShaftA, staffShaftB,
+                staffFocusAccepted, staffShaftsAccepted, staffNotShovel,
+                wandName, wandFocus, wandHandle,
+                wandFocusAccepted, wandHandleAccepted, wandNotShovel,
+                rejectsOrdinaryFocus, rejectsActiveAttributeFocus,
+                staff[0].has(DataComponents.ATTRIBUTE_MODIFIERS),
+                hasActiveAttributeModifiers(staff[0]));
     }
 
     public static boolean selfTestStaffWandPatterns() {
@@ -473,7 +508,7 @@ public final class RecipeShapeMatcher {
                 || stack.has(DataComponents.FOOD)
                 || stack.has(DataComponents.CONTAINER)
                 || stack.has(DataComponents.BUNDLE_CONTENTS)
-                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
+                || hasActiveAttributeModifiers(stack)
                 || stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
                 || stack.canPerformAction(ItemAbilities.AXE_DIG)
                 || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)
