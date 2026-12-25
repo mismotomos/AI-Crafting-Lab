@@ -9,6 +9,7 @@ import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.BlockTextureStore;
 import com.watermelon0117.aicraft.common.FileUtil;
 import com.watermelon0117.aicraft.common.RecipeManager;
+import com.watermelon0117.aicraft.common.RuntimeSmokeTest;
 import com.watermelon0117.aicraft.common.SpecialItemManager;
 import com.watermelon0117.aicraft.common.TextureManager;
 import com.watermelon0117.aicraft.gpt.opanai.OpenAIChatClient;
@@ -31,6 +32,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
 @EventBusSubscriber(modid = AICraftingTable.MODID)
 public class EventHandler {
@@ -77,6 +79,14 @@ public class EventHandler {
         if (AICraftingTableCommonConfigs.useOpenAI) {
             OpenAIChatClient.apiKey = key.trim();
             OpenAIImageClient.apiKey = key.trim();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStarted(ServerStartedEvent event) {
+        if (RuntimeSmokeTest.enabled()) {
+            // Run after registries, commands and the supplied test world are ready.
+            event.getServer().execute(() -> RuntimeSmokeTest.run(event.getServer()));
         }
     }
 
