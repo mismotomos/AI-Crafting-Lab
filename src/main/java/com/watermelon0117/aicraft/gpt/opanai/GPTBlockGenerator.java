@@ -5,6 +5,7 @@ import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.BlockSheet;
 import com.watermelon0117.aicraft.common.CrossTexture;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.CraftExampleContext;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedResult;
 import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
@@ -28,13 +29,19 @@ public final class GPTBlockGenerator {
 
     public CompletableFuture<Optional<GeneratedBlock>> generate(
             String name, ItemStackArray recipe, String user, String templateRegistryId) {
+        return generate(name, recipe, user, templateRegistryId, CraftExampleContext.none());
+    }
+
+    public CompletableFuture<Optional<GeneratedBlock>> generate(
+            String name, ItemStackArray recipe, String user, String templateRegistryId,
+            CraftExampleContext examples) {
         if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
             return CompletableFuture.failedFuture(new IllegalStateException(
                     "Generated block creation requires a local OpenAI API key in the aicraft common config."));
         }
         String[] names = recipe == null ? new String[9] : recipe.getDisplayNames();
         String[] details = recipe == null ? new String[9] : recipe.getDetailedDescriptions();
-        String prompt = BlockJudge.buildPrompt(name, names, details, templateRegistryId);
+        String prompt = BlockJudge.buildPrompt(name, names, details, templateRegistryId, examples);
 
         return judge.chat(prompt, "block", user).thenCompose(raw -> {
             BlockJudge.Plan plan = BlockJudge.parse(raw);
