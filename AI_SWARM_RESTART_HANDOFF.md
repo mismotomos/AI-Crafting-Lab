@@ -421,3 +421,24 @@ Next steps after current Build:
 3. Test brush archaeology action, durability, texture/icon and save/reload.
 4. Continue the remaining core Stage 1 gaps: large craft-example dataset/retrieval/training/evaluation, persisted concept variations, trusted output/mechanic adapters for modded staff/wands/unique items, general component transfer, energy/enchantment persistence/sync, complete debug and original binary parity.
 5. Keep PR #14 draft and main untouched. Stage 1 NOT COMPLETE.
+
+## Package M restart handoff — explicit generated AICraft identity for third-party output adapters
+
+Implementation status commit: `fd68a83af24664520970de430eacf60fd959f6cf` on `chief/restart-2.0.0-from-original`. Exact-head Build run IDs: push 51766087108 and PR 51766092873 (pending at handoff). Read DEC-20261225-006 in the engineering notebook and `docs/TRUSTED_ITEM_ADAPTERS.md`.
+
+Key requirements:
+- AI explicitly picks the exact listed `output_adapter_id` for a source template when an adapter is available.
+- The output factory returns a fresh Item whose Item class implements `AICraftGeneratedOutput`; a different ordinary Item is not a valid AICraft result.
+- Common generation strips stale nested `aicraft` metadata from the output prototype, writes new ID/name and provenance, then invokes `initializeAICraftOutput`.
+- Mechanic inspectors must inspect the exact generated result, not source template state.
+- Brush/armor share the red name-status behavior; MainFoodItem inherits from MainItem.
+- Late mechanic adapter registration refreshes the cached index.
+- Debug selftest tests full `GeneratedItem.makeItem` through a temporary registered adapter, checks generated ID/name/mechanic state, and rejects unrelated Item/unknown adapter ID.
+
+Next:
+1. Refresh exact-head push and PR Build 51766087108 / 51766092873; fix any failures.
+2. Run `/aicraft debug selftest` in a real Minecraft 1.21.1 NeoForge server and record individual outcomes.
+3. Test the brush visually and on actual archaeology blocks; test output adapter's exact stack identity, custom rendering and generated name status.
+4. Write and validate at least one real modded staff adapter only after inspecting that mod's public behavior and API; do not create placeholder mechanics.
+5. Continue missing Stage 1: example corpus/retrieval/training/evaluation, repeated-craft variations, energy/enchantment persistence/sync, generic component adapters, full debug and original 2.0.0 parity.
+6. Keep PR #14 draft, main untouched, Stage 1 open.
