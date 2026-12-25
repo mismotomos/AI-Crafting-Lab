@@ -143,3 +143,20 @@ Package I is now **PARTIAL / VERIFIED for accepted item and block examples**, no
 Limitations remain distinct: no authenticated graphical client launch, player login, crafting GUI interaction, external AI provider response/image, multiplayer/reconnect, or full original 2.0.0 gameplay parity. The actual vanilla archaeology use of the BrushItem remains explicitly NOT TESTED (the smoke workflow logs `BRUSH_RUNTIME_NOT_TESTED_SKIPPED`).
 
 Whole Stage 1 estimate may move from ~52% to approximately **53%** because accepted block-example retrieval is a real feature now runtime verified. This is not 60%; the owner target remains >=60%. Build/test infrastructure alone is not counted. `main` untouched; PR #14 remains Draft.
+
+
+## DEC-20261225-024 — repeat-concept candidate not yet accepted (2026-12-25)
+
+Candidate HEAD: `b3bca4afcfcbc15e50e3aba74156347b9a803630` (`fix(variations): capture resolved repeat concept as final lambda value`).
+
+Exact-head workflow results:
+- Build [51812400464](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51812400464) FAIL.
+- NeoForge runtime smoke [51812400418](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51812400418) FAIL.
+- Third-party compatibility [51812400560](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51812400560) FAIL before its server compatibility stage.
+- Full Minecraft install/server runtime [51812400428](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51812400428) FAIL before client/server installation stages.
+
+All four workflows stop in the shared Gradle `:verifyModLogic` gate. The observed assertion is `Repeated-recipe ideas are not constrained to the last accepted concept and output kind.`, thrown by `VerificationSuite.verifyRuntimeSmokeVariationHistory` at line 569. The current evidence identifies the failing contract assertion; it does not yet isolate which expected prompt/source condition is missing. Do not label this an actual client/server runtime failure: the downstream workflows did not get that far.
+
+The last accepted full Stage 1 estimate remains approximately **53%** (DEC-20261225-022). No percentage increase is credited to this candidate until the repeat-concept contract passes on an exact tested HEAD. The owner's >=60% target remains OPEN. Earlier passing baseline `4516f9b5910574d8c5dd8ccd6152702f5704f2d6` remains the last fully green exact-head baseline, not the current branch tip.
+
+The graphical Minecraft client, authenticated player login, player GUI interaction, exact owner modpack and real gameplay acceptance gates remain NOT TESTED / OPEN. `main` remains untouched; PR #14 remains Draft.
