@@ -649,3 +649,17 @@ Remaining: real per-mod output/mechanic adapters (including modded staff/wands) 
 The complete requirement-by-requirement matrix is archived in DEC-20261225-007 at the end of docs/ENGINEERING_NOTEBOOK.md. Overall completion has been corrected to **~50% of the full owner list**, not 57%. Package M now has exact-head Push Build 51766864913 PASS and PR Build 51766869078 PASS after fixing the stale brush assertion (current PR head 079cbcb486dc53e52233e78f7785f685fb0be62c). This is automated CI only, not a live Minecraft gameplay test.
 
 Explicit execution rule: every code audit must simultaneously compare to and execute the next safe missing Stage 1 checklist item, add regression tests, and record each change/fix/idea in BRANCH_STATUS, canonical archive and Control Room Issue #5. Do not only produce audits. PR #14 stays Draft; avoid further main changes.
+
+
+## Package N — staff/wand patterns and owner test build (2026-12-25)
+
+Implementation head tested: `1e029f5432d2318853328e085ffe468fa7da3fc8`; Push 51768360283 PASS and PR 51768367645 PASS.
+
+- Added distinct 9-slot Staff and Wand recipe patterns: Staff focus slot 0 + shaft slots 4/8; Wand focus slot 1 + handle slot 4.
+- Focus validation is strict (gem/crystal/ingot/metal and specific vanilla magical materials); ordinary planks, tools, foods and handles are rejected.
+- Semantic roles STAFF_FOCUS/STAFF_SHAFT/WAND_FOCUS/WAND_HANDLE are forwarded to AI.
+- Generated staff/wand intent requires exact-output mechanic inspector proof (`staff use` / `wand casting`). Without a real integration, output stays UNKNOWN/RED, never green.
+- Live server selftest includes registered ItemStack fixtures for staff/wand; VerificationSuite covers patterns, roles, Russian naming and anti-confusion negatives.
+- Fixed C-token matcher bug in both actual ItemStack and string fixture paths: valid focus must be recorded as a matched material.
+- Owner gameplay-test build: artifact 17840889824; mod SHA-256 `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`; artifact ZIP SHA-256 `ca1582125f92cbe6c330757d9690ce526c433463e304da8df6c83b2b46190680`. Original JAR checksum matches baseline `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
+- Current estimate **~51%** of all owner requirements; Stage 1 NOT COMPLETE. No actual modded staff/wand mechanics are bundled. Build is for targeted owner testing of recipe pattern, fail-closed UNKNOWN and brush selftest.
