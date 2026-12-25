@@ -473,3 +473,12 @@ Owner-test artifact: `17843135088`. Mod JAR SHA `5ab53e4a5c4c3a89eea2afc93f072e8
 - [~] Execute live server audit, 3x3 table inventory/generation authorization, fresh stone-template AICraft block install, FakePlayer useOn placement, metadata checks, and save/reload verification. Harness implemented; exact-head CI still needs to pass.
 - [—] Actual graphical player GUI/network interaction and external AI provider idea/image response remain untested. The deterministic block texture fixture is not an AI-generated image.
 - [—] Do not increase Stage 1 feature completion based on a test-harness change alone.
+
+
+### DEC-20261225-013 correction — live selftest constructed unregistered Item after registry freeze (2026-12-25)
+
+The first in-server harness runtime run on HEAD a3d32d2d266aed18f953cae4f5f708eaa3cabc2e successfully started the supplied world testing and reached the actual /aicraft debug audit command. The audit failed immediately in AICraftDebugCommand.runSelfTests at the arbitraryMaterials fixture: three calls to new Item(new Item.Properties()) attempted to allocate intrusive holders after BuiltInRegistries had frozen, throwing IllegalStateException: Registry is already frozen. Exact stack: RuntimeSmokeTest.runCommand -> AICraftDebugCommand.runFullAudit -> runSelfTests line 885 -> Item.<init> -> MappedRegistry.createIntrusiveHolder.
+
+This was a real in-game debug-test defect, not a NeoForge startup or generated-block failure. Replaced the three unregistered runtime Item constructors with three distinct registered vanilla Item identities (Items.PAPER, Items.CLAY_BALL, Items.FEATHER), preserving the tested contract that three distinct untagged non-tool identities are accepted in the pickaxe head slots. The test still checks distinct registered Item identity and the actual recipe matcher. Patched both chief/restart-2.0.0-from-original and start-testing; test branch commit 6b0e4fe837402aaf3846f46e956f2693798c1557, implementation branch commit 86d75778e310fbcff6181609989f65048833209b.
+
+Exact new Build and runtime run results must be checked before claim. This fix corrects the actual server debug selftest; it does not yet prove player GUI/AI-provider responses.
