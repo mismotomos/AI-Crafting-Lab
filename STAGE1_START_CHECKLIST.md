@@ -248,3 +248,18 @@ The complete point-by-point audit is in docs/ENGINEERING_NOTEBOOK.md under AUDIT
 - Full debug suite: PARTIAL; no search pagination, quality/model/budget trace, variation, complete transfer outcome or network/persistence diagnostics.
 - Full original binary behavior parity, client/dedicated server, multiplayer, save/reload and modpack runtime: NOT TESTED.
 - Latest audited branch tip e17753e3baead1d55d702a5e2459e48f57882bd7 is documentation-only after code-bearing Package J SHA b8292d50dd99c26c1f4680abe9cc0732c6ade9ba. Latest tip CI push 51756522784 and PR 51756528895: SUCCESS. main remains untouched; PR #14 remains draft.
+
+
+## Package K — field-level transfer outcome ledger (2026-12-25)
+
+- Source implementation added on `chief/restart-2.0.0-from-original`; latest implementation/test commit `b4f4f1bdefedd046ef9db8cb774238e6524b4483`.
+- `aicraft.transferOutcomes` schema v1: field, APPLIED / PRESERVED_NOT_APPLIED / MISSING / UNKNOWN, source slot, source registry ID, source/output summaries, reason, adapter ID.
+- Ledger capped at 128 entries with explicit truncation marker.
+- Durability ratio mapping recorded; CustomData and generic attributes are explicitly provenance-only, not applied.
+- Ambiguous multi-source state is UNKNOWN; old first-stateful-ingredient fallback removed.
+- Energy capacity and actual ingredient charge are separate outcomes; template-only empty capability is not reported as transferred charge.
+- Per-enchantment outcomes added; special stored enchantments are explicitly not applied unless routed through the special-book path.
+- `/aicraft debug provenance` now prints field outcomes and source details.
+- VerificationSuite source-contract tests added; exact-head push run 51758240963 and PR run 51758249318 were IN_PROGRESS at note time. Refresh before marking PASS.
+- Runtime battery/enchantment/durability transfer, save/reload, reconnect, sync, client/server and multiplayer: NOT TESTED.
+- **Stage 1 remains NOT COMPLETE.** Do not issue final gameplay-test build.
