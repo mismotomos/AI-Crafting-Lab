@@ -326,3 +326,25 @@ The original source defect remains exactly the owner-reported behavior: GPTItemG
 - PENDING: exact-HEAD GitHub Actions build and focused verification suite for 9bcbbe2a13b078d173fe9047c1244625009a573a. Run IDs 51747327698 (push) and 51747330385 (pull_request) were queued/in progress when this entry was prepared. Do not copy PASS from an earlier SHA.
 - NOT TESTED: live Minecraft client dynamic renderer, dedicated server, save/reload, reconnect, networking, client sync, resource reload, actual generated artwork quality and representative modpack runtime.
 - NOT COMPLETE: this is only the first Stage 1 package. It does not complete craft-example retrieval/training, complete template search pagination, armor/equipment adapters, same-concept variation persistence, the full debug suite, or the full Stage 1 acceptance gate.
+
+### Addendum — exact-HEAD CI and artifact verification (2026-12-25)
+
+The two workflows for the code-bearing commit completed successfully:
+- SHA: 9bcbbe2a13b078d173fe9047c1244625009a573a
+- Push Build run 51747327698: SUCCESS.
+- Pull-request Build run 51747330385: SUCCESS.
+- Both build jobs completed Java 21 setup, Gradle Build mod, inclusion of the untouched original 2.0.0 JAR, and upload of the artifact.
+
+Artifact evidence:
+- Artifact ID 17833281790, name AI-Crafting-Lab-Minecraft-1.21.1.
+- ZIP contains aicraft-2.0.0.jar (684,804 bytes) and aicraft-2.0.0-original-reference.jar (465,010 bytes).
+- Built mod JAR SHA-256: 413ceef2007963955c1d383d7faa3f7dd7372fe6b8d649a025a0ed1a8558218b.
+- JAR metadata: mod 2.0.0; Minecraft 1.21.1; NeoForge minimum [21.1.244,).
+
+This establishes compilation and the repository's configured automated verification at that exact SHA. It does NOT establish client rendering, dedicated-server operation, texture reload/sync, save/reload, reconnect, multiplayer or modpack runtime correctness. Do not send this partial development artifact as the Stage 1 user-test build.
+
+After the successful code-bearing SHA, the branch received a documentation-only BRANCH_STATUS.md commit:
+- new branch/PR tip: 9193dfce8246020cc3edd4a61e1e8ef4f4a39511;
+- parent/code-bearing SHA: 9bcbbe2a13b078d173fe9047c1244625009a573a;
+- sole changed file: BRANCH_STATUS.md.
+Refresh CI for the new tip before making any claim that the current PR head itself has checks; source code remains the code-bearing parent above.
