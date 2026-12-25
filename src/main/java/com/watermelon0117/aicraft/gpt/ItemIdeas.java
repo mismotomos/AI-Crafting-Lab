@@ -10,7 +10,7 @@ public class ItemIdeas {
     public boolean[] mechanicRequired = new boolean[3];
     public boolean[] mechanicVerified = new boolean[3];
     public String[] mechanicDescriptions = new String[3];
-    /** Exact registered Item ID whose implementation proves this idea's requested mechanics. */
+    /** Exact registered Item or Block ID selected as the evidence-backed template for this idea. */
     public String[] candidateImplementationIds = new String[3];
 
     public ItemIdeas() {
