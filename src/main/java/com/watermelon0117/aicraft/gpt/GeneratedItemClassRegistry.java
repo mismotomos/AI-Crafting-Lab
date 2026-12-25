@@ -162,6 +162,9 @@ public final class GeneratedItemClassRegistry {
         // own implementation template on later crafts.
         if (item instanceof MainItem || item instanceof MainFoodItem
                 || item instanceof MainBrushItem || item instanceof AICraftArmorItem) return false;
+        // BlockItem entries belong exclusively to the BLOCK template catalogue.
+        // Their separate registered Block identity is the source of truth.
+        if (item instanceof BlockItem) return false;
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         if (id == null || containsDisallowedIdPart(id.getPath())) return false;
         try {
@@ -255,6 +258,60 @@ public final class GeneratedItemClassRegistry {
 
     public static ItemStack createStack(String requestedClass, ItemResult result) {
         return createLegacyStack(requestedClass, result);
+    }
+
+    /**
+     * Ensures registered BlockItem wrappers are discoverable only through the
+     * BLOCK registry, while ordinary item templates remain available.
+     */
+    public static boolean selfTestItemBlockTemplateSeparation() {
+        if (!(Items.STONE instanceof BlockItem)
+                || isAllowedItemImplementation(Items.STONE)
+                || !isAllowedBlockImplementation(Blocks.STONE)
+                || !isAllowedItemImplementation(Items.STICK)) {
+            return false;
+        }
+        boolean stoneAppearsAsItem = RuntimeImplementationCatalog.searchItems("minecraft:stone", 0, 100)
+                .entries().stream().anyMatch(entry -> "minecraft:stone".equals(entry.registryId()));
+        boolean stoneAppearsAsBlock = RuntimeImplementationCatalog.searchBlocks("minecraft:stone", 0, 100)
+                .entries().stream().anyMatch(entry -> "minecraft:stone".equals(entry.registryId()));
+        return !stoneAppearsAsItem && stoneAppearsAsBlock;
+    }
+
+    /**
+     * Confirms compatibility with old 2.0.0 responses which omit a usable
+     * item_class, while still rejecting an explicitly unknown legacy factory.
+     */
+    public static boolean selfTestLegacySelectionCompatibility() {
+        try {
+            ItemResult oldBasic = new ItemResult();
+            ResolvedImplementation basic = resolve(oldBasic);
+            if (basic.stack().getItem() != ItemInit.MAIN_ITEM.get()
+                    || !STANDARD.equals(basic.id())) {
+                return false;
+            }
+
+            ItemResult oldFood = new ItemResult();
+            oldFood.is_edible = true;
+            ResolvedImplementation food = resolve(oldFood);
+            if (food.stack().getItem() != ItemInit.MAIN_FOOD_ITEM.get()
+                    || !FOOD.equals(food.id())) {
+                return false;
+            }
+
+            ItemResult invalid = new ItemResult();
+            invalid.implementation_type = "legacy";
+            invalid.implementation_id = "aicraft:unregistered_legacy_fixture";
+            invalid.item_class = STANDARD;
+            try {
+                resolve(invalid);
+                return false;
+            } catch (IllegalArgumentException expected) {
+                return expected.getMessage().contains("unregistered legacy implementation");
+            }
+        } catch (RuntimeException error) {
+            return false;
+        }
     }
 
     /**
@@ -520,10 +577,19 @@ public final class GeneratedItemClassRegistry {
             throw new IllegalArgumentException("AI must select implementation_type=item, block, or legacy; received: " + requestedType);
         }
 
-        String legacyId = normalizeKey(requestedId.isBlank() ? result.item_class : requestedId);
-        if ("brush_item".equals(legacyId) || "minecraft:brush".equals(legacyId)) legacyId = BRUSH;
-        if ("food_item".equals(legacyId)) legacyId = FOOD;
-        if ("item".equals(legacyId) || "main_item".equals(legacyId) || "tool".equals(legacyId)) legacyId = STANDARD;
+        // Preserve the original 2.0.0 proxy compatibility path: when a legacy
+        // response omits its implementation ID (or sends an unknown old class
+        // label), normalize() selects the safe standard/food fallback. An
+        // explicitly supplied implementation_id, however, must be registered.
+        String legacyId;
+        if (requestedId.isBlank()) {
+            legacyId = normalize(result.item_class, result.is_edible);
+        } else {
+            legacyId = normalizeKey(requestedId);
+            if ("brush_item".equals(legacyId) || "minecraft:brush".equals(legacyId)) legacyId = BRUSH;
+            if ("food_item".equals(legacyId)) legacyId = FOOD;
+            if ("item".equals(legacyId) || "main_item".equals(legacyId) || "tool".equals(legacyId)) legacyId = STANDARD;
+        }
 
         Implementation implementation;
         synchronized (GeneratedItemClassRegistry.class) {
