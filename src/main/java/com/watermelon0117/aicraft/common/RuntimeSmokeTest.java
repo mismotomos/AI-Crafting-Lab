@@ -14,6 +14,7 @@ import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.opanai.GPTIdeaGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
+import com.watermelon0117.aicraft.gpt.opanai.BlockJudge;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
@@ -74,6 +75,9 @@ public final class RuntimeSmokeTest {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String BLOCK_ID = "runtime_smoke_stone";
     private static final String BLOCK_NAME = "Runtime Smoke Stone";
+    private static final UUID BLOCK_EXAMPLE_TEST_PLAYER =
+            UUID.fromString("6a44cb28-3d35-4c61-8bbf-6a6d9fc8ab02");
+    private static final String BLOCK_EXAMPLE_CONCEPT = "Runtime Smoke Stone";
     private static final String SHAPE_CHEST_ID_PREFIX = "runtime_shape_";
     private static final String FOOD_ID = "runtime_food_";
     private static final String ENERGY_TRANSFER_ID = "runtime_energy_transferred";
@@ -199,10 +203,19 @@ public final class RuntimeSmokeTest {
         CompoundTag itemData = output.getOrDefault(DataComponents.CUSTOM_DATA,
                 net.minecraft.world.item.component.CustomData.EMPTY).copyTag().getCompound(AIBlockEntity.DATA_KEY);
         if (!"minecraft:stone".equals(itemData.getString("templateRegistryId"))
-                || !"verified".equals(itemData.getString("mechanicStatus"))) {
-            throw new IllegalStateException("The fresh AICraft output did not retain/verify the selected stone template: "
+                || !"verified".equals(itemData.getString("mechanicStatus"))
+                || itemData.getString("visualDescription").isBlank()) {
+            throw new IllegalStateException("The fresh AICraft output did not retain/verify the selected stone template and visual plan: "
                     + itemData);
         }
+        CraftVariationHistorySavedData.VariationContext blockVariation =
+                CraftVariationHistorySavedData.get(server).createContext(
+                        BLOCK_EXAMPLE_TEST_PLAYER, BLOCK_EXAMPLE_CONCEPT, recipe);
+        if (!blockVariation.enabled() || blockVariation.variationIndex() != 1) {
+            throw new IllegalStateException("The first accepted block example did not receive a clean variation context: "
+                    + blockVariation);
+        }
+        CraftVariationHistorySavedData.attachVariationMetadata(output, blockVariation);
         if (!table.armGeneratedResult(taskId, output, recipe) || !table.isGeneratedResultReady()) {
             throw new IllegalStateException("The original AI table rejected the generated AICraft block result.");
         }
@@ -210,6 +223,27 @@ public final class RuntimeSmokeTest {
         if (!MainItem.isMainItem(tableOutput) || !(tableOutput.getItem() instanceof AIBlockItem)) {
             throw new IllegalStateException("The result slot does not contain the new AICraft BlockItem.");
         }
+        CraftVariationHistorySavedData.get(server).recordAcceptedVariant(
+                BLOCK_EXAMPLE_TEST_PLAYER, BLOCK_EXAMPLE_CONCEPT, recipe, tableOutput, blockVariation);
+        var blockExamples = CraftVariationHistorySavedData.get(server)
+                .retrieveExamples(BLOCK_EXAMPLE_TEST_PLAYER, recipe, 3);
+        if (!blockExamples.hasExamples() || blockExamples.examples().size() != 1
+                || !"BLOCK".equals(blockExamples.examples().get(0).outputKind())
+                || !BLOCK_ID.equals(blockExamples.examples().get(0).generatedId())
+                || !"minecraft:stone".equals(blockExamples.examples().get(0).templateId())
+                || blockExamples.examples().get(0).recipeSlots().size() != 9) {
+            throw new IllegalStateException("The accepted generated block was not indexed as a complete BLOCK craft example: "
+                    + blockExamples);
+        }
+        if (!BlockJudge.selfTestRetrievedExamplePrompt(
+                BLOCK_EXAMPLE_CONCEPT, recipe, "minecraft:stone", blockExamples)) {
+            throw new IllegalStateException("The accepted block example did not serialize as a safe visual-only block-jury prompt.");
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BLOCK_CRAFT_EXAMPLE_CREATE id={} kind={} template={} slots={} visualSummary={}",
+                blockExamples.examples().get(0).generatedId(), blockExamples.examples().get(0).outputKind(),
+                blockExamples.examples().get(0).templateId(), blockExamples.examples().get(0).recipeSlots().size(),
+                blockExamples.examples().get(0).visualSummary());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BLOCK_CRAFT_EXAMPLE_CREATE_PASS");
 
         createAndStoreSafeShapeTemplates(level);
         createAndStoreFoodDrink(level);
@@ -280,6 +314,54 @@ public final class RuntimeSmokeTest {
                 || !BLOCK_ID.equals(AIBlockItem.getGeneratedId(output))) {
             throw new IllegalStateException("The generated block result identity did not survive table reload.");
         }
+        CompoundTag blockOutputData = MainItem.getAICraftData(output);
+        if (!BLOCK_EXAMPLE_CONCEPT.toLowerCase(java.util.Locale.ROOT)
+                    .equals(blockOutputData.getString("variationConcept"))
+                || blockOutputData.getInt("variationIndex") != 1
+                || blockOutputData.getString("visualDescription").isBlank()) {
+            throw new IllegalStateException("The accepted block's variation/visual provenance did not survive table reload: "
+                    + blockOutputData);
+        }
+        CraftVariationHistorySavedData blockHistory =
+                CraftVariationHistorySavedData.get(server);
+        CraftVariationHistorySavedData.CraftExampleContext blockExamples =
+                blockHistory.retrieveExamples(BLOCK_EXAMPLE_TEST_PLAYER,
+                        new ItemStackArray(table.getInventory().getStackInSlot(1),
+                                table.getInventory().getStackInSlot(2),
+                                table.getInventory().getStackInSlot(3),
+                                table.getInventory().getStackInSlot(4),
+                                table.getInventory().getStackInSlot(5),
+                                table.getInventory().getStackInSlot(6),
+                                table.getInventory().getStackInSlot(7),
+                                table.getInventory().getStackInSlot(8),
+                                table.getInventory().getStackInSlot(9)), 3);
+        if (!blockExamples.hasExamples() || blockExamples.examples().size() != 1
+                || !"BLOCK".equals(blockExamples.examples().get(0).outputKind())
+                || !BLOCK_ID.equals(blockExamples.examples().get(0).generatedId())
+                || !blockExamples.examples().get(0).visualSummary().contains("Original AICraft cube")) {
+            throw new IllegalStateException("The accepted block example was not restored from SavedData after reload: "
+                    + blockExamples);
+        }
+        if (!BlockJudge.selfTestRetrievedExamplePrompt(
+                BLOCK_EXAMPLE_CONCEPT,
+                new ItemStackArray(table.getInventory().getStackInSlot(1),
+                        table.getInventory().getStackInSlot(2),
+                        table.getInventory().getStackInSlot(3),
+                        table.getInventory().getStackInSlot(4),
+                        table.getInventory().getStackInSlot(5),
+                        table.getInventory().getStackInSlot(6),
+                        table.getInventory().getStackInSlot(7),
+                        table.getInventory().getStackInSlot(8),
+                        table.getInventory().getStackInSlot(9)),
+                "minecraft:stone", blockExamples)) {
+            throw new IllegalStateException("The restored BLOCK craft example did not enter the block visual-learning prompt.");
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BLOCK_CRAFT_EXAMPLE_RELOAD id={} kind={} template={} slots={} visualSummary={}",
+                blockExamples.examples().get(0).generatedId(), blockExamples.examples().get(0).outputKind(),
+                blockExamples.examples().get(0).templateId(), blockExamples.examples().get(0).recipeSlots().size(),
+                blockExamples.examples().get(0).visualSummary());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BLOCK_CRAFT_EXAMPLE_RELOAD_PASS");
+
         if (!(level.getBlockEntity(outputPos) instanceof AIBlockEntity placedEntity)) {
             throw new IllegalStateException("The placed AICraft block entity did not survive world reload.");
         }
