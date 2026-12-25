@@ -8,6 +8,8 @@ import com.watermelon0117.aicraft.items.MainBrushItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -229,11 +231,26 @@ public final class GeneratedItemClassRegistry {
             boolean adapterVerified = true;
             String adapterFailureReason = "";
 
-            if (item instanceof net.minecraft.world.item.ArmorItem) {
-                output = new ItemStack(ItemInit.MAIN_ITEM.get());
-                adapterId = "aicraft:unimplemented_armor_placeholder";
+            if (item instanceof ArmorItem armorTemplate) {
+                EquipmentSlot slot = armorTemplate.getEquipmentSlot();
+                output = switch (slot) {
+                    case HEAD -> new ItemStack(ItemInit.MAIN_HELMET.get());
+                    case CHEST -> new ItemStack(ItemInit.MAIN_CHESTPLATE.get());
+                    case LEGS -> new ItemStack(ItemInit.MAIN_LEGGINGS.get());
+                    case FEET -> new ItemStack(ItemInit.MAIN_BOOTS.get());
+                    default -> ItemStack.EMPTY;
+                };
+                if (output.isEmpty()) {
+                    throw new IllegalArgumentException(
+                            "Unsupported armor equipment slot on template " + requestedId + ": " + slot);
+                }
+                adapterId = "aicraft:armor:" + slot.getName();
+                // This becomes verified only after GeneratedItem copies the
+                // exact template's armor attributes/durability and validates
+                // the requested recipe slot on the fresh AICraft output.
                 adapterVerified = false;
-                adapterFailureReason = "MISSING — no trusted AICraft armor adapter is registered for this equipment slot.";
+                adapterFailureReason =
+                        "MISSING — the selected armor template has not passed the AICraft equipment transfer checks.";
             } else if (item instanceof net.minecraft.world.item.BrushItem) {
                 output = new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get());
                 adapterId = "aicraft:brush";
