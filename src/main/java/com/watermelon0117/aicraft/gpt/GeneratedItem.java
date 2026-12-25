@@ -951,9 +951,11 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             recordTransferOutcome(target, ingredients, "custom_data", sourceStatus, null,
                     "No unambiguous state source", "not_applied", sourceReason,
                     "aicraft:state_transfer");
-            recordTransferOutcome(target, ingredients, "attribute_modifiers", sourceStatus, null,
-                    "No unambiguous state source", "not_applied", sourceReason,
-                    "aicraft:state_transfer");
+            if (!(target.getItem() instanceof ArmorItem)) {
+                recordTransferOutcome(target, ingredients, "attribute_modifiers", sourceStatus, null,
+                        "No unambiguous state source", "not_applied", sourceReason,
+                        "aicraft:state_transfer");
+            }
         }
 
         transferEnergyState(target, ingredients, templateRegistryId);
