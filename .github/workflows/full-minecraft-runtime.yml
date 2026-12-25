@@ -293,26 +293,36 @@ jobs:
           echo "[PRIMARY_FULL_MINECRAFT] PRIMARY_SERVER_BOOT_AUDIT_SAVE_STOP_PASS"
           grep -E 'Self-test result:|Block self-test:|DEBUG AUDIT PASSED|Done \(|Stopping the server|Saved the game' "$server_log" | tail -n 120
 
-      - name: Record actual installation and non-tested client gates
+      - name: Record evidence-derived installation and non-tested client gates
         if: always()
         shell: bash
         run: |
-          cat > primary-full-minecraft-report.txt <<EOF
-          Source base: $PRIMARY_BASE_SHA
-          Validation HEAD: $GITHUB_SHA
-          Test environment: $TEST_FIXTURE_REF (only minecraft/saves/testing is checked out)
-          Minecraft 1.21.1 vanilla client files/assets: installed and inventoried.
-          NeoForge $NEOFORGE_VERSION client profile: installed.
-          AICraft: built from primary-derived validation source and staged in client/server mods.
-          NeoForge dedicated server: booted, loaded AICraft, executed /aicraft debug audit, saved and stopped.
-          Graphical launcher process/main menu: NOT TESTED.
-          Authenticated player login: NOT TESTED.
-          Player GUI/table interaction/client rendering: NOT TESTED.
-          Multiplayer/client reconnect: NOT TESTED.
-          External AI provider request/response: NOT TESTED.
-          Owner's complete modpack: NOT TESTED; this workflow uses only the supplied world fixture.
-          No Mojang client/assets, launcher credentials, or mod/reference binaries are uploaded as artifacts.
-          EOF
+          set -euo pipefail
+          {
+            echo "Source base: $PRIMARY_BASE_SHA"
+            echo "Validation HEAD: $GITHUB_SHA"
+            echo "Test environment: $TEST_FIXTURE_REF (sparse world-data fixture only)"
+            echo "Graphical launcher process/main menu: NOT TESTED."
+            echo "Authenticated player login: NOT TESTED."
+            echo "Player GUI/table interaction/client rendering: NOT TESTED."
+            echo "Multiplayer/client reconnect: NOT TESTED."
+            echo "External AI provider request/response: NOT TESTED."
+            echo "Owner's complete modpack: NOT TESTED."
+            if [ -f minecraft/versions/1.21.1/1.21.1.jar ]; then echo "Vanilla Minecraft 1.21.1 client JAR: PRESENT"; else echo "Vanilla Minecraft 1.21.1 client JAR: NOT INSTALLED"; fi
+            if [ -d minecraft/assets/objects ]; then count=$(find minecraft/assets/objects -type f | wc -l); echo "Downloaded asset objects: $count"; else echo "Minecraft asset objects: NOT INSTALLED"; fi
+            if find minecraft/versions -mindepth 1 -maxdepth 1 -type d -iname "*$NEOFORGE_VERSION*" -print -quit | grep -q .; then echo "NeoForge $NEOFORGE_VERSION client profile: INSTALLED"; else echo "NeoForge $NEOFORGE_VERSION client profile: NOT INSTALLED"; fi
+            if [ -f build/libs/aicraft-2.0.0.jar ]; then echo "Primary-derived AICraft JAR: BUILT"; else echo "Primary-derived AICraft JAR: NOT BUILT"; fi
+            log="run/primary-installed-server/primary-full-server.log"
+            if [ -f "$log" ]; then
+              if grep -Fq 'Done (' "$log"; then echo "Dedicated server Ready state: PASS"; else echo "Dedicated server Ready state: NOT PROVEN"; fi
+              if grep -Fq 'DEBUG AUDIT PASSED' "$log"; then echo "AICraft live audit: PASS"; elif grep -Fq 'DEBUG AUDIT FAILED' "$log"; then echo "AICraft live audit: FAIL"; else echo "AICraft live audit: NOT COMPLETED"; fi
+              if grep -Fq 'Saved the game' "$log"; then echo "Dedicated-server world save: PASS"; else echo "Dedicated-server world save: NOT PROVEN"; fi
+              if grep -Fq 'Stopping the server' "$log"; then echo "Dedicated-server graceful stop: PASS"; else echo "Dedicated-server graceful stop: NOT PROVEN"; fi
+            else
+              echo "Dedicated-server boot/audit/save/stop: NOT STARTED"
+            fi
+            echo "Artifacts contain text logs and hash reports only; no Mojang game assets, mod JARs, original reference JAR or login data."
+          } > primary-full-minecraft-report.txt
           cat primary-full-minecraft-report.txt
 
       - name: Upload text logs and hash reports only
