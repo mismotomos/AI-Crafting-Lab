@@ -695,11 +695,23 @@ public final class VerificationSuite {
                 "fakePlayer.getViewVector(0.0F)",
                 "useStack.getItem().onUseTick(level, fakePlayer, useStack",
                 "brushable.getHitDirection() == Direction.NORTH",
+                "brushable.getItem().isEmpty()", "savedArchaeologyLoot={}",
                 "BRUSH_RELOAD_PASS", "UseAnim.BRUSH", "Blocks.SUSPICIOUS_GRAVEL"
         }) {
             if (!smoke.contains(required)) {
                 throw new AssertionError("The live BrushItem test is missing " + required);
             }
+        }
+        int verifyStart = smoke.indexOf("private static void verifySavedBrush");
+        int verifyEnd = smoke.indexOf("private static ItemStackArray", verifyStart);
+        if (verifyStart < 0 || verifyEnd <= verifyStart) {
+            throw new AssertionError("The saved BrushItem verification method could not be isolated.");
+        }
+        String verifyMethod = smoke.substring(verifyStart, verifyEnd);
+        if (verifyMethod.contains("getHitDirection()")
+                || !verifyMethod.contains("brushable.getItem().isEmpty()")
+                || !verifyMethod.contains("savedArchaeologyLoot={}")) {
+            throw new AssertionError("Brush save/reload must validate persistent archaeology loot, not transient hit direction.");
         }
         if (!matcher.contains("selfTestBrushPattern()")
                 || !brush.contains("extends BrushItem")
