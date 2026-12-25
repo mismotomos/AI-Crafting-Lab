@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.gpt.opanai;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.CraftExample;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.CraftExampleContext;
@@ -164,6 +165,57 @@ public class GPTIdeaGenerator {
                     result.analyzeMechanics(recipe);
                     return result;
                 });
+    }
+
+    /**
+     * Local regression check for the exact structured retrieval payload. This
+     * validates serialization without contacting an external AI provider.
+     */
+    public boolean selfTestRetrievedExamplePrompt(
+            ItemStackArray recipe, CraftExampleContext context) {
+        try {
+            CraftExampleContext safe = context == null
+                    ? CraftExampleContext.none() : context;
+            JsonObject payload = JsonParser.parseString(buildPrompt(
+                    recipe, "English", RecipeShapeMatcher.match(recipe), safe)).getAsJsonObject();
+            JsonObject retrieval = payload.getAsJsonObject("retrieved_craft_examples");
+            if (retrieval == null) return false;
+            JsonArray examples = retrieval.getAsJsonArray("examples");
+            if (examples == null) return false;
+            if (!safe.hasExamples()) {
+                return "NO_MATCHING_ACCEPTED_EXAMPLES".equals(retrieval.get("status").getAsString())
+                        && examples.isEmpty();
+            }
+            if (!"AVAILABLE".equals(retrieval.get("status").getAsString())
+                    || examples.size() != safe.examples().size()) return false;
+
+            for (int exampleIndex = 0; exampleIndex < examples.size(); exampleIndex++) {
+                CraftExample expected = safe.examples().get(exampleIndex);
+                JsonObject actual = examples.get(exampleIndex).getAsJsonObject();
+                if (!expected.generatedId().equals(actual.get("generated_id").getAsString())
+                        || !expected.recipeShape().equals(actual.get("recipe_shape").getAsString())
+                        || !expected.templateId().equals(actual.get("template_id").getAsString())
+                        || expected.similarityScore() != actual.get("similarity_score").getAsInt()
+                        || !actual.has("historical_mechanic_status_not_evidence")
+                        || actual.getAsJsonArray("crafting_grid").size() != 9) {
+                    return false;
+                }
+                JsonArray actualSlots = actual.getAsJsonArray("crafting_grid");
+                for (RecipeSlotEvidence slot : expected.recipeSlots()) {
+                    JsonObject serialized = actualSlots.get(slot.slot()).getAsJsonObject();
+                    if (serialized.get("slot_index").getAsInt() != slot.slot()
+                            || !slot.registryId().equals(serialized.get("registry_id").getAsString())
+                            || !slot.itemClass().equals(serialized.get("item_class").getAsString())
+                            || !slot.role().equals(serialized.get("role").getAsString())
+                            || serialized.getAsJsonArray("tags").size() != slot.tags().size()) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        } catch (RuntimeException error) {
+            return false;
+        }
     }
 
     private static ItemIdeas ensureRequiredToolIdea(ItemIdeas ideas, RecipeShapeMatcher.Match match, String lang) {
