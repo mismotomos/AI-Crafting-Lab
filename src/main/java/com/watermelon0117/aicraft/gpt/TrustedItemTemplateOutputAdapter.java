@@ -1,0 +1,36 @@
+package com.watermelon0117.aicraft.gpt;
+
+import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Trusted compiled bridge from a registered vanilla/mod Item template to a
+ * fresh AICraft output implementation.
+ *
+ * Integrations register ordinary Java code; the AI may select only this
+ * adapter's stable ID. It cannot supply bytecode, class names to load, or
+ * executable source. The adapter must return a new output stack whose Item
+ * identity differs from the selected source template.
+ *
+ * This adapter creates the output implementation only. Requested gameplay
+ * mechanics are verified separately on that exact output stack by a
+ * TrustedItemMechanicAdapter. An adapter's description/name is never proof
+ * that a requested mechanic exists.
+ */
+public interface TrustedItemTemplateOutputAdapter {
+    /** Stable namespaced ID, for example "examplemod:aicraft_staff_output". */
+    String id();
+
+    /** Return true only for source template Item classes this adapter supports. */
+    boolean supports(Item template);
+
+    /**
+     * Create a fresh AICraft output for the selected source template.
+     * Do not return the template or any copy of the source ItemStack.
+     */
+    ItemStack createOutput(Item template, ItemResult design);
+
+    /** Human-readable routing hint for the AI catalogue; never mechanic evidence. */
+    String description();
+}
