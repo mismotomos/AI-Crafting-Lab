@@ -946,8 +946,8 @@ public final class RuntimeSmokeTest {
         // UseOnContext hit result when deciding what to brush.
         Vec3 brushEye = fakePlayer.getEyePosition();
         Vec3 brushLook = fakePlayer.getViewVector(1.0F);
-        double brushRange = fakePlayer.getBlockInteractionRange();
-        HitResult brushRay = ProjectileUtil.getCollision(
+        double brushRange = fakePlayer.blockInteractionRange();
+        HitResult brushRay = ProjectileUtil.getHitResultOnViewVector(
                 fakePlayer, entity -> !entity.isSpectator() && entity.canHit(), brushRange);
         Vec3 brushRayEnd = brushEye.add(brushLook.scale(brushRange));
         BlockHitResult blockOnlyRay = level.clip(new ClipContext(
