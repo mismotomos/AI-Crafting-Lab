@@ -181,6 +181,14 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.putString("templateJavaClass", resolved.type().equals("book_modifier")
                 ? "" : resolved.javaClass());
         tag.putString("outputAdapterId", resolved.adapterId());
+        if (!specialBookModifier) {
+            int textureResolution = json == null ? 16 : json.resolvedTextureResolution();
+            tag.putInt("textureResolution", textureResolution);
+            tag.putString("textureResolutionReason", json == null
+                    ? "Legacy/default AICraft output; 16x16 inventory icon."
+                    : json.resolvedTextureResolutionReason());
+            tag.putString("textureResolutionStatus", "SELECTED");
+        }
         tag.remove("textureId");
         if (!preservedTextureId.isBlank()) {
             tag.putString("textureId", preservedTextureId);
