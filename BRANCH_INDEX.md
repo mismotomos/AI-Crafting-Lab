@@ -1,13 +1,14 @@
 # Branch index — AI Crafting Lab
 
 **Purpose:** one directory of every Git branch and the correct place to continue work.
-**Last audited:** 2026-12-24. Links below open each branch and its own checklist.
+**Last audited:** 2026-12-25. Links below open each branch and its own checklist.
 **Rule:** open the branch's `BRANCH_STATUS.md` before editing. A listed task marked pending is not an implemented feature.
 
 ## Active development
 | Branch | Purpose | Current tracking |
 |---|---|---|
 | [`chief/restart-2.0.0-from-original`](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/restart-2.0.0-from-original) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/restart-2.0.0-from-original/BRANCH_STATUS.md) | Main implementation and integration branch; original 2.0.0 restart | PR #14 — draft |
+| [`chief/q01-primary-runtime-acceptance`](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/q01-primary-runtime-acceptance) | Validation-only branch based on primary c8e7842; opt-in CREATE/VERIFY harness and CI evidence, no existing production source edits | HEAD 32ef7352; feature CREATE/VERIFY PASS, final primary audit 34/40 remains blocking; Q-09 review pending |
 | [`chief/generated-blocks-neoforge`](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/generated-blocks-neoforge) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/generated-blocks-neoforge/BRANCH_STATUS.md) | Generated blocks, block textures/models, trusted block adapters | PR #11 — draft |
 | [`chief/unowned-runtime-and-release-fixes`](https://github.com/mismotomos/AI-Crafting-Lab/tree/chief/unowned-runtime-and-release-fixes) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/chief/unowned-runtime-and-release-fixes/BRANCH_STATUS.md) | Network, texture storage/sync, provider errors, release/runtime hardening | PR #10 — draft |
 | [`feat/offline-ai-mod-compat-book`](https://github.com/mismotomos/AI-Crafting-Lab/tree/feat/offline-ai-mod-compat-book) · [status](https://github.com/mismotomos/AI-Crafting-Lab/blob/feat/offline-ai-mod-compat-book/BRANCH_STATUS.md) | Bundled offline AI, packaging, mod compatibility, special-book hardening | PR #13 — draft |
