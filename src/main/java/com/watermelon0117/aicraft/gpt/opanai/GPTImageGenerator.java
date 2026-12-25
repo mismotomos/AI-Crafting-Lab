@@ -5,6 +5,17 @@ import java.util.concurrent.CompletableFuture;
 public class GPTImageGenerator {
     private final OpenAIImageClient imgClient = new OpenAIImageClient();
 
+
+    public CompletableFuture<String> generateBlockSheet(String name, String prompt) {
+        return imgClient.generateAsync(prompt + "\\nBlock name: " + name,
+                "1024x1024", "opaque", "low", "low");
+    }
+
+    public CompletableFuture<String> generateBlockCross(String name, String prompt) {
+        return imgClient.generateAsync(prompt + "\\nBlock name: " + name,
+                "1024x1024", "transparent", "low", "low");
+    }
+
     public CompletableFuture<String> generateItem(String name, String description) {
         return generateItem(name, description, "");
     }

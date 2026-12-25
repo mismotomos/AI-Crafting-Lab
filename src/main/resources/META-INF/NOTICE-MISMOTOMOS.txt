@@ -1,0 +1,15 @@
+IMPORTANT ATTRIBUTION NOTICE
+
+Based on AI Crafting Lab by mismotomos
+Original project: https://github.com/mismotomos/AI-Crafting-Lab
+
+This distribution may be an unofficial modified fork.
+Fork maintainer: see the project README / release description.
+Material changes: see the fork's changelog.
+
+Do not present this copy as the original AI Crafting Lab project.
+Retain all included license files and third-party notices.
+
+License scope is split:
+- LICENSE-MISMOTOMOS applies only to Covered Contributions owned by mismotomos.
+- LICENSE and LICENSE-UPSTREAM preserve separate upstream/contributor terms.

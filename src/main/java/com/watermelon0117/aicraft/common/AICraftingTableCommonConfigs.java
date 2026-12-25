@@ -7,12 +7,15 @@ public class AICraftingTableCommonConfigs {
     public static boolean useOpenAI;
     public static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
     public static final ModConfigSpec SPEC;
+    public static final String OPENAI_API_KEY_NAME = "OpenAI API Key";
+    public static final String OPENAI_API_KEY_COMMENT =
+            "Your own OpenAI API key. Leave it empty to use the configured provider. Restart the game after changing it.";
     public static final ModConfigSpec.ConfigValue<String> OPENAI_API_KEY;
 
     static {
         BUILDER.push("Configs for AICraftingTable");
-        OPENAI_API_KEY = BUILDER.comment("Add your OpenAI API key to use the local OpenAI generator and live mod registry catalogue")
-                .define("OpanAI API Key", "");
+        OPENAI_API_KEY = BUILDER.comment(OPENAI_API_KEY_COMMENT)
+                .define(OPENAI_API_KEY_NAME, "");
         BUILDER.pop();
         SPEC = BUILDER.build();
     }

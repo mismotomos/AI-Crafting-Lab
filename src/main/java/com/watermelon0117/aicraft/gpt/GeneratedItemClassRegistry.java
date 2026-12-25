@@ -9,6 +9,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -34,6 +36,18 @@ public final class GeneratedItemClassRegistry {
     public static final String BRUSH = "brush";
 
     private static final Map<String, Implementation> IMPLEMENTATIONS = new LinkedHashMap<>();
+    private static final Set<String> DISALLOWED_CLASS_NAMES = Set.of(
+            "sworditem", "bowitem", "crossbowitem", "tridentitem", "maceitem",
+            "shielditem", "fireworkrocketitem", "tntminecart", "projectileweaponitem",
+            "rangedweaponitem", "gunitem", "rifleitem", "pistolitem", "ammoitem",
+            "nuclearbombitem", "nukeitem", "warheaditem", "missileitem", "launcheritem"
+    );
+    private static final String[] DISALLOWED_ID_PARTS = {
+            "_sword", "_bow", "_crossbow", "_trident", "_mace", "_shield",
+            "_gun", "_rifle", "_pistol", "_ammo", "_bullet", "_projectile",
+            "weapon", "tnt", "explosive", "dynamite", "grenade", "rocket",
+            "nuclear", "nuke", "warhead", "missile", "launcher"
+    };
 
     static {
         register(STANDARD,
@@ -74,6 +88,76 @@ public final class GeneratedItemClassRegistry {
         if (IMPLEMENTATIONS.putIfAbsent(key, implementation) != null) {
             throw new IllegalStateException("Generated item class already registered: " + key);
         }
+    }
+
+
+    /**
+     * Only non-combat implementations may be generated as outputs. The
+     * complete registry is still available to the game, but the AI catalogue
+     * and resolver reject known combat/explosive item classes and IDs.
+     */
+    public static boolean isAllowedItemImplementation(Item item) {
+        if (item == null || item == Items.AIR) return false;
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
+        try {
+            if (new ItemStack(item).canPerformAction(ItemAbilities.SWORD_SWEEP)) return false;
+        } catch (RuntimeException ignored) {
+            // Unknown action state is not admitted as a generation candidate.
+            return false;
+        }
+
+        for (Class<?> type = item.getClass(); type != null && type != Item.class;
+             type = type.getSuperclass()) {
+            String simpleName = type.getSimpleName().toLowerCase(Locale.ROOT);
+            if (DISALLOWED_CLASS_NAMES.contains(simpleName)
+                    || simpleName.contains("explosive")
+                    || simpleName.contains("dynamite")
+                    || simpleName.contains("grenade")
+                    || simpleName.contains("bomb")
+                    || simpleName.contains("weapon")
+                    || simpleName.contains("projectile")
+                    || simpleName.contains("firearm")
+                    || simpleName.contains("gun")
+                    || simpleName.contains("rifle")
+                    || simpleName.contains("pistol")
+                    || simpleName.contains("ammo")
+                    || simpleName.contains("bullet")
+                    || simpleName.contains("nuke")
+                    || simpleName.contains("warhead")
+                    || simpleName.contains("missile")
+                    || simpleName.contains("launcher")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Rejects known explosive block adapters while retaining ordinary building blocks. */
+    public static boolean isAllowedBlockImplementation(Block block) {
+        if (block == null || block == Blocks.AIR) return false;
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
+        String simpleName = block.getClass().getSimpleName().toLowerCase(Locale.ROOT);
+        return !simpleName.contains("tnt")
+                && !simpleName.contains("explosive")
+                && !simpleName.contains("dynamite")
+                && !simpleName.contains("grenade")
+                && !simpleName.contains("bomb")
+                && !simpleName.contains("weapon")
+                && !simpleName.contains("projectile")
+                && !simpleName.contains("nuke")
+                && !simpleName.contains("warhead")
+                && !simpleName.contains("missile")
+                && !simpleName.contains("launcher");
+    }
+
+    private static boolean containsDisallowedIdPart(String path) {
+        String normalized = path.toLowerCase(Locale.ROOT);
+        for (String part : DISALLOWED_ID_PARTS) {
+            if (normalized.contains(part)) return true;
+        }
+        return false;
     }
 
     public static synchronized boolean isRegistered(String id) {
@@ -128,6 +212,9 @@ public final class GeneratedItemClassRegistry {
             if (item == null || item == Items.AIR) {
                 throw new IllegalArgumentException("AI selected an unknown item implementation: " + requestedId);
             }
+            if (!isAllowedItemImplementation(item)) {
+                throw new IllegalArgumentException("Selected implementation is outside the safe generation catalogue: " + requestedId);
+            }
             return new ResolvedImplementation("item", id.toString(),
                     new ItemStack(item), item.getClass().getName());
         }
@@ -137,6 +224,9 @@ public final class GeneratedItemClassRegistry {
             Block block = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
             if (block == null || block == Blocks.AIR) {
                 throw new IllegalArgumentException("AI selected an unknown block implementation: " + requestedId);
+            }
+            if (!isAllowedBlockImplementation(block)) {
+                throw new IllegalArgumentException("Selected block is outside the safe generation catalogue: " + requestedId);
             }
             Item blockItem = block.asItem();
             if (!(blockItem instanceof BlockItem) || blockItem == Items.AIR) {
@@ -171,6 +261,13 @@ public final class GeneratedItemClassRegistry {
                 stack.getItem().getClass().getName());
     }
 
+    /** True only for this mod's trusted AI-generated block adapter. */
+    public static boolean isGeneratedBlockAdapter(ItemResult result) {
+        if (result == null || !"block".equalsIgnoreCase(result.implementation_type)) return false;
+        String id = result.implementation_id == null ? "" : result.implementation_id.trim();
+        return "aicraft:ai_block".equals(id);
+    }
+
     public static boolean usesGeneratedTexture(ItemResult result) {
         return resolve(result).stack().getItem() instanceof MainItem;
     }
@@ -181,55 +278,7 @@ public final class GeneratedItemClassRegistry {
      * explicitly names or which mods are declared as dependencies.
      */
     public static String promptDescription() {
-        StringBuilder prompt = new StringBuilder(32_768);
-        prompt.append("IMPLEMENTATION CATALOGUE (live Minecraft registries; exact IDs only):\n");
-        prompt.append("Every loaded mod and the vanilla game are already represented below.\n");
-        prompt.append("ITEMS (select implementation_type=\"item\"): \n");
-
-        for (Item item : BuiltInRegistries.ITEM) {
-            if (item == Items.AIR) {
-                continue;
-            }
-            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
-            prompt.append("ITEM ").append(itemId)
-                    .append(" | class=").append(item.getClass().getName())
-                    .append(" | name_key=").append(item.getDescriptionId())
-                    .append('\n');
-        }
-
-        prompt.append("BLOCKS (select implementation_type=\"block\"; use the block ID, not its item ID):\n");
-        for (Block block : BuiltInRegistries.BLOCK) {
-            if (block == Blocks.AIR) {
-                continue;
-            }
-            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
-            Item blockItem = block.asItem();
-            if (!(blockItem instanceof BlockItem) || blockItem == Items.AIR) {
-                continue;
-            }
-            prompt.append("BLOCK ").append(blockId)
-                    .append(" | class=").append(block.getClass().getName())
-                    .append(" | block_item=").append(BuiltInRegistries.ITEM.getKey(blockItem))
-                    .append(" | name_key=").append(block.getDescriptionId())
-                    .append('\n');
-        }
-
-        prompt.append("ADDITIONAL FACTORY IMPLEMENTATIONS (select implementation_type=\"legacy\"): \n");
-        for (Implementation implementation : getImplementations()) {
-            prompt.append("LEGACY ").append(implementation.id())
-                    .append(" | ").append(implementation.description().replace('\n', ' '))
-                    .append('\n');
-        }
-
-        prompt.append("\nSelection rules:\n")
-                .append("- Choose the single best existing implementation by actual gameplay behavior, not just by name or appearance.\n")
-                .append("- Prefer a BLOCK when the requested result is a placeable structure/block; otherwise choose an ITEM.\n")
-                .append("- Use the exact registry ID copied from this catalogue, including its namespace.\n")
-                .append("- Do not invent IDs, class names, or implementations.\n")
-                .append("- For a block, return its BLOCK ID; the mod will create its registered BlockItem.\n")
-                .append("- Use LEGACY standard/food/brush when a new dynamic item is a better fit than reusing an existing game item.\n")
-                .append("- Return implementation_type and implementation_id in the JSON.");
-        return prompt.toString();
+        return RuntimeImplementationCatalog.promptDescription(getImplementations());
     }
 
     private static ItemStack createLegacyStack(String requestedClass, ItemResult result) {
