@@ -12,15 +12,16 @@ This file is the handoff so another AI agent can resume the project without gues
 ## 1. Read in this order
 
 1. **OWNER_PROJECT_MEMORY.md on archive/project-memory — mandatory first read.** This is the one canonical owner contract. Read it before relying on old chat summaries, embedded historical prompts, or branch-local notes.
-2. Latest direct owner instructions in the current conversation, then the newest owner/Chief updates in Control Room Issue #5. Newer explicit owner instructions supersede older documentation.
-3. BRANCH_INDEX.md and the active task branch's current root BRANCH_STATUS.md. Refresh the live branch HEAD, PR and current ownership; do not rely on embedded historical SHAs.
-4. docs/ENGINEERING_NOTEBOOK.md — append-only project-wide bug/decision evidence.
-5. AI_SWARM_RESTART_HANDOFF.md — current implementation history, verified changes and unresolved gaps.
-6. STAGE1_START_CHECKLIST.md — implementation sequence and Stage 1 acceptance gate.
-7. docs/ROADMAP_PHASES.md, docs/PHASE1_OWNER_SPEC.md and docs/OWNER_CLARIFICATION_2026-12-24.md — stage boundaries and binding craft-time requirements.
-8. docs/IMPLEMENTATION_BLUEPRINT.md — intended technical architecture and gates.
-9. docs/RESTART_BINARY_AUDIT.md, docs/CLASS_PARITY.md and docs/RESOURCE_PARITY.md — measured original 2.0.0 reference and parity limits.
-10. AI_SWARM_MASTER_PROMPT.txt and AI_COORDINATION_MASTER.txt on coordination/ai-chief-charter — agent roles, ownership, security and message protocol.
+2. **AI_SWARM_ENTRY_PROMPT.md on archive/project-memory — mandatory second read.** Apply its live synchronization checkpoints, authority order, branch ownership and evidence/reporting protocol. Record its exact SHA; re-read it and the owner memory whenever the archive HEAD changes or a new owner/Chief instruction appears.
+3. Latest direct owner instructions in the current conversation, then the newest owner/Chief updates in Control Room Issue #5. Newer explicit owner instructions supersede older documentation.
+4. BRANCH_INDEX.md and the active task branch's current root BRANCH_STATUS.md. Refresh the live branch HEAD, PR and current ownership; do not rely on embedded historical SHAs.
+5. docs/ENGINEERING_NOTEBOOK.md — append-only project-wide bug/decision evidence.
+6. AI_SWARM_RESTART_HANDOFF.md — current implementation history, verified changes and unresolved gaps.
+7. STAGE1_START_CHECKLIST.md — implementation sequence and Stage 1 acceptance gate.
+8. docs/ROADMAP_PHASES.md, docs/PHASE1_OWNER_SPEC.md and docs/OWNER_CLARIFICATION_2026-12-24.md — stage boundaries and binding craft-time requirements.
+9. docs/IMPLEMENTATION_BLUEPRINT.md — intended technical architecture and gates.
+10. docs/RESTART_BINARY_AUDIT.md, docs/CLASS_PARITY.md and docs/RESOURCE_PARITY.md — measured original 2.0.0 reference and parity limits.
+11. AI_SWARM_MASTER_PROMPT.txt and AI_COORDINATION_MASTER.txt on coordination/ai-chief-charter — agent roles, ownership, security and message protocol.
 
 The full owner memory and project-wide engineering notebook/handoff are canonical only on archive/project-memory. Working branches keep their own BRANCH_STATUS.md and task-specific work records; they must link to the archive instead of relying on stale duplicate copies. coordination/ai-chief-charter holds coordination rules, not a second owner memory. main contains an obsolete historical snapshot and remains protected.
 
