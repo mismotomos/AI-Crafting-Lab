@@ -130,6 +130,8 @@ public class GPTItemGenerator {
             JsonArray previousVariants = new JsonArray();
             variationContext.previous().forEach(previous -> {
                 JsonObject previousJson = new JsonObject();
+                previousJson.addProperty("variation_index", previous.variationIndex());
+                previousJson.addProperty("generated_id", safe(previous.generatedId()));
                 previousJson.addProperty("display_name", safe(previous.displayName()));
                 previousJson.addProperty("template_id", safe(previous.templateId()));
                 previousJson.addProperty("output_item_id", safe(previous.outputItemId()));
