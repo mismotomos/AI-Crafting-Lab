@@ -688,6 +688,7 @@ public final class VerificationSuite {
                 "Items.FEATHER", "Items.COPPER_INGOT", "Items.STICK",
                 "implementation_id = \"minecraft:brush\"",
                 "useStack.useOn(", "fakePlayer.startUsingItem(InteractionHand.MAIN_HAND)",
+                "firstBrushActionRemaining = Math.max(0, useDuration - 4)",
                 "useStack.getItem().onUseTick(level, fakePlayer, useStack",
                 "brushable.getHitDirection() == Direction.NORTH",
                 "BRUSH_RELOAD_PASS", "UseAnim.BRUSH", "Blocks.SUSPICIOUS_GRAVEL"
