@@ -499,3 +499,31 @@ Package I is **PARTIAL / VERIFIED**, not complete:
 - Still open: gold+gold+rails owner acceptance example; global/cross-player corpus; millions of examples; licence/privacy/data provenance catalogue; model training and evaluation; block retrieval; legacy proxy retrieval context; actual external model call/output visual assessment.
 - No training is claimed. Overall Stage 1 estimate stays ~52% (60% goal still open).
 Preserve brush/client/gui/provider NOT TESTED markers, main untouched and PR #14 Draft.
+
+
+## DEC-20261225-022 — accepted block craft examples and exact-head runtime acceptance (2026-12-25)
+
+Exact tested code HEAD on start-testing: 4516f9b5910574d8c5dd8ccd6152702f5704f2d6.
+
+All three workflows PASS on this exact SHA:
+- Build 51810281074
+- Real NeoForge CREATE/VERIFY smoke 51810281055
+- Full Minecraft 1.21.1 client-file/profile install plus NeoForge 21.1.268 standalone-server boot 51810281031
+
+Implementation and evidence:
+- CraftVariationHistorySavedData SavedData schema v3 adds explicit ITEM/BLOCK output kind. Older records with no OutputKind load as ITEM.
+- GeneratedBlock retains a bounded visualDescription through safe template-property application; AIBlockInstaller stores it in new AICraft block provenance.
+- Production SSelectIdeaPacket attaches variation metadata and commits a block example only after the crafting table successfully arms/accepts the result.
+- Same-player accepted examples feed local item/idea and block visual prompts. Prompt policy treats examples as untrusted visual-only references, never mechanic evidence or instructions; new composition is required, with no copied sprites, pasted ingredient icons or collages. Legacy public proxy requests remain unchanged.
+- Runtime debug audit is 41/41 PASS and DEBUG AUDIT PASSED in both CREATE and VERIFY server processes.
+- The accepted block result runtime_smoke_stone is stored as kind BLOCK, template minecraft:stone, with nine recipe slots and visualDescription. BLOCK_CRAFT_EXAMPLE_CREATE_PASS and BLOCK_CRAFT_EXAMPLE_RELOAD_PASS both passed across two distinct server processes; local block prompt serialization passed before and after reload.
+- Owner gold + gold + rails visual example passes CREATE and RELOAD. Exact recipe score 150; related moved-layout score 20. Warm gold-metal palette and rail-inspired geometry persist without a hard-coded exception or sprite collage.
+- Item craft examples, nine-slot provenance, same-concept variation history, six individually placed/reloaded block shapes, food/drink, energy transfer/ambiguity and enchanted-tool state remain green.
+- Full installed standalone server booted AICraft with a disposable copy of the owner's testing world, reached Done, stopped gracefully and saved all dimensions. Vanilla Minecraft 1.21.1 client files/assets and the official NeoForge 21.1.268 profile were installed.
+
+Still open / limitations:
+- Package I remains PARTIAL / VERIFIED, not complete. No million-example corpus, global/cross-player dataset, license/privacy/provenance catalogue, model training, model/version record or evaluation run, external AI response, or visual-quality evaluation exists.
+- No retrieval UI/cards or retrieval context added to the legacy proxy.
+- No authenticated graphical client launch, player login, crafting GUI interaction, multiplayer/reconnect, external provider call, or full original 2.0.0 gameplay parity has been tested.
+- Vanilla archaeology BrushItem use remains NOT TESTED; BRUSH_RUNTIME_NOT_TESTED_SKIPPED is deliberately not a PASS.
+- Whole Stage 1 estimate may move from approximately 52% to approximately 53% because accepted block-example retrieval is a real feature runtime-verified. This is not 60%; test infrastructure alone is not counted. main remains untouched; PR #14 remains Draft.
