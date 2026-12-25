@@ -602,12 +602,44 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (!armorOutput.isValidRepairItem(output, new ItemStack(Items.IRON_INGOT))) return false;
 
         CompoundTag data = MainItem.getAICraftData(output);
-        return "verified".equals(data.getString("mechanicStatus"))
-                && "APPLIED".equals(data.getString("equipmentStatus"))
-                && expectedSlot.getName().equals(data.getString("equipmentSlot"))
-                && templateId.equals(data.getString("equipmentTemplateRegistryId"))
-                && data.getInt("equipmentTemplateEnchantmentValue") == templateArmor.getEnchantmentValue()
-                && "TEMPLATE_REPAIR_RULES_DELEGATED".equals(data.getString("equipmentRepairSemantics"));
+        if (!"verified".equals(data.getString("mechanicStatus"))
+                || !"APPLIED".equals(data.getString("equipmentStatus"))
+                || !expectedSlot.getName().equals(data.getString("equipmentSlot"))
+                || !templateId.equals(data.getString("equipmentTemplateRegistryId"))
+                || data.getInt("equipmentTemplateEnchantmentValue") != templateArmor.getEnchantmentValue()
+                || !"TEMPLATE_REPAIR_RULES_DELEGATED".equals(data.getString("equipmentRepairSemantics"))) {
+            return false;
+        }
+
+        // The final mechanic-status write must preserve the nine-slot snapshot.
+        ListTag slots = data.getList("recipeSlots", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        if (data.getInt("recipeSnapshotVersion") != 2
+                || !data.getString("recipeSnapshotSchema").equals("aicraft:recipe_snapshot_v2")
+                || !data.getString("recipeSnapshotStatus").equals("CAPTURED")
+                || slots.size() != 9 || data.getInt("recipeSlotCount") != 9
+                || data.getInt("recipeOccupiedSlots") != occupiedSlots.length) {
+            return false;
+        }
+        boolean[] expectedOccupied = new boolean[9];
+        for (int slot : occupiedSlots) expectedOccupied[slot] = true;
+        for (int slotIndex = 0; slotIndex < 9; slotIndex++) {
+            CompoundTag slot = slots.getCompound(slotIndex);
+            if (slot.getInt("slot") != slotIndex) return false;
+            if (expectedOccupied[slotIndex]) {
+                if (!"PRESENT".equals(slot.getString("status"))
+                        || !"minecraft:iron_ingot".equals(slot.getString("registryId"))
+                        || !"ARMOR_MATERIAL".equals(slot.getString("role"))
+                        || slot.getInt("count") != 1
+                        || !slot.contains("activeEnchantmentsData", net.minecraft.nbt.Tag.TAG_LIST)
+                        || !slot.contains("storedEnchantmentsData", net.minecraft.nbt.Tag.TAG_LIST)) {
+                    return false;
+                }
+            } else if (!"EMPTY".equals(slot.getString("status"))
+                    || !"EMPTY".equals(slot.getString("role"))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static ItemResult selfTestArmorResult(String templateId) {
