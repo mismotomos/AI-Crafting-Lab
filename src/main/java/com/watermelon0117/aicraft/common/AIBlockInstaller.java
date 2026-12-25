@@ -150,7 +150,8 @@ public final class AIBlockInstaller {
         }
 
         boolean mechanicVerified = required && missing.isEmpty() && !verified.isEmpty();
-        boolean mechanicUnknown = !mechanicVerified
+        boolean hasKnownMissing = missing.stream().anyMatch(reason -> reason.startsWith("MISSING"));
+        boolean mechanicUnknown = !mechanicVerified && !hasKnownMissing
                 && missing.stream().anyMatch(reason -> reason.startsWith("UNKNOWN"));
         String properties = "Placeable " + block.shape().name().toLowerCase(Locale.ROOT)
                 + " block; mining tool=" + block.tool().getSerializedName()
@@ -160,7 +161,9 @@ public final class AIBlockInstaller {
                 + "; flammable=" + block.flammable()
                 + "; transparency=" + block.transparency().getSerializedName();
         String description = required
-                ? mechanicVerified ? String.join(" · ", verified) : String.join(" · ", missing)
+                ? mechanicVerified ? String.join(" · ", verified)
+                    : (verified.isEmpty() ? "" : "Verified: " + String.join(" · ", verified) + " · ")
+                            + (missing.isEmpty() ? "No confirmed failure details." : "Required but not verified: " + String.join(" · ", missing))
                 : properties;
 
         CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
