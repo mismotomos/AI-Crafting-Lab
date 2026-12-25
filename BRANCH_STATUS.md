@@ -46,3 +46,50 @@ The audit made no Java/source changes and does not mark Stage 1 complete. At imp
 Confirmed still-open or unverified from the latest handoff: complete AI-facing template pagination; armor/equipment adapters; end-to-end charged-state persistence/sync; adaptive Visual Architect dimensions; craft-example retrieval/evaluation; same-concept variation persistence; full debug surface; client/dedicated-server/multiplayer/modpack tests. Do not mark GREEN or Stage 1 acceptance without exact server-side mechanic evidence on each fresh AICraft output and test results.
 
 The full owner memory/project-wide notebook/handoff remain canonical only in archive/project-memory. This branch stores its source and this branch-specific work status; do not mirror the full memory here. Preserve main.
+
+## Stage 1 implementation update — Visual Architect adaptive texture sizes (2026-12-25)
+
+**Status:** IMPLEMENTED IN SOURCE; exact-HEAD CI/build PASS; Minecraft runtime NOT TESTED. This is one Stage 1 package, not Stage 1 completion.
+
+### Defect and fix
+- Confirmed defect: item image generation was hard-coded to 16x16, and the final SpritePixelizer fitter always allocated a 16x16 canvas even when an earlier recovery path produced a larger sprite.
+- Added a backward-compatible Visual Architect decision: 16x16 remains default; 24x24 or 32x32 requires a concrete rationale. Unsupported or reasonless non-default sizes fall back to 16x16.
+- Passed resolution and rationale from GPTItemGenerator to GPTImageGenerator.
+- Preserved old generateItem/applyTexture/process/pixelizeGuaranteed/fitNativeInventoryIcon entry points as 16x16-default wrappers.
+- Updated all recovered, legacy-encoder, direct and fallback sprite routes to return the selected dimensions. Final fitting is idempotent for a sprite already at the selected size with the transparent border.
+- Saved selected size, selection rationale, applied width/height and resolution status to the generated AICraft item's CustomData.
+- Added deterministic checks for 16/24/32, idempotent re-normalization, fallback sizing, and legacy provider responses without the new fields.
+
+### Changed files
+- src/main/java/com/watermelon0117/aicraft/gpt/opanai/ItemResult.java
+- src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java
+- src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTImageGenerator.java
+- src/main/java/com/watermelon0117/aicraft/common/SpritePixelizer.java
+- src/main/java/com/watermelon0117/aicraft/common/SpritePipeline.java
+- src/main/java/com/watermelon0117/aicraft/common/TextureManager.java
+- src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java
+- src/main/java/com/watermelon0117/aicraft/network/SSelectIdeaPacket.java
+- src/verification/java/com/watermelon0117/aicraft/common/VerificationSuite.java
+
+### Important fix commits
+- e08df0c182ee73b6156808e8721c2f6c8be22d51 — add backward-compatible Visual Architect decision.
+- 92e0f4c39b1d7dd906e1176d91172785785d15d4 — preserve selected native sizes in pixelizer.
+- af9ee04b5a1a7288b6fd7e90b9fcec4457bbea6f — preserve size in TextureManager.
+- 94ecc2e159a6df84ebe749f7cb5b90f8185b39e3 — correct prompt newline escaping found in self-review.
+- 740d449eb175085d36577e5d7a3b732f37322e23 — correct size/rationale normalization order.
+- 45d6e8c9e5d471172e752aea0dbbfe33dbd0bf69 — apply selected size to every recovered sprite route.
+- 9bcbbe2a13b078d173fe9047c1244625009a573a — add complete pipeline resolution fixture.
+
+### CI evidence
+Exact code-bearing HEAD: 9bcbbe2a13b078d173fe9047c1244625009a573a.
+- Push workflow run 51747327698: SUCCESS. Build mod, parity reference inclusion, and artifact upload all completed.
+- PR workflow run 51747330385: SUCCESS. Same exact HEAD; build and artifact upload completed.
+- Artifact ID 17833281790; archive AI-Crafting-Lab-Minecraft-1.21.1; contains aicraft-2.0.0.jar and the original reference JAR.
+- Built mod JAR SHA-256: 413ceef2007963955c1d383d7faa3f7dd7372fe6b8d649a025a0ed1a8558218b; size 684,804 bytes.
+- Manifest verified: mod 2.0.0, Minecraft 1.21.1, NeoForge [21.1.244,).
+
+### Not tested / remaining Stage 1
+- Minecraft client rendering, dynamic texture sync, dedicated server, save/reload, reconnect, multiplayer and third-party modpack runtime remain NOT TESTED.
+- Actual generated image quality at 24x24/32x32 needs owner gameplay review at the eventual Stage 1 test handoff.
+- Other Stage 1 packages remain open: AI-facing complete registry pagination, armor/equipment adapters and behavior, real battery state across runtime persistence/sync, traceable craft-example retrieval/evaluation, same-concept variation persistence, comprehensive debug suite and full Stage 1 acceptance.
+- Do not provide this development artifact as the Stage 1 user-test build. Continue the owner checklist and only request gameplay testing after all acceptance gates pass.
