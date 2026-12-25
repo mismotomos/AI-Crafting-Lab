@@ -243,6 +243,11 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
 
+        if (ingredients != null && !specialBookModifier) {
+            writeRecipeSnapshot(itemStack, ingredients, recipeShape, name,
+                    json != null && json.is_shapeless_crafting);
+        }
+
         ArmorAdapterResult armorAdapter = armorTemplate
                 ? applyArmorTemplate(itemStack, ingredients, resolved.templateRegistryId(), recipeShape)
                 : new ArmorAdapterResult(true, "");
@@ -382,6 +387,107 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             itemStack.set(DataComponents.LORE, lore);
         }
         return itemStack;
+    }
+
+    /**
+     * Stores a bounded, structured snapshot of all nine real recipe slots on
+     * the fresh AICraft output. This is provenance, not a reconstruction of
+     * the source ItemStack and not proof that any transferred mechanic works.
+     */
+    private static void writeRecipeSnapshot(
+            ItemStack output, ItemStackArray ingredients,
+            RecipeShapeMatcher.Match recipeShape, String requestedName, boolean shapeless) {
+        if (output == null || output.isEmpty() || ingredients == null) return;
+
+        CompoundTag root = output.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft").copy();
+        aicraft.putInt("recipeSnapshotVersion", 1);
+        aicraft.putString("recipeSnapshotSchema", "aicraft:recipe_snapshot_v1");
+        aicraft.putString("recipeRequestedName", snapshotText(requestedName, 128));
+        aicraft.putString("recipeShape", recipeShape == null ? "UNCLASSIFIED" : recipeShape.shapeName());
+        aicraft.putString("recipeMaterialSummary",
+                recipeShape == null ? "" : snapshotText(recipeShape.material(), 512));
+        aicraft.putBoolean("recipeShapeless", shapeless);
+        aicraft.putLong("recipeCapturedAtEpochMs", System.currentTimeMillis());
+
+        ListTag slots = new ListTag();
+        int occupiedSlots = 0;
+        boolean snapshotPartial = false;
+        for (int index = 0; index < 9; index++) {
+            CompoundTag slotData = new CompoundTag();
+            slotData.putInt("slot", index);
+            ItemStack source = ingredients.items[index];
+            if (source == null || source.isEmpty()) {
+                slotData.putString("status", "EMPTY");
+                slotData.putString("role", "EMPTY");
+                slots.add(slotData);
+                continue;
+            }
+
+            occupiedSlots++;
+            slotData.putString("status", "PRESENT");
+            var registryId = BuiltInRegistries.ITEM.getKey(source.getItem());
+            slotData.putString("registryId", registryId == null ? "UNKNOWN" : registryId.toString());
+            slotData.putString("itemClass", snapshotText(source.getItem().getClass().getName(), 256));
+            slotData.putInt("count", source.getCount());
+            slotData.putInt("damage", source.getDamageValue());
+            slotData.putInt("maxDamage", source.getMaxDamage());
+            slotData.putString("role", RecipeShapeMatcher.roleForSlot(ingredients, recipeShape, index));
+
+            slotData.putString("activeEnchantments", snapshotText(
+                    source.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).toString(), 1024));
+            slotData.putString("storedEnchantments", snapshotText(
+                    source.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).toString(), 1024));
+            slotData.putString("attributeModifiers", snapshotText(
+                    String.valueOf(source.get(DataComponents.ATTRIBUTE_MODIFIERS)), 1024));
+
+            String components = String.valueOf(source.getComponents());
+            slotData.putString("componentSummary", snapshotText(components, 1536));
+            boolean componentSummaryTruncated = components.length() > 1536;
+            slotData.putBoolean("componentSummaryTruncated", componentSummaryTruncated);
+            snapshotPartial |= componentSummaryTruncated;
+
+            String customData = source.getOrDefault(
+                    DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().toString();
+            slotData.putString("customDataSummary", snapshotText(customData, 1536));
+            boolean customDataTruncated = customData.length() > 1536;
+            slotData.putBoolean("customDataSummaryTruncated", customDataTruncated);
+            snapshotPartial |= customDataTruncated;
+
+            try {
+                IEnergyStorage energy = source.getCapability(Capabilities.EnergyStorage.ITEM);
+                if (energy == null) {
+                    slotData.putString("energyState", "NO_CAPABILITY");
+                } else {
+                    int stored = Math.max(0, energy.getEnergyStored());
+                    int capacity = Math.max(0, energy.getMaxEnergyStored());
+                    slotData.putString("energyState", stored > 0 ? "CHARGED" : "EMPTY");
+                    slotData.putInt("energyStored", stored);
+                    slotData.putInt("energyCapacity", capacity);
+                    slotData.putBoolean("energyCanReceive", energy.canReceive());
+                    slotData.putBoolean("energyCanExtract", energy.canExtract());
+                }
+            } catch (RuntimeException error) {
+                slotData.putString("energyState", "UNKNOWN");
+                slotData.putString("energyReadError", error.getClass().getSimpleName());
+                snapshotPartial = true;
+            }
+            slots.add(slotData);
+        }
+
+        aicraft.put("recipeSlots", slots);
+        aicraft.putInt("recipeSlotCount", 9);
+        aicraft.putInt("recipeOccupiedSlots", occupiedSlots);
+        aicraft.putString("recipeSnapshotStatus", snapshotPartial ? "PARTIAL" : "CAPTURED");
+        root.put("aicraft", aicraft);
+        output.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
+    private static String snapshotText(String value, int maxLength) {
+        if (value == null) return "";
+        String normalized = value.replace('\n', ' ').trim();
+        if (normalized.length() <= maxLength) return normalized;
+        return normalized.substring(0, maxLength) + "…";
     }
 
     private static String trimLore(String value) {
