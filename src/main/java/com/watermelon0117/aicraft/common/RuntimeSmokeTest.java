@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.common;
 import com.mojang.logging.LogUtils;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
@@ -47,6 +48,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.util.concurrent.TimeUnit;
+import java.util.UUID;
 
 /**
  * Opt-in integration smoke tests for the CI NeoForge server.
@@ -67,6 +69,8 @@ public final class RuntimeSmokeTest {
     private static final String FOOD_ID = "runtime_food_";
     private static final String ENERGY_TRANSFER_ID = "runtime_energy_transferred";
     private static final String ENERGY_AMBIGUOUS_ID = "runtime_energy_ambiguous";
+    private static final UUID VARIATION_TEST_PLAYER = UUID.fromString("1b8746e4-4d8c-4bd5-a72e-4b7014b9c521");
+    private static final String VARIATION_TEST_CONCEPT = "Runtime Repeated Item";
 
     private record ShapeTemplateCase(String registryId, AIBlockShape shape, String suffix) {
     }
@@ -195,6 +199,7 @@ public final class RuntimeSmokeTest {
         createAndStoreSafeShapeTemplates(level);
         createAndStoreFoodDrink(level);
         createAndStoreEnergyTransfer(level);
+        createAndStoreVariationHistory(level);
 
         // Test the BlockItem's real useOn path with a NeoForge FakePlayer,
         // rather than setting the output BlockState directly.
@@ -267,6 +272,7 @@ public final class RuntimeSmokeTest {
         verifySavedSafeShapeTemplates(level);
         verifySavedFoodDrink(level);
         verifySavedEnergyTransfer(level);
+        verifySavedVariationHistory(level);
 
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] RELOAD_DETAILS tableReady={} outputId={} placedId={} template={} textureBytes={}",
                 table.isGeneratedResultReady(), AIBlockItem.getGeneratedId(output),
@@ -508,6 +514,144 @@ public final class RuntimeSmokeTest {
                     testCase.registryId(), data.getString("id"), properties.nutrition(),
                     properties.saturation(), foodItem.getUseAnimation(output));
         }
+    }
+
+    private static ItemStackArray createVariationRecipe() {
+        ItemStack[] grid = new ItemStack[9];
+        for (int slot = 0; slot < grid.length; slot++) grid[slot] = ItemStack.EMPTY;
+        grid[0] = new ItemStack(Items.REDSTONE);
+        grid[4] = new ItemStack(Items.STONE);
+        grid[8] = new ItemStack(Items.COPPER_INGOT);
+        return new ItemStackArray(grid);
+    }
+
+    private static ItemResult createVariationDesign(String visualDescription) {
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:paper";
+        design.item_class = "minecraft:paper";
+        design.visual_description = visualDescription;
+        return design;
+    }
+
+    /**
+     * Records two accepted AICraft outputs for the exact same player/concept/3x3
+     * recipe. This exercises the real world SavedData store and next-index path.
+     */
+    private static void createAndStoreVariationHistory(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The variation-history chest is missing.");
+        }
+        ItemStackArray recipe = createVariationRecipe();
+        CraftVariationHistorySavedData history = CraftVariationHistorySavedData.get(level.getServer());
+
+        CraftVariationHistorySavedData.VariationContext firstContext =
+                history.createContext(VARIATION_TEST_PLAYER, VARIATION_TEST_CONCEPT, recipe);
+        if (!firstContext.enabled() || firstContext.variationIndex() != 1
+                || firstContext.isRepeat() || !firstContext.previous().isEmpty()) {
+            throw new IllegalStateException("A fresh concept/recipe did not start at variation 1: " + firstContext);
+        }
+        ItemStack first = GeneratedItem.makeItem(
+                createVariationDesign("A compact violet crystal talisman, variation one."),
+                "runtime_variation_one", "Runtime Violet Talisman I", recipe);
+        CraftVariationHistorySavedData.attachVariationMetadata(first, firstContext);
+        history.recordAcceptedVariant(
+                VARIATION_TEST_PLAYER, VARIATION_TEST_CONCEPT, recipe, first, firstContext);
+        if (history.historyFor(VARIATION_TEST_PLAYER).size() != 1) {
+            throw new IllegalStateException("The first accepted concept variant was not recorded.");
+        }
+        chest.setItem(10, first.copy());
+
+        CraftVariationHistorySavedData.VariationContext secondContext =
+                history.createContext(VARIATION_TEST_PLAYER, VARIATION_TEST_CONCEPT, recipe);
+        if (secondContext.variationIndex() != 2 || !secondContext.isRepeat()
+                || secondContext.previous().size() != 1
+                || !"runtime_variation_one".equals(secondContext.previous().get(0).generatedId())) {
+            throw new IllegalStateException("The repeat craft did not receive the previous variant context: "
+                    + secondContext);
+        }
+        ItemStack second = GeneratedItem.makeItem(
+                createVariationDesign("A taller violet crystal talisman with a silver accent, variation two."),
+                "runtime_variation_two", "Runtime Violet Talisman II", recipe);
+        CraftVariationHistorySavedData.attachVariationMetadata(second, secondContext);
+        history.recordAcceptedVariant(
+                VARIATION_TEST_PLAYER, VARIATION_TEST_CONCEPT, recipe, second, secondContext);
+        if (history.historyFor(VARIATION_TEST_PLAYER).size() != 2) {
+            throw new IllegalStateException("The second accepted concept variant was not recorded.");
+        }
+        chest.setItem(11, second.copy());
+
+        ItemStack[] movedGrid = new ItemStack[9];
+        for (int slot = 0; slot < movedGrid.length; slot++) movedGrid[slot] = ItemStack.EMPTY;
+        movedGrid[1] = new ItemStack(Items.REDSTONE);
+        movedGrid[4] = new ItemStack(Items.STONE);
+        movedGrid[8] = new ItemStack(Items.COPPER_INGOT);
+        CraftVariationHistorySavedData.VariationContext movedContext =
+                history.createContext(VARIATION_TEST_PLAYER, VARIATION_TEST_CONCEPT,
+                        new ItemStackArray(movedGrid));
+        if (movedContext.variationIndex() != 1 || movedContext.isRepeat()
+                || !movedContext.previous().isEmpty()) {
+            throw new IllegalStateException("Moved ingredient positions incorrectly reused another recipe's variation history.");
+        }
+
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] VARIATION_CREATE first=runtime_variation_one index1={} second=runtime_variation_two index2={} previousCount={} fingerprint={}",
+                firstContext.variationIndex(), secondContext.variationIndex(),
+                secondContext.previous().size(), firstContext.recipeFingerprint());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] VARIATION_CREATE_PASS");
+    }
+
+    /**
+     * A second dedicated-server process must restore both accepted variants and
+     * supply them as the exact previous context for the next repeat craft.
+     */
+    private static void verifySavedVariationHistory(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The variation-history chest did not survive world reload.");
+        }
+        CraftVariationHistorySavedData history = CraftVariationHistorySavedData.get(level.getServer());
+        List<CraftVariationHistorySavedData.PreviousVariant> saved =
+                history.historyFor(VARIATION_TEST_PLAYER);
+        if (saved.size() != 2) {
+            throw new IllegalStateException("Two accepted recipe variations did not survive server restart: " + saved);
+        }
+        ItemStack first = chest.getItem(10);
+        ItemStack second = chest.getItem(11);
+        CompoundTag firstData = MainItem.getAICraftData(first);
+        CompoundTag secondData = MainItem.getAICraftData(second);
+        if (!"runtime_variation_one".equals(firstData.getString("id"))
+                || firstData.getInt("variationIndex") != 1
+                || !VARIATION_TEST_CONCEPT.toLowerCase(java.util.Locale.ROOT)
+                        .equals(firstData.getString("variationConcept"))
+                || !"runtime_variation_two".equals(secondData.getString("id"))
+                || secondData.getInt("variationIndex") != 2
+                || !firstData.getString("variationRecipeFingerprint")
+                        .equals(secondData.getString("variationRecipeFingerprint"))) {
+            throw new IllegalStateException("Variation metadata was not saved on both generated stacks.");
+        }
+
+        boolean foundFirst = saved.stream().anyMatch(value ->
+                value.variationIndex() == 1 && "runtime_variation_one".equals(value.generatedId()));
+        boolean foundSecond = saved.stream().anyMatch(value ->
+                value.variationIndex() == 2 && "runtime_variation_two".equals(value.generatedId()));
+        if (!foundFirst || !foundSecond) {
+            throw new IllegalStateException("SavedData did not restore both exact accepted generated IDs: " + saved);
+        }
+
+        CraftVariationHistorySavedData.VariationContext next =
+                history.createContext(VARIATION_TEST_PLAYER, VARIATION_TEST_CONCEPT, createVariationRecipe());
+        if (next.variationIndex() != 3 || next.previous().size() != 2
+                || !next.previous().stream().anyMatch(v -> "runtime_variation_one".equals(v.generatedId()))
+                || !next.previous().stream().anyMatch(v -> "runtime_variation_two".equals(v.generatedId()))) {
+            throw new IllegalStateException("The third repeat context did not include both persisted prior variants: "
+                    + next);
+        }
+
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] VARIATION_RELOAD first={} second={} savedCount={} nextIndex={} previousCount={}",
+                firstData.getString("id"), secondData.getString("id"), saved.size(),
+                next.variationIndex(), next.previous().size());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] VARIATION_RELOAD_PASS");
     }
 
     private static CompoundTag findTransferOutcome(CompoundTag aicraftData, String field) {

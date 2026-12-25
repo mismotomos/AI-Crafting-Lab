@@ -36,6 +36,7 @@ public final class VerificationSuite {
         verifyRuntimeSmokeBlockShapeMatrix();
         verifyRuntimeSmokeFoodDrink();
         verifyRuntimeSmokeEnergyTransfer();
+        verifyRuntimeSmokeVariationHistory();
         verifyCraftVariationContinuity();
         verifyPlannerSlotContextContract();
         verifyRecipeSnapshotSourceContract();
@@ -435,6 +436,32 @@ public final class VerificationSuite {
             throw new AssertionError("AICraft per-stack EnergyStorage persistence/capability registration contract is missing.");
         }
         System.out.println("[AICraft verification] Charged EnergyStorage transfer, ambiguity rejection and save/reload runtime coverage: PASS");
+    }
+
+    private static void verifyRuntimeSmokeVariationHistory() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String history = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/CraftVariationHistorySavedData.java"));
+        for (String required : new String[]{
+                "createAndStoreVariationHistory(level)", "verifySavedVariationHistory(level)",
+                "VARIATION_CREATE_PASS", "VARIATION_RELOAD_PASS",
+                "runtime_variation_one", "runtime_variation_two",
+                "createContext(VARIATION_TEST_PLAYER", "recordAcceptedVariant(",
+                "variationIndex() != 3", "next.previous().size() != 2",
+                "movedContext.variationIndex() != 1"
+        }) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live variation history test is missing " + required);
+            }
+        }
+        if (!history.contains("recordAcceptedVariant(")
+                || !history.contains("setDirty();")
+                || !history.contains("historyFor(UUID playerId)")
+                || !history.contains("recipeFingerprint(ItemStackArray recipe)")) {
+            throw new AssertionError("CraftVariationHistorySavedData persistence/fingerprint contract is missing.");
+        }
+        System.out.println("[AICraft verification] Same-concept repeat variants, positional recipe identity and save/reload runtime coverage: PASS");
     }
 
     private static void verifyRuntimeSmokeBlockShapeMatrix() throws Exception {

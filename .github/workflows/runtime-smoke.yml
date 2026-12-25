@@ -93,6 +93,10 @@ jobs:
             run/server/aicraft-supplied-world-create.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] SHAPE_MATRIX_RELOAD_PASS' \
             run/server/aicraft-supplied-world-reload.log
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] VARIATION_CREATE_PASS' \
+            run/server/aicraft-supplied-world-create.log
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] VARIATION_RELOAD_PASS' \
+            run/server/aicraft-supplied-world-reload.log
 
           audit_failed=0
           for log_file in \
