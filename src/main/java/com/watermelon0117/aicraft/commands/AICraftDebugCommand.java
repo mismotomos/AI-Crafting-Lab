@@ -45,6 +45,7 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -792,6 +793,26 @@ public final class AICraftDebugCommand {
         boolean wrongPassed = RecipeShapeMatcher.match(wrongHandlePosition) == null;
         boolean distinctPassed = RecipeShapeMatcher.match(repeatedMaterial) == null;
         boolean brushPatternPassed = RecipeShapeMatcher.selfTestBrushPattern();
+        ItemStackArray brushGrid = new ItemStackArray(new ItemStack[]{
+                ItemStack.EMPTY, new ItemStack(Items.FEATHER), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.COPPER_INGOT), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY
+        });
+        ItemResult brushResult = new ItemResult();
+        brushResult.implementation_type = "item";
+        brushResult.implementation_id = "minecraft:brush";
+        brushResult.item_class = "minecraft:brush";
+        brushResult.mechanic_description = "";
+        brushResult.requires_mechanic = false;
+        brushResult.special_book_operation = "none";
+        ItemStack generatedBrush = GeneratedItem.makeItem(
+                brushResult, "debug_turquoise_brush", "Turquoise Brush", brushGrid);
+        ItemMechanicValidator.IdeaInspection brushMechanic =
+                ItemMechanicValidator.inspectIdeaOnStack("Turquoise Brush", generatedBrush);
+        boolean brushOutputPassed = generatedBrush.getItem() instanceof BrushItem
+                && generatedBrush.getItem() != Items.BRUSH
+                && brushMechanic.mechanicRequired() && brushMechanic.mechanicVerified()
+                && !generatedBrush.isEmpty();
 
         // Three untagged, arbitrary Item implementations must be accepted by
         // Item identity when placed in the exact pickaxe-head slots.
@@ -999,7 +1020,8 @@ public final class AICraftDebugCommand {
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
-                brushPatternPassed, bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
+                brushPatternPassed, brushOutputPassed,
+                bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
                 adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed,
@@ -1027,6 +1049,7 @@ public final class AICraftDebugCommand {
                 "Missing required mechanic explanation is visible in item Lore",
                 "Verified Elytra flight capability is described in item Lore",
                 "Live vanilla brush pattern maps feather, core and handle slots exactly",
+                "Generated brush is a fresh AICraft BrushItem with verified archaeology behavior",
                 "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly",
                 "SpritePipeline records normal, fallback and unreadable image routes",
