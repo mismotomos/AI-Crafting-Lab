@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.common;
 
 import com.watermelon0117.aicraft.crafting.RepairDurability;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
+import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -25,6 +26,7 @@ public final class VerificationSuite {
     public static void main(String[] args) throws Exception {
         verifyRepairDurabilityFormula();
         verifyAdaptiveTextureResolutions();
+        verifyVisualArchitectResponseCompatibility();
         verifyRecipeIntentAndPatterns();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
@@ -38,6 +40,33 @@ public final class VerificationSuite {
                     "Visual Architect must preserve 16x16, 24x24 and 32x32 native textures.");
         }
         System.out.println("[AICraft verification] Visual Architect texture resolutions 16/24/32: PASS");
+    }
+
+    private static void verifyVisualArchitectResponseCompatibility() {
+        ItemResult legacy = new ItemResult();
+        if (legacy.resolvedTextureResolution() != 16
+                || legacy.resolvedTextureResolutionReason().isBlank()) {
+            throw new AssertionError("A legacy provider response must default to a documented 16x16 choice.");
+        }
+
+        legacy.texture_resolution = 24;
+        legacy.texture_resolution_reason = "";
+        if (legacy.resolvedTextureResolution() != 16) {
+            throw new AssertionError("A non-default resolution without rationale must fall back to 16x16.");
+        }
+
+        legacy.texture_resolution_reason = "The thin requested silhouette needs an extra detail column.";
+        if (legacy.resolvedTextureResolution() != 24
+                || !legacy.resolvedTextureResolutionReason().contains("thin requested silhouette")) {
+            throw new AssertionError("A reasoned 24x24 Visual Architect decision must be retained.");
+        }
+
+        legacy.texture_resolution = 32;
+        legacy.texture_resolution_reason = "The requested tall object needs additional silhouette pixels.";
+        if (legacy.resolvedTextureResolution() != 32) {
+            throw new AssertionError("A reasoned 32x32 Visual Architect decision must be retained.");
+        }
+        System.out.println("[AICraft verification] Visual Architect response compatibility: PASS");
     }
 
     private static void verifyRecipeIntentAndPatterns() {
