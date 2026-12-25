@@ -188,3 +188,12 @@ Never mark a feature complete because a design document describes it, a build pa
 - This package does not close any other Stage 1 work package.
 
 Next coding packages must continue in the existing original-mod integration branch and must preserve the above dimension contract.
+
+### Addendum — Package H exact-HEAD CI result (2026-12-25)
+
+- Code-bearing SHA 9bcbbe2a13b078d173fe9047c1244625009a573a: PASS on push run 51747327698 and PR run 51747330385.
+- Gradle build, configured verification tasks, untouched original reference inclusion and artifact upload all completed successfully.
+- Artifact 17833281790; built JAR SHA-256 413ceef2007963955c1d383d7faa3f7dd7372fe6b8d649a025a0ed1a8558218b.
+- This is a compilation/automated-check PASS only. Minecraft runtime, networking, visual review, save/reload/reconnect and modpack tests remain NOT TESTED.
+- Current implementation branch tip may advance for documentation-only updates. Keep code-bearing SHA separate from the newest branch/PR tip and refresh checks for any newer head.
+- Package H is not a Stage 1 completion gate by itself.
