@@ -791,6 +791,7 @@ public final class AICraftDebugCommand {
         boolean mixedPassed = mixed != null && "Pickaxe".equals(mixed.shapeName());
         boolean wrongPassed = RecipeShapeMatcher.match(wrongHandlePosition) == null;
         boolean distinctPassed = RecipeShapeMatcher.match(repeatedMaterial) == null;
+        boolean brushPatternPassed = RecipeShapeMatcher.selfTestBrushPattern();
 
         // Three untagged, arbitrary Item implementations must be accepted by
         // Item identity when placed in the exact pickaxe-head slots.
@@ -998,7 +999,7 @@ public final class AICraftDebugCommand {
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
-                bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
+                brushPatternPassed, bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
                 adapterChargeScopePassed, adapterDispatchPassed, blockStateIdentityPassed,
@@ -1025,6 +1026,7 @@ public final class AICraftDebugCommand {
                 "Missing required mechanic forces the generated item name to RED",
                 "Missing required mechanic explanation is visible in item Lore",
                 "Verified Elytra flight capability is described in item Lore",
+                "Live vanilla brush pattern maps feather, core and handle slots exactly",
                 "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly",
                 "SpritePipeline records normal, fallback and unreadable image routes",
