@@ -182,8 +182,11 @@ public final class VerificationSuite {
                 || !generated.contains("DataComponents.ATTRIBUTE_MODIFIERS")
                 || !generated.contains("DataComponents.MAX_DAMAGE")
                 || !generated.contains("DataComponents.DAMAGE")
-                || !generated.contains("equipmentTemplateRegistryId")
-                || !generated.contains("selfTestArmorAdapters")) {
+                || !generated.contains("equipmentTemplateEnchantmentValue")
+                || !generated.contains("equipmentRepairSemantics")
+                || !generated.contains("selfTestArmorAdapters")
+                || !armorItem.contains("isValidRepairItem")
+                || !armorItem.contains("getEnchantmentValue(ItemStack stack)")) {
             throw new AssertionError("Armor template attributes, durability, live-state and provenance path is incomplete.");
         }
         if (!debug.contains("GeneratedItem.selfTestArmorAdapters()")) {
