@@ -36,6 +36,9 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.BrushItem;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.UseAnim;
@@ -652,6 +655,9 @@ public final class RuntimeSmokeTest {
         CompoundTag data = MainItem.getAICraftData(output);
         ItemEnchantments transferred = output.getOrDefault(
                 DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        ItemAttributeModifiers sourceAttributes = source.getAttributeModifiers();
+        ItemAttributeModifiers transferredAttributes = output.getAttributeModifiers();
+        CompoundTag attributeOutcome = findTransferOutcome(data, "attribute_modifiers");
         CompoundTag durabilityOutcome = findTransferOutcome(data, "durability");
         CompoundTag efficiencyOutcome = findTransferOutcome(data, "enchantment:minecraft:efficiency");
         CompoundTag unbreakingOutcome = findTransferOutcome(data, "enchantment:minecraft:unbreaking");
@@ -671,6 +677,15 @@ public final class RuntimeSmokeTest {
                 || transferred.getLevel(efficiency) != 3
                 || transferred.getLevel(unbreaking) != 2
                 || transferred.getLevel(mending) != 1
+                || sourceAttributes == null || sourceAttributes.modifiers().isEmpty()
+                || transferredAttributes == null
+                || !sourceAttributes.modifiers().equals(transferredAttributes.modifiers())
+                || attributeOutcome == null
+                || !"APPLIED".equals(attributeOutcome.getString("status"))
+                || attributeOutcome.getInt("sourceSlot") != 4
+                || !"minecraft:diamond_pickaxe".equals(attributeOutcome.getString("sourceRegistryId"))
+                || !data.getBoolean("attributeModifiersTransferred")
+                || !"APPLIED".equals(data.getString("attributeModifierTransferStatus"))
                 || durabilityOutcome == null
                 || !"APPLIED".equals(durabilityOutcome.getString("status"))
                 || durabilityOutcome.getInt("sourceSlot") != 4
@@ -684,12 +699,31 @@ public final class RuntimeSmokeTest {
                     + " data=" + data);
         }
 
+        FakePlayer attributePlayer = FakePlayerFactory.getMinecraft(level);
+        var attackDamageAttribute = attributePlayer.getAttribute(Attributes.ATTACK_DAMAGE);
+        var attackSpeedAttribute = attributePlayer.getAttribute(Attributes.ATTACK_SPEED);
+        if (attackDamageAttribute == null || attackSpeedAttribute == null) {
+            throw new IllegalStateException("The runtime player is missing vanilla attack attributes.");
+        }
+        double baseAttackDamage = attackDamageAttribute.getValue();
+        double baseAttackSpeed = attackSpeedAttribute.getValue();
+        attributePlayer.setItemSlot(EquipmentSlot.MAINHAND, output.copy());
+        double equippedAttackDamage = attackDamageAttribute.getValue();
+        double equippedAttackSpeed = attackSpeedAttribute.getValue();
+        attributePlayer.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        if (equippedAttackDamage <= baseAttackDamage || equippedAttackSpeed >= baseAttackSpeed) {
+            throw new IllegalStateException("Transferred native modifiers did not affect the equipped AICraft output: "
+                    + "damage " + baseAttackDamage + " -> " + equippedAttackDamage
+                    + ", speed " + baseAttackSpeed + " -> " + equippedAttackSpeed);
+        }
+
         chest.setItem(13, output.copy());
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_CREATE id={} sourceDamage={}/{} outputDamage={}/{} efficiency={} unbreaking={} mending={} sourceSlot={} sourceRegistryId={}",
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_CREATE id={} sourceDamage={}/{} outputDamage={}/{} efficiency={} unbreaking={} mending={} attributeModifiers={} equippedAttackDamage={} equippedAttackSpeed={} sourceSlot={} sourceRegistryId={}",
                 data.getString("id"), source.getDamageValue(), source.getMaxDamage(),
                 output.getDamageValue(), output.getMaxDamage(),
                 transferred.getLevel(efficiency), transferred.getLevel(unbreaking),
-                transferred.getLevel(mending), durabilityOutcome.getInt("sourceSlot"),
+                transferred.getLevel(mending), transferredAttributes.modifiers().size(),
+                equippedAttackDamage, equippedAttackSpeed, durabilityOutcome.getInt("sourceSlot"),
                 durabilityOutcome.getString("sourceRegistryId"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_CREATE_PASS");
     }
@@ -712,6 +746,10 @@ public final class RuntimeSmokeTest {
         var mending = enchantmentRegistry.get(Enchantments.MENDING).orElseThrow();
         ItemEnchantments transferred = output.getOrDefault(
                 DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        ItemAttributeModifiers expectedAttributes =
+                new ItemStack(Items.DIAMOND_PICKAXE).getAttributeModifiers();
+        ItemAttributeModifiers restoredAttributes = output.getAttributeModifiers();
+        CompoundTag attributeOutcome = findTransferOutcome(data, "attribute_modifiers");
         CompoundTag durabilityOutcome = findTransferOutcome(data, "durability");
         if (!MainItem.isMainItem(output)
                 || !ENCHANTED_TOOL_ID.equals(data.getString("id"))
@@ -723,6 +761,13 @@ public final class RuntimeSmokeTest {
                 || transferred.getLevel(efficiency) != 3
                 || transferred.getLevel(unbreaking) != 2
                 || transferred.getLevel(mending) != 1
+                || expectedAttributes == null || restoredAttributes == null
+                || !expectedAttributes.modifiers().equals(restoredAttributes.modifiers())
+                || attributeOutcome == null
+                || !"APPLIED".equals(attributeOutcome.getString("status"))
+                || attributeOutcome.getInt("sourceSlot") != 4
+                || !data.getBoolean("attributeModifiersTransferred")
+                || !"APPLIED".equals(data.getString("attributeModifierTransferStatus"))
                 || durabilityOutcome == null
                 || !"APPLIED".equals(durabilityOutcome.getString("status"))
                 || durabilityOutcome.getInt("sourceSlot") != 4
