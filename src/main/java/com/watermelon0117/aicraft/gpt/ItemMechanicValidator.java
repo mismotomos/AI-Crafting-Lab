@@ -12,6 +12,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -46,6 +47,9 @@ public final class ItemMechanicValidator {
         List<String> features = new ArrayList<>();
         Item item = stack.getItem();
 
+        if (item instanceof BrushItem) {
+            features.add("Can perform archaeology brushing");
+        }
         if (item instanceof BlockItem) {
             features.add("Can be placed as a block");
         }
@@ -589,6 +593,9 @@ public final class ItemMechanicValidator {
                 "хранилищ", "контейнер", "инвентар", "рюкзак")) {
             requirements.add(Mechanic.STORAGE);
         }
+        if (containsAny(concept, "brush", "archaeology", "кист", "щетк")) {
+            requirements.add(Mechanic.BRUSHING);
+        }
         if (containsAny(concept,
                 "food", "edible", "consumable", "eat", "drink",
                 "еда", "пищ", "съедоб", "есть", "куш", "пить")) {
@@ -659,6 +666,7 @@ public final class ItemMechanicValidator {
             case ATTRIBUTE_MODIFIERS -> features.stream()
                     .anyMatch(feature -> feature.startsWith("Has active gameplay attribute modifiers ("));
             case PLACEABLE -> features.contains("Can be placed as a block");
+            case BRUSHING -> features.contains("Can perform archaeology brushing");
         };
     }
 
@@ -688,6 +696,7 @@ public final class ItemMechanicValidator {
                     case EQUIPMENT -> feature.equals("Can be equipped");
                     case ATTRIBUTE_MODIFIERS -> feature.startsWith("Has active gameplay attribute modifiers (");
                     case PLACEABLE -> feature.equals("Can be placed as a block");
+                    case BRUSHING -> feature.equals("Can perform archaeology brushing");
                 })
                 .findFirst()
                 .orElse("runtime behavior");
@@ -757,7 +766,8 @@ public final class ItemMechanicValidator {
         CONSUMABLE("Consumption"),
         EQUIPMENT("Equipment"),
         ATTRIBUTE_MODIFIERS("Active attribute modifiers"),
-        PLACEABLE("Block placement");
+        PLACEABLE("Block placement"),
+        BRUSHING("Archaeology brushing");
 
         private final String label;
 
