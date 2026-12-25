@@ -998,6 +998,7 @@ public final class AICraftDebugCommand {
                         + ", TNTRejected=" + catalogTntRejected
                         + ", BlockItemSeparated=" + catalogItemBlockSeparated
                         + ", legacyFallback=" + catalogLegacyCompatible), false);
+        boolean toolNameBoundariesPassed = ItemMechanicValidator.selfTestToolMechanicNameBoundaries();
         boolean blockOutputPassed = BlockOutputIntent.selfTest()
                 && ItemMechanicValidator.selfTestPlaceableIntentTokenization();
 
@@ -1147,7 +1148,8 @@ public final class AICraftDebugCommand {
                 namespaceIdentityPassed, chargeStackBoundPassed,
                 adapterChargeScopePassed, adapterDispatchPassed, trustedOutputAdapterPassed,
                 templateOutputAdapterPassed, blockStateIdentityPassed,
-                energyAdapterPassed, remainingMapPassed, armorAdaptersPassed
+                energyAdapterPassed, remainingMapPassed, armorAdaptersPassed,
+                toolNameBoundariesPassed
         };
         String[] labels = {
                 "Mixed-material ItemStack pickaxe with two accepted handles",
@@ -1189,7 +1191,8 @@ public final class AICraftDebugCommand {
                 "A BlockState from another registered block cannot satisfy the selected block candidate",
                 "New AICraft item exposes a live EnergyStorage; charge/receive/extract values survive stack copy",
                 "Positioned recipe remainders map back to the correct 3x3 ingredient slots",
-                "Four AICraft armor slots apply real attributes/durability; mismatched templates remain RED"
+                "Four AICraft armor slots apply real attributes/durability; mismatched templates remain RED",
+                "Pickaxe and axe mechanic intents are tokenized separately in English and Russian"
         };
         int passedCount = 0;
         for (int i = 0; i < checks.length; i++) {

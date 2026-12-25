@@ -28,6 +28,7 @@ public final class VerificationSuite {
         verifyAdaptiveTextureResolutions();
         verifyVisualArchitectResponseCompatibility();
         verifyRecipeIntentAndPatterns();
+        verifyToolMechanicNameBoundaries();
         verifyBrushAdapterSourceContract();
         verifyStaffWandRecipePatterns();
         verifyMaterialCandidateUsesEffectiveAttributes();
@@ -241,6 +242,26 @@ public final class VerificationSuite {
      * Ensures the Brush recipe resolves only to the real BrushItem-backed
      * output and that the new output is checked for archaeology brushing.
      */
+    private static void verifyToolMechanicNameBoundaries() {
+        if (!ItemMechanicValidator.selfTestToolMechanicNameBoundaries()) {
+            throw new AssertionError(
+                    "Pickaxe names must not request axe mechanics; exact English/Russian tool names must remain distinct.");
+        }
+        String source;
+        try {
+            source = Files.readString(Path.of(
+                    "src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java"));
+        } catch (IOException error) {
+            throw new AssertionError("Could not read ItemMechanicValidator source.", error);
+        }
+        if (!source.contains("containsToolIntentWord(originalConcept")
+                || !source.contains("token.startsWith(word)")
+                || !source.contains("selfTestToolMechanicNameBoundaries()")) {
+            throw new AssertionError("The token-aware tool-name requirement contract is missing.");
+        }
+        System.out.println("[AICraft verification] Pickaxe/Axe/Hoe/Shovel intent token boundaries (English/Russian): PASS");
+    }
+
     private static void verifyBrushAdapterSourceContract() throws Exception {
         String brush = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/items/MainBrushItem.java"));
