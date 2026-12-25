@@ -322,7 +322,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 && (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
                 && (requiredEquipmentFeature == null || inspection.features().contains(requiredEquipmentFeature))
-                && (!declaredToolMechanic || hasToolAction)
+                && (!declaredToolMechanic || (requiredToolShape && hasToolAction))
                 && (json == null || !json.is_edible || hasConsumableBehavior)
                 && (json == null || !json.requires_mechanic || inspection.hasMechanics());
 
