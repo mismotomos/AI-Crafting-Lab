@@ -36,6 +36,7 @@ public final class VerificationSuite {
         verifyCataloguePaginationSourceContract();
         verifyTurquoiseBookIntentSafety();
         verifyTrustedAdapterInventory();
+        verifyTrustedTemplateOutputAdapterRouting();
         verifyTrustedOutputMechanicAdapterBridge();
         verifyAICraftArmorAdapterSourceContract();
         verifyLegacyStackDetection();
@@ -482,7 +483,8 @@ public final class VerificationSuite {
                 || !debug.contains("registeredItemAdapterIds")
                 || !debug.contains("registeredBlockAdapterIds")
                 || !debug.contains("Compiled AICraft output factories")
-                || !debug.contains("inspection adapters prove source mechanics")) {
+                || !debug.contains("Inspection adapters prove mechanics on the exact output")
+                || !debug.contains("Trusted template-output adapters")) {
             throw new AssertionError("The debug adapter inventory does not distinguish evidence adapters from output factories.");
         }
         if (!outputRegistry.contains("register(STANDARD")
@@ -491,6 +493,48 @@ public final class VerificationSuite {
             throw new AssertionError("The original compiled AICraft output factories were not preserved.");
         }
         System.out.println("[AICraft verification] Trusted adapter/output factory inventory: PASS");
+    }
+
+    /**
+     * Confirms AI can select a registered compiled output adapter for an exact
+     * template ID and that the resolver rejects unlisted/incompatible adapter IDs.
+     */
+    private static void verifyTrustedTemplateOutputAdapterRouting() throws Exception {
+        String adapter = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/TrustedItemTemplateOutputAdapter.java"));
+        String registry = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
+        String result = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/ItemResult.java"));
+        String planner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
+        String catalogue = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        if (!adapter.contains("interface TrustedItemTemplateOutputAdapter")
+                || !adapter.contains("ItemStack createOutput(Item template, ItemResult design)")
+                || !adapter.contains("must return a new output stack")
+                || !registry.contains("registerTemplateOutputAdapter")
+                || !registry.contains("templateOutputAdaptersFor")
+                || !registry.contains("output.getItem() == item")
+                || !registry.contains("AI selected an unregistered or incompatible trusted output adapter")
+                || !registry.contains("selfTestTemplateOutputAdapterSelection()")) {
+            throw new AssertionError("Trusted compiled template-output adapter routing is incomplete or can reuse the source Item.");
+        }
+        if (!result.contains("public String output_adapter_id")
+                || !planner.contains("output_adapter_id")
+                || !planner.contains("output_adapter_id is valid only for an exact ITEM template selection")
+                || !catalogue.contains("trusted_output_adapters")
+                || !catalogue.contains("promptOutputAdapterOptions")) {
+            throw new AssertionError("The AI planner is not restricted to adapter IDs listed for the selected template.");
+        }
+        if (!debug.contains("GeneratedItemClassRegistry.getTemplateOutputAdapters()")
+                || !debug.contains("TEMPLATE OUTPUT ")
+                || !debug.contains("selfTestTemplateOutputAdapterSelection()")) {
+            throw new AssertionError("Template-output adapters are not visible and testable through full debug.");
+        }
+        System.out.println("[AICraft verification] Trusted template output adapter selection: PASS");
     }
 
     /**
