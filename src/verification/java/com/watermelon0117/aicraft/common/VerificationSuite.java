@@ -1,6 +1,18 @@
 package com.watermelon0117.aicraft.common;
 
 import com.watermelon0117.aicraft.crafting.RepairDurability;
+import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
+import com.watermelon0117.aicraft.items.AICraftArmorItem;
+import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.init.ItemInit;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import net.minecraft.nbt.CompoundTag;
@@ -28,6 +40,7 @@ public final class VerificationSuite {
         verifyAdaptiveTextureResolutions();
         verifyVisualArchitectResponseCompatibility();
         verifyRecipeIntentAndPatterns();
+        verifyAICraftArmorAdapters();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
         verifyOriginalBaselineArchive();
@@ -133,6 +146,108 @@ public final class VerificationSuite {
                 : "Russian boots naming should match.";
         assert !RecipeShapeMatcher.matchesRequestedShape("Axe", "Oak Board")
                 : "A board request must not be classified as an axe.";
+    }
+
+    private static void verifyAICraftArmorAdapters() {
+        verifyArmorAdapter(
+                "minecraft:iron_helmet", "Iron Helmet", EquipmentSlot.HEAD,
+                new int[]{0, 1, 2, 3, 5}, ItemInit.MAIN_HELMET.get());
+        verifyArmorAdapter(
+                "minecraft:iron_chestplate", "Iron Chestplate", EquipmentSlot.CHEST,
+                new int[]{0, 2, 3, 4, 5, 6, 7, 8}, ItemInit.MAIN_CHESTPLATE.get());
+        verifyArmorAdapter(
+                "minecraft:iron_leggings", "Iron Leggings", EquipmentSlot.LEGS,
+                new int[]{0, 1, 2, 3, 5, 6, 8}, ItemInit.MAIN_LEGGINGS.get());
+        verifyArmorAdapter(
+                "minecraft:iron_boots", "Iron Boots", EquipmentSlot.FEET,
+                new int[]{0, 2, 3, 5}, ItemInit.MAIN_BOOTS.get());
+
+        // The output bases are adapters, not templates. The complete runtime
+        // catalogue must not recursively select one of its own output classes.
+        if (GeneratedItemClassRegistry.isAllowedItemImplementation(ItemInit.MAIN_HELMET.get())
+                || GeneratedItemClassRegistry.isAllowedItemImplementation(ItemInit.MAIN_CHESTPLATE.get())
+                || GeneratedItemClassRegistry.isAllowedItemImplementation(ItemInit.MAIN_LEGGINGS.get())
+                || GeneratedItemClassRegistry.isAllowedItemImplementation(ItemInit.MAIN_BOOTS.get())) {
+            throw new AssertionError("AICraft armor adapters must not appear as external templates.");
+        }
+
+        // A boot template cannot satisfy a helmet recipe, even though both
+        // outputs are valid ArmorItems and expose real armor attributes.
+        ItemStack[] helmetGrid = armorGrid(new int[]{0, 1, 2, 3, 5});
+        ItemStack mismatch = GeneratedItem.makeItem(
+                armorResult("minecraft:iron_boots"), "fixture_helmet_from_boots",
+                "Iron Helmet", new ItemStackArray(helmetGrid));
+        if (!(mismatch.getItem() instanceof ArmorItem mismatchArmor)
+                || mismatchArmor.getEquipmentSlot() != EquipmentSlot.FEET) {
+            throw new AssertionError("The mismatched registered template should retain its real output slot.");
+        }
+        var mismatchData = MainItem.getAICraftData(mismatch);
+        if (!"missing".equals(mismatchData.getString("mechanicStatus"))
+                || !"MISSING".equals(mismatchData.getString("equipmentStatus"))
+                || !mismatchData.getString("equipmentFailureReason").contains("recipe requests head")) {
+            throw new AssertionError("A slot-mismatched armor template must stay RED/MISSING.");
+        }
+
+        System.out.println("[AICraft verification] Four functional armor adapters + slot mismatch: PASS");
+    }
+
+    private static void verifyArmorAdapter(
+            String templateId, String name, EquipmentSlot expectedSlot,
+            int[] occupiedSlots, Item expectedAICraftItem) {
+        ItemStack[] grid = armorGrid(occupiedSlots);
+        ItemStack output = GeneratedItem.makeItem(
+                armorResult(templateId), "fixture_" + expectedSlot.getName(), name,
+                new ItemStackArray(grid));
+
+        if (!(output.getItem() instanceof AICraftArmorItem)
+                || !(output.getItem() instanceof ArmorItem armor)) {
+            throw new AssertionError(name + " must use a real fresh AICraft ArmorItem output.");
+        }
+        Item template = BuiltInRegistries.ITEM.getOptional(
+                ResourceLocation.parse(templateId)).orElseThrow();
+        if (output.getItem() == template || output.getItem() != expectedAICraftItem) {
+            throw new AssertionError(name + " must use its dedicated AICraft output adapter, not its template.");
+        }
+        if (armor.getEquipmentSlot() != expectedSlot) {
+            throw new AssertionError(name + " has the wrong equipment slot: " + armor.getEquipmentSlot());
+        }
+        if (!MainItem.isMainItem(output)) {
+            throw new AssertionError(name + " must be recognized by existing AICraft inventory/persistence paths.");
+        }
+        if (output.getMaxDamage() <= 0 || output.getDamageValue() != 0) {
+            throw new AssertionError(name + " must have real armor durability and a clean new state.");
+        }
+        if (output.getOrDefault(DataComponents.MAX_STACK_SIZE, 64) != 1) {
+            throw new AssertionError(name + " must be a single-stack wearable item.");
+        }
+        if (output.getAttributeModifiers() == null
+                || output.getAttributeModifiers().modifiers().isEmpty()) {
+            throw new AssertionError(name + " must expose real effective armor attribute modifiers.");
+        }
+
+        var data = MainItem.getAICraftData(output);
+        if (!"verified".equals(data.getString("mechanicStatus"))
+                || !"APPLIED".equals(data.getString("equipmentStatus"))
+                || !expectedSlot.getName().equals(data.getString("equipmentSlot"))
+                || !templateId.equals(data.getString("equipmentTemplateRegistryId"))) {
+            throw new AssertionError(name + " failed the exact slot/adapter provenance checks: " + data);
+        }
+    }
+
+    private static ItemResult armorResult(String templateId) {
+        ItemResult result = new ItemResult();
+        result.implementation_type = "item";
+        result.implementation_id = templateId;
+        result.texture_resolution = 16;
+        result.texture_resolution_reason = "Default Minecraft inventory-scale 16x16 icon.";
+        return result;
+    }
+
+    private static ItemStack[] armorGrid(int[] occupiedSlots) {
+        ItemStack[] grid = new ItemStack[9];
+        for (int i = 0; i < grid.length; i++) grid[i] = ItemStack.EMPTY;
+        for (int slot : occupiedSlots) grid[slot] = new ItemStack(Items.IRON_INGOT);
+        return grid;
     }
 
     private static void verifyOriginalBaselineArchive() throws Exception {
