@@ -42,7 +42,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-public class MainItem extends Item {
+public class MainItem extends Item implements AICraftGeneratedOutput {
     public static MyBlockEntityWithoutLevelRenderer renderer;
     public MainItem(Properties p_41383_) {
         super(p_41383_);
@@ -216,16 +216,42 @@ public class MainItem extends Item {
 
     @Override
     public Component getName(ItemStack itemStack) {
-        CompoundTag tag = getAICraftData(itemStack);
+        return getGeneratedDisplayName(itemStack, "Main Item");
+    }
+
+    /**
+     * One shared name renderer ensures every built-in AICraft output, including
+     * brush and armor subclasses, uses the same red status for missing or
+     * unverified required mechanics.
+     */
+    public static Component getGeneratedDisplayName(ItemStack stack, String fallback) {
+        CompoundTag tag = getAICraftData(stack);
         String name = tag.getString("name");
-        if (name.contentEquals("")) {
-            name = "Main Item";
-        }
+        if (name == null || name.isBlank()) name = fallback;
         Component displayName = Component.literal(name);
         if (tag.getBoolean("mechanicRequired") && !tag.getBoolean("mechanicVerified")) {
             displayName = displayName.copy().withStyle(ChatFormatting.RED);
         }
         return displayName;
+    }
+
+    public static void validateGeneratedIdentity(ItemStack stack, String generatedId, String displayName) {
+        CompoundTag tag = getAICraftData(stack);
+        if (stack == null || stack.isEmpty()
+                || generatedId == null || generatedId.isBlank()
+                || displayName == null || displayName.isBlank()
+                || !generatedId.equals(tag.getString("id"))
+                || !displayName.equals(tag.getString("name"))) {
+            throw new IllegalStateException(
+                    "Generated AICraft output did not retain the common generated ID and display name.");
+        }
+    }
+
+    @Override
+    public void initializeAICraftOutput(
+            ItemStack output, String generatedId, String displayName,
+            com.watermelon0117.aicraft.gpt.opanai.ItemResult design) {
+        validateGeneratedIdentity(output, generatedId, displayName);
     }
     public static String getID(ItemStack stack) {
         if (stack == null || stack.isEmpty() || !MainItem.isMainItem(stack))
