@@ -525,7 +525,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/items/MainBrushItem.java"));
         for (String required : new String[]{
                 "createAndStoreBrush(level)", "verifySavedBrush(level)",
-                "BRUSH_CREATE_PASS", "BRUSH_RELOAD_PASS",
+                "brushRuntimeDiagnosticEnabled()", "aicraft.runtimeSmokeTest.brush",
+                "BRUSH_RUNTIME_NOT_TESTED_SKIPPED", "BRUSH_CREATE_PASS", "BRUSH_RELOAD_PASS",
                 "Items.FEATHER", "Items.COPPER_INGOT", "Items.STICK",
                 "implementation_id = \"minecraft:brush\"",
                 "useStack.useOn(", "fakePlayer.startUsingItem(InteractionHand.MAIN_HAND)",

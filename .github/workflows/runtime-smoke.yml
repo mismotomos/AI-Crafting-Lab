@@ -101,9 +101,11 @@ jobs:
             run/server/aicraft-supplied-world-create.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_RELOAD_PASS' \
             run/server/aicraft-supplied-world-reload.log
-          grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS' \
+          # Core runtime does not claim archaeology brushing is verified:
+          # the FakePlayer does not yet reproduce the vanilla client raycast.
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_RUNTIME_NOT_TESTED_SKIPPED' \
             run/server/aicraft-supplied-world-create.log
-          grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD_PASS' \
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_RUNTIME_NOT_TESTED_SKIPPED' \
             run/server/aicraft-supplied-world-reload.log
 
           audit_failed=0
