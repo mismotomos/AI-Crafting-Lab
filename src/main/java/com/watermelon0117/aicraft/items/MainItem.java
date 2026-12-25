@@ -238,6 +238,10 @@ public class MainItem extends Item {
         if (stack.is(ItemInit.MAIN_ITEM.get())
                 || stack.is(ItemInit.MAIN_FOOD_ITEM.get())
                 || stack.is(ItemInit.MAIN_BRUSH_ITEM.get())
+                || stack.is(ItemInit.MAIN_HELMET.get())
+                || stack.is(ItemInit.MAIN_CHESTPLATE.get())
+                || stack.is(ItemInit.MAIN_LEGGINGS.get())
+                || stack.is(ItemInit.MAIN_BOOTS.get())
                 || stack.getItem() instanceof AIBlockItem) {
             return true;
         }
