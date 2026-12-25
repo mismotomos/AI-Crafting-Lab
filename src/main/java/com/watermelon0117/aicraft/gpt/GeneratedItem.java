@@ -37,6 +37,8 @@ import net.minecraft.world.item.component.ItemLore;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
+import java.util.List;
+
 public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless,
                             GeneratedBlock generatedBlock) implements GeneratedResult {
     public GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless) {
