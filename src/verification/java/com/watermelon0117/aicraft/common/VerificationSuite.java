@@ -279,8 +279,14 @@ public final class VerificationSuite {
                 || !registry.contains("specialized Item subclass with no matching trusted AICraft adapter")) {
             throw new AssertionError("Specialized Item templates can still be mislabeled as a verified generic item.");
         }
-        if (!generated.contains("functionalTool && (requiredToolShape || declaredToolMechanic)")
-                || !generated.contains("aicraft:dynamic_mining_tool")) {
+        if (!generated.contains("functionalTool && requiredToolShape")
+                || !generated.contains("isCompatibleMiningTemplate")
+                || !generated.contains("!declaredToolMechanic || (requiredToolShape && hasToolAction)")
+                || !generated.contains("aicraft:dynamic_mining_tool")
+                || !generated.contains("instanceof net.minecraft.world.item.PickaxeItem")
+                || !generated.contains("instanceof net.minecraft.world.item.AxeItem")
+                || !generated.contains("instanceof net.minecraft.world.item.ShovelItem")
+                || !generated.contains("instanceof net.minecraft.world.item.HoeItem")) {
             throw new AssertionError("The DiggerItem adapter is not gated by an actual, validated mining-tool intent.");
         }
         System.out.println("[AICraft verification] Specialized template adapter safety contract: PASS");
