@@ -220,9 +220,11 @@ jobs:
             if [ "$pass" = "create" ]; then
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_CREATE_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ITEM_USE_ON_CREATE_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$logfile"
             else
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_RELOAD_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ENTITY_RELOAD_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$logfile"
             fi
 
             exec 3>&-
@@ -285,7 +287,7 @@ jobs:
                 echo "Server $pass process: NOT STARTED"
               fi
             done
-            echo "Feature coverage when markers PASS: actual AICraft table 3x3 generation authorization/result, fresh generated BlockItem, ItemStack.useOn placement, placed AIBlockEntity metadata and three saved texture faces, then table/block/texture verification after a second server process."
+            echo "Feature coverage when markers PASS: actual AICraft table 3x3 generation authorization/result, fresh generated BlockItem, ItemStack.useOn placement, placed AIBlockEntity metadata and three saved texture faces, then table/block/texture/chest-contained output verification after a second server process."
             echo "Still NOT TESTED: native BrushItem archaeology use-tick, graphical client launch, player login/GUI/rendering, multiplayer/reconnect, external AI provider response, and full owner-modpack compatibility."
           } > primary-runtime-scope-report.txt
           cat primary-runtime-scope-report.txt
