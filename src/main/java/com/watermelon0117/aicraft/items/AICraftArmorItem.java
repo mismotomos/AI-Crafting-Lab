@@ -1,0 +1,65 @@
+package com.watermelon0117.aicraft.items;
+
+import com.watermelon0117.aicraft.client.renderer.MyBlockEntityWithoutLevelRenderer;
+import com.watermelon0117.aicraft.init.ItemInit;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * Fresh AICraft armor output.
+ *
+ * The item is a real ArmorItem so vanilla/NeoForge equipment-slot,
+ * durability, attribute and humanoid armor rendering paths remain active.
+ * Its inventory icon is still rendered through the original AICraft dynamic
+ * item renderer, while the worn armor layer is resolved from the selected
+ * registered armor template when that source exposes a normal armor material.
+ */
+public final class AICraftArmorItem extends ArmorItem {
+    public AICraftArmorItem(ArmorMaterial material, Type type, Properties properties) {
+        super(material.builtInRegistryHolder(), type, properties);
+    }
+
+    @Override
+    public ResourceLocation getArmorTexture(
+            ItemStack stack, Entity entity, EquipmentSlot slot,
+            ArmorMaterial.Layer layer, boolean innerModel) {
+        String templateId = MainItem.getAICraftData(stack).getString("templateRegistryId");
+        ResourceLocation id = ResourceLocation.tryParse(templateId);
+        if (id != null) {
+            var template = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+            if (template instanceof ArmorItem armorTemplate) {
+                List<ArmorMaterial.Layer> layers = armorTemplate.getMaterial().value().layers();
+                if (!layers.isEmpty()) {
+                    // The initial Stage 1 renderer transfers the selected
+                    // template's first wearable texture layer. Extra custom
+                    // overlays are recorded as partial visual provenance.
+                    return layers.get(0).texture(innerModel);
+                }
+            }
+        }
+        return layer.texture(innerModel);
+    }
+
+    @Override
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        if (MainItem.renderer == null) {
+            MainItem.renderer = new MyBlockEntityWithoutLevelRenderer();
+        }
+        consumer.accept(new IClientItemExtensions() {
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return MainItem.renderer;
+            }
+        });
+    }
+}
