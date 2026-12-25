@@ -209,7 +209,7 @@ public final class VerificationSuite {
         if (!validator.contains("Can perform archaeology brushing")
                 || !validator.contains("Mechanic.BRUSHING")
                 || !generated.contains("requiredBrushFeature")
-                || !generated.contains("brushShape && !\"aicraft:brush\".equals(resolved.adapterId())")
+                || !generated.contains("brushShape && !(itemStack.getItem() instanceof net.minecraft.world.item.BrushItem)")
                 || !planner.contains("functional_archaeology_brush")
                 || !planner.contains("slot.addProperty(\"semantic_role\"")
                 || !catalogue.contains("brush brushitem archaeology brushing feather bristle")
