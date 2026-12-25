@@ -236,11 +236,14 @@ public class MainItem extends Item implements AICraftGeneratedOutput {
     }
 
     public static void validateGeneratedIdentity(ItemStack stack, String generatedId, String displayName) {
-        CompoundTag tag = getAICraftData(stack);
         if (stack == null || stack.isEmpty()
                 || generatedId == null || generatedId.isBlank()
-                || displayName == null || displayName.isBlank()
-                || !generatedId.equals(tag.getString("id"))
+                || displayName == null || displayName.isBlank()) {
+            throw new IllegalStateException(
+                    "Generated AICraft output is missing its stack, generated ID or display name.");
+        }
+        CompoundTag tag = getAICraftData(stack);
+        if (!generatedId.equals(tag.getString("id"))
                 || !displayName.equals(tag.getString("name"))) {
             throw new IllegalStateException(
                     "Generated AICraft output did not retain the common generated ID and display name.");
