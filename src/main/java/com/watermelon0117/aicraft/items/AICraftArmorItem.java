@@ -26,9 +26,21 @@ import java.util.function.Consumer;
  * item renderer, while the worn armor layer is resolved from the selected
  * registered armor template when that source exposes a normal armor material.
  */
-public final class AICraftArmorItem extends ArmorItem {
+public final class AICraftArmorItem extends ArmorItem implements AICraftGeneratedOutput {
     public AICraftArmorItem(Holder<ArmorMaterial> material, Type type, Item.Properties properties) {
         super(material, type, properties);
+    }
+
+    @Override
+    public net.minecraft.network.chat.Component getName(ItemStack stack) {
+        return MainItem.getGeneratedDisplayName(stack, "Generated Armor");
+    }
+
+    @Override
+    public void initializeAICraftOutput(
+            ItemStack output, String generatedId, String displayName,
+            com.watermelon0117.aicraft.gpt.opanai.ItemResult design) {
+        MainItem.validateGeneratedIdentity(output, generatedId, displayName);
     }
 
     private static ArmorItem getTemplateArmor(ItemStack stack) {
