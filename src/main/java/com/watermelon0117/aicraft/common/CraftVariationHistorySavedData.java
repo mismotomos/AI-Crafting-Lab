@@ -73,12 +73,47 @@ public final class CraftVariationHistorySavedData extends SavedData {
 
         long seed = UUID.randomUUID().getMostSignificantBits()
                 ^ UUID.randomUUID().getLeastSignificantBits();
-        int nextVariationIndex = matching.stream()
+        int nextVariationIndex = nextVariationIndex(matching);
+        return new VariationContext(
+                normalizedConcept, fingerprint, nextVariationIndex, seed, previous);
+    }
+
+    private static int nextVariationIndex(List<VariantRecord> matching) {
+        return matching == null ? 1 : matching.stream()
                 .mapToInt(VariantRecord::variationIndex)
                 .max()
                 .orElse(0) + 1;
-        return new VariationContext(
-                normalizedConcept, fingerprint, nextVariationIndex, seed, previous);
+    }
+
+    /**
+     * Live registry-backed fixture for exact position-sensitive recipe identity.
+     */
+    public static boolean selfTestRecipeFingerprint() {
+        ItemStack[] first = new ItemStack[9];
+        java.util.Arrays.fill(first, ItemStack.EMPTY);
+        first[1] = new ItemStack(net.minecraft.world.item.Items.FEATHER);
+        first[4] = new ItemStack(net.minecraft.world.item.Items.COPPER_INGOT);
+        first[7] = new ItemStack(net.minecraft.world.item.Items.STICK);
+        ItemStackArray original = new ItemStackArray(first);
+        ItemStackArray copy = ItemStackArray.deepCopy(original);
+        if (!recipeFingerprint(original).equals(recipeFingerprint(copy))) return false;
+
+        ItemStack[] moved = new ItemStack[9];
+        java.util.Arrays.fill(moved, ItemStack.EMPTY);
+        moved[0] = new ItemStack(net.minecraft.world.item.Items.FEATHER);
+        moved[4] = new ItemStack(net.minecraft.world.item.Items.COPPER_INGOT);
+        moved[7] = new ItemStack(net.minecraft.world.item.Items.STICK);
+        if (recipeFingerprint(original).equals(recipeFingerprint(new ItemStackArray(moved)))) return false;
+
+        ItemStack[] damaged = first.clone();
+        damaged[1] = new ItemStack(net.minecraft.world.item.Items.FEATHER, 2);
+        if (recipeFingerprint(original).equals(recipeFingerprint(new ItemStackArray(damaged)))) return false;
+
+        List<VariantRecord> retained = List.of(
+                new VariantRecord("p", "concept", "fp", "v1", "one", "t", "o", "", 1, 1L, 1L),
+                new VariantRecord("p", "concept", "fp", "v8", "eight", "t", "o", "", 8, 8L, 8L));
+        return nextVariationIndex(retained) == 9
+                && nextVariationIndex(List.of()) == 1;
     }
 
     /**
@@ -121,7 +156,7 @@ public final class CraftVariationHistorySavedData extends SavedData {
         CompoundTag aicraft = MainItem.getAICraftData(output);
         String generatedId = aicraft.getString("id");
         String displayName = output.getHoverName().getString();
-        String templateId = aicraft.getString("templateId");
+        String templateId = aicraft.getString("templateRegistryId");
         if (templateId.isBlank()) templateId = aicraft.getString("itemClass");
         String outputItemId = BuiltInRegistries.ITEM.getKey(output.getItem()).toString();
         String visualSummary = aicraft.getString("visualDescription");
