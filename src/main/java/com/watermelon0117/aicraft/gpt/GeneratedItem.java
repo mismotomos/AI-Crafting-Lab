@@ -535,6 +535,13 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         return entries;
     }
 
+    private static String snapshotText(String value, int maxLength) {
+        if (value == null) return "";
+        String normalized = value.replace('\n', ' ').trim();
+        if (normalized.length() <= maxLength) return normalized;
+        return normalized.substring(0, maxLength) + "…";
+    }
+
     private static String trimLore(String value) {
         if (value == null || value.isBlank()) return "No detailed mechanic evidence available.";
         String compact = value.replace('\n', ' ').trim();
