@@ -368,3 +368,20 @@ Primary implementation HEAD: b8292d50dd99c26c1f4680abe9cc0732c6ade9ba. PR #14 re
 Package J stores all 9 recipe positions, semantic roles, exact item IDs/classes/counts, durability, active/stored enchantments, effective attribute summary, bounded component and source CustomData provenance, and per-stack energy state. Operator command: /aicraft debug provenance. Live in-game use and persistence/sync remain NOT TESTED.
 
 Build failure at 2aad9cec was caused by accidentally removing snapshotText; restored at b8292d5, after which both exact-head workflows passed. Next: add the per-field transfer outcome ledger (APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN) with exact source slot/ID/reason. Do not treat snapshot/provenance alone as proof of live behavior.
+
+## Latest owner-list audit handoff — AUDIT-20261225-001
+
+The owner's complete restated list was audited against current implementation source. Result: Stage 1 is NOT complete. Three scoped packages have source/build evidence: Package H adaptive 16/24/32 item texture size, Package I armor adapter/resources (multi-layer appearance remains partial), Package J nine-slot provenance v2. The exact code-bearing SHA is b8292d50dd99c26c1f4680abe9cc0732c6ade9ba; the latest pre-audit implementation branch tip was e17753e3baead1d55d702a5e2459e48f57882bd7 (documentation-only status commit), with push/PR checks 51756522784 and 51756528895 SUCCESS. PR #14 remains draft, main untouched.
+
+Still missing/partial:
+1. AI-facing complete registry search and pagination/cursor; only top 80 item / 48 block candidates are sent per prompt.
+2. Broad trusted output adapters for modded unique mechanics and staff/rod behavior; current built-ins are generic item/tools, food, BrushItem, four armor slots and dynamic block.
+3. A complete semantic name/intent consistency validator and broader pattern coverage.
+4. Per-field state-transfer ledger APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN with source slot, registry ID, values and reason; operational application of most generic custom attributes/components; non-NeoForge energy API integrations.
+5. Traceable craft-example retrieval/dataset/training/evaluation (the million-example target is NOT IMPLEMENTED).
+6. Same-concept repeat variations with persisted variant ID/seed.
+7. Complete provenance fields and runtime save/load/network/reconnect/multiplayer proof.
+8. Full permission-gated debug search/pages/adapter/quality/budget/transfer/variation/persistence/network coverage.
+9. Live client/dedicated-server/armor/brush/battery/enchantment/modpack tests and full original 2.0.0 parity evidence.
+
+The exact point-by-point evidence and conclusions are in docs/ENGINEERING_NOTEBOOK.md under AUDIT-20261225-001 and in STAGE1_START_CHECKLIST.md. Do not mark Stage 1 complete or provide the final owner test build before all acceptance gates pass.
