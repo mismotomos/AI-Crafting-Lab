@@ -35,6 +35,7 @@
 
 ## Canonical AI swarm entry protocol
 - [AI_SWARM_ENTRY_PROMPT.md](AI_SWARM_ENTRY_PROMPT.md) — mandatory short prompt for every agent; live policy synchronization and reporting rules.
+- [SWARM_TASK_QUEUE.md](SWARM_TASK_QUEUE.md) — Chief-owned rolling queue of non-overlapping tasks; assign the next package after each accepted handoff.
 
 ## Canonical owner specifications and audit records
 These documents live only in this archive branch:
