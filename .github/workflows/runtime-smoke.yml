@@ -1,0 +1,169 @@
+name: Primary-source NeoForge runtime smoke (CREATE / VERIFY)
+
+on:
+  push:
+    branches: [ chief/q01-runtime-validation-2026-12-25 ]
+    paths:
+      - BRANCH_STATUS.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: primary-runtime-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  primary-runtime-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      EXPECTED_PRIMARY_BASE: c8e78429f89587e11d6eec5a99f6e6b113bda2ec
+      EXPECTED_TEST_FIXTURE_REF: c47f3f82290bd8d455c1290c2360e679fc30059b
+
+    steps:
+      - name: Check out the primary-derived validation source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prove source SHA and exclusive validation-only diff
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash .github/scripts/primary-runtime/verify-source.sh
+
+      - name: Check out only the owner test-world fixture from the separate environment ref
+        uses: actions/checkout@v4
+        with:
+          ref: c47f3f82290bd8d455c1290c2360e679fc30059b
+          path: _test-fixtures
+          fetch-depth: 1
+          sparse-checkout: |
+            minecraft/saves/testing
+          sparse-checkout-cone-mode: true
+
+      - name: Verify the fixture ref and world
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture_sha="$(git -C _test-fixtures rev-parse HEAD)"
+          test "$fixture_sha" = "$EXPECTED_TEST_FIXTURE_REF"
+          test -f _test-fixtures/minecraft/saves/testing/level.dat
+          echo "[PRIMARY_RUNTIME_FIXTURE] ref=$fixture_sha"
+          echo "[PRIMARY_RUNTIME_FIXTURE] world=PASS"
+          echo "[PRIMARY_RUNTIME_FIXTURE] production_source_from_fixture=NOT_USED"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Build exact primary source and run focused VerificationSuite
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew build -Pneo_version=21.1.268 --no-daemon --stacktrace
+          test -f build/libs/aicraft-2.0.0.jar
+          echo "[PRIMARY_RUNTIME_BUILD] PASS source=$GITHUB_SHA neo=21.1.268"
+
+      - name: Prepare disposable copy of the owner's test world
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p run/server/testing run/server/logs
+          cp -a _test-fixtures/minecraft/saves/testing/. run/server/testing/
+          rm -f run/server/testing/session.lock
+          cat > run/server/eula.txt <<'EOF'
+          eula=true
+          EOF
+          cat > run/server/server.properties <<'EOF'
+          level-name=testing
+          server-ip=127.0.0.1
+          online-mode=true
+          server-port=25565
+          gamemode=creative
+          force-gamemode=true
+          difficulty=peaceful
+          spawn-protection=0
+          view-distance=5
+          simulation-distance=5
+          enable-command-block=true
+          motd=AI Crafting Lab exact-primary runtime validation
+          EOF
+          test -f run/server/testing/level.dat
+          echo "[PRIMARY_RUNTIME_FIXTURE] disposable_world_copy=PASS"
+
+      - name: Run real NeoForge CREATE and VERIFY in two separate server processes
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          run_mode() {
+            local mode="$1"
+            local expected_mode_marker="$2"
+            local log_file="$3"
+            echo "[PRIMARY_RUNTIME] starting mode=$mode source=$GITHUB_SHA"
+            set +e
+            JAVA_TOOL_OPTIONS="-Daicraft.primaryRuntimeSmoke=true -Daicraft.primaryRuntimeSmoke.mode=$mode" \
+              timeout --signal=TERM --kill-after=15s 480s ./gradlew runServer \
+                -Pneo_version=21.1.268 --no-daemon --console=plain > "$log_file" 2>&1
+            local exit_code=$?
+            set -e
+            echo "[PRIMARY_RUNTIME] mode=$mode exit_code=$exit_code"
+            if [[ "$exit_code" -ne 0 ]]; then
+              echo "[PRIMARY_RUNTIME] FAIL server_process mode=$mode"
+              tail -n 260 "$log_file" || true
+              return 1
+            fi
+            if ! grep -Fq "$expected_mode_marker" "$log_file"; then
+              echo "[PRIMARY_RUNTIME] FAIL missing_marker=$expected_mode_marker"
+              tail -n 260 "$log_file" || true
+              return 1
+            fi
+            if ! grep -Fq '[AICRAFT_PRIMARY_RUNTIME] AUDIT_PASS' "$log_file"; then
+              echo "[PRIMARY_RUNTIME] FAIL independent_debug_audit mode=$mode"
+              grep -E 'DEBUG AUDIT|: FAIL|AICRAFT_PRIMARY_RUNTIME' "$log_file" || true
+              return 1
+            fi
+            if ! grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_SELFTEST_PASS' "$log_file"; then
+              echo "[PRIMARY_RUNTIME] FAIL block_selftest mode=$mode"
+              grep -E 'Block self-test|: FAIL|AICRAFT_PRIMARY_RUNTIME' "$log_file" || true
+              return 1
+            fi
+            echo "[PRIMARY_RUNTIME] mode=$mode audit=PASS lifecycle=PASS"
+          }
+
+          run_mode create '[AICRAFT_PRIMARY_RUNTIME] CREATE_PASS' \
+            run/server/aicraft-primary-create.log
+
+          test -f run/server/testing/level.dat
+
+          run_mode verify '[AICRAFT_PRIMARY_RUNTIME] VERIFY_PASS' \
+            run/server/aicraft-primary-verify.log
+
+          grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_CREATE_PASS' run/server/aicraft-primary-create.log
+          grep -Fq '[AICRAFT_PRIMARY_RUNTIME] ITEM_OUTPUT_CREATE_PASS' run/server/aicraft-primary-create.log
+          grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_PLACE_CREATE_PASS' run/server/aicraft-primary-create.log
+          grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_VERIFY_PASS' run/server/aicraft-primary-verify.log
+          grep -Fq '[AICRAFT_PRIMARY_RUNTIME] ITEM_OUTPUT_VERIFY_PASS' run/server/aicraft-primary-verify.log
+          grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_RELOAD_VERIFY_PASS' run/server/aicraft-primary-verify.log
+
+          echo "[PRIMARY_RUNTIME] CREATE_VERIFY_AND_WORLD_RELOAD_PASS source=$GITHUB_SHA"
+
+      - name: Upload exact-primary runtime logs and disposable-world evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: primary-runtime-smoke-evidence
+          path: |
+            run/server/aicraft-primary-create.log
+            run/server/aicraft-primary-verify.log
+            run/server/logs/latest.log
+            run/server/testing/level.dat
+          if-no-files-found: warn
+          retention-days: 14
