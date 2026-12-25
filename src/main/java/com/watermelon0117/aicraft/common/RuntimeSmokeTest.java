@@ -597,10 +597,14 @@ public final class RuntimeSmokeTest {
         // FakePlayer does not run the ordinary player use-duration loop. Invoke
         // the actual vanilla brushable BlockEntity operation once with the
         // generated BrushItem held in the main hand.
-        boolean brushApplied = brushable.brush(level.getGameTime(), fakePlayer, Direction.NORTH);
+        // useOn already records the first brush interaction; respect the
+        // vanilla BrushableBlockEntity cooldown before the next brush tick.
+        long nextBrushTime = level.getGameTime() + 100L;
+        boolean brushApplied = brushable.brush(nextBrushTime, fakePlayer, Direction.NORTH);
         if (!brushApplied || brushable.getHitDirection() != Direction.NORTH) {
-            throw new IllegalStateException("Suspicious gravel did not accept the native BrushableBlockEntity brush operation: "
+            throw new IllegalStateException("Suspicious gravel did not accept the native BrushableBlockEntity brush operation after cooldown: "
                     + "applied=" + brushApplied + " hitDirection=" + brushable.getHitDirection()
+                    + " worldTime=" + level.getGameTime() + " brushTime=" + nextBrushTime
                     + " useResult=" + useResult + " data=" + data);
         }
         fakePlayer.stopUsingItem();

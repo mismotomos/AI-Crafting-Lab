@@ -479,6 +479,7 @@ public final class VerificationSuite {
                 "implementation_id = \"minecraft:brush\"",
                 "useStack.useOn(", "brushable.brush(level.getGameTime(), fakePlayer, Direction.NORTH)",
                 "brushable.getHitDirection() != Direction.NORTH",
+                "long nextBrushTime = level.getGameTime() + 100L;",
                 "UseAnim.BRUSH", "Blocks.SUSPICIOUS_GRAVEL"
         }) {
             if (!smoke.contains(required)) {
