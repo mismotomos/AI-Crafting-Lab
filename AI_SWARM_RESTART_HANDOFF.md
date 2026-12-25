@@ -807,3 +807,12 @@ The previous BrushItem NOT TESTED marker is superseded for the **automated serve
 No production BrushItem implementation changes were required. The verification correction is confined to RuntimeSmokeTest and VerificationSuite on this tested candidate. The same run set also verified six generated block shapes through placement/reload, craft-example/variation persistence, energy transfer, enchantment/durability state, full vanilla client files/profile and dedicated-server save; representative JEI/Curios/Waystones/Balm compatibility passed CREATE and RELOAD.
 
 Do not overstate the result: graphical client launch, real human player brush animation, player GUI, client rendering, multiplayer/reconnect, external AI provider, actual owner modpack and full original 2.0.0 parity remain NOT TESTED. Whole Stage 1 remains approximately 53%; 60% target remains open. `main` untouched; PR #14 Draft. No swarm activation.
+
+## DEC-20261225-027 — active swarm and next-task rotation
+
+Current mode: SWARM ACTIVE by owner's direct instruction, confirmed in Issue #5 comment 8073135719. Owner reports seven active agents; ChatGPT remains Chief/coordinator/integrator. The former SOLO-only directive is historical and superseded.
+
+The Chief-owned rolling backlog is `SWARM_TASK_QUEUE.md` on `archive/project-memory`. After an accepted [HANDOFF]/[REPORT], Chief verifies exact SHA, branch, changed files, test runs and limitations, then issues the next highest-priority unclaimed Stage 1 task. Every assignment must have exclusive ownership, acceptance criteria and a fresh CLAIM. Blocked agents may receive bounded independent read-only audit/test-design work. No filler tasks or duplicate work.
+
+Do not claim agents can run after their sessions close or that work continues in the background. Keep `main` untouched; PR #14 remains Draft; no branch merge/cherry-pick until the integration report and explicit approval. Stage 1 remains approximately 53%; coordination/documentation do not change feature-completion percentage.
+
