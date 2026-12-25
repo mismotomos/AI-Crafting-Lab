@@ -414,12 +414,7 @@ public final class ItemMechanicValidator {
 
         Set<Mechanic> requirements = detectRequirements(normalized);
         String unsupportedIntent = detectUnsupportedMechanicIntent(normalized);
-        if (!unsupportedIntent.isBlank()) {
-            return List.of(new MechanicEvidence(
-                    unsupportedIntent, EvidenceState.UNKNOWN,
-                    "No trusted runtime validator or registered adapter currently proves this requested capability."));
-        }
-        if (requirements.isEmpty()) {
+        if (requirements.isEmpty() && unsupportedIntent.isBlank()) {
             return List.of();
         }
 
@@ -435,12 +430,22 @@ public final class ItemMechanicValidator {
             requirements.add(Mechanic.ENERGY_STORAGE);
         }
 
+        Set<String> requestedLabels = new LinkedHashSet<>();
+        for (Mechanic mechanic : requirements) requestedLabels.add(mechanic.label);
+        if (!unsupportedIntent.isBlank()) requestedLabels.add(unsupportedIntent);
+
         if (stack == null || stack.isEmpty()) {
-            return requirements.stream()
+            List<MechanicEvidence> unknown = requirements.stream()
                     .map(mechanic -> new MechanicEvidence(
                             mechanic.label, EvidenceState.UNKNOWN,
                             "No selected ItemStack was supplied for exact implementation validation."))
-                    .toList();
+                    .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            if (!unsupportedIntent.isBlank()) {
+                unknown.add(new MechanicEvidence(
+                        unsupportedIntent, EvidenceState.UNKNOWN,
+                        "No selected ItemStack was supplied to a trusted compiled mechanic adapter."));
+            }
+            return List.copyOf(unknown);
         }
 
         Inspection inspection;
@@ -449,15 +454,44 @@ public final class ItemMechanicValidator {
         } catch (RuntimeException error) {
             String reason = "The selected output could not be inspected: "
                     + error.getClass().getSimpleName();
-            return requirements.stream()
+            List<MechanicEvidence> unknown = requirements.stream()
                     .map(mechanic -> new MechanicEvidence(
                             mechanic.label, EvidenceState.UNKNOWN, reason))
-                    .toList();
+                    .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            if (!unsupportedIntent.isBlank()) {
+                unknown.add(new MechanicEvidence(unsupportedIntent, EvidenceState.UNKNOWN, reason));
+            }
+            return List.copyOf(unknown);
         }
 
-        List<MechanicEvidence> results = new ArrayList<>(requirements.size());
+        // Trusted adapters inspect the exact generated output, not the source
+        // template/default probe. Their evidence is independent of class names,
+        // textures and the model's mechanic description.
+        List<MechanicAdapterEvidence> trustedEvidence;
+        try {
+            trustedEvidence = RuntimeImplementationCatalog.inspectOutputMechanics(stack, requestedLabels);
+        } catch (RuntimeException error) {
+            trustedEvidence = List.of(new MechanicAdapterEvidence(
+                    "adapter_registry", EvidenceState.UNKNOWN,
+                    "aicraft:trusted_mechanic_adapters",
+                    "Trusted output adapter inspection failed: " + error.getClass().getSimpleName()));
+        }
+
+        List<MechanicEvidence> results = new ArrayList<>(requirements.size() + 1);
+        if (!unsupportedIntent.isBlank()) {
+            MechanicEvidence adapterResult = trustedAdapterEvidence(trustedEvidence, unsupportedIntent);
+            results.add(adapterResult == null
+                    ? new MechanicEvidence(
+                            unsupportedIntent, EvidenceState.UNKNOWN,
+                            "No trusted runtime validator or registered output mechanic adapter proves this requested capability.")
+                    : adapterResult);
+        }
+
         for (Mechanic mechanic : requirements) {
-            if (supports(mechanic, inspection)) {
+            MechanicEvidence adapterResult = trustedAdapterEvidence(trustedEvidence, mechanic.label);
+            if (adapterResult != null) {
+                results.add(adapterResult);
+            } else if (supports(mechanic, inspection)) {
                 results.add(new MechanicEvidence(
                         mechanic.label, EvidenceState.VERIFIED,
                         evidenceFor(mechanic, inspection)));
@@ -475,6 +509,44 @@ public final class ItemMechanicValidator {
             }
         }
         return List.copyOf(results);
+    }
+
+    /**
+     * A trusted adapter may authoritatively prove or reject a requested
+     * mechanic on this exact output. Conflicting VERIFIED and MISSING answers
+     * fail closed as UNKNOWN; no evidence from another registry item is used.
+     */
+    private static MechanicEvidence trustedAdapterEvidence(
+            List<MechanicAdapterEvidence> evidence, String requestedMechanic) {
+        List<MechanicAdapterEvidence> matching = evidence.stream()
+                .filter(Objects::nonNull)
+                .filter(value -> value.mechanic().equalsIgnoreCase(requestedMechanic)
+                        || value.mechanic().equalsIgnoreCase("adapter:" + requestedMechanic))
+                .toList();
+        if (matching.isEmpty()) return null;
+
+        boolean verified = matching.stream().anyMatch(
+                value -> value.state() == EvidenceState.VERIFIED);
+        boolean missing = matching.stream().anyMatch(
+                value -> value.state() == EvidenceState.MISSING);
+        boolean unknown = matching.stream().anyMatch(
+                value -> value.state() == EvidenceState.UNKNOWN);
+
+        if (verified && missing) {
+            return new MechanicEvidence(requestedMechanic, EvidenceState.UNKNOWN,
+                    "Trusted adapters returned conflicting VERIFIED and MISSING evidence for the exact output.");
+        }
+        EvidenceState state = verified ? EvidenceState.VERIFIED
+                : missing ? EvidenceState.MISSING
+                : unknown ? EvidenceState.UNKNOWN : EvidenceState.UNKNOWN;
+        String detail = matching.stream()
+                .map(value -> value.source() + ": " + value.value())
+                .filter(value -> !value.endsWith(": "))
+                .distinct()
+                .limit(4)
+                .collect(java.util.stream.Collectors.joining(" | "));
+        return new MechanicEvidence(requestedMechanic, state,
+                detail.isBlank() ? "Trusted adapter returned " + state + " evidence." : detail);
     }
 
     /**
