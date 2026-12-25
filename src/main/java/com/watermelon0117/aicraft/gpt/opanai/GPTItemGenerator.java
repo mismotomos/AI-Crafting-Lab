@@ -448,8 +448,10 @@ public class GPTItemGenerator {
                 || result.catalogue_search_query.length() > 96) {
             throw new IllegalArgumentException("catalogue_search_query must contain 1 to 96 characters.");
         }
-        if (result.catalogue_search_offset < 0 || result.catalogue_search_offset > 1_000_000) {
-            throw new IllegalArgumentException("catalogue_search_offset is outside the supported range.");
+        if (result.catalogue_search_offset < 0 || result.catalogue_search_offset > 40
+                || result.catalogue_search_offset % 20 != 0) {
+            throw new IllegalArgumentException(
+                    "catalogue_search_offset must be one of the bounded page offsets 0, 20, or 40.");
         }
     }
 
