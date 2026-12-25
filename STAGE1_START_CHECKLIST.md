@@ -263,3 +263,27 @@ The complete point-by-point audit is in docs/ENGINEERING_NOTEBOOK.md under AUDIT
 - VerificationSuite source-contract tests added; exact-head push run 51758240963 and PR run 51758249318 were IN_PROGRESS at note time. Refresh before marking PASS.
 - Runtime battery/enchantment/durability transfer, save/reload, reconnect, sync, client/server and multiplayer: NOT TESTED.
 - **Stage 1 remains NOT COMPLETE.** Do not issue final gameplay-test build.
+
+## Package L — catalogue-driven planner and BrushItem output (2026-12-25)
+
+- [x] Bounded deterministic search pages for complete loaded registered item/block catalogue.
+- [x] AI discovery protocol for up to three additional 20-entry catalogue pages; rejects repeated pages and exact-ID invention.
+- [x] Search vocabulary expansion for Russian terms such as посох, жезл, кисточка, кирка, лопата.
+- [x] Each of the nine prompt slots carries exact position, source stack description, semantic role and evidence origin.
+- [x] DiggerItem template requires matching Pickaxe/Axe/Shovel/Hoe recipe shape and corresponding native subtype before verification.
+- [x] Unadapted specialized subclasses are not silently green as generic AICraft items.
+- [x] Special/turquoise modifier book requires exact registration and valid special-book + existing AICraft target pair.
+- [x] Brush pattern maps bristle, core material and handle roles; AI prompt gets this exact pattern.
+- [x] BrushItem candidates get ranking priority for a Brush recipe.
+- [x] New AICraft MainBrushItem output is checked for inherited archaeology brushing behavior.
+- [x] Debug lists trusted inspection adapters separately from fresh AICraft output factories.
+- [ ] Current exact-head Package L Build: push run 51761745115 pending at time of this record. Do not mark PASS until completed.
+- [ ] Run `/aicraft debug selftest` in a launched game, including the generated BrushItem fixture.
+- [ ] Confirm actual brush use on archaeology blocks in client/server.
+- [ ] Implement real example dataset, similarity retrieval, model training and evaluation; no million-example corpus exists yet.
+- [ ] Persist same-concept variation IDs/seeds and expose repeat-craft variation selector.
+- [ ] Add trusted output/mechanic adapters for supported modded staff/wands/rods and unique mod items.
+- [ ] Universal CustomData/attribute semantics and foreign energy integrations.
+- [ ] Battery charge, durability, active enchantments, save/reload, reconnect, sync and multiplayer tests.
+- [ ] Full original 2.0.0 binary parity and client/dedicated-server/modpack acceptance.
+- **Stage 1 remains incomplete; do not send a final gameplay-test build.**
