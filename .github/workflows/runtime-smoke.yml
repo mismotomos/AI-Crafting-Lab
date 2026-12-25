@@ -38,7 +38,7 @@ jobs:
           EOF
           cat > run/server/server.properties <<'EOF'
           level-name=testing
-          online-mode=false
+          online-mode=true
           server-port=25565
           gamemode=creative
           force-gamemode=true
