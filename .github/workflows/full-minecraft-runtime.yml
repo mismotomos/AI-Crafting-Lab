@@ -65,6 +65,21 @@ jobs:
               raise SystemExit("Full vanilla client/assets installation was incomplete.")
           PY
 
+      - name: Create empty launcher profile metadata for the installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > minecraft/launcher_profiles.json <<'EOF'
+          {
+            "profiles": {},
+            "selectedProfile": null,
+            "settings": {},
+            "version": 3
+          }
+          EOF
+          python -m json.tool minecraft/launcher_profiles.json >/dev/null
+          echo "[FULL_MINECRAFT_INSTALL] empty_launcher_profile_metadata=PASS (no account token or login data)"
+
       - name: Download and verify the official NeoForge 21.1.268 installer
         shell: bash
         run: |
