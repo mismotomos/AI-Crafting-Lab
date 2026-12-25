@@ -106,8 +106,9 @@ public final class BlockOutputIntent {
             String concept, String requestedBlockId, ItemStackArray recipe) {
         if (requestedBlockId != null && !requestedBlockId.isBlank()) {
             Optional<BlockDescriptor> exact = RuntimeImplementationCatalog.findBlock(requestedBlockId.trim());
-            if (exact.isPresent() && exact.get().generationAllowed() && exact.get().placeable()) {
-                return exact.get().registryId();
+            if (exact.isPresent()) {
+                return exact.get().generationAllowed() && exact.get().placeable()
+                        ? exact.get().registryId() : "";
             }
         }
 
@@ -377,9 +378,10 @@ public final class BlockOutputIntent {
         }
         AIBlockTransparency transparency = shape == AIBlockShape.CROSS
                 ? AIBlockTransparency.OPAQUE : faces.transparency();
-        return new GeneratedBlock(shape, tool, hardness, light, sound, soundOf,
+        GeneratedBlock generated = new GeneratedBlock(shape, tool, hardness, light, sound, soundOf,
                 flammable, transparency, 1, shapeless, AIBlockAttach.BELOW, faces,
                 template == null ? "" : template.registryId());
+        return applyTemplateProperties(generated, template == null ? "" : template.registryId());
     }
 
     /** Deterministic guard: fill empty icon background cells for ordinary solid cubes. */
