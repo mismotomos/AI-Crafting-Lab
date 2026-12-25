@@ -16,5 +16,9 @@
   "time.aicraft.days_short": "%s d",
   "time.aicraft.hours_short": "%s h",
   "time.aicraft.minutes_short": "%s min",
-  "time.aicraft.seconds_short": "%s s"
+  "time.aicraft.seconds_short": "%s s",
+  "item.aicraft.meta_helmet_item": "AICraft Helmet Adapter",
+  "item.aicraft.meta_chestplate_item": "AICraft Chestplate Adapter",
+  "item.aicraft.meta_leggings_item": "AICraft Leggings Adapter",
+  "item.aicraft.meta_boots_item": "AICraft Boots Adapter"
 }
