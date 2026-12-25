@@ -551,3 +551,21 @@ Before coding:
 - Have I written the exact reasoning and evidence into this branch's notes?
 
 If any answer is no, stop and fix the design or document the precise blocker. Do not silently simplify the owner's idea.
+
+## Current verified implementation status — 2026-12-25
+
+Current primary branch / PR #14 code HEAD: b8292d50dd99c26c1f4680abe9cc0732c6ade9ba. PR #14 remains open and draft. Canonical archive branch remains archive/project-memory. main is untouched.
+
+Verified implementation slices:
+- Package H: Visual Architect item texture resolution, 16x16 default with justified 24x24/32x32, preserved through pixelizer/pipeline/texture storage. Exact-head push+PR checks passed on 9bcbbe2a13b078d173fe9047c1244625009a573a.
+- Package I: dedicated fresh AICraft armor output bases for helmet/chestplate/leggings/boots, template slot and pattern checks, armor attributes/durability, exact-stack state, template repair/enchantment behavior, worn texture first layer, base/enchant/dye/trim tags, packaging into JAR. Exact-head push+PR checks passed on 094ff0d9654fa873d5566a640090da46c92a7555. Multi-layer armor appearance remains partial.
+- Package J: structured recipe snapshot v2 for all nine slots, ingredient IDs/classes/counts/damage/roles, structured active/stored enchantments, attribute summaries, bounded component and CustomData provenance, energy capability states, and /aicraft debug provenance. Exact-head push run 51756084181 and PR run 51756091214 passed on b8292d50dd99c26c1f4680abe9cc0732c6ade9ba.
+
+Latest Package J artifact:
+- Artifact 17836283966; ZIP SHA-256 959125977dec939a90faab0a508e8b97cdce486f18615741fb5f677f58db86a8.
+- Built JAR SHA-256 46f20577db23c1f59d870d28a08693ad7c7f431f07903d1bb0c8ac2ed1abb037, size 706426 bytes, 384 entries.
+- Untouched original reference JAR SHA-256 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971.
+
+These are code/build verification results only. Minecraft client/server runtime, armor equip/render, debug command execution, persistence, reconnect, networking, multiplayer and modpack checks remain NOT TESTED. The output is not yet the owner gameplay-test build and Stage 1 is not complete.
+
+Next package: introduce a common per-field transfer outcome ledger with APPLIED / PRESERVED_NOT_APPLIED / MISSING / UNKNOWN, exact source slot and registry ID and reason. Continue after that with full AI-facing registry pagination, runtime battery persistence/sync, craft-example retrieval/evaluation, same-concept variation persistence, full debug coverage, remaining armor visual behavior, and final original-mod parity/runtime acceptance. Keep all work on the primary integration branch, do not touch main, and keep PR #14 draft until owner approval.
