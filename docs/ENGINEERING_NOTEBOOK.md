@@ -934,3 +934,12 @@ Replacement: added RuntimeSmokeTest on start-testing, enabled only when JVM prop
 Harness bug discovered and fixed: first compile of RuntimeSmokeTest failed at line 246 because Commands.performPrefixedCommand returns void; assigning it to int was a type error. Changed runCommand to parse and execute with Brigadier dispatcher.execute(dispatcher.parse(command, source)) and catch CommandSyntaxException. Current test branch HEAD a3d32d2d266aed18f953cae4f5f708eaa3cabc2e; exact Build 51783210220 and runtime run 51783210287 were pending at note time. Do not mark as successful before those runs finish.
 
 No Stage 1 feature progress is gained solely from adding a test harness. Keep main untouched and PR #14 Draft.
+
+
+### DEC-20261225-013 correction — live selftest constructed unregistered Item after registry freeze (2026-12-25)
+
+The first in-server harness runtime run on HEAD a3d32d2d266aed18f953cae4f5f708eaa3cabc2e successfully started the supplied world testing and reached the actual /aicraft debug audit command. The audit failed immediately in AICraftDebugCommand.runSelfTests at the arbitraryMaterials fixture: three calls to new Item(new Item.Properties()) attempted to allocate intrusive holders after BuiltInRegistries had frozen, throwing IllegalStateException: Registry is already frozen. Exact stack: RuntimeSmokeTest.runCommand -> AICraftDebugCommand.runFullAudit -> runSelfTests line 885 -> Item.<init> -> MappedRegistry.createIntrusiveHolder.
+
+This was a real in-game debug-test defect, not a NeoForge startup or generated-block failure. Replaced the three unregistered runtime Item constructors with three distinct registered vanilla Item identities (Items.PAPER, Items.CLAY_BALL, Items.FEATHER), preserving the tested contract that three distinct untagged non-tool identities are accepted in the pickaxe head slots. The test still checks distinct registered Item identity and the actual recipe matcher. Patched both chief/restart-2.0.0-from-original and start-testing; test branch commit 6b0e4fe837402aaf3846f46e956f2693798c1557, implementation branch commit 86d75778e310fbcff6181609989f65048833209b.
+
+Exact new Build and runtime run results must be checked before claim. This fix corrects the actual server debug selftest; it does not yet prove player GUI/AI-provider responses.
