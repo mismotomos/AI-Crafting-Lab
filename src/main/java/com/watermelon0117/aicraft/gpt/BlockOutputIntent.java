@@ -6,6 +6,7 @@ import com.watermelon0117.aicraft.blocks.AIBlockLight;
 import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.blocks.AIBlockSound;
 import com.watermelon0117.aicraft.blocks.AIBlockTool;
+import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.blocks.AIBlockTransparency;
 import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.common.CrossTexture;
@@ -14,7 +15,15 @@ import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog.BlockDescript
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -60,19 +69,23 @@ public final class BlockOutputIntent {
     }
 
     public static AIBlockShape shapeFor(String concept) {
+        AIBlockShape named = namedShape(concept);
+        return named == null ? AIBlockShape.CUBE : named;
+    }
+
+    private static AIBlockShape namedShape(String concept) {
         String value = concept == null ? "" : concept.trim();
         String compact = value.toLowerCase(Locale.ROOT).replace('ё', 'е');
         if ((compact.contains("высок") && compact.contains("трав"))
+                || (compact.contains("низк") && compact.contains("трав"))
                 || (compact.contains("tall") && compact.contains("grass"))
                 || (compact.contains("short") && compact.contains("grass"))
-                || PLANT_WORD.matcher(value).find()) {
-            return AIBlockShape.CROSS;
-        }
+                || PLANT_WORD.matcher(value).find()) return AIBlockShape.CROSS;
         if (SLAB_WORD.matcher(value).find()) return AIBlockShape.SLAB;
         if (STAIR_WORD.matcher(value).find()) return AIBlockShape.STAIRS;
         if (FENCE_WORD.matcher(value).find()) return AIBlockShape.FENCE;
         if (WALL_WORD.matcher(value).find()) return AIBlockShape.WALL;
-        return AIBlockShape.CUBE;
+        return null;
     }
 
     public static boolean keepsTransparency(String concept) {
@@ -80,24 +93,184 @@ public final class BlockOutputIntent {
     }
 
     /**
-     * Uses only an exact requested BLOCK ID, or the known vanilla tall-grass
-     * block for a tall-grass concept. It deliberately does not pick an
-     * unrelated first result from the catalogue.
+     * Resolves a block template from an exact AI-selected registry ID first,
+     * then from the requested concept, and finally from an unambiguous block
+     * ingredient. It never falls back to an arbitrary first catalogue entry.
      */
     public static String selectTemplateRegistryId(String concept, String requestedBlockId) {
+        return selectTemplateRegistryId(concept, requestedBlockId, null);
+    }
+
+    public static String selectTemplateRegistryId(
+            String concept, String requestedBlockId, ItemStackArray recipe) {
         if (requestedBlockId != null && !requestedBlockId.isBlank()) {
             Optional<BlockDescriptor> exact = RuntimeImplementationCatalog.findBlock(requestedBlockId.trim());
-            if (exact.isPresent() && exact.get().generationAllowed()) return exact.get().registryId();
+            if (exact.isPresent() && exact.get().generationAllowed() && exact.get().placeable()) {
+                return exact.get().registryId();
+            }
         }
-        String compact = concept == null ? "" : concept.toLowerCase(Locale.ROOT).replace('ё', 'е');
-        if ((compact.contains("высок") && compact.contains("трав"))
-                || (compact.contains("tall") && compact.contains("grass"))) {
-            return RuntimeImplementationCatalog.findBlock("minecraft:tall_grass")
-                    .filter(BlockDescriptor::generationAllowed)
-                    .map(BlockDescriptor::registryId)
-                    .orElse("");
+
+        for (String query : blockSearchQueries(concept)) {
+            RuntimeImplementationCatalog.CataloguePage<BlockDescriptor> page =
+                    RuntimeImplementationCatalog.searchBlocks(query, 0, 100);
+            BlockDescriptor best = null;
+            int bestScore = 0;
+            for (BlockDescriptor descriptor : page.entries()) {
+                if (!descriptor.generationAllowed() || !descriptor.placeable()) continue;
+                int score = templateMatchScore(descriptor, query);
+                if (score > bestScore) {
+                    best = descriptor;
+                    bestScore = score;
+                }
+            }
+            if (best != null && bestScore > 0) return best.registryId();
+        }
+
+        if (recipe != null) {
+            String onlyBlock = null;
+            for (ItemStack stack : recipe.items) {
+                if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem)) continue;
+                String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                        .getKey(blockItem.getBlock()).toString();
+                Optional<BlockDescriptor> descriptor = RuntimeImplementationCatalog.findBlock(id);
+                if (descriptor.isEmpty() || !descriptor.get().generationAllowed()
+                        || !descriptor.get().placeable()) continue;
+                if (onlyBlock != null && !onlyBlock.equals(id)) return "";
+                onlyBlock = id;
+            }
+            if (onlyBlock != null) return onlyBlock;
         }
         return "";
+    }
+
+    /** Resolves whether this block idea has a real, usable registered block template. */
+    public static ItemMechanicValidator.IdeaInspection inspectIdea(
+            String concept, ItemStackArray recipe) {
+        if (!requestsBlockOutput(concept, "")) return null;
+        String templateId = selectTemplateRegistryId(concept, "", recipe);
+        if (templateId.isBlank()) {
+            return new ItemMechanicValidator.IdeaInspection(true, false,
+                    "UNKNOWN — this is a block output request, but no exact matching registered BLOCK template "
+                            + "could be resolved. A basic AICraft block can still be generated, but template-specific "
+                            + "properties are not confirmed.", "");
+        }
+        BlockDescriptor template = RuntimeImplementationCatalog.findBlock(templateId).orElse(null);
+        if (template == null) {
+            return new ItemMechanicValidator.IdeaInspection(true, false,
+                    "UNKNOWN — the selected BLOCK template is no longer registered: " + templateId, templateId);
+        }
+        AIBlockShape shape = shapeFor(concept, template);
+        String failure = templateCompatibilityFailure(template, shape);
+        if (!failure.isBlank()) {
+            return new ItemMechanicValidator.IdeaInspection(true, false,
+                    failure + " Template: " + template.registryId(), template.registryId());
+        }
+        return new ItemMechanicValidator.IdeaInspection(true, true,
+                "The exact registered BLOCK template " + template.registryId()
+                        + " is placeable and its supported base properties can be applied to a fresh AICraft block.",
+                template.registryId());
+    }
+
+    /**
+     * Returns an evidence-backed compatibility failure for template behavior
+     * that the current generic AICraft block adapters do not reproduce.
+     */
+    public static String templateCompatibilityFailure(BlockDescriptor template, AIBlockShape outputShape) {
+        if (template == null) return "UNKNOWN — no exact registered BLOCK template was selected.";
+        if (!template.generationAllowed()) {
+            return "MISSING — the selected BLOCK template is not allowed by the safe generation catalogue.";
+        }
+        if (!template.placeable()) {
+            return "MISSING — the selected BLOCK template has no registered placeable BlockItem.";
+        }
+        if (template.hasBlockEntity()) {
+            return "MISSING — the selected template uses a BlockEntity; the generic AICraft block does not reproduce its block-entity logic.";
+        }
+
+        Block block = template.block();
+        if (block instanceof SlabBlock && outputShape != AIBlockShape.SLAB) {
+            return "MISSING — the selected template is a slab, but the generated AICraft output is not a slab.";
+        }
+        if (block instanceof StairBlock && outputShape != AIBlockShape.STAIRS) {
+            return "MISSING — the selected template is stairs, but the generated AICraft output is not stairs.";
+        }
+        if (block instanceof FenceBlock && outputShape != AIBlockShape.FENCE) {
+            return "MISSING — the selected template is a fence, but the generated AICraft output is not a fence.";
+        }
+        if (block instanceof WallBlock && outputShape != AIBlockShape.WALL) {
+            return "MISSING — the selected template is a wall, but the generated AICraft output is not a wall.";
+        }
+        if (block instanceof BushBlock && outputShape != AIBlockShape.CROSS) {
+            return "MISSING — the selected template is a plant/cross block, but the generated AICraft output is not a plant.";
+        }
+
+        boolean supportedBase = block.getClass() == Block.class
+                || block instanceof SlabBlock && outputShape == AIBlockShape.SLAB
+                || block instanceof StairBlock && outputShape == AIBlockShape.STAIRS
+                || block instanceof FenceBlock && outputShape == AIBlockShape.FENCE
+                || block instanceof WallBlock && outputShape == AIBlockShape.WALL
+                || block instanceof BushBlock && outputShape == AIBlockShape.CROSS;
+        return supportedBase ? "" : "UNKNOWN — the selected BLOCK uses specialized class behavior ("
+                + block.getClass().getName() + ") for which no trusted AICraft block adapter is registered.";
+    }
+
+    /** The explicit concept shape wins; otherwise preserve a selected template's native structural family. */
+    public static AIBlockShape shapeFor(String concept, BlockDescriptor template) {
+        AIBlockShape named = namedShape(concept);
+        if (named != null) return named;
+        if (template == null) return AIBlockShape.CUBE;
+        Block block = template.block();
+        if (block instanceof SlabBlock) return AIBlockShape.SLAB;
+        if (block instanceof StairBlock) return AIBlockShape.STAIRS;
+        if (block instanceof FenceBlock) return AIBlockShape.FENCE;
+        if (block instanceof WallBlock) return AIBlockShape.WALL;
+        if (block instanceof BushBlock) return AIBlockShape.CROSS;
+        return AIBlockShape.CUBE;
+    }
+
+    private static List<String> blockSearchQueries(String concept) {
+        String normalized = concept == null ? "" : concept.toLowerCase(Locale.ROOT).replace('ё', 'е');
+        List<String> queries = new java.util.ArrayList<>();
+        if ((normalized.contains("высок") && normalized.contains("трав"))
+                || (normalized.contains("tall") && normalized.contains("grass"))) {
+            queries.add("tall grass");
+        } else if ((normalized.contains("низк") && normalized.contains("трав"))
+                || (normalized.contains("short") && normalized.contains("grass"))) {
+            queries.add("short grass");
+        } else {
+            if (normalized.contains("стекл")) queries.add("glass");
+            if (normalized.contains("камен") || normalized.contains("камн")) queries.add("stone");
+            if (normalized.contains("земл")) queries.add("dirt");
+            if (normalized.contains("пес")) queries.add("sand");
+            if (normalized.contains("обсидиан")) queries.add("obsidian");
+            if (normalized.contains("снег")) queries.add("snow");
+            if (normalized.contains("кирпич")) queries.add("bricks");
+            if (normalized.contains("листв")) queries.add("leaves");
+            if (normalized.contains("дуб")) queries.add("oak planks oak log");
+            if (normalized.contains("древес") || normalized.contains("деревян")) queries.add("wood planks");
+            if (normalized.contains("плита")) queries.add("slab");
+            if (normalized.contains("ступен") || normalized.contains("лестниц")) queries.add("stairs");
+            if (normalized.contains("забор")) queries.add("fence");
+            if (normalized.contains("стен")) queries.add("wall");
+        }
+        String cleaned = normalized.replaceAll(
+                "(?iu)\\b(?:blocks?|блок(?:а|у|и|ов|ом|е|ам|ами|ах)?)\\b", " ")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        if (!cleaned.isBlank()) queries.add(cleaned);
+        return queries.stream().distinct().toList();
+    }
+
+    private static int templateMatchScore(BlockDescriptor block, String query) {
+        String corpus = (block.registryId() + " " + block.descriptionKey() + " " + block.javaClass()
+                + " " + block.properties() + " " + block.tags() + " " + block.tagIds())
+                .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ");
+        int score = 0;
+        for (String token : query.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").split("\\s+")) {
+            if (token.length() >= 3 && corpus.matches("(?s).*\\b" + Pattern.quote(token) + "\\b.*")) {
+                score += token.length() >= 6 ? 3 : 1;
+            }
+        }
+        return score;
     }
 
     /**
@@ -110,7 +283,9 @@ public final class BlockOutputIntent {
             throw new IllegalArgumentException(
                     "The legacy provider returned no block image. A block cannot be created from item JSON alone.");
         }
-        AIBlockShape shape = shapeFor(concept);
+        BlockDescriptor template = templateRegistryId == null || templateRegistryId.isBlank()
+                ? null : RuntimeImplementationCatalog.findBlock(templateRegistryId).orElse(null);
+        AIBlockShape shape = shapeFor(concept, template);
         BlockFaces faces;
         if (shape == AIBlockShape.CROSS) {
             faces = BlockFaces.ofCross(CrossTexture.process(imageBytes, false, false)).validatedCross();
@@ -127,8 +302,6 @@ public final class BlockOutputIntent {
             faces = BlockFaces.of("material", face, face, face).validated();
         }
 
-        BlockDescriptor template = templateRegistryId == null || templateRegistryId.isBlank()
-                ? null : RuntimeImplementationCatalog.findBlock(templateRegistryId).orElse(null);
         AIBlockTool tool = shape == AIBlockShape.CROSS ? AIBlockTool.NONE : AIBlockTool.PICKAXE;
         AIBlockHardness hardness = shape == AIBlockShape.CROSS
                 ? AIBlockHardness.INSTANT : AIBlockHardness.NORMAL;
@@ -208,11 +381,29 @@ public final class BlockOutputIntent {
             for (int x = 20; x < 34; x++) plant.setRGB(x, 24, 0xFF5BAA4E);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             if (!ImageIO.write(plant, "png", out)) return false;
-            GeneratedBlock generated = fromProxyImage("Блок высокой травы", out.toByteArray(), false, "");
+            GeneratedBlock generated = fromProxyImage(
+                    "Блок высокой травы", out.toByteArray(), false, "minecraft:tall_grass");
+            GeneratedBlock stone = fromProxyImage(
+                    "Каменный блок", out.toByteArray(), false, "minecraft:stone");
+            GeneratedBlock slab = fromProxyImage(
+                    "Блок", out.toByteArray(), false, "minecraft:stone_slab");
+            ItemMechanicValidator.IdeaInspection grassIdea = inspectIdea("Блок высокой травы", null);
             return generated.shape() == AIBlockShape.CROSS
                     && generated.faces().validatedCross() != null
                     && generated.faces().plantBounds() != null
-                    && generated.count() == 1;
+                    && generated.count() == 1
+                    && "minecraft:tall_grass".equals(grassIdea.supportingImplementationId())
+                    && grassIdea.mechanicVerified()
+                    && "minecraft:tall_grass".equals(generated.templateRegistryId())
+                    && stone.shape() == AIBlockShape.CUBE
+                    && stone.tool() == AIBlockTool.PICKAXE
+                    && stone.sound() == AIBlockSound.STONE
+                    && "minecraft:stone".equals(stone.templateRegistryId())
+                    && slab.shape() == AIBlockShape.SLAB
+                    && "minecraft:stone_slab".equals(slab.templateRegistryId())
+                    && !templateCompatibilityFailure(
+                            RuntimeImplementationCatalog.findBlock("minecraft:chest").orElseThrow(),
+                            AIBlockShape.CUBE).isBlank();
         } catch (RuntimeException | IOException error) {
             return false;
         }
