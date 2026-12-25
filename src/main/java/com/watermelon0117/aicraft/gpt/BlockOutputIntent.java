@@ -11,7 +11,6 @@ import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.common.CrossTexture;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog.BlockDescriptor;
-import com.google.gson.Gson;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -35,8 +34,8 @@ public final class BlockOutputIntent {
     private static final Pattern BLOCK_WORD = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}])(?:blocks?|блок(?:а|у|и|ов|ом|е|ам|ами|ах)?)(?![\\p{L}\\p{N}])");
     private static final Pattern PLANT_WORD = Pattern.compile(
-            "(?iu)(?<![\\p{L}\\p{N}])(?:grass|fern|flower|sapling|mushroom|reed|bush|vine|plant|"
-                    + "трава|травы|папоротник|цветок|цветы|росток|саженец|гриб|камыш|куст|лиана)(?![\\p{L}\\p{N}])");
+            "(?iu)(?<![\\p{L}\\p{N}])(?:fern|flower|sapling|mushroom|reed|bush|vine|plant|"
+                    + "папоротник|цветок|цветы|росток|саженец|гриб|камыш|куст|лиана)(?![\\p{L}\\p{N}])");
     private static final Pattern SLAB_WORD = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}])(?:slab|slabs|плита|плиты|плит)(?![\\p{L}\\p{N}])");
     private static final Pattern STAIR_WORD = Pattern.compile(
