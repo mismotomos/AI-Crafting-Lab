@@ -786,3 +786,24 @@ The corrected opt-in runtime test now distinguishes transient `BrushableBlockEnt
 The last test-contract correction changed only `src/verification/java/com/watermelon0117/aicraft/common/VerificationSuite.java`; production `MainBrushItem` was unchanged. Exact-head workflows all PASS on the code SHA above: Build 51825280618, NeoForge runtime smoke 51825280612, full Minecraft install + NeoForge 21.1.268 standalone-server boot 51825280615, representative server-side mod compatibility 51825280620. Runtime audit 41/41 and block self-test 8/8 passed in both runtime CREATE and VERIFY. The standalone server loaded AICraft, reached Done, stopped gracefully and saved the disposable supplied-world copy.
 
 Limits remain: no authenticated graphical client launch, player GUI, exact owner modpack, external AI provider response/image, multiplayer/reconnect, client rendering/sync, or complete original 2.0.0 parity. Do not equate server-side FakePlayer smoke with real player GUI acceptance. This verification correction does not change the whole Stage 1 estimate (~53%); >=60% remains open. `main` untouched; PR #14 Draft.
+
+
+## DEC-20261225-026 — exact-head native BrushItem verification handoff (2026-12-25)
+
+Current tested code HEAD: `d132ab2d855de45d067b71b69d05f250de148c99` on `start-testing`.
+
+All four exact-head workflows passed:
+- Build 51825280618
+- Real NeoForge CREATE/VERIFY runtime smoke 51825280612
+- Full Minecraft 1.21.1 client files/profile + NeoForge 21.1.268 standalone server 51825280615
+- Representative third-party mod compatibility 51825280620
+
+The previous BrushItem NOT TESTED marker is superseded for the **automated server-side archaeology-use scenario**:
+- CREATE used a fresh AICraft `MainBrushItem`; log confirms `nativeUseTick=true`, north target hit and generated archaeology loot `minecraft:oak_hanging_sign`; `BRUSH_CREATE_PASS`.
+- VERIFY ran in a second server process after save/restart, restored the generated loot and emitted `BRUSH_RELOAD_PASS`.
+- The persisted assertion is the archaeology loot, not transient `hitDirection` animation state.
+- Full live audit was 41/41 and block audit 8/8 in both processes, with `DEBUG AUDIT PASSED`.
+
+No production BrushItem implementation changes were required. The verification correction is confined to RuntimeSmokeTest and VerificationSuite on this tested candidate. The same run set also verified six generated block shapes through placement/reload, craft-example/variation persistence, energy transfer, enchantment/durability state, full vanilla client files/profile and dedicated-server save; representative JEI/Curios/Waystones/Balm compatibility passed CREATE and RELOAD.
+
+Do not overstate the result: graphical client launch, real human player brush animation, player GUI, client rendering, multiplayer/reconnect, external AI provider, actual owner modpack and full original 2.0.0 parity remain NOT TESTED. Whole Stage 1 remains approximately 53%; 60% target remains open. `main` untouched; PR #14 Draft. No swarm activation.
