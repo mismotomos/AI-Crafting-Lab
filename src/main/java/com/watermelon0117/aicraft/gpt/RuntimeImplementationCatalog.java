@@ -417,6 +417,7 @@ public final class RuntimeImplementationCatalog {
                         .append("|attributes=").append(safePromptValue(item.attributes(), 120))
                         .append("|evidence=").append(safePromptValue(
                                 formatEvidence(descriptor.staticEvidence()), 180))
+                        .append("|trusted_output_adapters=").append(promptOutputAdapterOptions(item.item()))
                         .append("|block_item=").append(item.blockItem())
                         .append('\n');
             }
@@ -1301,7 +1302,8 @@ public final class RuntimeImplementationCatalog {
                     .append("|item_tags=").append(safePromptValue(item.tags, 120))
                     .append("|attributes=").append(safePromptValue(item.attributes, 180))
                     .append("|static_evidence=").append(safePromptValue(formatEvidence(implementation.staticEvidence()), 180))
-                    .append("|stack_evidence=inspect the actual recipe ItemStack; default probe does not prove charge");
+                    .append("|stack_evidence=inspect the actual recipe ItemStack; default probe does not prove charge")
+                    .append("|trusted_output_adapters=").append(promptOutputAdapterOptions(item.item()));
             if (item.blockItem) prompt.append("|kind=block_item");
             prompt.append('\n');
         }
@@ -1347,6 +1349,16 @@ public final class RuntimeImplementationCatalog {
                 .append("- Select implementation_type=item for an Item ID, block for a Block ID, or legacy for a trusted adapter.\n")
                 .append("- For a block, select its Block ID and require placeable=true when a placed result is requested.\n");
         return prompt.toString();
+    }
+
+    private static String promptOutputAdapterOptions(Item template) {
+        List<TrustedItemTemplateOutputAdapter> adapters =
+                GeneratedItemClassRegistry.templateOutputAdaptersFor(template);
+        if (adapters.isEmpty()) return "none";
+        return adapters.stream()
+                .map(adapter -> adapter.id() + "("
+                        + safePromptValue(adapter.description(), 140) + ")")
+                .collect(java.util.stream.Collectors.joining(","));
     }
 
     private static Set<String> searchTokens(
