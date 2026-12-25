@@ -568,3 +568,38 @@ Before this decision, `GeneratedItem.transferCompatibleIngredientState` could se
 - Review enchantment outcomes against pre-existing output enchantments to avoid overstating newly applied state.
 - Extend debug to pagination, adapter inventory, model/quality/budget trace, variations, sync and persistence.
 - Keep APPLIED reserved for actual output state. Never mark the Stage 1 checklist green based on provenance-only values or source text contracts.
+
+## DEC-20261225-005 — Stage 1 Package L: complete-registry discovery and strict brush/mechanic gates
+
+**Date:** 2026-12-25  
+**Implementation branch:** `chief/restart-2.0.0-from-original`  
+**Status:** source changes committed; exact-head Build pending (push 51761745115). Runtime Minecraft tests NOT RUN.
+
+### Why this package
+The owner requires the AI to choose from a broad catalogue of registered vanilla/modded classes, interpret ingredient order and context, return a fresh AICraft item/block, and never label a visually convincing but functionally empty result green. The prior planner sent only a ranked subset and recipe positions but did not explicitly pass each slot's semantic role. The brush example also needed a real class/recipe path rather than a generic item.
+
+### Implementation
+1. `RuntimeImplementationCatalog` has deterministic bounded item/block searches over the full loaded, generation-allowed registry index. The debug `catalogsearch` command lists paged results including registry ID, mod ID, Java class hierarchy and mechanic evidence.
+2. `GPTItemGenerator` accepts discovery-only `catalogue_search` responses on ordinary crafts. It requests a page of 20, returns exact registry IDs and class/evidence details, and requires a final selection. The process is limited to three extra pages (offsets 0, 20, 40), rejects duplicate page requests, and is disabled when an implementation ID is explicitly enforced or while processing special-book modifiers.
+3. Search terms expand common Russian concepts (e.g. посох/жезл/кисточка/кирка/лопата) into class and registry vocabulary (staff/rod/wand/brush/pickaxe/shovel). Ranking can use class hierarchy and static mechanic evidence; a recognized Brush shape gives a priority boost to real BrushItem classes.
+4. Every prompt crafting slot now gets `slot_index`, physical `position`, `stack_snapshot`, `semantic_role`, and `role_source`. This preserves the distinction among head material, handle, armor material, brush bristle, brush core, and empty/unclassified slots.
+5. Specialized native DiggerItem classes remain UNKNOWN until the requested pattern matches their exact native subtype. A specialized Item subclass not represented by a trusted output adapter is never marked as a verified generic item.
+6. Turquoise/special book concepts require exact registry-backed special-book identity and a valid recipe pair with an existing AICraft target. The color/name itself is not evidence. The original special-book target-modification exception is preserved.
+7. Brush support:
+   - Match the vanilla-like 3x3 brush arrangement: feather/bristle in slot 1, core material in slot 4, handle in slot 7.
+   - Slot-role output is explicit.
+   - The planner is told the brush shape, role positions and required archaeology mechanic.
+   - Candidate ranking boosts BrushItem implementations.
+   - Resolver emits a new `MainBrushItem` AICraft output for a BrushItem template; the output inherits the real Minecraft BrushItem implementation.
+   - `ItemMechanicValidator` requires a concrete BrushItem and reports archaeology brushing evidence.
+   - `/aicraft debug selftest` creates an output from the exact minecraft:brush template and checks it is not the vanilla template object while its archaeology behavior is verified.
+8. `/aicraft debug adapters` displays the inspection adapter inventory separately from compiled fresh-output factories.
+
+### Validation
+- Added source-contract tests for all the above paths.
+- Added a live registry fixture for brush pattern and a live generated-output fixture to server debug selftest.
+- A previous exact-head build at `60d28d2262bf9317cc4c16a0e2c5734d1dd9da70` passed push and PR Build, but it predates all Package L changes and cannot validate them.
+- Later workflows were cancelled while branch updates were arriving rapidly. A single exact-head run for the current Package L status commit is queued: push run 51761745115. Wait for its conclusion before recording pass/fail. No claim of runtime success is made.
+
+### Remaining
+Million-example data, retrieval/training/evaluation, persisted concept variations, adapters for arbitrary modded staff/wands/unique mechanics, universal component transfer, foreign energy APIs, and live tests remain open. Stage 1 is not complete. Keep the original AICraftingTable 2.0.0 flow; do not rewrite unrelated systems. PR #14 remains draft and main is untouched.
