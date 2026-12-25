@@ -897,8 +897,10 @@ public final class RuntimeSmokeTest {
         ItemStack output = chest.getItem(12);
         CompoundTag data = MainItem.getAICraftData(output);
         if (!GOLD_RAIL_EXAMPLE_ID.equals(data.getString("id"))
-                || !"Golden Rail Relic".equals(data.getString("variationConcept"))
-                || data.getInt("variationIndex") != 1) {
+                || !"Golden Rail Relic".equalsIgnoreCase(data.getString("variationConcept"))
+                || data.getInt("variationIndex") != 1
+                || !data.getString("visualDescription").contains("warm gold-metal palette")
+                || !data.getString("visualDescription").contains("rail-inspired line motif")) {
             throw new IllegalStateException("The accepted gold+gold+rails output identity/variation metadata did not survive reload: "
                     + data);
         }
