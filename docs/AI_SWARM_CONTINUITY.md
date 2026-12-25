@@ -197,3 +197,17 @@ Every meaningful bug/discovery must be recorded with a unique BUG ID, exact bran
 Every meaningful solution/architecture choice must be recorded with a unique DEC ID: original problem, evidence, chosen approach, rejected alternatives and reasons, preserved invariants, affected files/interfaces, tests, implementation status and unresolved risks.
 
 Append corrections; do not erase history. Never invent reproduction conditions, root causes, passing tests or runtime verification. Requirements and proposed solutions are not completed functionality. Update `AI_SWARM_RESTART_HANDOFF.md` on `archive/project-memory` and the touched branch's `BRANCH_STATUS.md`. Mirror process-wide rules in `coordination/ai-chief-charter` and Control Room Issue #5. The owner explicitly wants the next AI to understand exactly what happened and why directly from the branches.
+
+
+## 10. Package K — field-level transfer ledger (2026-12-25)
+
+Latest implementation/test commit at handoff: `b4f4f1bdefedd046ef9db8cb774238e6524b4483` on `chief/restart-2.0.0-from-original`. Read `DEC-20261225-004` in the engineering notebook before modifying this area.
+
+- New `aicraft.transferOutcomes` records APPLIED / PRESERVED_NOT_APPLIED / MISSING / UNKNOWN, exact source slot and registry ID, source/output summaries, reason and adapter ID. Maximum 128 records; truncation explicit.
+- `/aicraft debug provenance` displays the ledger.
+- Ambiguous multiple stateful inputs must remain UNKNOWN; never choose first stack.
+- Energy capacity setup and actual ingredient charge are separate. Template probe does not imply transferred charge.
+- Provenance-only CustomData/attributes must not be marked APPLIED.
+- Exact-head Build runs 51758240963 (push) and 51758249318 (PR) were in progress when written; refresh both.
+- Source-contract checks are not gameplay validation. Battery/enchantment/durability runtime, persistence, sync, reconnect, multiplayer and modpack tests remain NOT TESTED.
+- Keep Stage 1 open, PR #14 draft, main untouched.
