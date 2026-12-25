@@ -21,6 +21,8 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.component.CustomData;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 
 public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless) {
     private static final Gson gson = new GsonBuilder()
@@ -51,7 +53,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         ItemStack itemStack = resolved.stack();
 
         RecipeShapeMatcher.Match recipeShape = ingredients == null
-                ? null : RecipeShapeMatcher.match(ingredients.getDisplayNames());
+                ? null : RecipeShapeMatcher.match(ingredients);
         String requiredToolFeature = recipeShape == null ? null : switch (recipeShape.shapeName()) {
             case "Pickaxe" -> "Can mine with pickaxe rules";
             case "Axe" -> "Can mine with axe rules";
@@ -65,12 +67,19 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // Reusing the exact registered item instance keeps all of its actual
         // components and mod-specific state (charge, battery data, durability,
         // custom model data, and existing enchantments).
+        String preservedTextureId = "";
         if (ingredients != null) {
-            for (ItemStack ingredient : ingredients.items) {
-                if (!ingredient.isEmpty() && ingredient.getItem() == itemStack.getItem()) {
-                    itemStack = ingredient.copyWithCount(1);
-                    break;
+            if (ingredients.hasBookModifierWithTarget()) {
+                ItemStack baseItem = ingredients.getBookModifierTarget();
+                if (baseItem.isEmpty() || baseItem.getItem() != itemStack.getItem()) {
+                    throw new IllegalArgumentException(
+                            "Enchanted-book modifier must preserve the exact non-book target implementation.");
                 }
+            }
+            preservedTextureId = ingredients.getTextureSourceIdForBookModifiedResult(itemStack.getItem());
+            ItemStack baseIngredient = findMatchingIngredient(ingredients, itemStack.getItem());
+            if (!baseIngredient.isEmpty()) {
+                itemStack = copyWithVerifiedEnergy(baseIngredient);
             }
             transferEnchantments(itemStack, ingredients);
         }
@@ -84,6 +93,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.putString("implementationType", resolved.type());
         tag.putString("implementationId", resolved.id());
         tag.putString("implementationJavaClass", itemStack.getItem().getClass().getName());
+        tag.remove("textureId");
+        if (!preservedTextureId.isBlank()) {
+            tag.putString("textureId", preservedTextureId);
+        }
 
         boolean brush = itemStack.getItem() instanceof BrushItem;
         boolean dynamicItem = itemStack.getItem() instanceof MainItem;
@@ -123,22 +136,42 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             }
         }
 
-        boolean flightRequired = isFlightConcept(name, json);
-        boolean requiresMechanic = flightRequired || requiredToolShape || (json != null && (json.requires_mechanic || json.is_tool
-                || json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods
-                || json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow || json.is_edible));
+        String mechanicConcept = name + " "
+                + (json == null || json.mechanic_description == null ? "" : json.mechanic_description);
+        ItemMechanicValidator.IdeaInspection conceptInspection =
+                ItemMechanicValidator.inspectIdeaOnStack(mechanicConcept, itemStack);
         ItemMechanicValidator.Inspection inspection = ItemMechanicValidator.inspect(itemStack);
-        boolean verified = !requiresMechanic || inspection.hasMechanics()
-                && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
-                && (!flightRequired || inspection.features().stream()
-                .anyMatch(feature -> feature.toLowerCase(java.util.Locale.ROOT).contains("flight")));
 
+        boolean declaredToolMechanic = json != null && (json.is_tool
+                || json.is_suitable_for_breaking_stone || json.is_suitable_for_breaking_woods
+                || json.is_suitable_for_breaking_dirt || json.is_suitable_to_plow);
+        boolean hasToolAction = inspection.features().contains("Can mine with pickaxe rules")
+                || inspection.features().contains("Can mine with axe rules")
+                || inspection.features().contains("Can mine with shovel rules")
+                || inspection.features().contains("Can till hoe-compatible blocks");
+        boolean hasConsumableBehavior = inspection.features().contains("Has real food/consumption behavior")
+                || inspection.features().contains("Can be consumed as generated food/drink");
+
+        boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
+                || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible));
+        boolean verified = (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
+                && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
+                && (!declaredToolMechanic || hasToolAction)
+                && (json == null || !json.is_edible || hasConsumableBehavior)
+                && (json == null || !json.requires_mechanic || inspection.hasMechanics());
+
+        boolean unknown = !verified && conceptInspection.description().contains(": UNKNOWN —");
         tag.putBoolean("mechanicRequired", requiresMechanic);
         tag.putBoolean("mechanicVerified", verified);
-        tag.putString("mechanicStatus", !requiresMechanic ? "not_required" : verified ? "verified" : "missing");
-        tag.putString("mechanicDescription", requiresMechanic && verified ? inspection.description() : "");
+        tag.putString("mechanicStatus", !requiresMechanic ? "not_required"
+                : verified ? "verified" : unknown ? "unknown" : "missing");
+        tag.putString("mechanicDescription", requiresMechanic && verified
+                ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
+                : "");
         tag.putString("mechanicFailureReason", requiresMechanic && !verified
-                ? "The selected implementation has no verifiable gameplay behavior or required item components." : "");
+                ? (conceptInspection.mechanicRequired() ? conceptInspection.description()
+                : "The selected implementation has no verifiable gameplay behavior or required item components.")
+                : "");
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
 
@@ -148,39 +181,94 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         return itemStack;
     }
 
-    private static boolean isFlightConcept(String name, ItemResult result) {
-        String description = result == null ? "" : result.mechanic_description + " " + result.visual_description;
-        String text = (name + " " + description).toLowerCase(java.util.Locale.ROOT);
-        return text.contains("wing") || text.contains("elytra") || text.contains("glider")
-                || text.contains("flight") || text.contains("flying") || text.contains("fly")
-                || text.contains("крыл") || text.contains("полет") || text.contains("полёт")
-                || text.contains("планер") || text.contains("летатель");
+    /**
+     * Copies state only from the exact same registered Item implementation.
+     * If multiple matching stacks are present, prefer the one with the most
+     * energy so the crafted result does not lose available charge needlessly.
+     */
+    private static ItemStack findMatchingIngredient(ItemStackArray ingredients, net.minecraft.world.item.Item outputItem) {
+        ItemStack best = ItemStack.EMPTY;
+        int bestEnergy = -1;
+        for (ItemStack stack : ingredients.items) {
+            if (stack == null || stack.isEmpty() || stack.getItem() != outputItem) continue;
+
+            // A thrown capability read is UNKNOWN, not zero charge. Fail closed
+            // rather than ranking an unreadable stack as an empty battery.
+            EnergySnapshot state = readEnergyState(stack);
+            int energyAmount = state.present() ? state.stored() : 0;
+            if (best.isEmpty() || energyAmount > bestEnergy) {
+                best = stack;
+                bestEnergy = energyAmount;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * ItemStack.copyWithCount must preserve the observable EnergyStorage state.
+     * We do not mutate a foreign capability to try to repair a bad copy: if a
+     * mod's capability is not copied/serialized, crafting fails instead of
+     * silently dropping charge.
+     */
+    private static ItemStack copyWithVerifiedEnergy(ItemStack source) {
+        EnergySnapshot original = readEnergyState(source);
+        ItemStack copy = source.copyWithCount(1);
+        EnergySnapshot copied = readEnergyState(copy);
+        if (!original.equals(copied)) {
+            throw new IllegalStateException(
+                    "The matching item stack could not preserve its energy capability state during copying.");
+        }
+        return copy;
+    }
+
+    private static EnergySnapshot readEnergyState(ItemStack stack) {
+        try {
+            IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+            if (energy == null) {
+                return new EnergySnapshot(false, 0, 0, false, false);
+            }
+            return new EnergySnapshot(true,
+                    energy.getEnergyStored(),
+                    energy.getMaxEnergyStored(),
+                    energy.canReceive(),
+                    energy.canExtract());
+        } catch (RuntimeException error) {
+            throw new IllegalStateException(
+                    "Energy capability state is UNKNOWN and cannot be verified for this ingredient.", error);
+        }
+    }
+
+    private record EnergySnapshot(
+            boolean present,
+            int stored,
+            int capacity,
+            boolean canReceive,
+            boolean canExtract
+    ) {
     }
 
     private static void transferEnchantments(ItemStack target, ItemStackArray ingredients) {
-        if (!EnchantmentHelper.canStoreEnchantments(target)) return;
+        if (!EnchantmentHelper.canStoreEnchantments(target)
+                || !ingredients.hasBookModifierWithTarget()) {
+            return;
+        }
+
+        ItemStack book = ingredients.getEnchantedBookModifier();
+        if (book.isEmpty()) return;
+        ItemEnchantments incoming = book.getOrDefault(
+                DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+        if (incoming.isEmpty()) return;
 
         ItemEnchantments.Mutable merged = new ItemEnchantments.Mutable(
                 target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
         boolean changed = false;
-
-        for (ItemStack ingredient : ingredients.items) {
-            if (ingredient.isEmpty()) continue;
-            ItemEnchantments incoming = ingredient.getOrDefault(
-                    DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-            if (incoming.isEmpty()) {
-                incoming = ingredient.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
-            }
-            if (incoming.isEmpty()) continue;
-
-            for (Holder<Enchantment> enchantment : incoming.keySet()) {
-                int level = incoming.getLevel(enchantment);
-                if (level > 0
-                        && target.supportsEnchantment(enchantment)
-                        && EnchantmentHelper.isEnchantmentCompatible(merged.keySet(), enchantment)) {
-                    merged.upgrade(enchantment, level);
-                    changed = true;
-                }
+        for (Holder<Enchantment> enchantment : incoming.keySet()) {
+            int level = incoming.getLevel(enchantment);
+            if (level > 0
+                    && target.supportsEnchantment(enchantment)
+                    && EnchantmentHelper.isEnchantmentCompatible(merged.keySet(), enchantment)) {
+                merged.upgrade(enchantment, level);
+                changed = true;
             }
         }
 

@@ -3,48 +3,89 @@ package com.watermelon0117.aicraft.gpt;
 import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.common.ItemAbilities;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.nbt.CompoundTag;
-import net.neoforged.neoforge.common.ItemAbilities;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Conservative runtime check for real item behavior. A model-provided string
- * is never considered proof. We look at the item stack's functional data
- * components and at overriden Minecraft gameplay hooks on the registered
- * implementation class hierarchy.
+ * is never considered proof. We look at the actual stack's components,
+ * capabilities, ItemAbilities and gameplay hooks on registered implementations.
  */
 public final class ItemMechanicValidator {
-    private ItemMechanicValidator() {}
+    private static final int MAX_EVIDENCE_PER_MECHANIC = 3;
+
+    private ItemMechanicValidator() {
+    }
 
     public static Inspection inspect(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return new Inspection(false, List.of(), "Empty result");
+        if (stack == null || stack.isEmpty()) {
+            return new Inspection(false, List.of(), "Empty result");
+        }
 
         List<String> features = new ArrayList<>();
         Item item = stack.getItem();
 
-        if (item instanceof BlockItem) features.add("Can be placed as a block");
+        if (item instanceof BlockItem) {
+            features.add("Can be placed as a block");
+        }
+
+        try {
+            IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+            if (energy != null) {
+                int stored = Math.max(0, energy.getEnergyStored());
+                int capacity = Math.max(0, energy.getMaxEnergyStored());
+                if (capacity > 0) {
+                    features.add("Has real energy storage (" + stored + "/" + capacity + ")");
+                } else {
+                    features.add("Has an energy capability with zero capacity");
+                }
+                if (stored > 0) {
+                    features.add("Has stored energy (>0)");
+                }
+            }
+        } catch (RuntimeException error) {
+            features.add("Energy capability is UNKNOWN in this context");
+        }
 
         if (hasComponent(stack, "FOOD") || hasComponent(stack, "CONSUMABLE")) {
             features.add("Has real food/consumption behavior");
         }
-        if (hasComponent(stack, "TOOL")) features.add("Has Minecraft tool rules");
-        if (hasComponent(stack, "EQUIPPABLE")) features.add("Can be equipped");
-        if (hasComponent(stack, "ATTRIBUTE_MODIFIERS")) features.add("Has gameplay attribute modifiers");
+        if (hasComponent(stack, "TOOL")) {
+            features.add("Has Minecraft tool rules");
+        }
+        if (hasComponent(stack, "EQUIPPABLE")) {
+            features.add("Can be equipped");
+        }
+        if (hasComponent(stack, "ATTRIBUTE_MODIFIERS")) {
+            features.add("Has gameplay attribute modifiers");
+        }
         if (hasComponent(stack, "CONTAINER") || hasComponent(stack, "BUNDLE_CONTENTS")) {
             features.add("Stores item contents");
         }
 
         if (MainItem.isMainItem(stack)) {
             CompoundTag data = MainItem.getAICraftData(stack);
-            if (data.getBoolean("isPickaxe")) features.add("Can mine with pickaxe rules");
+            if (data.getBoolean("isPickaxe")) {
+                features.add("Can mine with pickaxe rules");
+            }
             if (data.getBoolean("isAxe")) {
                 features.add("Can mine with axe rules");
                 features.add("Can use axe block transformations");
@@ -63,11 +104,21 @@ public final class ItemMechanicValidator {
         }
 
         if (!(item instanceof MainItem)) {
-            if (stack.canPerformAction(ItemAbilities.PICKAXE_DIG)) features.add("Can mine with pickaxe rules");
-            if (stack.canPerformAction(ItemAbilities.AXE_DIG)) features.add("Can mine with axe rules");
-            if (stack.canPerformAction(ItemAbilities.SHOVEL_DIG)) features.add("Can mine with shovel rules");
-            if (stack.canPerformAction(ItemAbilities.HOE_DIG)) features.add("Can mine with hoe rules");
-            if (stack.canPerformAction(ItemAbilities.HOE_TILL)) features.add("Can till hoe-compatible blocks");
+            if (stack.canPerformAction(ItemAbilities.PICKAXE_DIG)) {
+                features.add("Can mine with pickaxe rules");
+            }
+            if (stack.canPerformAction(ItemAbilities.AXE_DIG)) {
+                features.add("Can mine with axe rules");
+            }
+            if (stack.canPerformAction(ItemAbilities.SHOVEL_DIG)) {
+                features.add("Can mine with shovel rules");
+            }
+            if (stack.canPerformAction(ItemAbilities.HOE_DIG)) {
+                features.add("Can mine with hoe rules");
+            }
+            if (stack.canPerformAction(ItemAbilities.HOE_TILL)) {
+                features.add("Can till hoe-compatible blocks");
+            }
 
             Class<?> type = item.getClass();
             if (overrides(type, "useOn", net.minecraft.world.item.context.UseOnContext.class)) {
@@ -91,19 +142,408 @@ public final class ItemMechanicValidator {
                     net.minecraft.core.BlockPos.class, net.minecraft.world.entity.LivingEntity.class)) {
                 features.add("Has custom block-mining behavior");
             }
-            if (overrides(type, "elytraFlightTick", ItemStack.class,
-                    net.minecraft.world.entity.LivingEntity.class, int.class)) {
-                features.add("Has an elytra-flight tick implementation");
-            }
             if (overrides(type, "canElytraFly", ItemStack.class,
                     net.minecraft.world.entity.LivingEntity.class)) {
-                features.add("Can activate elytra flight");
+                features.add("Can activate elytra flight (canElytraFly hook override)");
+            } else if (overrides(type, "elytraFlightTick", ItemStack.class,
+                    net.minecraft.world.entity.LivingEntity.class, int.class)) {
+                features.add("Has an elytra flight tick hook; activation is UNKNOWN");
             }
         }
 
         boolean functional = !features.isEmpty();
-        String description = functional ? String.join(" · ", features) : "No verifiable gameplay behavior was found";
+        String description = functional
+                ? String.join(" · ", features)
+                : "No verifiable gameplay behavior was found";
         return new Inspection(functional, List.copyOf(features), description);
+    }
+
+    /**
+     * Checks every required mechanic independently against every registered
+     * item implementation. Registry names and class names are never evidence.
+     * All requested mechanics must be found (logical AND).
+     */
+    public static IdeaInspection inspectIdea(String concept) {
+        return inspectIdea(concept, null);
+    }
+
+    /**
+     * Finds one registered implementation which proves every requested
+     * capability. When charge is required, the real ingredient stack with
+     * that exact Item identity must be present in the supplied recipe.
+     */
+    public static IdeaInspection inspectIdea(String concept, com.watermelon0117.aicraft.common.ItemStackArray recipe) {
+        String normalized = normalizeConcept(concept);
+        if (normalized.isBlank()) {
+            return new IdeaInspection(false, true, "No mechanic requested.");
+        }
+
+        Set<Mechanic> requirements = detectRequirements(normalized);
+        if (requirements.isEmpty()) {
+            return new IdeaInspection(false, true,
+                    "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
+        }
+
+        // Decorative wing concepts are intentionally not treated as a
+        // functional flight candidate, even when an unrelated Elytra exists.
+        if (requirements.contains(Mechanic.FLIGHT)
+                && containsAny(normalized, "decorative", "decoration", "ornamental", "cosmetic",
+                "декоратив", "декор", "украш", "орнамент")) {
+            return new IdeaInspection(true, false,
+                    "MISSING — decorative wings are not a flight implementation; "
+                            + "the wing item must expose real canElytraFly behavior.");
+        }
+
+        boolean chargeRequired = requirements.contains(Mechanic.ENERGY_CHARGED);
+        if (chargeRequired) {
+            requirements.add(Mechanic.ENERGY_STORAGE);
+        }
+
+        Set<Mechanic> staticRequirements = new LinkedHashSet<>(requirements);
+        staticRequirements.remove(Mechanic.ENERGY_CHARGED);
+
+        Map<Mechanic, List<String>> partialEvidence = new EnumMap<>(Mechanic.class);
+        for (Mechanic mechanic : requirements) {
+            partialEvidence.put(mechanic, new ArrayList<>());
+        }
+
+        boolean chargeStateUnknown = false;
+        int inspectedCandidates = 0;
+        // The registry snapshot is built once after mod registration. Static
+        // evidence is reused instead of constructing and inspecting every
+        // default ItemStack for every generated idea. A real recipe stack is
+        // still inspected live whenever it matches the candidate identity.
+        for (RuntimeImplementationCatalog.ItemDescriptor descriptor : RuntimeImplementationCatalog.items()) {
+            Item candidate = descriptor.item();
+            ItemStack ingredientStack = findIngredientStack(recipe, candidate);
+            Inspection inspection;
+            try {
+                inspection = ingredientStack.isEmpty()
+                        ? descriptor.inspection()
+                        : inspect(ingredientStack);
+            } catch (RuntimeException error) {
+                continue;
+            }
+            inspectedCandidates++;
+
+            if (chargeRequired && !ingredientStack.isEmpty()
+                    && (isUnknown(Mechanic.ENERGY_STORAGE, inspection)
+                    || isUnknown(Mechanic.ENERGY_CHARGED, inspection))) {
+                chargeStateUnknown = true;
+            }
+
+            boolean candidateSupportsAllStatic = true;
+            for (Mechanic mechanic : staticRequirements) {
+                if (!supports(mechanic, inspection)) {
+                    candidateSupportsAllStatic = false;
+                } else {
+                    List<String> found = partialEvidence.get(mechanic);
+                    if (found.size() < MAX_EVIDENCE_PER_MECHANIC) {
+                        String value = String.valueOf(BuiltInRegistries.ITEM.getKey(candidate));
+                        if (!found.contains(value)) found.add(value);
+                    }
+                }
+            }
+
+            // Do not combine evidence from different registry entries: all
+            // static mechanics must be proven by this exact Item implementation.
+            if (!candidateSupportsAllStatic) {
+                continue;
+            }
+
+            if (chargeRequired) {
+                if (ingredientStack.isEmpty()) {
+                    chargeStateUnknown = true;
+                    continue;
+                }
+                if (!supports(Mechanic.ENERGY_CHARGED, inspection)) {
+                    if (isUnknown(Mechanic.ENERGY_STORAGE, inspection)
+                            || isUnknown(Mechanic.ENERGY_CHARGED, inspection)) {
+                        chargeStateUnknown = true;
+                    }
+                    continue;
+                }
+                String evidence = BuiltInRegistries.ITEM.getKey(candidate)
+                        + " [real recipe stack has stored energy]";
+                return new IdeaInspection(true, true,
+                        "One implementation satisfies every required mechanic: " + evidence + ". "
+                                + String.join(", ", requirements.stream().map(m -> m.label).toList()));
+            }
+
+            String evidence = BuiltInRegistries.ITEM.getKey(candidate)
+                    + " [" + String.join("; ", staticRequirements.stream()
+                    .map(m -> evidenceFor(m, inspection)).toList()) + "]";
+            return new IdeaInspection(true, true,
+                    "One implementation satisfies every required mechanic: " + evidence + ".");
+        }
+
+        List<String> details = new ArrayList<>();
+        for (Mechanic mechanic : requirements) {
+            List<String> found = partialEvidence.get(mechanic);
+            if (!found.isEmpty()) {
+                details.add(mechanic.label + " found on " + String.join(", ", found));
+            } else if (mechanic == Mechanic.ENERGY_CHARGED && chargeStateUnknown) {
+                details.add(mechanic.label + ": UNKNOWN — the matching real ingredient stack was unavailable "
+                        + "or its capability could not be inspected.");
+            } else {
+                details.add(mechanic.label + ": MISSING — no single implementation proved this requirement.");
+            }
+        }
+
+        String summary = chargeRequired && chargeStateUnknown
+                ? "No single implementation was fully verified; charged state is UNKNOWN. "
+                : "No single registered implementation satisfies every required mechanic. ";
+        if (partialEvidence.values().stream().anyMatch(values -> !values.isEmpty())) {
+            summary += "Partial evidence below is not combined across different items. ";
+        }
+        return new IdeaInspection(true, false,
+                summary + String.join(" | ", details) + " Candidates inspected: " + inspectedCandidates + ".");
+    }
+
+    private static ItemStack findIngredientStack(
+            com.watermelon0117.aicraft.common.ItemStackArray recipe, Item item) {
+        if (recipe == null) return ItemStack.EMPTY;
+        for (ItemStack ingredient : recipe.items) {
+            if (ingredient != null && !ingredient.isEmpty() && ingredient.getItem() == item) {
+                return ingredient;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * Verifies the requested mechanics on the exact output stack selected by
+     * the generator. This prevents a different item in the registry from
+     * making an unsupported selected output appear valid.
+     */
+    public static IdeaInspection inspectIdeaOnStack(String concept, ItemStack stack) {
+        String normalized = normalizeConcept(concept);
+        if (normalized.isBlank()) {
+            return new IdeaInspection(false, true, "No mechanic requested.");
+        }
+
+        Set<Mechanic> requirements = detectRequirements(normalized);
+        if (requirements.isEmpty()) {
+            return new IdeaInspection(false, true,
+                    "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
+        }
+
+        Inspection inspection;
+        try {
+            inspection = inspect(stack);
+        } catch (RuntimeException error) {
+            return new IdeaInspection(true, false,
+                    "Required mechanics are UNKNOWN because the selected output could not be inspected: "
+                            + error.getClass().getSimpleName());
+        }
+
+        String registryId = stack == null || stack.isEmpty()
+                ? "<empty>"
+                : String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        boolean allVerified = true;
+        List<String> results = new ArrayList<>();
+        for (Mechanic mechanic : requirements) {
+            if (supports(mechanic, inspection)) {
+                results.add(mechanic.label + ": VERIFIED — " + registryId
+                        + " [" + evidenceFor(mechanic, inspection) + "]");
+            } else {
+                allVerified = false;
+                if (isUnknown(mechanic, inspection)) {
+                    results.add(mechanic.label + ": UNKNOWN — the selected output could not be inspected reliably.");
+                } else {
+                    results.add(mechanic.label + ": MISSING — the selected output does not expose the required behavior.");
+                }
+            }
+        }
+
+        String summary = allVerified
+                ? "The selected output satisfies every required mechanic."
+                : "The selected output does not satisfy every required mechanic. UNKNOWN is not verified.";
+        return new IdeaInspection(true, allVerified, summary + " " + String.join(" | ", results));
+    }
+
+    private static Set<Mechanic> detectRequirements(String concept) {
+        Set<Mechanic> requirements = new LinkedHashSet<>();
+
+        boolean decorative = containsAny(concept,
+                "decorative", "decoration", "ornamental", "cosmetic",
+                "декоратив", "декор", "украш", "орнамент");
+        boolean flightNegated = containsAny(concept,
+                "noflight", "withoutflight", "flightless", "nonflying", "notflying", "notfly",
+                "безполет", "безполета", "нелетает", "неумеетлетать");
+        boolean energyNegated = containsAny(concept,
+                "noenergy", "withoutenergy", "unpowered", "nopower", "withoutpower",
+                "безэнерг", "беззаряд", "безпитания", "неработаетотэнергии");
+
+        String positiveConcept = removeNegatedMechanicPhrases(concept);
+        boolean explicitEnergyFunction = containsAny(positiveConcept,
+                "powered", "power", "energy", "charger", "powercell", "storesenergy",
+                "charged", "charging", "заряж", "энерг", "питает", "функцион", "работающ");
+
+        // A wings/wing concept always asks for real flight behavior. Words
+        // such as "decorative" or "non-flying" describe an unsupported result;
+        // they must not silently disable the capability check and turn it green.
+        boolean wingsRequested = containsAny(concept, "wing", "wings", "крыл");
+        boolean flightRequested = wingsRequested || (!flightNegated && containsAny(concept,
+                "elytra", "glider", "flight", "flying", "fly",
+                "полет", "летать", "летящ", "летающ", "планер"));
+        if (flightRequested) {
+            requirements.add(Mechanic.FLIGHT);
+        }
+
+        boolean energyRequested = !energyNegated && containsAny(concept,
+                "battery", "batteries", "charger", "energy", "powercell", "capacitor",
+                "powered", "power", "аккумулятор", "батар", "заряд", "энерг",
+                "электрическ", "энергопитан", "источникпитания");
+        if (decorative && !explicitEnergyFunction) {
+            energyRequested = false;
+        }
+        if (energyRequested) {
+            requirements.add(Mechanic.ENERGY_STORAGE);
+        }
+        if (!energyNegated && containsAny(positiveConcept,
+                "charged", "fullycharged", "заряж", "полностьюзаряж")) {
+            requirements.add(Mechanic.ENERGY_STORAGE);
+            requirements.add(Mechanic.ENERGY_CHARGED);
+        }
+
+        if (containsAny(concept, "pickaxe", "кирк")) {
+            requirements.add(Mechanic.PICKAXE_MINING);
+        }
+        if (containsAny(concept, "shovel", "лопат")) {
+            requirements.add(Mechanic.SHOVEL_MINING);
+        }
+        if (containsAny(concept, "axe", "топор")) {
+            requirements.add(Mechanic.AXE_MINING);
+        }
+        if (containsAny(concept, "hoe", "мотыг")) {
+            requirements.add(Mechanic.HOE_TILLING);
+        }
+        if (containsAny(concept,
+                "storage", "container", "inventory", "backpack",
+                "хранилищ", "контейнер", "инвентар", "рюкзак")) {
+            requirements.add(Mechanic.STORAGE);
+        }
+        if (containsAny(concept,
+                "food", "edible", "consumable", "eat", "drink",
+                "еда", "пищ", "съедоб", "есть", "куш", "пить")) {
+            requirements.add(Mechanic.CONSUMABLE);
+        }
+        if (containsAny(concept,
+                "armor", "armour", "equipment", "equip", "wear",
+                "брон", "экип", "надет", "снаряж")) {
+            requirements.add(Mechanic.EQUIPMENT);
+        }
+        if (containsAny(concept,
+                "placeable", "placeblock", "place", "block", "structure",
+                "ставить", "размест", "блок")) {
+            requirements.add(Mechanic.PLACEABLE);
+        }
+
+        return requirements;
+    }
+
+    private static String removeNegatedMechanicPhrases(String concept) {
+        return concept
+                .replace("withoutflight", "")
+                .replace("noflight", "")
+                .replace("flightless", "")
+                .replace("nonflying", "")
+                .replace("notflying", "")
+                .replace("notfly", "")
+                .replace("безполета", "")
+                .replace("безполет", "")
+                .replace("нелетает", "")
+                .replace("неумеетлетать", "")
+                .replace("withoutenergy", "")
+                .replace("noenergy", "")
+                .replace("unpowered", "")
+                .replace("nopower", "")
+                .replace("withoutpower", "")
+                .replace("безэнергии", "")
+                .replace("безэнерг", "")
+                .replace("беззаряд", "")
+                .replace("безпитания", "")
+                .replace("неработаетотэнергии", "");
+    }
+
+    private static boolean supports(Mechanic mechanic, Inspection inspection) {
+        List<String> features = inspection.features();
+        return switch (mechanic) {
+            case FLIGHT -> features.contains(
+                    "Can activate elytra flight (canElytraFly hook override)");
+            case ENERGY_STORAGE -> features.stream()
+                    .anyMatch(feature -> feature.startsWith("Has real energy storage ("));
+            case ENERGY_CHARGED -> features.contains("Has stored energy (>0)");
+            case PICKAXE_MINING -> features.contains("Can mine with pickaxe rules");
+            case SHOVEL_MINING -> features.contains("Can mine with shovel rules");
+            case AXE_MINING -> features.contains("Can mine with axe rules");
+            case HOE_TILLING -> features.contains("Can till hoe-compatible blocks");
+            case STORAGE -> features.contains("Stores item contents");
+            case CONSUMABLE -> features.stream()
+                    .anyMatch(feature -> feature.startsWith("Has real food/consumption behavior")
+                            || feature.startsWith("Can be consumed as generated food/drink"));
+            case EQUIPMENT -> features.contains("Can be equipped");
+            case PLACEABLE -> features.contains("Can be placed as a block");
+        };
+    }
+
+    private static boolean isUnknown(Mechanic mechanic, Inspection inspection) {
+        if (mechanic == Mechanic.FLIGHT) {
+            return inspection.features().contains("Has an elytra flight tick hook; activation is UNKNOWN");
+        }
+        if (mechanic == Mechanic.ENERGY_STORAGE || mechanic == Mechanic.ENERGY_CHARGED) {
+            return inspection.features().contains("Energy capability is UNKNOWN in this context");
+        }
+        return false;
+    }
+
+    private static String evidenceFor(Mechanic mechanic, Inspection inspection) {
+        return inspection.features().stream()
+                .filter(feature -> switch (mechanic) {
+                    case FLIGHT -> feature.contains("elytra flight");
+                    case ENERGY_STORAGE -> feature.startsWith("Has real energy storage (");
+                    case ENERGY_CHARGED -> feature.equals("Has stored energy (>0)");
+                    case PICKAXE_MINING -> feature.equals("Can mine with pickaxe rules");
+                    case SHOVEL_MINING -> feature.equals("Can mine with shovel rules");
+                    case AXE_MINING -> feature.equals("Can mine with axe rules");
+                    case HOE_TILLING -> feature.equals("Can till hoe-compatible blocks");
+                    case STORAGE -> feature.equals("Stores item contents");
+                    case CONSUMABLE -> feature.startsWith("Has real food/consumption behavior")
+                            || feature.startsWith("Can be consumed as generated food/drink");
+                    case EQUIPMENT -> feature.equals("Can be equipped");
+                    case PLACEABLE -> feature.equals("Can be placed as a block");
+                })
+                .findFirst()
+                .orElse("runtime behavior");
+    }
+
+    private static String normalizeConcept(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+
+        String normalized = Normalizer.normalize(value, Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT)
+                .replace('ё', 'е');
+
+        StringBuilder compact = new StringBuilder(normalized.length());
+        for (int i = 0; i < normalized.length(); i++) {
+            char character = normalized.charAt(i);
+            if (Character.isLetterOrDigit(character)) {
+                compact.append(character);
+            }
+        }
+        return compact.toString();
+    }
+
+    private static boolean containsAny(String text, String... tokens) {
+        for (String token : tokens) {
+            if (text.contains(token)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean hasComponent(ItemStack stack, String name) {
@@ -119,7 +559,7 @@ public final class ItemMechanicValidator {
     private static boolean overrides(Class<?> implementation, String methodName, Class<?>... parameters) {
         for (Class<?> type = implementation; type != null && type != Item.class; type = type.getSuperclass()) {
             try {
-                type.getDeclaredMethod(methodName, parameters);
+                Method ignored = type.getDeclaredMethod(methodName, parameters);
                 return true;
             } catch (NoSuchMethodException ignored) {
                 // Check the next class in the hierarchy.
@@ -130,5 +570,29 @@ public final class ItemMechanicValidator {
         return false;
     }
 
-    public record Inspection(boolean hasMechanics, List<String> features, String description) {}
+    private enum Mechanic {
+        FLIGHT("Flight"),
+        ENERGY_STORAGE("Energy storage"),
+        ENERGY_CHARGED("Stored energy"),
+        PICKAXE_MINING("Pickaxe mining"),
+        SHOVEL_MINING("Shovel mining"),
+        AXE_MINING("Axe mining"),
+        HOE_TILLING("Hoe tilling"),
+        STORAGE("Storage"),
+        CONSUMABLE("Consumption"),
+        EQUIPMENT("Equipment"),
+        PLACEABLE("Block placement");
+
+        private final String label;
+
+        Mechanic(String label) {
+            this.label = label;
+        }
+    }
+
+    public record IdeaInspection(boolean mechanicRequired, boolean mechanicVerified, String description) {
+    }
+
+    public record Inspection(boolean hasMechanics, List<String> features, String description) {
+    }
 }

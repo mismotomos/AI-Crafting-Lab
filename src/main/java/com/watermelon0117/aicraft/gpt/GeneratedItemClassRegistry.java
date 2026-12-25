@@ -181,55 +181,7 @@ public final class GeneratedItemClassRegistry {
      * explicitly names or which mods are declared as dependencies.
      */
     public static String promptDescription() {
-        StringBuilder prompt = new StringBuilder(32_768);
-        prompt.append("IMPLEMENTATION CATALOGUE (live Minecraft registries; exact IDs only):\n");
-        prompt.append("Every loaded mod and the vanilla game are already represented below.\n");
-        prompt.append("ITEMS (select implementation_type=\"item\"): \n");
-
-        for (Item item : BuiltInRegistries.ITEM) {
-            if (item == Items.AIR) {
-                continue;
-            }
-            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
-            prompt.append("ITEM ").append(itemId)
-                    .append(" | class=").append(item.getClass().getName())
-                    .append(" | name_key=").append(item.getDescriptionId())
-                    .append('\n');
-        }
-
-        prompt.append("BLOCKS (select implementation_type=\"block\"; use the block ID, not its item ID):\n");
-        for (Block block : BuiltInRegistries.BLOCK) {
-            if (block == Blocks.AIR) {
-                continue;
-            }
-            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
-            Item blockItem = block.asItem();
-            if (!(blockItem instanceof BlockItem) || blockItem == Items.AIR) {
-                continue;
-            }
-            prompt.append("BLOCK ").append(blockId)
-                    .append(" | class=").append(block.getClass().getName())
-                    .append(" | block_item=").append(BuiltInRegistries.ITEM.getKey(blockItem))
-                    .append(" | name_key=").append(block.getDescriptionId())
-                    .append('\n');
-        }
-
-        prompt.append("ADDITIONAL FACTORY IMPLEMENTATIONS (select implementation_type=\"legacy\"): \n");
-        for (Implementation implementation : getImplementations()) {
-            prompt.append("LEGACY ").append(implementation.id())
-                    .append(" | ").append(implementation.description().replace('\n', ' '))
-                    .append('\n');
-        }
-
-        prompt.append("\nSelection rules:\n")
-                .append("- Choose the single best existing implementation by actual gameplay behavior, not just by name or appearance.\n")
-                .append("- Prefer a BLOCK when the requested result is a placeable structure/block; otherwise choose an ITEM.\n")
-                .append("- Use the exact registry ID copied from this catalogue, including its namespace.\n")
-                .append("- Do not invent IDs, class names, or implementations.\n")
-                .append("- For a block, return its BLOCK ID; the mod will create its registered BlockItem.\n")
-                .append("- Use LEGACY standard/food/brush when a new dynamic item is a better fit than reusing an existing game item.\n")
-                .append("- Return implementation_type and implementation_id in the JSON.");
-        return prompt.toString();
+        return RuntimeImplementationCatalog.promptDescription(getImplementations());
     }
 
     private static ItemStack createLegacyStack(String requestedClass, ItemResult result) {

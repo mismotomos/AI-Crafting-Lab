@@ -56,13 +56,17 @@ public final class MyBlockEntityWithoutLevelRenderer extends BlockEntityWithoutL
     public void renderByItem(ItemStack stack, ItemDisplayContext ctx,
                              PoseStack poseStack, MultiBufferSource buffers,
                              int light, int overlay) {
-        String id = Optional.ofNullable(MainItem.getID(stack)).orElse(FALLBACK_ID);
+        String textureId = MainItem.getAICraftData(stack).getString("textureId");
+        String id = Optional.ofNullable(textureId == null || textureId.isBlank()
+                ? MainItem.getID(stack) : textureId).orElse(FALLBACK_ID);
         DynamicItemInstance sprite = sprites.getOrDefault(id, sprites.get(FALLBACK_ID));
         sprite.draw(poseStack, buffers, light);
     }
 
     public ResourceLocation getTexture(ItemStack stack){
-        String id = Optional.ofNullable(MainItem.getID(stack)).orElse(FALLBACK_ID);
+        String textureId = MainItem.getAICraftData(stack).getString("textureId");
+        String id = Optional.ofNullable(textureId == null || textureId.isBlank()
+                ? MainItem.getID(stack) : textureId).orElse(FALLBACK_ID);
         DynamicItemInstance sprite = sprites.getOrDefault(id, sprites.get(FALLBACK_ID));
         return sprite.rl;
     }

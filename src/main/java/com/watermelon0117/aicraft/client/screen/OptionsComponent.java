@@ -1,5 +1,7 @@
 package com.watermelon0117.aicraft.client.screen;
 
+import com.watermelon0117.aicraft.gpt.ItemIdeas;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Button;
@@ -23,17 +25,9 @@ public class OptionsComponent implements Renderable, GuiEventListener, Narratabl
         this.optBtnPress = optBtnPress;
     }
 
-    private void optBtnPress1(Button button) {
-        optBtnPress.onPress(button, 0);
-    }
-
-    private void optBtnPress2(Button button) {
-        optBtnPress.onPress(button, 1);
-    }
-
-    private void optBtnPress3(Button button) {
-        optBtnPress.onPress(button, 2);
-    }
+    private void optBtnPress1(Button button) { optBtnPress.onPress(button, 0); }
+    private void optBtnPress2(Button button) { optBtnPress.onPress(button, 1); }
+    private void optBtnPress3(Button button) { optBtnPress.onPress(button, 2); }
 
     public void updateWidgetPos(int leftPos, int topPos) {
         optBtn1.setPosition(leftPos + 98, topPos + 16);
@@ -42,64 +36,84 @@ public class OptionsComponent implements Renderable, GuiEventListener, Narratabl
     }
 
     @Override
-    public void render(GuiGraphics p_94669_, int p_94670_, int p_94671_, float p_94672_) {
-        if (this.visible) {
-            optBtn1.render(p_94669_, p_94670_, p_94671_, p_94672_);
-            optBtn2.render(p_94669_, p_94670_, p_94671_, p_94672_);
-            optBtn3.render(p_94669_, p_94670_, p_94671_, p_94672_);
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+        if (visible) {
+            optBtn1.render(graphics, mouseX, mouseY, partialTicks);
+            optBtn2.render(graphics, mouseX, mouseY, partialTicks);
+            optBtn3.render(graphics, mouseX, mouseY, partialTicks);
         }
     }
 
     @Override
-    public boolean mouseClicked(double p_94737_, double p_94738_, int p_94739_) {
-        if (this.visible) {
-            if (optBtn1.mouseClicked(p_94737_, p_94738_, p_94739_)) return true;
-            if (optBtn2.mouseClicked(p_94737_, p_94738_, p_94739_)) return true;
-            if (optBtn3.mouseClicked(p_94737_, p_94738_, p_94739_)) return true;
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (visible) {
+            if (optBtn1.mouseClicked(mouseX, mouseY, button)) return true;
+            if (optBtn2.mouseClicked(mouseX, mouseY, button)) return true;
+            if (optBtn3.mouseClicked(mouseX, mouseY, button)) return true;
         }
         return false;
     }
 
-    public void setMessage(String[] idea) {
-        this.visible = true;
-        setOptionMessage(optBtn1, idea[0]);
-        setOptionMessage(optBtn2, idea[1]);
-        setOptionMessage(optBtn3, idea[2]);
-        this.idea = idea;
+    public void setMessage(String[] ideas) {
+        visible = true;
+        this.idea = ideas == null ? new String[]{"", "", ""} : ideas.clone();
+        setOptionMessage(optBtn1, this.idea[0], false, true, "No mechanic status available.");
+        setOptionMessage(optBtn2, this.idea[1], false, true, "No mechanic status available.");
+        setOptionMessage(optBtn3, this.idea[2], false, true, "No mechanic status available.");
     }
 
-    private static void setOptionMessage(Button button, String text) {
-        Component message = Component.literal(text);
+    public void setMessage(ItemIdeas ideas) {
+        visible = true;
+        this.idea = ideas == null ? new String[]{"", "", ""} : ideas.names.clone();
+        for (int i = 0; i < 3; i++) {
+            boolean required = ideas != null && ideas.mechanicRequired[i];
+            boolean verified = ideas == null || ideas.mechanicVerified[i];
+            String description = ideas == null ? "Mechanic status unavailable." : ideas.mechanicDescriptions[i];
+            setOptionMessage(button(i), this.idea[i], required, verified, description);
+        }
+    }
+
+    private Button button(int index) {
+        return switch (index) {
+            case 0 -> optBtn1;
+            case 1 -> optBtn2;
+            default -> optBtn3;
+        };
+    }
+
+    private static void setOptionMessage(Button button, String text,
+                                         boolean mechanicRequired, boolean mechanicVerified,
+                                         String description) {
+        var message = Component.literal(text == null ? "" : text);
+        if (mechanicRequired && !mechanicVerified) {
+            message = message.withStyle(ChatFormatting.RED);
+        }
         button.setMessage(message);
-        button.setTooltip(Tooltip.create(message));
+        Component tooltip = Component.literal(description == null ? "" : description);
+        button.setTooltip(Tooltip.create(tooltip));
     }
 
     @Override
-    public NarrationPriority narrationPriority() {
-        return NarrationPriority.NONE;
+    public NarrationPriority narrationPriority() { return NarrationPriority.NONE; }
+
+    @Override
+    public void updateNarration(NarrationElementOutput output) {
     }
 
     @Override
-    public void updateNarration(NarrationElementOutput p_169152_) {
-
-    }
+    public void setFocused(boolean focused) { this.focused = focused; }
 
     @Override
-    public void setFocused(boolean focused) {
-        this.focused = focused;
-    }
-
-    @Override
-    public boolean isFocused() {
-        return this.focused;
-    }
+    public boolean isFocused() { return focused; }
 
     @Override
     public boolean isMouseOver(double mouseX, double mouseY) {
-        return visible && (optBtn1.isMouseOver(mouseX, mouseY) || optBtn2.isMouseOver(mouseX, mouseY) || optBtn3.isMouseOver(mouseX, mouseY));
+        return visible && (optBtn1.isMouseOver(mouseX, mouseY)
+                || optBtn2.isMouseOver(mouseX, mouseY)
+                || optBtn3.isMouseOver(mouseX, mouseY));
     }
 
     public interface OnPressNum {
-        void onPress(Button p_93751_, int i);
+        void onPress(Button button, int index);
     }
 }

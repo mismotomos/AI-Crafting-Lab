@@ -1,11 +1,32 @@
 package com.watermelon0117.aicraft.gpt.opanai;
 
+import com.watermelon0117.aicraft.common.ItemStackArray;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.ItemAbilities;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 public final class RecipeShapeMatcher {
+    private static final String[] MATERIAL_TAGS = {
+            "c:ingots", "forge:ingots", "c:ores", "forge:ores",
+            "c:gems", "forge:gems", "c:raw_materials", "forge:raw_materials",
+            "c:nuggets", "forge:nuggets", "c:dusts", "forge:dusts",
+            "c:storage_blocks", "forge:storage_blocks", "c:plates", "forge:plates",
+            "c:materials", "forge:materials", "c:stones", "forge:stones"
+    };
+
     private static final List<Map.Entry<String, String>> PATTERNS = List.of(
             Map.entry("Pickaxe", "III S  S "),
             Map.entry("Axe", "II IS  S "),
@@ -22,6 +43,27 @@ public final class RecipeShapeMatcher {
     public record Match(String shapeName, String material) {}
 
     private RecipeShapeMatcher() {}
+
+    /** Stack-aware matcher used by generation. Material identity and tags
+     * are read from real ItemStacks instead of guessing from display names. */
+    public static Match match(ItemStackArray recipe) {
+        return recipe == null ? null : match(recipe.items);
+    }
+
+    public static Match match(ItemStack[] grid) {
+        if (grid == null || grid.length != 9) return null;
+
+        Match mixedPickaxe = matchMixedMaterialPickaxe(grid);
+        if (mixedPickaxe != null) return mixedPickaxe;
+
+        for (Map.Entry<String, String> entry : PATTERNS) {
+            for (String shifted : shiftPattern(entry.getValue())) {
+                String material = tryMatchStacks(grid, shifted);
+                if (!material.isEmpty()) return new Match(entry.getKey(), material);
+            }
+        }
+        return null;
+    }
 
     public static Match match(String[] grid) {
         if (grid == null || grid.length != 9) return null;
@@ -42,12 +84,130 @@ public final class RecipeShapeMatcher {
     }
 
     private static Match matchMixedMaterialPickaxe(String[] grid) {
-        if (!isMaterialLike(grid[0]) || !isMaterialLike(grid[1]) || !isMaterialLike(grid[2])) return null;
+        if (!isMaterialCandidate(grid[0]) || !isMaterialCandidate(grid[1]) || !isMaterialCandidate(grid[2])) return null;
+        if (normalize(grid[0]).equals(normalize(grid[1]))
+                || normalize(grid[0]).equals(normalize(grid[2]))
+                || normalize(grid[1]).equals(normalize(grid[2]))) return null;
         if (!isEmpty(grid[3]) || !isStickLike(grid[4]) || !isEmpty(grid[5])
                 || !isEmpty(grid[6]) || !isStickLike(grid[7]) || !isEmpty(grid[8])) {
             return null;
         }
         return new Match("Pickaxe", grid[0] + " + " + grid[1] + " + " + grid[2]);
+    }
+
+    private static Match matchMixedMaterialPickaxe(ItemStack[] grid) {
+        if (!isMaterialCandidate(grid[0]) || !isMaterialCandidate(grid[1]) || !isMaterialCandidate(grid[2])) {
+            return null;
+        }
+        Item first = grid[0].getItem();
+        Item second = grid[1].getItem();
+        Item third = grid[2].getItem();
+        if (first == second || first == third || second == third) return null;
+
+        if (!isEmpty(grid[3]) || !isStickLike(grid[4]) || !isEmpty(grid[5])
+                || !isEmpty(grid[6]) || !isStickLike(grid[7]) || !isEmpty(grid[8])) {
+            return null;
+        }
+        return new Match("Pickaxe", materialLabel(grid[0]) + " + "
+                + materialLabel(grid[1]) + " + " + materialLabel(grid[2]));
+    }
+
+    private static String tryMatchStacks(ItemStack[] grid, String pattern) {
+        Item firstMaterial = null;
+        String firstLabel = "";
+        for (int i = 0; i < 9; i++) {
+            char expected = pattern.charAt(i);
+            ItemStack actual = grid[i] == null ? ItemStack.EMPTY : grid[i];
+            switch (expected) {
+                case ' ' -> {
+                    if (!actual.isEmpty()) return "";
+                }
+                case 'S' -> {
+                    if (!isStickLike(actual)) return "";
+                }
+                case 'I' -> {
+                    if (!isMaterialCandidate(actual)) return "";
+                    if (firstMaterial == null) {
+                        firstMaterial = actual.getItem();
+                        firstLabel = materialLabel(actual);
+                    } else if (actual.getItem() != firstMaterial) {
+                        return "";
+                    }
+                }
+            }
+        }
+        return firstLabel;
+    }
+
+    private static boolean isEmpty(ItemStack stack) {
+        return stack == null || stack.isEmpty();
+    }
+
+    private static String materialLabel(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    }
+
+    private static boolean isMaterialCandidate(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || isStickLike(stack)) return false;
+        if (hasAnyItemTag(stack, MATERIAL_TAGS)) return true;
+
+        if (stack.getItem() instanceof BlockItem blockItem) {
+            var state = blockItem.getBlock().defaultBlockState();
+            if (state.is(BlockTags.MINEABLE_WITH_PICKAXE)
+                    || state.is(BlockTags.MINEABLE_WITH_AXE)
+                    || state.is(BlockTags.MINEABLE_WITH_SHOVEL)
+                    || state.is(BlockTags.MINEABLE_WITH_HOE)
+                    || state.is(BlockTags.NEEDS_STONE_TOOL)
+                    || state.is(BlockTags.NEEDS_IRON_TOOL)
+                    || state.is(BlockTags.NEEDS_DIAMOND_TOOL)) {
+                return true;
+            }
+        }
+
+        // If a mod does not publish common tags, accept material-like IDs only
+        // when the stack itself is not a tool, food, wearable or storage item.
+        if (stack.getMaxDamage() > 0 || stack.has(DataComponents.TOOL)
+                || stack.has(DataComponents.FOOD)
+                || stack.has(DataComponents.CONTAINER) || stack.has(DataComponents.BUNDLE_CONTENTS)
+                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
+                || stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                || stack.canPerformAction(ItemAbilities.AXE_DIG)
+                || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)
+                || stack.canPerformAction(ItemAbilities.HOE_DIG)) {
+            return false;
+        }
+
+        // Three distinct registered Item identities in the exact pickaxe
+        // head shape are stronger evidence than item-name heuristics. Modded
+        // materials often use arbitrary IDs and publish no common tags.
+        // Obvious tools, food, wearables, containers and handle items were
+        // excluded above; other real registered stacks may be head materials.
+        return true;
+    }
+
+    private static boolean isStickLike(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        if (stack.is(Items.STICK)
+                || hasAnyItemTag(stack, "c:rods", "forge:rods", "c:wooden_rods", "forge:wooden_rods")) {
+            return true;
+        }
+        String identity = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
+                + " " + stack.getHoverName().getString();
+        String normalized = normalize(identity);
+        return containsAny(normalized, "stick", "rod", "shaft", "handle",
+                "staff", "pole", "haft", "stave",
+                "палк", "стерж", "древк", "рукоят", "жезл", "посох");
+    }
+
+    private static boolean hasAnyItemTag(ItemStack stack, String... ids) {
+        for (String id : ids) {
+            int separator = id.indexOf(':');
+            if (separator <= 0 || separator == id.length() - 1) continue;
+            TagKey<Item> tag = TagKey.create(Registries.ITEM,
+                    ResourceLocation.fromNamespaceAndPath(id.substring(0, separator), id.substring(separator + 1)));
+            if (stack.is(tag)) return true;
+        }
+        return false;
     }
 
     private static String tryMatch(String[] grid, String pattern) {
@@ -63,7 +223,7 @@ public final class RecipeShapeMatcher {
                     if (!isStickLike(actual)) return "";
                 }
                 case 'I' -> {
-                    if (isEmpty(actual)) return "";
+                    if (!isMaterialLike(actual) || isStickLike(actual)) return "";
                     if (firstMaterial.isEmpty()) firstMaterial = actual;
                     else if (!actual.equals(firstMaterial)) return "";
                 }
@@ -80,6 +240,16 @@ public final class RecipeShapeMatcher {
                 || normalized.contains("haft");
     }
 
+
+    /**
+     * Modded materials have arbitrary names. The exact pickaxe silhouette is
+     * strong enough evidence to accept any three different non-handle items.
+     * Known material names remain supported, but are no longer a whitelist.
+     */
+    private static boolean isMaterialCandidate(String value) {
+        return !isEmpty(value) && !isStickLike(value) && isMaterialLike(value);
+    }
+
     public static boolean isMaterialLike(String value) {
         String normalized = normalize(value);
         if (isEmpty(normalized)) return false;
@@ -87,7 +257,11 @@ public final class RecipeShapeMatcher {
                 "ingot", "ore", "gem", "diamond", "iron", "gold", "copper", "netherite",
                 "crystal", "alloy", "metal", "steel", "bronze", "stone", "flint", "obsidian",
                 "quartz", "wood", "plank", "bone", "emerald", "lapis", "amethyst", "ruby",
-                "sapphire", "titanium", "silver", "cobalt", "tin", "lead");
+                "sapphire", "titanium", "silver", "cobalt", "tin", "lead", "ingot", "nugget",
+                "dust", "raw", "material", "adamant", "mythril", "mithril", "orichalcum",
+                "uranium", "nickel", "zinc", "cinnabar", "желез", "мед", "сталь", "камень",
+                "дерев", "руд", "слиток", "самоцвет", "кристалл", "алмаз", "золот", "бронз",
+                "титан", "серебр", "кобальт", "олов", "свинец");
     }
 
     private static boolean containsAny(String value, String... words) {

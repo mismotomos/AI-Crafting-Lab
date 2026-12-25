@@ -118,7 +118,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         if (state != State.GENERATING)
             throw new IllegalStateException();
         setRegenerateButtonAvailable(false);
-        options.setMessage(idea.names);
+        options.setMessage(idea);
         this.itemIdeas = idea;
         state = State.GENERATED;
     }
@@ -314,11 +314,13 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
 
     @Override
     public void resize(Minecraft minecraft, int width, int height) {
-        String[] msg = options.visible ? options.idea : null;
+        ItemIdeas cachedIdeas = options.visible ? itemIdeas : null;
+        String[] cachedNames = options.visible && cachedIdeas == null ? options.idea : null;
         super.init(minecraft, width, height);
         leftPos = recipeBookComponent.updateScreenPosition(this.width, imageWidth);
         updateWidgetPos();
-        if (msg != null) options.setMessage(msg);
+        if (cachedIdeas != null) options.setMessage(cachedIdeas);
+        else if (cachedNames != null) options.setMessage(cachedNames);
     }
 
     @Override
