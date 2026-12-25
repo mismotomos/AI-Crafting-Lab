@@ -15,6 +15,9 @@ import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 public class GPTItemGenerator {
@@ -29,7 +32,8 @@ public class GPTItemGenerator {
             "returning implementation_type=catalogue_search, catalogue_search_kind=item or block, a concise " +
             "catalogue_search_query and a zero-based catalogue_search_offset. The server retrieves only real " +
             "generation-allowed registry entries and sends the page back for a final selection. You may request " +
-            "at most two extra pages; use offsets 0, 20, then 40 for successive pages. Never invent an ID or " +
+            "at most three extra pages; use offsets 0, 20, then 40 for successive pages. Never request the same " +
+            "kind/query/offset page twice. Never invent an ID or " +
             "select an unlisted candidate. Do not request catalogue pages when a required implementation ID is " +
             "enforced or when processing a special book modifier. A catalogue_search response is discovery-only, " +
             "not a crafting result. " +
@@ -110,7 +114,7 @@ public class GPTItemGenerator {
                 "This catalogue lists real registered IDs/classes; it is not itself proof of gameplay mechanics.");
         payload.addProperty("catalogue_paging",
                 "If no candidate in the ranked subset fits, request one exact item/block search page (20 entries). "
-                        + "Up to two additional pages can be supplied; offsets are 0, 20, 40. "
+                        + "Up to three additional pages can be supplied; offsets are 0, 20, 40. "
                         + "The server searches the full loaded registry and returns only exact registered IDs.");
         if (requiredImplementationId != null && !requiredImplementationId.isBlank()
                 && bookModifier == null) {
@@ -238,9 +242,9 @@ public class GPTItemGenerator {
         String prompt = buildPrompt(id, names, details, recipe, bookModifier, shape, enforcedImplementationId);
         System.out.println("[AICraft] Building structured live implementation request for: " + id);
 
-        int catalogueSearchesRemaining = bookModifier == null && enforcedImplementationId.isBlank() ? 2 : 0;
+        int catalogueSearchesRemaining = bookModifier == null && enforcedImplementationId.isBlank() ? 3 : 0;
         return requestValidatedItem(prompt, user, 1, enforcedImplementationId,
-                catalogueSearchesRemaining).thenCompose(response -> {
+                catalogueSearchesRemaining, Set.of()).thenCompose(response -> {
             ItemResult json = response.itemResult();
 
             String bookOperation = json.special_book_operation == null
@@ -289,7 +293,7 @@ public class GPTItemGenerator {
      */
     private CompletableFuture<ParsedItemResponse> requestValidatedItem(
             String prompt, String user, int retriesRemaining, String requiredImplementationId,
-            int catalogueSearchesRemaining) {
+            int catalogueSearchesRemaining, Set<String> visitedCataloguePages) {
         return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
             try {
                 validateResponseShape(rawJson);
@@ -300,6 +304,14 @@ public class GPTItemGenerator {
                             || (requiredImplementationId != null && !requiredImplementationId.isBlank())) {
                         throw new IllegalArgumentException("Additional catalogue search is not allowed for this request.");
                     }
+                    String pageKey = result.catalogue_search_kind.toLowerCase(Locale.ROOT)
+                            + "|" + result.catalogue_search_query.trim().toLowerCase(Locale.ROOT)
+                            + "|" + result.catalogue_search_offset;
+                    if (visitedCataloguePages.contains(pageKey)) {
+                        throw new IllegalArgumentException("The same catalogue search page was requested twice: " + pageKey);
+                    }
+                    Set<String> nextVisitedPages = new HashSet<>(visitedCataloguePages);
+                    nextVisitedPages.add(pageKey);
                     String page = RuntimeImplementationCatalog.promptSearchPage(
                             result.catalogue_search_kind,
                             result.catalogue_search_query,
@@ -316,7 +328,7 @@ public class GPTItemGenerator {
                             + "leave unsupported mechanics explicitly required for server validation. "
                             + "Return a final crafting-result JSON object, not a discovery request.";
                     return requestValidatedItem(expandedPrompt, user, retriesRemaining,
-                            requiredImplementationId, catalogueSearchesRemaining - 1);
+                            requiredImplementationId, catalogueSearchesRemaining - 1, Set.copyOf(nextVisitedPages));
                 }
                 normalizeAndValidateSelection(result);
                 if (requiredImplementationId != null && !requiredImplementationId.isBlank()
@@ -344,7 +356,7 @@ public class GPTItemGenerator {
                         + "Do not repeat or explain the previous response.";
                 return requestValidatedItem(
                         correctionPrompt, user, retriesRemaining - 1,
-                        requiredImplementationId, catalogueSearchesRemaining);
+                        requiredImplementationId, catalogueSearchesRemaining, visitedCataloguePages);
             }
         });
     }
