@@ -35,6 +35,7 @@ public final class VerificationSuite {
         verifyRuntimeSmokeAuditSeparation();
         verifyRuntimeSmokeBlockShapeMatrix();
         verifyRuntimeSmokeFoodDrink();
+        verifyRuntimeSmokeEnergyTransfer();
         verifyCraftVariationContinuity();
         verifyPlannerSlotContextContract();
         verifyRecipeSnapshotSourceContract();
@@ -399,6 +400,34 @@ public final class VerificationSuite {
             throw new AssertionError("Original MainFoodItem EAT/DRINK adapter or recipe provenance is not covered by the live runtime test.");
         }
         System.out.println("[AICraft verification] Original MainFoodItem solid-food/liquid-drink behavior and save/reload contract: PASS");
+    }
+
+    private static void verifyRuntimeSmokeEnergyTransfer() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String energyStorage = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/AICraftEnergyStorage.java"));
+        String mod = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/AICraftingTable.java"));
+        for (String required : new String[]{
+                "createAndStoreEnergyTransfer(level)", "verifySavedEnergyTransfer(level)",
+                "AICraftEnergyStorage.configure(chargedSource, 1_200, 735, true, true)",
+                "transferred.receiveEnergy(100, true)", "transferred.extractEnergy(50, false)",
+                "ENERGY_TRANSFER_CREATE_PASS", "ENERGY_TRANSFER_RELOAD_PASS",
+                "ENERGY_AMBIGUOUS_CREATE", "ENERGY_AMBIGUOUS_RELOAD",
+                "sourceEnergyState"
+        }) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live EnergyStorage transfer test is missing " + required);
+            }
+        }
+        if (!energyStorage.contains("public static void configure(")
+                || !energyStorage.contains("private static void updateAicraftData(")
+                || !mod.contains("event.registerItem(Capabilities.EnergyStorage.ITEM")
+                || !mod.contains("ItemInit.MAIN_ITEM.get()")) {
+            throw new AssertionError("AICraft per-stack EnergyStorage persistence/capability registration contract is missing.");
+        }
+        System.out.println("[AICraft verification] Charged EnergyStorage transfer, ambiguity rejection and save/reload runtime coverage: PASS");
     }
 
     private static void verifyRuntimeSmokeBlockShapeMatrix() throws Exception {

@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.common;
 
 import com.mojang.logging.LogUtils;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
@@ -12,6 +13,7 @@ import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.BlockInit;
+import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.MainItem;
@@ -36,6 +38,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import org.slf4j.Logger;
 
 import javax.imageio.ImageIO;
@@ -61,6 +64,8 @@ public final class RuntimeSmokeTest {
     private static final String BLOCK_NAME = "Runtime Smoke Stone";
     private static final String SHAPE_CHEST_ID_PREFIX = "runtime_shape_";
     private static final String FOOD_ID = "runtime_food_";
+    private static final String ENERGY_TRANSFER_ID = "runtime_energy_transferred";
+    private static final String ENERGY_AMBIGUOUS_ID = "runtime_energy_ambiguous";
 
     private record ShapeTemplateCase(String registryId, AIBlockShape shape, String suffix) {
     }
@@ -188,6 +193,7 @@ public final class RuntimeSmokeTest {
 
         createAndStoreSafeShapeTemplates(level);
         createAndStoreFoodDrink(level);
+        createAndStoreEnergyTransfer(level);
 
         // Test the BlockItem's real useOn path with a NeoForge FakePlayer,
         // rather than setting the output BlockState directly.
@@ -259,6 +265,7 @@ public final class RuntimeSmokeTest {
         restoredFaces.validated();
         verifySavedSafeShapeTemplates(level);
         verifySavedFoodDrink(level);
+        verifySavedEnergyTransfer(level);
 
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] RELOAD_DETAILS tableReady={} outputId={} placedId={} template={} textureBytes={}",
                 table.isGeneratedResultReady(), AIBlockItem.getGeneratedId(output),
@@ -500,6 +507,129 @@ public final class RuntimeSmokeTest {
                     testCase.registryId(), data.getString("id"), properties.nutrition(),
                     properties.saturation(), foodItem.getUseAnimation(output));
         }
+    }
+
+    /**
+     * Exercises charge transfer from a real NeoForge EnergyStorage ingredient
+     * into a fresh AICraft output. It also checks that ambiguous multiple energy
+     * sources fail closed rather than summing unrelated stored energy.
+     */
+    private static void createAndStoreEnergyTransfer(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The energy-transfer verification chest is missing.");
+        }
+
+        ItemStack chargedSource = new ItemStack(ItemInit.MAIN_ITEM.get());
+        AICraftEnergyStorage.configure(chargedSource, 1_200, 735, true, true);
+        var sourceStorage = chargedSource.getCapability(Capabilities.EnergyStorage.ITEM);
+        if (sourceStorage == null || sourceStorage.getEnergyStored() != 735
+                || sourceStorage.getMaxEnergyStored() != 1_200) {
+            throw new IllegalStateException("The charged source fixture did not expose its configured EnergyStorage.");
+        }
+
+        ItemStack[] grid = new ItemStack[9];
+        for (int slot = 0; slot < grid.length; slot++) grid[slot] = ItemStack.EMPTY;
+        grid[0] = new ItemStack(Items.REDSTONE);
+        grid[4] = chargedSource;
+        grid[8] = new ItemStack(Items.COPPER_INGOT);
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:paper";
+        design.item_class = "minecraft:paper";
+
+        ItemStack generated = GeneratedItem.makeItem(
+                design, ENERGY_TRANSFER_ID, "Runtime Charged AICraft Item", new ItemStackArray(grid));
+        if (generated.getItem() != ItemInit.MAIN_ITEM.get()) {
+            throw new IllegalStateException("The selected paper template did not create a fresh AICraft MainItem.");
+        }
+        var transferred = generated.getCapability(Capabilities.EnergyStorage.ITEM);
+        CompoundTag generatedData = MainItem.getAICraftData(generated);
+        if (transferred == null
+                || transferred.getEnergyStored() != 735
+                || transferred.getMaxEnergyStored() != 1_200
+                || !transferred.canReceive() || !transferred.canExtract()
+                || !"TRANSFERRED".equals(generatedData.getString("sourceEnergyState"))
+                || !generatedData.getBoolean("sourceEnergyOperationallyTransferred")) {
+            throw new IllegalStateException("A fresh AICraft output did not receive the exact charged ingredient state: "
+                    + generatedData);
+        }
+        if (transferred.receiveEnergy(100, true) != 100 || transferred.getEnergyStored() != 735
+                || transferred.receiveEnergy(100, false) != 100 || transferred.getEnergyStored() != 835
+                || transferred.extractEnergy(50, false) != 50 || transferred.getEnergyStored() != 785) {
+            throw new IllegalStateException("Transferred AICraft EnergyStorage failed receive/extract/simulate semantics.");
+        }
+        chest.setItem(8, generated.copy());
+
+        ItemStack firstSource = new ItemStack(ItemInit.MAIN_ITEM.get());
+        ItemStack secondSource = new ItemStack(ItemInit.MAIN_ITEM.get());
+        AICraftEnergyStorage.configure(firstSource, 500, 300, true, true);
+        AICraftEnergyStorage.configure(secondSource, 900, 600, true, true);
+        ItemStack[] ambiguousGrid = new ItemStack[9];
+        for (int slot = 0; slot < ambiguousGrid.length; slot++) ambiguousGrid[slot] = ItemStack.EMPTY;
+        ambiguousGrid[1] = firstSource;
+        ambiguousGrid[7] = secondSource;
+        ItemStack ambiguous = GeneratedItem.makeItem(
+                design, ENERGY_AMBIGUOUS_ID, "Runtime Ambiguous Energy Item", new ItemStackArray(ambiguousGrid));
+        CompoundTag ambiguousData = MainItem.getAICraftData(ambiguous);
+        if (!"UNKNOWN".equals(ambiguousData.getString("sourceEnergyState"))
+                || ambiguous.getCapability(Capabilities.EnergyStorage.ITEM) != null
+                || ambiguousData.getInt("energyStored") != 0
+                || ambiguousData.getInt("energyCapacity") != 0) {
+            throw new IllegalStateException("Ambiguous energy sources must not be silently summed or exposed: "
+                    + ambiguousData);
+        }
+        chest.setItem(9, ambiguous.copy());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENERGY_TRANSFER_CREATE id={} sourceCharge=735/1200 outputCharge={} outputCapacity={} verified={}",
+                ENERGY_TRANSFER_ID, transferred.getEnergyStored(), transferred.getMaxEnergyStored(),
+                generatedData.getBoolean("sourceEnergyOperationallyTransferred"));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENERGY_AMBIGUOUS_CREATE id={} state={} capabilityPresent={}",
+                ENERGY_AMBIGUOUS_ID, ambiguousData.getString("sourceEnergyState"),
+                ambiguous.getCapability(Capabilities.EnergyStorage.ITEM) != null);
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENERGY_TRANSFER_CREATE_PASS");
+    }
+
+    /**
+     * Confirms that live energy and fail-closed ambiguity decisions survive a
+     * chest/world save and a second real NeoForge server process.
+     */
+    private static void verifySavedEnergyTransfer(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The energy-transfer chest did not survive world reload.");
+        }
+
+        ItemStack transferredStack = chest.getItem(8);
+        var transferred = transferredStack.getCapability(Capabilities.EnergyStorage.ITEM);
+        CompoundTag transferredData = MainItem.getAICraftData(transferredStack);
+        if (!ENERGY_TRANSFER_ID.equals(transferredData.getString("id"))
+                || !"TRANSFERRED".equals(transferredData.getString("sourceEnergyState"))
+                || transferred == null
+                || transferred.getEnergyStored() != 785
+                || transferred.getMaxEnergyStored() != 1_200
+                || !transferred.canReceive() || !transferred.canExtract()) {
+            throw new IllegalStateException("Transferred charge/capacity did not survive save and server restart: "
+                    + transferredData);
+        }
+
+        ItemStack ambiguousStack = chest.getItem(9);
+        CompoundTag ambiguousData = MainItem.getAICraftData(ambiguousStack);
+        if (!ENERGY_AMBIGUOUS_ID.equals(ambiguousData.getString("id"))
+                || !"UNKNOWN".equals(ambiguousData.getString("sourceEnergyState"))
+                || ambiguousStack.getCapability(Capabilities.EnergyStorage.ITEM) != null
+                || ambiguousData.getInt("energyStored") != 0
+                || ambiguousData.getInt("energyCapacity") != 0) {
+            throw new IllegalStateException("Ambiguous source energy decision changed after save/reload: "
+                    + ambiguousData);
+        }
+
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENERGY_TRANSFER_RELOAD id={} stored={} capacity={} state={}",
+                transferredData.getString("id"), transferred.getEnergyStored(),
+                transferred.getMaxEnergyStored(), transferredData.getString("sourceEnergyState"));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENERGY_AMBIGUOUS_RELOAD id={} state={} capabilityPresent={}",
+                ambiguousData.getString("id"), ambiguousData.getString("sourceEnergyState"),
+                ambiguousStack.getCapability(Capabilities.EnergyStorage.ITEM) != null);
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENERGY_TRANSFER_RELOAD_PASS");
     }
 
     private static BlockPos testPosition(ServerLevel level, int offsetX, int offsetY, int offsetZ) {
