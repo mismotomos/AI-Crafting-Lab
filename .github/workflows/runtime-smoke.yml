@@ -97,6 +97,10 @@ jobs:
             run/server/aicraft-supplied-world-create.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] VARIATION_RELOAD_PASS' \
             run/server/aicraft-supplied-world-reload.log
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_CREATE_PASS' \
+            run/server/aicraft-supplied-world-create.log
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_RELOAD_PASS' \
+            run/server/aicraft-supplied-world-reload.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS' \
             run/server/aicraft-supplied-world-create.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD_PASS' \

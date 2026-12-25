@@ -37,6 +37,7 @@ public final class VerificationSuite {
         verifyRuntimeSmokeFoodDrink();
         verifyRuntimeSmokeEnergyTransfer();
         verifyRuntimeSmokeVariationHistory();
+        verifyRuntimeSmokeEnchantedToolState();
         verifyRuntimeSmokeBrush();
         verifyCraftVariationContinuity();
         verifyPlannerSlotContextContract();
@@ -463,6 +464,33 @@ public final class VerificationSuite {
             throw new AssertionError("CraftVariationHistorySavedData persistence/fingerprint contract is missing.");
         }
         System.out.println("[AICraft verification] Same-concept repeat variants, positional recipe identity and save/reload runtime coverage: PASS");
+    }
+
+    private static void verifyRuntimeSmokeEnchantedToolState() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        for (String required : new String[]{
+                "createAndStoreEnchantedToolState(level)", "verifySavedEnchantedToolState(level)",
+                "ENCHANT_STATE_CREATE_PASS", "ENCHANT_STATE_RELOAD_PASS",
+                "Items.DIAMOND_PICKAXE", "Enchantments.EFFICIENCY",
+                "Enchantments.UNBREAKING", "Enchantments.MENDING",
+                "sourceDamage = 390", "output.getDamageValue() != expectedDamage",
+                "findTransferOutcome(data, \"durability\")",
+                "enchantment:minecraft:efficiency", "enchantment:minecraft:unbreaking",
+                "enchantment:minecraft:mending"
+        }) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live enchanted-tool transfer test is missing " + required);
+            }
+        }
+        if (!generated.contains("transferCompatibleIngredientState(")
+                || !generated.contains("transferEnchantments(itemStack, ingredients)")
+                || !generated.contains("recordEnchantmentOutcomes(")) {
+            throw new AssertionError("The production enchantment/durability transfer implementation is missing.");
+        }
+        System.out.println("[AICraft verification] Active enchantment transfer, durability mapping and save/reload runtime coverage: PASS");
     }
 
     private static void verifyRuntimeSmokeBrush() throws Exception {

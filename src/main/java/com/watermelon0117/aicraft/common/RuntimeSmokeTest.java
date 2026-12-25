@@ -34,6 +34,8 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.BrushItem;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.context.UseOnContext;
@@ -77,6 +79,7 @@ public final class RuntimeSmokeTest {
     private static final String ENERGY_AMBIGUOUS_ID = "runtime_energy_ambiguous";
     private static final String BRUSH_TEST_ID = "runtime_generated_brush";
     private static final String BRUSH_TEST_NAME = "Runtime Turquoise Brush";
+    private static final String ENCHANTED_TOOL_ID = "runtime_enchanted_pickaxe";
     private static final UUID VARIATION_TEST_PLAYER = UUID.fromString("1b8746e4-4d8c-4bd5-a72e-4b7014b9c521");
     private static final String VARIATION_TEST_CONCEPT = "Runtime Repeated Item";
 
@@ -208,6 +211,7 @@ public final class RuntimeSmokeTest {
         createAndStoreFoodDrink(level);
         createAndStoreEnergyTransfer(level);
         createAndStoreVariationHistory(level);
+        createAndStoreEnchantedToolState(level);
         createAndStoreBrush(level);
 
         // Test the BlockItem's real useOn path with a NeoForge FakePlayer,
@@ -282,6 +286,7 @@ public final class RuntimeSmokeTest {
         verifySavedFoodDrink(level);
         verifySavedEnergyTransfer(level);
         verifySavedVariationHistory(level);
+        verifySavedEnchantedToolState(level);
         verifySavedBrush(level);
 
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] RELOAD_DETAILS tableReady={} outputId={} placedId={} template={} textureBytes={}",
@@ -524,6 +529,133 @@ public final class RuntimeSmokeTest {
                     testCase.registryId(), data.getString("id"), properties.nutrition(),
                     properties.saturation(), foodItem.getUseAnimation(output));
         }
+    }
+
+    /**
+     * Transfers active enchantments and durability from one exact vanilla
+     * diamond-pickaxe ingredient into a fresh template-backed AICraft tool.
+     */
+    private static void createAndStoreEnchantedToolState(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The enchanted-tool state verification chest is missing.");
+        }
+
+        ItemStack source = new ItemStack(Items.DIAMOND_PICKAXE);
+        int sourceDamage = 390;
+        source.set(DataComponents.DAMAGE, sourceDamage);
+
+        var enchantmentRegistry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var efficiency = enchantmentRegistry.get(Enchantments.EFFICIENCY).orElseThrow();
+        var unbreaking = enchantmentRegistry.get(Enchantments.UNBREAKING).orElseThrow();
+        var mending = enchantmentRegistry.get(Enchantments.MENDING).orElseThrow();
+        ItemEnchantments.Mutable sourceEnchantments =
+                new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        sourceEnchantments.upgrade(efficiency, 3);
+        sourceEnchantments.upgrade(unbreaking, 2);
+        sourceEnchantments.upgrade(mending, 1);
+        source.set(DataComponents.ENCHANTMENTS, sourceEnchantments.toImmutable());
+
+        ItemStack[] grid = new ItemStack[9];
+        for (int slot = 0; slot < grid.length; slot++) grid[slot] = ItemStack.EMPTY;
+        grid[4] = source;
+        ItemStackArray recipe = new ItemStackArray(grid);
+
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:diamond_pickaxe";
+        design.item_class = "minecraft:diamond_pickaxe";
+        design.tier = "diamond";
+
+        ItemStack output = GeneratedItem.makeItem(
+                design, ENCHANTED_TOOL_ID, "Runtime Diamond Pickaxe", recipe);
+        CompoundTag data = MainItem.getAICraftData(output);
+        ItemEnchantments transferred = output.getOrDefault(
+                DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        CompoundTag durabilityOutcome = findTransferOutcome(data, "durability");
+        CompoundTag efficiencyOutcome = findTransferOutcome(data, "enchantment:minecraft:efficiency");
+        CompoundTag unbreakingOutcome = findTransferOutcome(data, "enchantment:minecraft:unbreaking");
+        CompoundTag mendingOutcome = findTransferOutcome(data, "enchantment:minecraft:mending");
+        int expectedDamage = (int) Math.round(output.getMaxDamage()
+                * (1.0 - (double) (source.getMaxDamage() - source.getDamageValue())
+                / source.getMaxDamage()));
+
+        if (!MainItem.isMainItem(output)
+                || output.getItem() == Items.DIAMOND_PICKAXE
+                || !ENCHANTED_TOOL_ID.equals(data.getString("id"))
+                || !"minecraft:diamond_pickaxe".equals(data.getString("templateRegistryId"))
+                || !data.getBoolean("isPickaxe")
+                || !"verified".equals(data.getString("mechanicStatus"))
+                || output.getMaxDamage() <= 0
+                || output.getDamageValue() != expectedDamage
+                || transferred.getLevel(efficiency) != 3
+                || transferred.getLevel(unbreaking) != 2
+                || transferred.getLevel(mending) != 1
+                || durabilityOutcome == null
+                || !"APPLIED".equals(durabilityOutcome.getString("status"))
+                || durabilityOutcome.getInt("sourceSlot") != 4
+                || !"minecraft:diamond_pickaxe".equals(durabilityOutcome.getString("sourceRegistryId"))
+                || efficiencyOutcome == null || !"APPLIED".equals(efficiencyOutcome.getString("status"))
+                || unbreakingOutcome == null || !"APPLIED".equals(unbreakingOutcome.getString("status"))
+                || mendingOutcome == null || !"APPLIED".equals(mendingOutcome.getString("status"))) {
+            throw new IllegalStateException("The fresh AICraft pickaxe did not inherit exact compatible enchantments/durability: "
+                    + "sourceDamage=" + sourceDamage + "/" + source.getMaxDamage()
+                    + " expectedDamage=" + expectedDamage + " output=" + output
+                    + " data=" + data);
+        }
+
+        chest.setItem(13, output.copy());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_CREATE id={} sourceDamage={}/{} outputDamage={}/{} efficiency={} unbreaking={} mending={} sourceSlot={} sourceRegistryId={}",
+                data.getString("id"), source.getDamageValue(), source.getMaxDamage(),
+                output.getDamageValue(), output.getMaxDamage(),
+                transferred.getLevel(efficiency), transferred.getLevel(unbreaking),
+                transferred.getLevel(mending), durabilityOutcome.getInt("sourceSlot"),
+                durabilityOutcome.getString("sourceRegistryId"));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_CREATE_PASS");
+    }
+
+    /**
+     * Ensures the exact enchantment levels, mapped damage and transfer
+     * provenance survive the disposable world save/server restart.
+     */
+    private static void verifySavedEnchantedToolState(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The enchanted-tool verification chest did not survive reload.");
+        }
+
+        ItemStack output = chest.getItem(13);
+        CompoundTag data = MainItem.getAICraftData(output);
+        var enchantmentRegistry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var efficiency = enchantmentRegistry.get(Enchantments.EFFICIENCY).orElseThrow();
+        var unbreaking = enchantmentRegistry.get(Enchantments.UNBREAKING).orElseThrow();
+        var mending = enchantmentRegistry.get(Enchantments.MENDING).orElseThrow();
+        ItemEnchantments transferred = output.getOrDefault(
+                DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        CompoundTag durabilityOutcome = findTransferOutcome(data, "durability");
+        if (!MainItem.isMainItem(output)
+                || !ENCHANTED_TOOL_ID.equals(data.getString("id"))
+                || !"minecraft:diamond_pickaxe".equals(data.getString("templateRegistryId"))
+                || !data.getBoolean("isPickaxe")
+                || !"verified".equals(data.getString("mechanicStatus"))
+                || output.getMaxDamage() <= 0
+                || output.getDamageValue() != 390
+                || transferred.getLevel(efficiency) != 3
+                || transferred.getLevel(unbreaking) != 2
+                || transferred.getLevel(mending) != 1
+                || durabilityOutcome == null
+                || !"APPLIED".equals(durabilityOutcome.getString("status"))
+                || durabilityOutcome.getInt("sourceSlot") != 4
+                || !"minecraft:diamond_pickaxe".equals(durabilityOutcome.getString("sourceRegistryId"))) {
+            throw new IllegalStateException("Enchanted AICraft pickaxe state/provenance did not survive world reload: "
+                    + "damage=" + output.getDamageValue() + "/" + output.getMaxDamage()
+                    + " data=" + data);
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_RELOAD id={} damage={}/{} efficiency={} unbreaking={} mending={} sourceSlot={}",
+                data.getString("id"), output.getDamageValue(), output.getMaxDamage(),
+                transferred.getLevel(efficiency), transferred.getLevel(unbreaking),
+                transferred.getLevel(mending), durabilityOutcome.getInt("sourceSlot"));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_RELOAD_PASS");
     }
 
     private static ItemStackArray createBrushRecipe() {
