@@ -63,3 +63,20 @@ The audit still reports 47/47 resources found and runtime catalogue 1,347 items 
 Do not package this as a tested release or tell the owner that generated block crafting works. Next work is to investigate/fix the six exact live audit failures, rerun the real-server CREATE/VERIFY harness until the audit passes, and then complete controlled block craft, placement and save/reload tests. Only after those pass should the exact tested JAR be installed into the tracked minecraft/mods/ folder and the clean owner test package be prepared.
 
 
+
+
+## DEC-20261225-018 — full Minecraft client/server verification and project percentage (2026-12-25)
+
+- Branch HEAD used by latest workflow: `eefff716470638d0f854110450aef6d565858539`. Source candidate remains `256844e64b0f25de108731f3ee7a73472cfdbf8e`; latest workflow commits are environment/verification and documentation changes, not gameplay-feature progress.
+- **Full install + standalone server PASS:** run [51788154528](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51788154528). Minecraft 1.21.1 client JAR, version metadata, libraries, assets (3,890 objects), NeoForge 21.1.268 client profile and AICraft JAR staging passed. Official standalone server loaded AICraft with the disposable `testing` world and online-mode=true, reached Done, stopped normally, and saved world dimensions.
+- **Graphical client NOT TESTED:** workflow explicitly says authentication and interactive GUI launch were not attempted. No main menu/player login/client resource-rendering/server join/GUI/AI provider is claimed. Installation is not client launch.
+- **Gameplay audit FAIL:** run [51788154524](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51788154524); dedicated server reached Done but in-game audit returned 34/40 PASS. Failures: (1) three arbitrary untagged distinct materials, (2) BlockItem/BLOCK/legacy/TNT catalogue behavior, (3) enchanted-book Efficiency transfer, (4) Elytra Lore, (5) staff/wand focus + shaft/handle roles, (6) trusted output adapter fresh AICraft output + unknown ID rejection. Audit aborts before controlled block craft, placement and save/reload; those remain NOT VERIFIED.
+- Full owner-list Stage 1 estimate remains **~52%**, not 34/40 = 85%. Environment and test harness setup do not increase feature completion.
+- Keep original owner save intact; tests use disposable copies. Do not request/store/bypass account credentials. PR #14 remains Draft; `main` untouched.
+
+### Owner's new explicit reporting requirements
+1. Give the completion estimate against all canonical Stage 1 requirements, not only the debug suite.
+2. Report full vanilla client files/assets, NeoForge profile install, actual client launch, player GUI, dedicated server boot and gameplay tests as separate statuses.
+3. Include the standalone server test and its world-save result in each runtime readiness assessment.
+4. Never state that the client ran unless the graphical Minecraft process actually launched and reached an observable client state.
+5. Continue writing every new owner requirement, validation result, defect, failed attempt and limitation into canonical project memory and Issue #5.
