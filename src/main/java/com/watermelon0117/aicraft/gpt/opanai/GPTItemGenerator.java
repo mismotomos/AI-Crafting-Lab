@@ -115,7 +115,9 @@ public class GPTItemGenerator {
                                VariationContext variationContext) {
         JsonObject payload = new JsonObject();
         payload.addProperty("request_type", "crafting_result");
-        payload.addProperty("requested_result_concept", safe(name));
+        String requestedConcept = variationContext != null && variationContext.enabled()
+                ? variationContext.concept() : safe(name);
+        payload.addProperty("requested_result_concept", requestedConcept);
         if (variationContext != null && variationContext.enabled()) {
             JsonObject variation = new JsonObject();
             variation.addProperty("concept_key", variationContext.concept());
