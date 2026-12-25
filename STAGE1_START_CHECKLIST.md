@@ -363,3 +363,27 @@ The two fixes do not establish full original parity or close Stage 1. Overall ow
 - [ ] Record actual owner runtime results/latest.log before claiming the screenshot issue is fully resolved.
 
 Stage 1 remains incomplete; overall owner-list estimate ~51%; PR #14 Draft; main untouched.
+
+## Package P — repeat-concept variation continuity (2026-12-25)
+
+- [x] Persistent SavedData history keyed by player/concept/exact 9-slot positional recipe fingerprint.
+- [x] Bounded history: 512 global records and up to 8 retained variants per concept/player/grid.
+- [x] Monotonic variant index derived from max saved index after history trimming.
+- [x] Store output ID, name, exact template registry ID, output item ID, visual summary, variation index, seed and timestamp.
+- [x] Feed previous designs and variation seed to local GPT planner; explicitly preserve same concept and mechanics.
+- [x] Prompt uses normalized base concept, not the suffixed result ID.
+- [x] Repeated normal craft creates separate `-vN-playerKey` output and visible `(Вариант N)` label.
+- [x] History committed only after crafting table accepts/arms the output.
+- [x] Special book modifier and identity-preserving manual regeneration stay excluded.
+- [x] Add `/aicraft debug variations`, fingerprint selftest and VerificationSuite continuity contract.
+- [x] Exact-head Push Build 51770387174 PASS; PR Build 51770393168 PASS (code SHA `1aea68f543d23d6b8d76686ed4959177b31debe2`).
+- [ ] Owner runs `/aicraft debug selftest` in a live NeoForge 1.21.1 world.
+- [ ] Owner crafts same concept/grid three times and confirms distinct IDs/names/history #1/#2/#3.
+- [ ] Owner restarts server and verifies history survives.
+- [ ] Owner tests two players with same concept/grid do not overwrite variant identities.
+- [ ] Owner confirms old special-book and manual regeneration behavior unchanged.
+- [ ] Add a UI selector for several variation choices simultaneously (current implementation auto-generates the next variant on repeat).
+- [ ] Pass previous variants to legacy remote proxy, only if its API can be extended without breaking old 2.0.0 compatibility.
+- [ ] Millions-example corpus/retrieval/training/evaluation and all other Stage 1 gaps remain open.
+
+Owner-test artifact: `17843135088`. Mod JAR SHA `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`; ZIP SHA `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`. Overall owner-list estimate ~52%; Stage 1 NOT COMPLETE.
