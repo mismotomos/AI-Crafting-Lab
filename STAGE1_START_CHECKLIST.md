@@ -197,3 +197,16 @@ Next coding packages must continue in the existing original-mod integration bran
 - This is a compilation/automated-check PASS only. Minecraft runtime, networking, visual review, save/reload/reconnect and modpack tests remain NOT TESTED.
 - Current implementation branch tip may advance for documentation-only updates. Keep code-bearing SHA separate from the newest branch/PR tip and refresh checks for any newer head.
 - Package H is not a Stage 1 completion gate by itself.
+
+### Package I — Fresh AICraft armor equipment adapter (2026-12-25)
+
+- Status: SOURCE IMPLEMENTED; exact-head CI and runtime checks PENDING.
+- Adds dedicated AICraft ArmorItem bases for all four equipment slots.
+- Resolves a registered ArmorItem template to the matching fresh AICraft output; validates recipe pattern, template slot and output slot.
+- Copies effective attribute modifiers and max durability; copies actual damage/dye/trim only when the exact selected armor ItemStack is an actual ingredient. Records default-template vs actual-stack source.
+- Worn texture uses the first registered template armor layer. Multi-layer template overlays remain partial and are explicitly marked in provenance.
+- Uses 1.21.1 Equipable, not the later EQUIPPABLE component.
+- /aicraft debug selftest now runs a live registry ItemStack test for all four slots plus a mismatch case; not yet executed in a live world.
+- Root item tag packaging was fixed by adding root data/ into processResources under JAR /data/. Verify exact JAR entries after latest CI.
+- First exact-head build failure at a08eee5 was missing import AICraftArmorItem in GeneratedItem.java. Fixed at a15e279; both build workflows succeeded on a15e279. A further data-resource packaging patch produced b9b2ebf; latest workflows are the authoritative status for that HEAD.
+- Still NOT TESTED: actual game equip/render, multi-layer custom armor, repair/enchantment behavior, save/reload, reconnect, resource reload and multiplayer. Package I does not close Stage 1 as a whole.
