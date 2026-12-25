@@ -397,3 +397,37 @@ Refresh CI for the new tip before making any claim that the current PR head itse
 - Player equipping, armor layer rendering, enchanting, repair, damage, resource reload, save/reload, reconnect and multiplayer remain NOT TESTED.
 - Multi-layer custom armor visuals are PARTIAL; only the first source layer is currently selected, and provenance records extra layers as not transferred. Do not call all armor visual assets complete until this is addressed.
 - This package does not complete Stage 1; registry AI pagination, battery persistence/sync, craft-example retrieval/evaluation, same-concept variation persistence, full provenance, full debug and all original parity gates remain open.
+
+### Addendum — Package I armor tags, packaged JAR and exact CI evidence (2026-12-25)
+
+**Code-bearing SHA:** 094ff0d9654fa873d5566a640090da46c92a7555.
+
+#### Exact-head automation
+- Push Build run 51753899833: SUCCESS on 094ff0d9654fa873d5566a640090da46c92a7555. All steps passed, including Build mod, inclusion of untouched original JAR, and upload.
+- PR Build run 51753902677: still IN_PROGRESS at the time this note was prepared. Do not mark the PR check complete until it is observed.
+- Artifact ID 17836226103, name AI-Crafting-Lab-Minecraft-1.21.1, size 1,072,950 bytes.
+
+#### Exact artifact inspection (performed on downloaded artifact)
+- ZIP SHA-256: 30987e224c42b6111d3ab63befab4abb2226f3d4db66b79b4bea582e87d6d45d.
+- Built mod JAR: aicraft-2.0.0.jar; size 700,681 bytes; SHA-256 e5bdb090eb2229f971c254cb133d16181b65f6e480e6c43ed9653d39aef0fe59.
+- Original reference JAR: 465,010 bytes; SHA-256 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971 (matches canonical original reference).
+- JAR contains 384 entries. Metadata: modId aicraft, version 2.0.0, Minecraft [1.21.1], NeoForge [21.1.244,).
+- Manual ZIP/JAR listing confirmed all required resources inside the built mod JAR:
+  - assets/aicraft/models/item/meta_helmet_item.json
+  - assets/aicraft/models/item/meta_chestplate_item.json
+  - assets/aicraft/models/item/meta_leggings_item.json
+  - assets/aicraft/models/item/meta_boots_item.json
+  - data/minecraft/tags/item/head_armor.json, chest_armor.json, leg_armor.json, foot_armor.json
+  - data/minecraft/tags/item/enchantable/head_armor.json, chest_armor.json, leg_armor.json, foot_armor.json, durability.json
+  - data/minecraft/tags/item/dyeable.json and trimmable_armor.json
+  - the prior mining/mining_loot resource tags remain present.
+- This verifies the root data/ → JAR /data/ processResources correction, not just repository file presence.
+
+#### Runtime boundary remains
+- The live server /aicraft debug selftest for all four equipment slots and the mismatched-template negative case is wired but not run in a launched Minecraft server.
+- Player equipping, worn rendering, repair interactions, enchantment behavior, trims/dye, resource reload, save/reload, reconnect and multiplayer remain NOT TESTED.
+- Multi-layer custom armor visual templates still expose only the first source layer on the current AICraft item; provenance explicitly records extra layers as partial/not transferred. Do not describe multi-layer armor visuals as fully complete.
+- Package I remains an implementation/build-tested slice, not Stage 1 acceptance.
+
+#### Additional vanilla integration discovered and fixed
+- Inspection of 1.21.1 item tags showed armor uses four separate enchantable tags in addition to the base slot tags. Added all four AICraft outputs to their slot-specific enchantable tags, plus dyeable and trimmable_armor. The source/resource verifier and in-game resourceaudit now require these assets.
