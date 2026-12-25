@@ -319,6 +319,61 @@ public final class RuntimeImplementationCatalog {
         return snapshot().blocks.size();
     }
 
+    /**
+     * Searches the complete loaded, generation-allowed item index and returns
+     * a bounded deterministic page. This is a registry lookup only; callers
+     * must still validate the chosen template and output adapter.
+     */
+    public static CataloguePage<ItemDescriptor> searchItems(String query, int offset, int pageSize) {
+        Snapshot current = snapshot();
+        int safeOffset = Math.max(0, Math.min(offset, 1_000_000));
+        int safePageSize = Math.max(1, Math.min(pageSize, 100));
+        Set<String> tokens = searchTokens(query, null, null);
+        List<ItemDescriptor> matches = current.items.stream()
+                .filter(ItemDescriptor::generationAllowed)
+                .sorted(Comparator.<ItemDescriptor>comparingInt(item ->
+                                -itemRelevance(item, current, tokens, null))
+                        .thenComparing(ItemDescriptor::registryId))
+                .toList();
+        int end = Math.min(matches.size(), safeOffset + safePageSize);
+        List<ItemDescriptor> page = safeOffset >= matches.size()
+                ? List.of() : matches.subList(safeOffset, end);
+        return new CataloguePage<>(safeOffset, safePageSize, matches.size(),
+                current.generation, page, end < matches.size());
+    }
+
+    /**
+     * Searches the complete loaded, generation-allowed block index. Item and
+     * block namespaces remain separate so BlockItem is never confused with a
+     * registered Block template.
+     */
+    public static CataloguePage<BlockDescriptor> searchBlocks(String query, int offset, int pageSize) {
+        Snapshot current = snapshot();
+        int safeOffset = Math.max(0, Math.min(offset, 1_000_000));
+        int safePageSize = Math.max(1, Math.min(pageSize, 100));
+        Set<String> tokens = searchTokens(query, null, null);
+        List<BlockDescriptor> matches = current.blocks.stream()
+                .filter(BlockDescriptor::generationAllowed)
+                .sorted(Comparator.<BlockDescriptor>comparingInt(block ->
+                                -blockRelevance(block, current, tokens, null))
+                        .thenComparing(BlockDescriptor::registryId))
+                .toList();
+        int end = Math.min(matches.size(), safeOffset + safePageSize);
+        List<BlockDescriptor> page = safeOffset >= matches.size()
+                ? List.of() : matches.subList(safeOffset, end);
+        return new CataloguePage<>(safeOffset, safePageSize, matches.size(),
+                current.generation, page, end < matches.size());
+    }
+
+    public record CataloguePage<T>(
+            int offset, int pageSize, int total, long generation,
+            List<T> entries, boolean hasMore
+    ) {
+        public CataloguePage {
+            entries = List.copyOf(entries == null ? List.of() : entries);
+        }
+    }
+
 
     /** All immutable descriptors, sorted by kind and full registry ID. */
     public static List<ImplementationDescriptor> descriptors() {
