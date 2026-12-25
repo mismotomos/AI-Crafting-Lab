@@ -223,12 +223,17 @@ public final class VerificationSuite {
                 "\"armor_attributes\"", "\"armor_max_durability\"",
                 "\"armor_dyed_color\"", "\"armor_trim\"",
                 "\"stored_enchantment:\"", "previousLevel < level",
-                "target.getItem() instanceof ArmorItem"
+                "target.getItem() instanceof ArmorItem",
+                "getBookModifierTargetReference", "getEnchantedBookModifierReference",
+                "energyCameFromRecipeIngredient ? \"APPLIED\" : \"MISSING\""
         };
         for (String contract : requiredContracts) {
             if (!generated.contains(contract)) {
                 throw new AssertionError("Field-level transfer outcome contract is missing: " + contract);
             }
+        }
+        if (!itemStackArrayContainsReadOnlyReferences()) {
+            throw new AssertionError("Book modifier provenance cannot attribute source stacks to exact recipe slots.");
         }
         if (generated.contains("AICraftEnergyStorage.selfTest() ?")) {
             throw new AssertionError("Energy self-tests must never execute inside the ordinary crafting path.");
@@ -244,6 +249,17 @@ public final class VerificationSuite {
             throw new AssertionError("The provenance debug command does not display field-level transfer outcomes.");
         }
         System.out.println("[AICraft verification] Field-level transfer outcome ledger source contract: PASS");
+    }
+
+    private static boolean itemStackArrayContainsReadOnlyReferences() throws Exception {
+        String source = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/ItemStackArray.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        return source.contains("getBookModifierTargetReference")
+                && source.contains("getEnchantedBookModifierReference")
+                && generated.contains("ingredients.getBookModifierTargetReference()")
+                && generated.contains("ingredients.getEnchantedBookModifierReference()");
     }
 
     private static void verifyAICraftArmorAdapterSourceContract() throws Exception {
