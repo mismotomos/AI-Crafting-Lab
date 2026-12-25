@@ -276,9 +276,11 @@ jobs:
             if [ "$pass" = "create" ]; then
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_CREATE_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ITEM_USE_ON_CREATE_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$logfile"
             else
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_RELOAD_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ENTITY_RELOAD_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$logfile"
             fi
             exec 3>&-
             set +e
