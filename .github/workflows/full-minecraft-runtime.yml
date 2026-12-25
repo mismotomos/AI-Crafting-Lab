@@ -343,6 +343,7 @@ jobs:
                 if grep -Fq 'Done (' "$log"; then echo "Dedicated server Ready ($pass): PASS"; else echo "Dedicated server Ready ($pass): NOT PROVEN"; fi
                 if grep -Fq 'DEBUG AUDIT PASSED' "$log"; then echo "Primary baseline debug audit ($pass): PASS"; elif grep -Fq 'DEBUG AUDIT FAILED' "$log"; then echo "Primary baseline debug audit ($pass): FAIL (red checks remain visible; not masked by feature test)"; else echo "Primary baseline debug audit ($pass): NOT COMPLETED"; fi
                 grep -E 'Self-test result:|Block self-test:' "$log" | tail -n 4 || true
+                if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$log"; then echo "Persistent chest output CREATE: PASS"; elif grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$log"; then echo "Persistent chest output reload: PASS"; else echo "Persistent chest output: NOT PROVEN in this process"; fi
                 if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS' "$log"; then echo "Dedicated-server save ($pass): PASS"; else echo "Dedicated-server save ($pass): NOT PROVEN"; fi
                 if grep -Fq 'Stopping the server' "$log"; then echo "Dedicated-server graceful stop ($pass): PASS"; else echo "Dedicated-server graceful stop ($pass): NOT PROVEN"; fi
               else
