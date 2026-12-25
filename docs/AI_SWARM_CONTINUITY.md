@@ -261,3 +261,11 @@ Standing rule: each code audit is paired with checklist execution. Identify next
 
 
 Package N exact latest branch head `a3e353b23d88c441752201c5242695b0104323b3`: Push 51768698071 PASS; PR 51768703824 PASS. Refreshed CI artifact 17841028404. Mod JAR SHA `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`; ZIP SHA `7160c813f09d697c55a018f9ec331ef4ecc9ae2a8cf2403fce96f201f35b016b`.
+
+
+## Package O — BlockItem and legacy selection errors (2026-12-25)
+
+- Never allow a `BlockItem` wrapper in ITEM candidates; resolve the exact registered `Block` through the BLOCK catalogue. The source fix now applies the restriction in `isAllowedItemImplementation`, which feeds both initial and paginated ITEM lists.
+- Preserve the original 2.0.0 legacy provider path: when the newer implementation ID is absent, resolve known legacy aliases or safe `standard` / `food` fallback from `item_class` and `is_edible`. Do not turn an arbitrary old class label into an explicit ID. Explicit unknown IDs still fail.
+- AI correction retries include the exact server validation cause. Runtime fixtures and VerificationSuite assertions are wired.
+- Code fix commits: `c59bbb1e4a6795bae980ff27468e20da8387fd0b`, `8d8727064b0da748a37e0e3ca30c44cb9ebacc07`, `2c19233219c03d4a92e1a1c1f1667d825772346d`, `52dbe5c9be49de53ce28b5a5cade98750235afbc`. Exact-head Push/PR runs 51770015594 / 51770020534 were pending at handoff head `8832f2a3ae257ee3d3f679f9bf8f79f6f676546c`; re-check. Owner runtime retest remains outstanding. Stage 1 remains incomplete; PR #14 Draft; main untouched.
