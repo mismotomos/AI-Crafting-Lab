@@ -201,7 +201,7 @@ public final class BlockOutputIntent {
         return new GeneratedBlock(
                 generated.shape(), tool, hardness, light, sound, template.registryId(),
                 flammable, transparency, generated.count(), generated.shapeless(),
-                generated.attach(), generated.faces(), template.registryId());
+                generated.attach(), generated.faces(), template.registryId(), generated.visualDescription());
     }
 
     /** Enforces the selected template's structural family before texture generation. */
@@ -383,7 +383,13 @@ public final class BlockOutputIntent {
         GeneratedBlock generated = new GeneratedBlock(shape, tool, hardness, light, sound, soundOf,
                 flammable, transparency, 1, shapeless, AIBlockAttach.BELOW, faces,
                 template == null ? "" : template.registryId());
-        return applyTemplateProperties(generated, template == null ? "" : template.registryId());
+        String visualSummary = "Original AICraft " + shape.name().toLowerCase(java.util.Locale.ROOT)
+                + " design for " + (concept == null || concept.isBlank() ? "the selected recipe" : concept.trim())
+                + (template == null ? "" : "; visual template reference=" + template.registryId())
+                + "; the saved texture belongs to the new AICraft output.";
+        return applyTemplateProperties(
+                generated.withVisualDescription(visualSummary),
+                template == null ? "" : template.registryId());
     }
 
     /** Deterministic guard: fill empty icon background cells for ordinary solid cubes. */
