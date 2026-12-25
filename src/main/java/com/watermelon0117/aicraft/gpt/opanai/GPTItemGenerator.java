@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.VariationContext;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.CraftExample;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.CraftExampleContext;
