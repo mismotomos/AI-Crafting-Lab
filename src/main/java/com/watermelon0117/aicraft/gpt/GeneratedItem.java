@@ -401,8 +401,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         CompoundTag root = output.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag aicraft = root.getCompound("aicraft").copy();
-        aicraft.putInt("recipeSnapshotVersion", 1);
-        aicraft.putString("recipeSnapshotSchema", "aicraft:recipe_snapshot_v1");
+        aicraft.putInt("recipeSnapshotVersion", 2);
+        aicraft.putString("recipeSnapshotSchema", "aicraft:recipe_snapshot_v2");
         aicraft.putString("recipeRequestedName", snapshotText(requestedName, 128));
         aicraft.putString("recipeShape", recipeShape == null ? "UNCLASSIFIED" : recipeShape.shapeName());
         aicraft.putString("recipeMaterialSummary",
@@ -427,31 +427,68 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             occupiedSlots++;
             slotData.putString("status", "PRESENT");
             var registryId = BuiltInRegistries.ITEM.getKey(source.getItem());
-            slotData.putString("registryId", registryId == null ? "UNKNOWN" : registryId.toString());
+            if (registryId == null) {
+                slotData.putString("registryId", "UNKNOWN");
+                snapshotPartial = true;
+            } else {
+                slotData.putString("registryId", registryId.toString());
+            }
             slotData.putString("itemClass", snapshotText(source.getItem().getClass().getName(), 256));
             slotData.putInt("count", source.getCount());
             slotData.putInt("damage", source.getDamageValue());
             slotData.putInt("maxDamage", source.getMaxDamage());
+            slotData.putString("durabilityState", source.getMaxDamage() <= 0 ? "NOT_DAMAGEABLE"
+                    : source.getDamageValue() == 0 ? "INTACT" : "DAMAGED");
             slotData.putString("role", RecipeShapeMatcher.roleForSlot(ingredients, recipeShape, index));
 
-            slotData.putString("activeEnchantments", snapshotText(
-                    source.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).toString(), 1024));
-            slotData.putString("storedEnchantments", snapshotText(
-                    source.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).toString(), 1024));
-            slotData.putString("attributeModifiers", snapshotText(
-                    String.valueOf(source.get(DataComponents.ATTRIBUTE_MODIFIERS)), 1024));
+            ItemEnchantments activeEnchantments =
+                    source.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+            ItemEnchantments storedEnchantments =
+                    source.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+            slotData.putString("activeEnchantments",
+                    snapshotText(activeEnchantments.toString(), 1024));
+            slotData.putString("storedEnchantments",
+                    snapshotText(storedEnchantments.toString(), 1024));
+            slotData.put("activeEnchantmentsData", snapshotEnchantments(activeEnchantments));
+            slotData.put("storedEnchantmentsData", snapshotEnchantments(storedEnchantments));
+
+            try {
+                slotData.putString("attributeModifiers", snapshotText(
+                        String.valueOf(source.get(DataComponents.ATTRIBUTE_MODIFIERS)), 1024));
+                slotData.putString("effectiveAttributeModifiers", snapshotText(
+                        String.valueOf(source.getAttributeModifiers()), 1536));
+            } catch (RuntimeException error) {
+                slotData.putString("attributeModifiers", "UNKNOWN");
+                slotData.putString("effectiveAttributeModifiers", "UNKNOWN");
+                slotData.putString("attributeReadError", error.getClass().getSimpleName());
+                snapshotPartial = true;
+            }
 
             String components = String.valueOf(source.getComponents());
-            slotData.putString("componentSummary", snapshotText(components, 1536));
-            boolean componentSummaryTruncated = components.length() > 1536;
+            slotData.putString("componentSummary", snapshotText(components, 2048));
+            boolean componentSummaryTruncated = components.length() > 2048;
             slotData.putBoolean("componentSummaryTruncated", componentSummaryTruncated);
             snapshotPartial |= componentSummaryTruncated;
 
-            String customData = source.getOrDefault(
-                    DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().toString();
-            slotData.putString("customDataSummary", snapshotText(customData, 1536));
-            boolean customDataTruncated = customData.length() > 1536;
+            CompoundTag sourceCustomData = source.getOrDefault(
+                    DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+            String customDataSummary = sourceCustomData.toString();
+            slotData.putString("customDataSummary", snapshotText(customDataSummary, 2048));
+            boolean customDataTruncated = customDataSummary.length() > 2048;
             slotData.putBoolean("customDataSummaryTruncated", customDataTruncated);
+            if (sourceCustomData.isEmpty()) {
+                slotData.putString("sourceCustomDataStatus", "EMPTY");
+            } else if (!customDataTruncated && customDataSummary.length() <= 8192) {
+                // Keep the exact NBT when reasonably bounded. This is stored
+                // as provenance only; it is not applied to the new output.
+                slotData.put("sourceCustomData", sourceCustomData);
+                slotData.putString("sourceCustomDataStatus", "PRESERVED_NOT_APPLIED");
+            } else {
+                slotData.putString("sourceCustomDataStatus", "PARTIAL");
+                slotData.putString("sourceCustomDataReason",
+                        "Source CustomData exceeded the bounded provenance snapshot size.");
+                snapshotPartial = true;
+            }
             snapshotPartial |= customDataTruncated;
 
             try {
@@ -483,11 +520,19 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         output.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
     }
 
-    private static String snapshotText(String value, int maxLength) {
-        if (value == null) return "";
-        String normalized = value.replace('\n', ' ').trim();
-        if (normalized.length() <= maxLength) return normalized;
-        return normalized.substring(0, maxLength) + "…";
+    private static ListTag snapshotEnchantments(ItemEnchantments enchantments) {
+        ListTag entries = new ListTag();
+        if (enchantments == null || enchantments.isEmpty()) return entries;
+        for (Holder<Enchantment> enchantment : enchantments.keySet()) {
+            int level = enchantments.getLevel(enchantment);
+            if (level <= 0) continue;
+            CompoundTag entry = new CompoundTag();
+            entry.putString("id", enchantment.unwrapKey()
+                    .map(key -> key.location().toString()).orElse("UNKNOWN"));
+            entry.putInt("level", level);
+            entries.add(entry);
+        }
+        return entries;
     }
 
     private static String trimLore(String value) {
