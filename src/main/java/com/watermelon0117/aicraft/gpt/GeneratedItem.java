@@ -816,6 +816,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (target == null || target.isEmpty() || ingredients == null) return;
 
         ItemStack source = findTemplateIngredient(ingredients, templateRegistryId);
+        boolean ambiguousStateSource = false;
         if (source.isEmpty() && allowUnmatchedStateFallback) {
             ItemStack onlyStatefulSource = ItemStack.EMPTY;
             int statefulSourceCount = 0;
@@ -835,9 +836,11 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             if (statefulSourceCount == 1) {
                 source = onlyStatefulSource;
             } else if (statefulSourceCount > 1) {
+                ambiguousStateSource = true;
                 recordTransferOutcome(target, ingredients, "ingredient_state_source",
-                        "UNKNOWN", null, "Multiple stateful ingredients; source selection is ambiguous.",
-                        "not_applied", "aicraft:state_transfer");
+                        "UNKNOWN", null, "Multiple stateful ingredients", "No source selected",
+                        "Multiple stateful ingredients; source selection is ambiguous.",
+                        "aicraft:state_transfer");
             }
         }
 
@@ -903,17 +906,18 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                         "aicraft:state_transfer");
             }
         } else {
-            recordTransferOutcome(target, ingredients, "durability", "MISSING", null,
-                    "No unambiguous state source", "not_applied",
-                    "No exact template ingredient or unique stateful ingredient was found.",
+            String sourceStatus = ambiguousStateSource ? "UNKNOWN" : "MISSING";
+            String sourceReason = ambiguousStateSource
+                    ? "Multiple stateful ingredients were present; no source was selected."
+                    : "No exact template ingredient or unique stateful ingredient was found.";
+            recordTransferOutcome(target, ingredients, "durability", sourceStatus, null,
+                    "No unambiguous state source", "not_applied", sourceReason,
                     "aicraft:state_transfer");
-            recordTransferOutcome(target, ingredients, "custom_data", "MISSING", null,
-                    "No unambiguous state source", "not_applied",
-                    "No exact template ingredient or unique stateful ingredient was found.",
+            recordTransferOutcome(target, ingredients, "custom_data", sourceStatus, null,
+                    "No unambiguous state source", "not_applied", sourceReason,
                     "aicraft:state_transfer");
-            recordTransferOutcome(target, ingredients, "attribute_modifiers", "MISSING", null,
-                    "No unambiguous state source", "not_applied",
-                    "No exact template ingredient or unique stateful ingredient was found.",
+            recordTransferOutcome(target, ingredients, "attribute_modifiers", sourceStatus, null,
+                    "No unambiguous state source", "not_applied", sourceReason,
                     "aicraft:state_transfer");
         }
 
