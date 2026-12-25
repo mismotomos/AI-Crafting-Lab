@@ -85,6 +85,23 @@ public final class CraftVariationHistorySavedData extends SavedData {
     }
 
     /**
+     * Returns the concept from the most recently accepted output for this exact
+     * player and positioned recipe. Repeated-idea prompts use it to keep a
+     * recipe's next suggestions inside the same concept series.
+     */
+    public String mostRecentConceptForRecipe(UUID playerId, ItemStackArray recipe) {
+        if (playerId == null || recipe == null || recipe.isEmpty()) return "";
+        String fingerprint = recipeFingerprint(recipe);
+        if (fingerprint.isBlank()) return "";
+        return records.stream()
+                .filter(record -> record.playerId().equals(playerId.toString()))
+                .filter(record -> record.recipeFingerprint().equals(fingerprint))
+                .max(Comparator.comparingLong(VariantRecord::createdAt))
+                .map(VariantRecord::concept)
+                .orElse("");
+    }
+
+    /**
      * Retrieves a small, player-scoped set of previously accepted examples for
      * the current 3x3 recipe. Exact positional matches rank first; matching
      * shape and shared ingredient identities provide bounded related examples.
