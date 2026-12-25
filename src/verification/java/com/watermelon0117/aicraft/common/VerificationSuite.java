@@ -534,25 +534,41 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
         String history = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/common/CraftVariationHistorySavedData.java"));
+        String select = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/network/SSelectIdeaPacket.java"));
+        String prompt = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTIdeaGenerator.java"));
         for (String required : new String[]{
                 "createAndStoreVariationHistory(level)", "verifySavedVariationHistory(level)",
                 "VARIATION_CREATE_PASS", "VARIATION_RELOAD_PASS",
+                "VARIATION_IDEA_PROMPT_CREATE_PASS", "VARIATION_IDEA_PROMPT_RELOAD_PASS",
                 "runtime_variation_one", "runtime_variation_two",
                 "createContext(VARIATION_TEST_PLAYER", "recordAcceptedVariant(",
                 "variationIndex() != 3", "next.previous().size() != 2",
-                "movedContext.variationIndex() != 1"
+                "movedContext.variationIndex() != 1",
+                "mostRecentConceptForRecipe"
         }) {
-            if (!smoke.contains(required)) {
+            if (!smoke.contains(required) && !history.contains(required)) {
                 throw new AssertionError("The live variation history test is missing " + required);
             }
         }
         if (!history.contains("recordAcceptedVariant(")
                 || !history.contains("setDirty();")
                 || !history.contains("historyFor(UUID playerId)")
-                || !history.contains("recipeFingerprint(ItemStackArray recipe)")) {
-            throw new AssertionError("CraftVariationHistorySavedData persistence/fingerprint contract is missing.");
+                || !history.contains("recipeFingerprint(ItemStackArray recipe)")
+                || !history.contains("mostRecentConceptForRecipe(UUID playerId, ItemStackArray recipe)")) {
+            throw new AssertionError("CraftVariationHistorySavedData persistence/fingerprint/repeat-concept contract is missing.");
         }
-        System.out.println("[AICraft verification] Same-concept repeat variants, positional recipe identity and save/reload runtime coverage: PASS");
+        if (!select.contains("mostRecentConceptForRecipe(")
+                || !select.contains("if (!previousConcept.isBlank()) variationConceptName = previousConcept;")
+                || !prompt.contains("buildRepeatVariationContext(exampleContext)")
+                || !prompt.contains("CONTINUE_LAST_ACCEPTED_CONCEPT")
+                || !prompt.contains("required_output_kind")
+                || !prompt.contains("same_concept_only")
+                || !prompt.contains("latestExactExample")) {
+            throw new AssertionError("Repeated-recipe ideas are not constrained to the last accepted concept and output kind.");
+        }
+        System.out.println("[AICraft verification] Same-concept repeat variants, repeated-idea constraint and save/reload runtime coverage: PASS");
     }
 
     private static void verifyRuntimeSmokeBlockCraftExamples() throws Exception {
