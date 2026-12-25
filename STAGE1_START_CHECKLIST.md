@@ -455,3 +455,13 @@ Owner-test artifact: `17843135088`. Mod JAR SHA `5ab53e4a5c4c3a89eea2afc93f072e8
 - [—] Original 2.0.0 behavior parity under real runtime: recipe/ghost recipe/remainders, save/load, networking/client sync, commands/config/provider fallback.
 - [—] Stress tests: repeated crafting, many generated blocks, save/reload, reconnect/multiple players and error recovery.
 - [~] Every meaningful issue/fix/result recorded in archive memory and Control Room Issue #5.
+
+
+## Owner-provided Minecraft test instance packaging — 2026-12-25
+
+- [✓] Inspect both uploaded minecraft.zip and minecraft.rar; confirm matching world/config/options contents (only difference is empty ZIP downloads/log.json).
+- [✓] Confirm supplied profile is Minecraft 1.21.1 / NeoForge 21.1.268 and original logs show its mods folder was empty.
+- [✓] Build a candidate AICraft JAR on the start-testing code line; build run 51781337304 PASS. Verify the JAR metadata accepts NeoForge >= 21.1.244 and Minecraft 1.21.1.
+- [~] Prepare a clean downloadable instance archive with only top-level minecraft/, put AICraft JAR into minecraft/mods/, keep supplied config/options/world and one concise README; exclude source, Gradle, archive duplicates, reference JAR, stale logs/caches.
+- [~] Run real dedicated-server commands against a disposable copy of supplied world (workflow was updated; await its result). Verify AICraft debug fixtures, template catalogue, table BlockEntity and persistence.
+- [—] Launch the supplied graphical client and interact with AI crafting table GUI with a real player and 3x3 recipe; obtain ideas from provider, select block, inspect generated output and place it. This remains unverified and is not substituted by server/console checks.
