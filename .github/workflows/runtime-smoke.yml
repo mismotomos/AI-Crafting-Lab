@@ -61,7 +61,7 @@ jobs:
             local log_file="$3"
             echo "Starting NeoForge runtime smoke mode: $mode"
             set +e
-            JAVA_TOOL_OPTIONS="-Daicraft.runtimeSmokeTest=true -Daicraft.runtimeSmokeTest.mode=$mode" \
+            JAVA_TOOL_OPTIONS="-Daicraft.runtimeSmokeTest=true -Daicraft.runtimeSmokeTest.brush=true -Daicraft.runtimeSmokeTest.mode=$mode" \
               timeout 360s ./gradlew runServer --no-daemon --console=plain > "$log_file" 2>&1
             local exit_code=$?
             set -e
@@ -117,11 +117,11 @@ jobs:
             run/server/aicraft-supplied-world-create.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_RELOAD_PASS' \
             run/server/aicraft-supplied-world-reload.log
-          # Core runtime does not claim archaeology brushing is verified:
-          # the FakePlayer does not yet reproduce the vanilla client raycast.
-          grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_RUNTIME_NOT_TESTED_SKIPPED' \
+          # The core runtime now exercises the inherited vanilla BrushItem
+          # action at its real fifth-tick cadence and verifies the reload state.
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS' \
             run/server/aicraft-supplied-world-create.log
-          grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_RUNTIME_NOT_TESTED_SKIPPED' \
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD_PASS' \
             run/server/aicraft-supplied-world-reload.log
 
           audit_failed=0
