@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.gpt.delegate;
 
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.VariationContext;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
@@ -27,6 +28,14 @@ public class ItemGenerator {
     public CompletableFuture<GeneratedItem> generate(
             String id, String name, ItemStackArray recipe, String user,
             String requiredImplementationId) {
+        return generate(id, name, recipe, user, requiredImplementationId, VariationContext.none());
+    }
+
+    public CompletableFuture<GeneratedItem> generate(
+            String id, String name, ItemStackArray recipe, String user,
+            String requiredImplementationId, VariationContext variationContext) {
+        VariationContext safeVariationContext = variationContext == null
+                ? VariationContext.none() : variationContext;
         // Preserve the original 2.0.0 provider fallback when no local key is
         // configured. Local mechanic analysis still runs on the real recipe,
         // and any evidence-backed candidate is enforced through the same
@@ -44,7 +53,8 @@ public class ItemGenerator {
                     });
         }
 
-        return gptItemGenerator.generate(id, recipe, user, requiredImplementationId).thenCompose(response -> {
+        return gptItemGenerator.generate(
+                id, recipe, user, requiredImplementationId, safeVariationContext).thenCompose(response -> {
             if (GeneratedItemClassRegistry.isGeneratedBlockAdapter(response.json())) {
                 // Keep planning and image generation separate from world mutation.
                 // SSelectIdeaPacket installs the resulting block on the server thread.
