@@ -34,7 +34,7 @@ public final class RecipeShapeMatcher {
             // Name-constrained magic tool archetypes. They intentionally use a
             // focus + shaft layout; request-aware matching distinguishes these
             // from a visually similar shovel recipe.
-            Map.entry("Staff", " C  S  S "),
+            Map.entry("Staff", "C   S   S "),
             Map.entry("Wand", " C  S   "),
             Map.entry("Shovel", " I  S  S "),
             // Vanilla archaeology brush: feather/bristle, copper-like core, stick handle.
@@ -318,7 +318,7 @@ public final class RecipeShapeMatcher {
                     if (!isBrushBristle(actual)) return "";
                 }
                 case 'C' -> {
-                    if (!isMaterialCandidate(actual)) return "";
+                    if (!isStaffFocusCandidate(actual)) return "";
                 }
                 case 'I' -> {
                     if (!isMaterialCandidate(actual)) return "";
@@ -361,6 +361,71 @@ public final class RecipeShapeMatcher {
                 && "BRUSH_CORE_MATERIAL".equals(roleForSlot(grid, match, 4))
                 && "HANDLE".equals(roleForSlot(grid, match, 7))
                 && match(grid, "Iron Shovel") == null;
+    }
+
+    /**
+     * Staff/wand focus is intentionally narrower than a generic tool material.
+     * A random ordinary item, food, tool or handle must not satisfy the focus
+     * slot just because it occupies a one-cell pattern position.
+     */
+    private static boolean isStaffFocusCandidate(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || isStickLike(stack)
+                || stack.getMaxDamage() > 0
+                || stack.has(DataComponents.TOOL)
+                || stack.has(DataComponents.FOOD)
+                || stack.has(DataComponents.CONTAINER)
+                || stack.has(DataComponents.BUNDLE_CONTENTS)
+                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
+                || stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                || stack.canPerformAction(ItemAbilities.AXE_DIG)
+                || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)
+                || stack.canPerformAction(ItemAbilities.HOE_DIG)) {
+            return false;
+        }
+
+        if (stack.is(Items.AMETHYST_SHARD)
+                || stack.is(Items.DIAMOND)
+                || stack.is(Items.EMERALD)
+                || stack.is(Items.ENDER_PEARL)
+                || stack.is(Items.QUARTZ)
+                || stack.is(Items.PRISMARINE_CRYSTALS)
+                || stack.is(Items.ECHO_SHARD)
+                || stack.is(Items.BLAZE_POWDER)
+                || hasAnyItemTag(stack, "c:gems", "forge:gems", "c:crystals", "forge:crystals",
+                        "c:ingots", "forge:ingots", "c:plates", "forge:plates",
+                        "c:raw_materials", "forge:raw_materials")) {
+            return true;
+        }
+
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String identity = id == null ? "" : normalize(id.getPath());
+        if (isStaffFocusMaterialName(identity)) return true;
+
+        for (Class<?> type = stack.getItem().getClass();
+                type != null && type != Item.class; type = type.getSuperclass()) {
+            if (isStaffFocusMaterialName(normalize(type.getSimpleName()))) return true;
+        }
+        return false;
+    }
+
+    private static boolean isStaffFocusCandidate(String value) {
+        String normalized = normalize(value);
+        return !isEmpty(normalized) && !isStickLike(normalized)
+                && isStaffFocusMaterialName(normalized);
+    }
+
+    private static boolean isStaffFocusMaterialName(String value) {
+        return containsAny(value,
+                "gem", "crystal", "shard", "pearl", "ingot", "alloy", "metal",
+                "steel", "bronze", "copper", "iron", "gold", "silver",
+                "diamond", "emerald", "amethyst", "quartz", "lapis", "ruby", "sapphire",
+                "netherite", "titanium", "cobalt", "tin", "nickel", "zinc",
+                "adamant", "mythril", "mithril", "orichalcum", "uranium",
+                "cinnabar", "prismarine", "echo", "blaze_powder",
+                "самоцвет", "кристалл", "осколок", "жемчуг", "слиток",
+                "сплав", "металл", "сталь", "бронз", "мед", "желез",
+                "золот", "серебр", "алмаз", "изумруд", "аметист", "лазур",
+                "рубин", "сапфир", "незерит", "титан", "кобальт", "олов");
     }
 
     private static boolean isBrushBristle(ItemStack stack) {
@@ -493,7 +558,7 @@ public final class RecipeShapeMatcher {
                     if (!isBrushBristle(actual)) return "";
                 }
                 case 'C' -> {
-                    if (!isMaterialCandidate(actual)) return "";
+                    if (!isStaffFocusCandidate(actual)) return "";
                 }
                 case 'I' -> {
                     if (!isMaterialLike(actual) || isStickLike(actual)) return "";
