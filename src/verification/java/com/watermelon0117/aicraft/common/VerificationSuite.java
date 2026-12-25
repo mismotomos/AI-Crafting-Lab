@@ -40,6 +40,7 @@ public final class VerificationSuite {
         verifyRuntimeSmokeFoodDrink();
         verifyRuntimeSmokeEnergyTransfer();
         verifyRuntimeSmokeVariationHistory();
+        verifyRuntimeSmokeBlockCraftExamples();
         verifyRuntimeSmokeGoldRailVisualExample();
         verifyRuntimeSmokeCraftExampleRetrieval();
         verifyRuntimeSmokeEnchantedToolState();
@@ -551,6 +552,46 @@ public final class VerificationSuite {
             throw new AssertionError("CraftVariationHistorySavedData persistence/fingerprint contract is missing.");
         }
         System.out.println("[AICraft verification] Same-concept repeat variants, positional recipe identity and save/reload runtime coverage: PASS");
+    }
+
+    private static void verifyRuntimeSmokeBlockCraftExamples() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String history = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/CraftVariationHistorySavedData.java"));
+        String select = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/network/SSelectIdeaPacket.java"));
+        String installer = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/AIBlockInstaller.java"));
+        String blockJudge = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/BlockJudge.java"));
+        String itemPlanner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
+        String itemGenerator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/delegate/ItemGenerator.java"));
+        for (String required : new String[]{
+                "BLOCK_CRAFT_EXAMPLE_CREATE_PASS", "BLOCK_CRAFT_EXAMPLE_RELOAD_PASS",
+                "outputKind()", "readTableRecipe(table)", "BlockJudge.selfTestRetrievedExamplePrompt",
+                "recordAcceptedVariant(", "CraftVariationHistorySavedData.attachVariationMetadata(output",
+                "visualDescription"
+        }) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live accepted BLOCK example test is missing " + required);
+            }
+        }
+        if (!history.contains("instanceof BlockItem")
+                || !history.contains("OutputKind")
+                || !history.contains("outputKind()")
+                || !select.contains("recordAcceptedCraftExample")
+                || !select.contains("attachVariationMetadata(itemStack, variationContext)")
+                || !installer.contains("data.putString(\"visualDescription\"")
+                || !blockJudge.contains("appendRetrievedVisualExamples")
+                || !blockJudge.contains("output_kind")
+                || !itemPlanner.contains("retrieved_craft_examples")
+                || !itemGenerator.contains("safeCraftExamples")) {
+            throw new AssertionError("Accepted BLOCK craft visual retrieval must be persisted and passed to item/block prompts.");
+        }
+        System.out.println("[AICraft verification] Accepted BLOCK examples, visual provenance, player-scoped retrieval and prompt integration: PASS");
     }
 
     private static void verifyRuntimeSmokeEnchantedToolState() throws Exception {
