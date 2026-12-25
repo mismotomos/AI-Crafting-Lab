@@ -29,3 +29,9 @@
 - Keep the complete Stage 1 checklist using `✓` done, `~` partial, `—` not done. Aim for >=60% only when supported by evidence.
 - Every meaningful owner clarification, failure, root cause, fix and test result must be recorded in canonical archive memory and Control Room Issue #5.
 - Never equate a successful build with runtime verification.
+
+
+## Runtime workflow first-run correction (2026-12-25)
+- First runtime workflow attempt `51779546280` failed before Gradle because the checked-out `gradlew` file is not executable in this GitHub checkout (exit 126, `Permission denied`). No Minecraft server launch occurred.
+- Corrected `.github/workflows/runtime-smoke.yml` by adding `chmod +x ./gradlew` before Gradle commands. The corrected workflow was pushed in commit `41a7e882e4ad0171be158e1f5c53bee14b306180`; verify its new run before claiming progress.
+- The normal Build workflow on test HEAD `2fee4c970164a9b1ea94219db84e81d9920de65a` was still running at last check. Do not claim PASS until completed.
