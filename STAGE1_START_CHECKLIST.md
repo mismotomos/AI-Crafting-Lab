@@ -548,3 +548,24 @@ The owner asked us to reach at least **60% of the complete Stage 1 checklist** u
 Candidate exact-head runs: Build 51797691043; runtime smoke 51797690513; full Minecraft/NeoForge server 51797690509. Check all three before closing any item.
 
 Full-list estimate remains ~52% until actual feature requirements are verified. Test infrastructure alone does not increase feature completion.
+
+
+## DEC-20261225-020 — exact-head 41/41 audit and state-transfer runtime acceptance
+
+- [x] Exact tool-intent boundary regression: a pickaxe name does not accidentally request axe mining; explicit independent tool names and Russian names are tested. The broader pattern classification package remains PARTIAL / VERIFY pending owner in-game checks.
+- [x] Live debug audit: **41/41 PASS** on exact candidate `692cbcd7bb1a2eb16b13db8ee354ba7552513882`, in both CREATE and VERIFY server processes.
+- [x] All six supported generated block shapes each pass fresh output creation, real `ItemStack.useOn` placement, and block entity metadata/template reload.
+- [x] Real energy transfer: 735/1200 source -> 785/1200 output after operations -> same 785/1200 after restart; ambiguous two-source case stays UNKNOWN/no capability.
+- [x] Repeat-concept SavedData: indices 1 and 2 restored, next context is 3 and contains both prior output IDs; positional recipe movement remains a separate history.
+- [x] Enchantment/durability: the selected tool template receives Efficiency III, Unbreaking II, Mending I and damage 390/1561; state and source provenance survive restart.
+- [ ] **NOT TESTED — actual vanilla archaeology use:** the AICraft output is a real BrushItem subclass, but the FakePlayer use-tick diagnostic did not alter suspicious gravel hit direction. The core workflow logs `BRUSH_RUNTIME_NOT_TESTED_SKIPPED`; this is deliberately not a PASS.
+- [ ] **NOT TESTED — authenticated graphical client / player GUI / client-side rendering.**
+- [ ] **NOT TESTED — actual external AI provider response and multiplayer/client-server reconnect.**
+- [ ] **OPEN — full original AICraftingTable 2.0.0 feature parity and owner gameplay acceptance.**
+
+Exact-head workflows:
+- Build [51803631234](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631234) PASS.
+- Runtime smoke [51803631246](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631246) PASS.
+- Full Minecraft 1.21.1 + NeoForge 21.1.268 install and standalone-server boot [51803631162](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631162) PASS.
+
+Overall weighted Stage 1 estimate remains **~52%** against the full owner list, not 41/41. Target remains >=60%; do not raise the estimate based on test infrastructure alone.

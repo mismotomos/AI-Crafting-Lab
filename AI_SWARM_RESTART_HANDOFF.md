@@ -686,3 +686,46 @@ Current candidate `3d623e32565f7fe6f9095fc4605da5fba20a4673`:
 - makes the full live audit an independent hard gate; a green block lifecycle cannot hide red overall audit.
 
 Exact candidate runs still need results: Build 51797691043; runtime smoke 51797690513; full Minecraft/NeoForge install + dedicated server 51797690509. Continue after the runs complete; do not stop at an audit-only report. Then work down the missing Stage 1 feature requirements until the whole-list score reaches 60%, without weakening original 2.0.0 parity or claiming unsupported mechanics.
+
+
+## DEC-20261225-020 — exact tool-intent tokenization, 41/41 runtime audit and item-state persistence (2026-12-25)
+
+### Owner target and progress discipline
+The owner target remains **>=60% of the full Stage 1 checklist**. The defensible whole-project estimate remains **approximately 52%**. The 41/41 live debug audit is a focused runtime subset, not the Stage 1 percentage. Do not inflate the percentage from test harness work, environment setup, or CI infrastructure alone.
+
+### Production defect fixed: pickaxe incorrectly requested axe mechanics
+- Root cause: `ItemMechanicValidator.detectRequirements` searched the compact normalized concept with substring `contains("axe")`. Since `pickaxe` contains `axe`, an ordinary pickaxe name requested both pickaxe and axe behavior; this could force `mechanicStatus=missing` even though the generated output exposed the correct pickaxe behavior.
+- Fix on `start-testing`: tool intent is tokenized from the original concept into independent words. English pickaxe/axe/shovel/hoe and Russian кирка/топор/лопата/мотыга are tested separately; a phrase explicitly naming two families can still request both.
+- Added positive/negative regression fixtures to the validator, VerificationSuite and live debug audit.
+- Exact live audit result on `692cbcd7bb1a2eb16b13db8ee354ba7552513882`: **41/41 PASS**, with `DEBUG AUDIT PASSED` in both CREATE and VERIFY server processes.
+
+### Exact-head evidence — all three workflows PASS
+- Build: [51803631234](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631234) — SUCCESS.
+- NeoForge runtime smoke: [51803631246](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631246) — SUCCESS.
+- Full Minecraft 1.21.1 client files/profile + NeoForge 21.1.268 dedicated-server install and boot: [51803631162](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631162) — SUCCESS.
+
+### Confirmed real-server CREATE/VERIFY results
+- 41/41 live AICraft debug audit in both server processes; workflow independently hard-gates `DEBUG AUDIT PASSED`.
+- Six generated shape families (cube, slab, stairs, fence, wall, cross) each created as fresh AICraft outputs, placed through real `ItemStack.useOn`, and their exact block entity identity/template/mechanic state survived a second server process reload.
+- Apple and honey-bottle food/drink output behavior/properties survived reload.
+- Energy state: one unambiguous ingredient with 735/1200 produced a new AICraft output; simulation/receive/extract operations resulted in 785/1200; exact charge/capacity/state restored after reload. Two ambiguous energy sources remained `UNKNOWN` and produced no output EnergyStorage capability.
+- Repeat-concept history: two accepted outputs for the same player/concept/exact 3x3 positional recipe restored after reload; next context index is 3 with both previous outputs. Moving ingredient positions starts a separate history.
+- Enchantment/durability transfer: one exact diamond-pickaxe ingredient in slot 4 transferred Efficiency III, Unbreaking II, Mending I and damage 390/1561 into a fresh AICraft output; all values and source provenance survived world reload. This test now also confirms the selected mining mechanic is `verified` after the tokenization bug fix.
+
+### Brush limitation — explicitly NOT TESTED, not passed
+- The generated output is a fresh AICraft `MainBrushItem` that inherits vanilla `BrushItem`; recipe slot roles and mechanic metadata are covered by source/live debug checks.
+- Attempts to simulate the vanilla brush use-tick with NeoForge FakePlayer did not update `BrushableBlockEntity.hitDirection`. The current core runtime therefore skips the FakePlayer archaeology use-tick diagnostic and logs `BRUSH_RUNTIME_NOT_TESTED_SKIPPED` in both processes.
+- The optional diagnostic remains in source behind `-Daicraft.runtimeSmokeTest.brush=true`; do not claim vanilla brush use, archaeology brushing completion, or client animation passed until a real player/client interaction is tested.
+- This explicit skip is not counted as a brush PASS and does not mask the other runtime acceptance gates.
+
+### Environment and remaining limitations
+- Full vanilla Minecraft 1.21.1 client files/assets and the NeoForge 21.1.268 client profile installed successfully. A standalone NeoForge 21.1.268 server with AICraft booted against a disposable copy of the owner's `testing` world and completed the test/save process.
+- **NOT TESTED:** graphical Minecraft client launch/main menu, real player login, original crafting-table GUI interaction, client/server packets/reconnect, external AI provider response/image generation, multiplayer, modpack interoperability, and full original AICraftingTable 2.0.0 binary behavior parity.
+- Do not claim the supplied downloadable instance is owner-ready until the exact tested JAR is present in `minecraft/mods/` and the clean archive/package requirement is satisfied.
+- Original supplied world remains protected; runtime tests use disposable copies. `main` remains untouched. PR #14 remains Draft.
+
+### Current Stage 1 status
+- Overall whole-list estimate: **~52%**; goal: **60%**; Stage 1 remains NOT COMPLETE.
+- Pattern classification remains PARTIAL overall: the exact English/Russian tool-name boundary regression is now closed, but other owner gameplay/GUI verification remains.
+- Brush live interaction remains NOT TESTED.
+- Full original-mod parity, client GUI, real provider requests, client/server synchronization/reconnect and multiplayer remain open.

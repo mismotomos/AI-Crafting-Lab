@@ -903,3 +903,26 @@ At the time of this memory update these three runs were still in progress. Do no
 
 ### Continued implementation target
 Continue through the full Stage 1 list after the above tests, prioritizing missing production functionality and source-to-live gaps (full original 2.0.0 parity, complete state transfer, trusted adapters, client GUI/provider/networking, provenance and persistence). Keep `main` untouched and PR #14 Draft until owner approval.
+
+
+## DEC-20261225-020 — verified 41/41 runtime audit, item state persistence and brush limitation
+
+Owner target remains >=60% of all Stage 1 requirements; latest weighted whole-list estimate stays ~52%. The 41/41 debug suite is a subset, not an overall percentage.
+
+Exact code head on `start-testing`: `692cbcd7bb1a2eb16b13db8ee354ba7552513882`.
+- Build 51803631234 PASS.
+- NeoForge runtime smoke 51803631246 PASS.
+- Full Minecraft 1.21.1 client files/profile + NeoForge 21.1.268 standalone-server installation and boot 51803631162 PASS.
+
+Important production correction: compact-substring detection previously matched `axe` inside `pickaxe`, requiring the wrong second mining mechanic. `ItemMechanicValidator` now tokenizes original tool intent words separately and has English/Russian regression fixtures. Live audit rose to 41/41 in both CREATE and VERIFY.
+
+Runtime evidence on the disposable supplied `testing` world:
+- six supported AICraft block shape families all individually placed and saved/reloaded with exact template/output identity;
+- food/drink behavior/payloads survived reload;
+- one-source energy charge ended at 785/1200 after receive/extract and survived reload; ambiguous sources correctly remained UNKNOWN with no capability;
+- two accepted repeat-concept variants persisted, next context index=3;
+- fresh AICraft item from an enchanted/damaged template inherited Efficiency III, Unbreaking II, Mending I and damage 390/1561, with source provenance restored after restart.
+
+Brush status must remain **NOT TESTED** for real use. `MainBrushItem` inherits vanilla BrushItem and creation/recipe metadata is covered, but FakePlayer could not reproduce the vanilla archaeology use-tick raycast; the core workflow deliberately emits `BRUSH_RUNTIME_NOT_TESTED_SKIPPED` instead of a false pass. Optional source diagnostic remains behind `-Daicraft.runtimeSmokeTest.brush=true`.
+
+Still NOT TESTED: graphical Minecraft client launch, player GUI, actual external AI provider calls/images, client resource rendering, reconnect/multiplayer, modpack interoperability, full original AICraftingTable 2.0.0 binary behavior parity. Do not claim full GUI or provider work. Keep main untouched and PR #14 Draft. Do not mark Stage 1 complete; keep whole-list estimate ~52%.

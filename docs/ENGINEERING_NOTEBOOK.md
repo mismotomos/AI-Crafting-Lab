@@ -1127,3 +1127,23 @@ Exact-head CI runs started on `3d623e3...`: Build 51797691043; runtime smoke 517
 5. Preserve the user's supplied world by copying it into an isolated disposable server folder before writes.
 
 Current whole Stage 1 estimate remains ~52%. No progress increase for test harness improvements alone; raise only after verified feature requirements close.
+
+
+## DEC-20261225-020 — 41/41 live audit, exact word boundaries, enchantment/durability and brush status
+
+The owner target is >=60% full Stage 1. Keep weighted estimate ~52%; do not convert the 41/41 runtime audit to a whole-project percentage.
+
+Production bug fixed on `start-testing` HEAD `692cbcd7bb1a2eb16b13db8ee354ba7552513882`: `ItemMechanicValidator.detectRequirements` formerly searched a compact normalized phrase for `axe`, which matched inside `pickaxe`. The new `containsToolIntentWord(originalConcept, ...)` scans tokenized original words, with English and Russian fixtures. A live debug audit now reports 41/41 PASS in both server CREATE and VERIFY runs.
+
+Exact-head runs: Build [51803631234](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631234), runtime [51803631246](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631246), full Minecraft + NeoForge server [51803631162](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51803631162); all PASS.
+
+Runtime CREATE/VERIFY evidence:
+- all six supported generated block shape families created, individually placed through `ItemStack.useOn`, and exact IDs/template/mechanic metadata survived second server process reload;
+- apple/honey-bottle behavior/payload survived reload;
+- one energy source at 735/1200 yielded an AICraft output at 785/1200 after operations and reload; multiple ambiguous sources remain UNKNOWN/no capability;
+- variation history restored two accepted variants and returned next index 3 with two prior records; positional ingredient change creates distinct history;
+- fresh AICraft template-backed output inherited Efficiency III, Unbreaking II, Mending I, damage 390/1561 and exact provenance; values/provenance survived reload.
+
+Brush: real archaeology use remains **NOT TESTED**. The core workflow logs BRUSH_RUNTIME_NOT_TESTED_SKIPPED because FakePlayer did not reproduce the vanilla client archaeology use-tick raycast. Do not count as a pass. Optional diagnostic source is retained under `aicraft.runtimeSmokeTest.brush`.
+
+Client main menu/graphical launch, real player GUI, actual external provider response/image, multiplayer/reconnect, modpack interoperability, full original 2.0.0 parity remain unverified. Full client file/profile installation and dedicated server boot are not equivalent to graphical client launch. main untouched; PR #14 Draft.
