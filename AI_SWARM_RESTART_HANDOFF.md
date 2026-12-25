@@ -469,3 +469,6 @@ Owner test build is ready:
 Test in backup/throwaway world: run `/aicraft debug selftest`; test brush archaeology; staff slots 0/4/8; wand slots 1/4; expected staff/wand output RED/UNKNOWN until true mod adapters exist. Keep logs/crash/latest.log. Runtime acceptance remains NOT TESTED.
 
 Overall list estimate ~51%; Stage 1 NOT COMPLETE. No final release. PR #14 stays Draft.
+
+
+Latest branch-head/artifact refresh: PR head `a3e353b23d88c441752201c5242695b0104323b3` (BRANCH_STATUS-only commit after code SHA `1e029f5...`). Push Build 51768698071 PASS and PR Build 51768703824 PASS at the latest head. Current artifact ID 17841028404. Mod JAR SHA unchanged: `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`; ZIP SHA `7160c813f09d697c55a018f9ec331ef4ecc9ae2a8cf2403fce96f201f35b016b`.
