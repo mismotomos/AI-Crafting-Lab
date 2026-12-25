@@ -37,6 +37,7 @@ public final class VerificationSuite {
         verifySpecializedTemplateAdapterSafety();
         verifyItemBlockAndLegacySelectionSafety();
         verifyExplicitBlockOutputRouting();
+        verifyExplicitBlockOutputIntentFixtures();
         verifyCataloguePaginationSourceContract();
         verifyTurquoiseBookIntentSafety();
         verifyTrustedAdapterInventory();
@@ -590,6 +591,20 @@ public final class VerificationSuite {
      * Confirms the full loaded template registry can be searched in bounded
      * deterministic pages without conflating Item and Block IDs.
      */
+    /** Executes the real deterministic phrase and block-texture fixtures, not only source assertions. */
+    private static void verifyExplicitBlockOutputIntentFixtures() {
+        if (!com.watermelon0117.aicraft.gpt.BlockOutputIntent.selfTest()) {
+            throw new AssertionError(
+                    "Explicit block intent or legacy-provider plant-image conversion failed its fixture.");
+        }
+        if (!com.watermelon0117.aicraft.gpt.ItemMechanicValidator.selfTestPlaceableIntentTokenization()) {
+            throw new AssertionError(
+                    "Whole-word block intent must detect 'Блок высокой травы' but not 'Блокнот'.");
+        }
+        System.out.println(
+                "[AICraft verification] Tall-grass block intent, CROSS image conversion and whole-word placeability: PASS");
+    }
+
     /**
      * Ensures explicit block concepts use the generated AICraft block path for
      * both the original remote provider and the local OpenAI provider, while
