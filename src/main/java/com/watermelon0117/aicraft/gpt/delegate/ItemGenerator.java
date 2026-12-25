@@ -36,18 +36,36 @@ public class ItemGenerator {
             String requiredImplementationId, VariationContext variationContext) {
         VariationContext safeVariationContext = variationContext == null
                 ? VariationContext.none() : variationContext;
-        // Preserve the original 2.0.0 provider fallback when no local key is
-        // configured. Local mechanic analysis still runs on the real recipe,
-        // and any evidence-backed candidate is enforced through the same
-        // server-side template resolver. Unsupported mechanics remain red.
-        if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
+        boolean localOpenAIConfigured = AICraftingTableCommonConfigs.isOpenAIConfigured();
+        boolean blockRequested = BlockOutputIntent.requestsBlockOutput(name, requiredImplementationId);
+        String blockTemplateId = blockRequested
+                ? BlockOutputIntent.selectTemplateRegistryId(name, requiredImplementationId) : "";
+
+        // Block concepts have a separate AICraft BlockItem output path. Do not
+        // send them through the legacy item-only response parser: that path
+        // creates MainItem and can only report Block placement as MISSING.
+        if (blockRequested) {
+            if (!localOpenAIConfigured) {
+                return proxyItemGenerator.generateBlock(
+                        id, name, recipe, user, blockTemplateId);
+            }
+            return gptBlockGenerator.generate(name, recipe, user, blockTemplateId)
+                    .thenApply(optional -> {
+                        GeneratedBlock block = optional.orElseThrow(() -> new IllegalArgumentException(
+                                "The block generator classified this explicit block request as an item. "
+                                        + "No ordinary item was created."));
+                        return new GeneratedItem(ItemStack.EMPTY, null, block.shapeless(), block);
+                    });
+        }
+
+        // Preserve the original 2.0.0 provider fallback for non-block concepts.
+        // Its ItemStack and PNG still use the original table/result flow.
+        if (!localOpenAIConfigured) {
             return proxyItemGenerator.generate(id, name, recipe, user, requiredImplementationId)
                     .thenApply(generated -> {
                         if (generated == null) {
                             throw new IllegalStateException("The legacy item provider returned no generated result.");
                         }
-                        // Preserve the provider's raw PNG. TextureManager owns the
-                        // single final pixel-grid recovery and 16x16 normalization pass.
                         return new GeneratedItem(generated.itemStack(), generated.rawTexture(),
                                 generated.shapeless(), generated.generatedBlock());
                     });
