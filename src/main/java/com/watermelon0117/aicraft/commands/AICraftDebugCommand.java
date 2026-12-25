@@ -163,14 +163,14 @@ public final class AICraftDebugCommand {
     private static int searchTemplateCatalogue(
             CommandSourceStack source, String rawKind, int offset, String query) {
         String kind = rawKind == null ? "" : rawKind.trim().toLowerCase(java.util.Locale.ROOT);
-        String normalizedQuery = query == null ? "" : query.trim();
-        if (normalizedQuery.equals("*")) normalizedQuery = "";
+        String rawQuery = query == null ? "" : query.trim();
+        final String searchQuery = rawQuery.equals("*") ? "" : rawQuery;
 
         if (kind.equals("item") || kind.equals("items")) {
             RuntimeImplementationCatalog.CataloguePage<RuntimeImplementationCatalog.ItemDescriptor> page =
-                    RuntimeImplementationCatalog.searchItems(normalizedQuery, offset, 20);
+                    RuntimeImplementationCatalog.searchItems(searchQuery, offset, 20);
             source.sendSuccess(() -> Component.literal(
-                    "ITEM templates | query=" + (normalizedQuery.isBlank() ? "*" : normalizedQuery)
+                    "ITEM templates | query=" + (searchQuery.isBlank() ? "*" : searchQuery)
                             + " | total=" + page.total()
                             + " | page=" + (page.offset() + 1) + "-"
                             + (page.offset() + page.entries().size())
@@ -200,9 +200,9 @@ public final class AICraftDebugCommand {
 
         if (kind.equals("block") || kind.equals("blocks")) {
             RuntimeImplementationCatalog.CataloguePage<RuntimeImplementationCatalog.BlockDescriptor> page =
-                    RuntimeImplementationCatalog.searchBlocks(normalizedQuery, offset, 20);
+                    RuntimeImplementationCatalog.searchBlocks(searchQuery, offset, 20);
             source.sendSuccess(() -> Component.literal(
-                    "BLOCK templates | query=" + (normalizedQuery.isBlank() ? "*" : normalizedQuery)
+                    "BLOCK templates | query=" + (searchQuery.isBlank() ? "*" : searchQuery)
                             + " | total=" + page.total()
                             + " | page=" + (page.offset() + 1) + "-"
                             + (page.offset() + page.entries().size())
