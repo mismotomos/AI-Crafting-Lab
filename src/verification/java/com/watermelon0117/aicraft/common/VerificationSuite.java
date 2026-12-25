@@ -1066,7 +1066,9 @@ public final class VerificationSuite {
         }
         if (!delegate.contains("BlockOutputIntent.requestsBlockOutput(name, requiredImplementationId)")
                 || !delegate.contains("proxyItemGenerator.generateBlock(")
-                || !delegate.contains("gptBlockGenerator.generate(name, recipe, user, blockTemplateId)")
+                || !delegate.contains("gptBlockGenerator.generate(name, recipe, user, blockTemplateId, safeCraftExamples)")
+                || !delegate.contains("proxyItemGenerator.generateBlock(")
+                || !delegate.contains("proxyItemGenerator.generate(id, name, recipe, user, requiredImplementationId)")
                 || !delegate.contains("No ordinary item was created.")
                 || !delegate.contains("if (!localOpenAIConfigured)")) {
             throw new AssertionError("Explicit block requests do not use the block generator in both provider modes.");
