@@ -285,7 +285,21 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         } else {
             itemStack = generatedItem.itemStack().copy();
             if (generatedItem.rawTexture() != null) {
-                processedTexture = TextureManager.applyTexture(generatedItem.rawTexture(), id);
+                CompoundTag sourceData = itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+                CompoundTag sourceAicraft = sourceData.getCompound("aicraft");
+                int selectedResolution = sourceAicraft.contains("textureResolution")
+                        ? sourceAicraft.getInt("textureResolution") : 16;
+                selectedResolution = com.watermelon0117.aicraft.common.SpritePixelizer
+                        .normalizeInventoryResolution(selectedResolution);
+                processedTexture = TextureManager.applyTexture(generatedItem.rawTexture(), id, selectedResolution);
+
+                CompoundTag appliedAicraft = sourceAicraft.copy();
+                appliedAicraft.putInt("textureResolutionApplied", selectedResolution);
+                appliedAicraft.putInt("textureWidth", selectedResolution);
+                appliedAicraft.putInt("textureHeight", selectedResolution);
+                appliedAicraft.putString("textureResolutionStatus", "APPLIED");
+                sourceData.put("aicraft", appliedAicraft);
+                itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(sourceData));
             } else if (MainItem.isMainItem(itemStack)) {
                 CompoundTag currentData = MainItem.getAICraftData(itemStack);
                 String bookState = currentData.getString("bookState");
