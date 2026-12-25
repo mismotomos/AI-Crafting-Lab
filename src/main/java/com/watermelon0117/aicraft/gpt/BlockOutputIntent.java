@@ -12,6 +12,7 @@ import com.watermelon0117.aicraft.common.BlockFaces;
 import com.watermelon0117.aicraft.common.CrossTexture;
 import com.watermelon0117.aicraft.common.SpritePixelizer;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog.BlockDescriptor;
+import com.watermelon0117.aicraft.gpt.opanai.BlockJudge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.EmptyBlockGetter;
