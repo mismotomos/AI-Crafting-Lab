@@ -82,6 +82,20 @@ public final class RuntimeImplementationCatalog {
         return BLOCK_ADAPTERS.size();
     }
 
+    public static List<String> registeredItemAdapterIds() {
+        return snapshot().itemAdapters.stream()
+                .map(TrustedItemMechanicAdapter::id)
+                .sorted()
+                .toList();
+    }
+
+    public static List<String> registeredBlockAdapterIds() {
+        return snapshot().blockAdapters.stream()
+                .map(TrustedBlockMechanicAdapter::id)
+                .sorted()
+                .toList();
+    }
+
     /**
      * Rebuild after mod registration has completed. Readers keep using the
      * previous immutable snapshot until the replacement is fully published.
