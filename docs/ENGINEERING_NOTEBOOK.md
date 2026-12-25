@@ -915,3 +915,22 @@ Inspected both attachments at /mnt/data/minecraft.zip and /mnt/data/minecraft.ra
 Built candidate JAR was sourced from successful GitHub Actions Build artifact for start-testing run 51781337304 on code HEAD adf24fabb36436e3507110340ded7a0026583f08. Build PASS. Artifact 17847152463; JAR is 774,672 bytes, SHA-256 f38267e45bea5a6a5e582a0109d2ceb06e9a311f8f1a47baa88ffe51b573fe1b. Metadata says mod ID aicraft, Minecraft [1.21.1], NeoForge [21.1.244,); this fits supplied NeoForge 21.1.268. The original reference included in the CI artifact was verified unchanged (465,010 bytes, SHA-256 6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971) and intentionally excluded from mods/.
 
 Owner wants the supplied world itself tested, including an actual recipe/AI-table flow, not only a ready folder. Local container has Java 21 but no network/DNS or /dev/dri and the supplied folder lacks launcher libraries/version metadata, so a local graphical client launch is not available. The runtime workflow on start-testing was updated to build, copy the exact uploaded minecraft/saves/testing world into a disposable Gradle dedicated-server run directory, execute live AICraft debug commands from the running server console, place/query the AICraft table BlockEntity and restart the world to check persistence. This runtime attempt is still pending; even if successful, it does not simulate player GUI interaction, AI provider response or completion of an actual 3x3 user recipe. Be clear about that boundary.
+
+
+### DEC-20261225-013 — replace stdin-driven runtime smoke with in-server harness (2026-12-25)
+
+Earlier runtime test root cause: run 51781971630 on HEAD d470e2ddafd4f448fc1b86fbf11b47cb98bb6f0b booted the owner's supplied testing save under NeoForge and loaded AICraft, but the Gradle userdev runServer process did not consume the workflow's FIFO/stdin console commands. The workflow waited for Self-test result and failed. No live selftest, block placement, or save/reload commands were run in that attempt. The earlier workflow's control-plane assumption was wrong; server boot itself worked.
+
+Replacement: added RuntimeSmokeTest on start-testing, enabled only when JVM property aicraft.runtimeSmokeTest=true. EventHandler dispatches it from NeoForge ServerStartedEvent, after the server and world are ready. When not explicitly enabled, the code is dormant and ordinary gameplay does not execute this test.
+
+- create mode invokes aicraft debug audit and block selftest using the actual server command dispatcher.
+- Builds a real 3x3 vanilla-material recipe and inserts the nine ItemStacks into the real AICraftingTableBlockEntity inventory.
+- Uses the table's real beginGeneration and armGeneratedResult methods to check that an authorized fresh AICraft BlockItem can occupy the result slot.
+- Produces a deterministic 64x64 PNG fixture (explicitly NOT an AI model image), chooses exact registered BLOCK template minecraft:stone, uses BlockOutputIntent.fromProxyImage and AIBlockInstaller.install to create a fresh AICraft output with its template properties/provenance and saved textures.
+- Uses the real ItemStack.useOn(UseOnContext) placement path with NeoForge FakePlayerFactory.getMinecraft(level); verifies the placed block is an AIBlockEntity carrying the new output ID, exact template ID and verified mechanic status.
+- Calls save-all and stops server. verify mode starts the same supplied save again and checks the crafting table result slot/recipe authorization, placed AIBlockEntity provenance and all three saved texture faces persist.
+- This is actual dedicated-server integration against a copy of the owner's saved world. It does NOT prove the graphical AI table GUI, network packet delivery to a real player, external idea/image provider or the user-facing AI output selection path. Those remain manual/client integration tests. No API key or external AI service is called.
+
+Harness bug discovered and fixed: first compile of RuntimeSmokeTest failed at line 246 because Commands.performPrefixedCommand returns void; assigning it to int was a type error. Changed runCommand to parse and execute with Brigadier dispatcher.execute(dispatcher.parse(command, source)) and catch CommandSyntaxException. Current test branch HEAD a3d32d2d266aed18f953cae4f5f708eaa3cabc2e; exact Build 51783210220 and runtime run 51783210287 were pending at note time. Do not mark as successful before those runs finish.
+
+No Stage 1 feature progress is gained solely from adding a test harness. Keep main untouched and PR #14 Draft.
