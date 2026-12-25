@@ -131,8 +131,9 @@ public final class CraftVariationHistorySavedData extends SavedData {
         }
 
         records.removeIf(record -> record.playerId().equals(playerId.toString())
-                && record.generatedId().equals(generatedId)
-                && record.concept().equals(normalizedConcept));
+                && record.concept().equals(normalizedConcept)
+                && record.recipeFingerprint().equals(fingerprint)
+                && record.seed() == context.seed());
 
         records.add(new VariantRecord(
                 playerId.toString(), normalizedConcept, fingerprint,
