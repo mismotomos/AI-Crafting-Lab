@@ -966,7 +966,9 @@ public final class AICraftDebugCommand {
                 && RuntimeImplementationCatalog.selfTestFullNamespaceIdentity()
                 && RuntimeImplementationCatalog.selfTestChargeIsStackBound()
                 && GeneratedItemClassRegistry.isAllowedItemImplementation(Items.BRUSH)
-                && !GeneratedItemClassRegistry.isAllowedItemImplementation(Items.TNT);
+                && !GeneratedItemClassRegistry.isAllowedItemImplementation(Items.TNT)
+                && GeneratedItemClassRegistry.selfTestItemBlockTemplateSeparation()
+                && GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility();
 
         ItemStack emptyEnchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
         ItemStack bookTarget = new ItemStack(Items.DIAMOND_PICKAXE);
@@ -1108,7 +1110,7 @@ public final class AICraftDebugCommand {
                 "Active movement attribute is detected from the real ItemStack component",
                 "ItemStack snapshot includes damage, custom data, attributes, enchantments and energy state",
                 "Placeable BlockItem implementation is detected",
-                "Live catalog discovers brush/stone and rejects TNT",
+                "Live catalog separates BlockItem from BLOCK templates, preserves legacy fallback and rejects TNT",
                 "Empty enchanted book is not accepted as an enchantment modifier",
                 "Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe",
                 "Unrecognized requested mechanics remain UNKNOWN instead of being marked verified by a generic hook",
