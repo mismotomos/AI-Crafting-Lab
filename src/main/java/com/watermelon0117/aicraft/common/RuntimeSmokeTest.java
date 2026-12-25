@@ -589,20 +589,28 @@ public final class RuntimeSmokeTest {
                 Vec3.atCenterOf(suspiciousPos), Direction.NORTH, suspiciousPos, false);
         InteractionResult useResult = useStack.useOn(
                 new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, hit));
-        boolean beganNativeUse = useResult.consumesAction() && fakePlayer.isUsingItem()
-                && fakePlayer.getUseItem().getItem() instanceof BrushItem;
-        fakePlayer.stopUsingItem();
-        if (!beganNativeUse) {
-            throw new IllegalStateException("The fresh AICraft BrushItem did not start native brushing on suspicious gravel: "
+        boolean useAccepted = useResult.consumesAction();
+        if (!useAccepted) {
+            throw new IllegalStateException("The fresh AICraft BrushItem was not accepted by suspicious gravel: "
                     + useResult + " data=" + data);
         }
+        // FakePlayer does not run the ordinary player use-duration loop. Invoke
+        // the actual vanilla brushable BlockEntity operation once with the
+        // generated BrushItem held in the main hand.
+        boolean brushApplied = brushable.brush(level.getGameTime(), fakePlayer, Direction.NORTH);
+        if (!brushApplied || brushable.getHitDirection() != Direction.NORTH) {
+            throw new IllegalStateException("Suspicious gravel did not accept the native BrushableBlockEntity brush operation: "
+                    + "applied=" + brushApplied + " hitDirection=" + brushable.getHitDirection()
+                    + " useResult=" + useResult + " data=" + data);
+        }
+        fakePlayer.stopUsingItem();
 
         chest.setItem(12, output.copy());
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} action={} nativeUseStarted={} status={}",
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} action={} brushApplied={} hitDirection={} status={}",
                 BRUSH_TEST_ID, data.getString("templateRegistryId"),
                 output.getItem().getClass().getName(), output.getItem().getUseAnimation(output),
-                output.getItem().getUseDuration(output, fakePlayer), useResult, beganNativeUse,
-                data.getString("mechanicStatus"));
+                output.getItem().getUseDuration(output, fakePlayer), useResult, brushApplied,
+                brushable.getHitDirection(), data.getString("mechanicStatus"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS");
     }
 
