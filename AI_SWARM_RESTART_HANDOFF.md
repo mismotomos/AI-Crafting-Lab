@@ -484,3 +484,12 @@ Current repair:
 - Correction prompt carries the actual validator message and instructs the AI to select a BLOCK entry for blocks, not a BlockItem.
 
 Runtime fixtures and source-contract tests were added and wired into `/aicraft debug selftest`. Exact-head Push 51770015594 / PR 51770020534 were in progress on head `8832f2a3ae257ee3d3f679f9bf8f79f6f676546c`; refresh before declaring PASS. Owner retest in Minecraft is still outstanding. This is a narrow compatibility repair, not Stage 1 completion. Maintain PR #14 Draft and leave `main` untouched.
+
+
+## Package O final CI + artifact handoff
+
+Code head `1aea68f543d23d6b8d76686ed4959177b31debe2`; Push Build 51770387174 PASS; PR Build 51770393168 PASS on the same head. The initial compile failure was only a missing `MainItem` import in `AICraftDebugCommand`; commit `e8a244bfcb5208122bcaa9ca3b26b9a25e182f92` fixed it. `verifyModLogic` reports `BlockItem catalogue separation and original legacy fallback: PASS`, and all focused regression checks passed.
+
+Artifact 17843135088: mod JAR SHA-256 `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`; ZIP SHA-256 `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`; reference JAR SHA-256 `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971` unchanged. ZIP includes new JAR plus reference JAR.
+
+Do not treat CI as proof of live gameplay. Owner still needs to run `/aicraft debug selftest`, make a real block craft to check the BLOCK path/fresh AICraft output, and verify the original legacy provider response path if that provider is active. Keep latest.log if either error returns. Stage 1 remains incomplete; overall ~51%; PR #14 Draft; main untouched.
