@@ -476,6 +476,25 @@ public final class RuntimeImplementationCatalog {
     }
 
     /**
+     * Invokes registered compiled mechanic inspectors against the exact fresh
+     * output stack. This is deliberately separate from template assessment:
+     * evidence from the source template must never prove the generated result.
+     */
+    public static List<MechanicAdapterEvidence> inspectOutputMechanics(
+            ItemStack exactOutputStack, Set<String> requestedMechanics) {
+        if (exactOutputStack == null || exactOutputStack.isEmpty()) return List.of();
+        Set<String> requested = requestedMechanics == null
+                ? Set.of() : requestedMechanics.stream()
+                        .filter(Objects::nonNull)
+                        .map(String::trim)
+                        .filter(value -> !value.isBlank())
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        Snapshot current = snapshot();
+        return inspectItemAdapters(
+                exactOutputStack.getItem(), exactOutputStack, requested, current.itemAdapters);
+    }
+
+    /**
      * Inspects all requested mechanics against one exact Item implementation
      * and the caller-supplied real crafting ItemStack. No default stack is
      * created here. A mismatched stack fails closed.
