@@ -272,15 +272,11 @@ public final class GeneratedItemClassRegistry {
                 output = new ItemStack(ItemInit.MAIN_ITEM.get());
                 if (item instanceof DiggerItem) {
                     adapterId = "aicraft:dynamic_mining_tool";
-                    boolean declaresMiningMechanic = result.is_tool
-                            || result.is_suitable_for_breaking_stone
-                            || result.is_suitable_for_breaking_woods
-                            || result.is_suitable_for_breaking_dirt
-                            || result.is_suitable_to_plow;
-                    adapterVerified = declaresMiningMechanic;
-                    if (!declaresMiningMechanic) {
-                        adapterFailureReason = "UNKNOWN — the selected mining template has no explicit mining intent in the AI result; a matching recipe pattern may still verify it.";
-                    }
+                    // Class family alone is not enough. GeneratedItem verifies
+                    // the exact Pickaxe/Axe/Shovel/Hoe pattern against the
+                    // corresponding native template subtype before going green.
+                    adapterVerified = false;
+                    adapterFailureReason = "UNKNOWN — the selected DiggerItem template must match a recognized 3x3 tool pattern before its mining mechanics can be verified.";
                 } else if (item.getClass() == Item.class) {
                     // A plain Item has no subclass-specific use behavior to
                     // imitate. The generic AICraft item is the trusted base adapter.
