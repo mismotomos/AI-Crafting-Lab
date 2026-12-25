@@ -36,6 +36,7 @@ public final class VerificationSuite {
         verifyCataloguePaginationSourceContract();
         verifyTurquoiseBookIntentSafety();
         verifyTrustedAdapterInventory();
+        verifyTrustedOutputMechanicAdapterBridge();
         verifyAICraftArmorAdapterSourceContract();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
@@ -490,6 +491,35 @@ public final class VerificationSuite {
             throw new AssertionError("The original compiled AICraft output factories were not preserved.");
         }
         System.out.println("[AICraft verification] Trusted adapter/output factory inventory: PASS");
+    }
+
+    /**
+     * A compiled trusted adapter must be able to prove a new capability on
+     * the exact generated output stack, not just on a source template probe.
+     */
+    private static void verifyTrustedOutputMechanicAdapterBridge() throws Exception {
+        String catalogue = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
+        String validator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        if (!catalogue.contains("inspectOutputMechanics(")
+                || !catalogue.contains("exactOutputStack.getItem(), exactOutputStack, requested, current.itemAdapters")
+                || !catalogue.contains("selfTestOutputMechanicAdapterBridge()")
+                || !catalogue.contains("Fixture adapter verified the exact output stack.")) {
+            throw new AssertionError("Trusted compiled output mechanic inspection is not wired to the exact result stack.");
+        }
+        if (!validator.contains("RuntimeImplementationCatalog.inspectOutputMechanics(stack, requestedLabels)")
+                || !validator.contains("trustedAdapterEvidence(trustedEvidence, unsupportedIntent)")
+                || !validator.contains("conflicting VERIFIED and MISSING evidence")) {
+            throw new AssertionError("Unsupported requested mechanics cannot be verified by exact-output trusted adapters.");
+        }
+        if (!debug.contains("RuntimeImplementationCatalog.selfTestOutputMechanicAdapterBridge()")
+                || !debug.contains("Trusted output mechanic adapter verifies a requested new capability")) {
+            throw new AssertionError("The trusted output-mechanic bridge is not covered by the server debug selftest.");
+        }
+        System.out.println("[AICraft verification] Exact-output trusted mechanic adapter bridge: PASS");
     }
 
     private static void verifyAICraftArmorAdapterSourceContract() throws Exception {
