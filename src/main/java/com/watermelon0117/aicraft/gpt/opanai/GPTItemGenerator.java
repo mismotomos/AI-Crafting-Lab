@@ -165,6 +165,8 @@ public class GPTItemGenerator {
         }
 
         if (bookModifier != null) {
+            payload.addProperty("output_adapter_id_rule",
+                    "Special-book modifier recipes preserve an existing AICraft target. output_adapter_id must be empty; no new template output adapter is allowed.");
             JsonObject modifier = new JsonObject();
             modifier.addProperty("mode", bookModifier.special()
                     ? "tagged_special_turquoise_book"
@@ -257,7 +259,7 @@ public class GPTItemGenerator {
 
         int catalogueSearchesRemaining = bookModifier == null && enforcedImplementationId.isBlank() ? 3 : 0;
         return requestValidatedItem(prompt, user, 1, enforcedImplementationId,
-                catalogueSearchesRemaining, Set.of()).thenCompose(response -> {
+                catalogueSearchesRemaining, Set.of(), bookModifier != null).thenCompose(response -> {
             ItemResult json = response.itemResult();
 
             String bookOperation = json.special_book_operation == null
@@ -273,7 +275,11 @@ public class GPTItemGenerator {
             // substitute another item class or registry entry.
             if (bookModifier != null && recipe != null) {
                 ItemStack target = recipe.items[bookModifier.targetSlot()];
-                ItemStack selected = GeneratedItemClassRegistry.resolve(json).stack();
+                if (json.output_adapter_id != null && !json.output_adapter_id.isBlank()) {
+                    return CompletableFuture.failedFuture(new IllegalStateException(
+                            "Special-book modifier recipes must preserve the exact AICraft target; output_adapter_id must be empty."));
+                }
+                ItemStack selected = GeneratedItemClassRegistry.resolve(json, false).stack();
                 if (target == null || target.isEmpty() || selected.getItem() != target.getItem()) {
                     return CompletableFuture.failedFuture(new IllegalStateException(
                             "Book modifier selection must preserve the exact target Item implementation."));
@@ -282,14 +288,14 @@ public class GPTItemGenerator {
 
             boolean keepOriginalTexture = false;
             if (bookModifier != null && recipe != null
-                    && GeneratedItemClassRegistry.usesGeneratedTexture(json)) {
+                    && GeneratedItemClassRegistry.usesGeneratedTexture(json, false)) {
                 net.minecraft.world.item.Item outputItem =
-                        GeneratedItemClassRegistry.resolve(json).stack().getItem();
+                        GeneratedItemClassRegistry.resolve(json, false).stack().getItem();
                 keepOriginalTexture = !recipe.getTextureSourceIdForBookModifiedResult(outputItem).isBlank();
             }
 
-            CompletableFuture<String> texture = GeneratedItemClassRegistry.usesGeneratedTexture(json)
-                    && !keepOriginalTexture
+            CompletableFuture<String> texture = GeneratedItemClassRegistry.usesGeneratedTexture(
+                    json, bookModifier == null) && !keepOriginalTexture
                     ? imgClient.generateItem(id, json.visual_description, visualContext,
                             json.resolvedTextureResolution(), json.resolvedTextureResolutionReason())
                     : CompletableFuture.completedFuture(null);
@@ -306,7 +312,8 @@ public class GPTItemGenerator {
      */
     private CompletableFuture<ParsedItemResponse> requestValidatedItem(
             String prompt, String user, int retriesRemaining, String requiredImplementationId,
-            int catalogueSearchesRemaining, Set<String> visitedCataloguePages) {
+            int catalogueSearchesRemaining, Set<String> visitedCataloguePages,
+            boolean disableTrustedTemplateOutputAdapters) {
         return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
             try {
                 validateResponseShape(rawJson);
@@ -341,9 +348,10 @@ public class GPTItemGenerator {
                             + "leave unsupported mechanics explicitly required for server validation. "
                             + "Return a final crafting-result JSON object, not a discovery request.";
                     return requestValidatedItem(expandedPrompt, user, retriesRemaining,
-                            requiredImplementationId, catalogueSearchesRemaining - 1, Set.copyOf(nextVisitedPages));
+                            requiredImplementationId, catalogueSearchesRemaining - 1,
+                            Set.copyOf(nextVisitedPages), disableTrustedTemplateOutputAdapters);
                 }
-                normalizeAndValidateSelection(result);
+                normalizeAndValidateSelection(result, disableTrustedTemplateOutputAdapters);
                 if (requiredImplementationId != null && !requiredImplementationId.isBlank()
                         && (!"item".equalsIgnoreCase(result.implementation_type)
                         || !requiredImplementationId.equals(result.implementation_id))) {
@@ -371,7 +379,8 @@ public class GPTItemGenerator {
                         + "Do not repeat or explain the previous response.";
                 return requestValidatedItem(
                         correctionPrompt, user, retriesRemaining - 1,
-                        requiredImplementationId, catalogueSearchesRemaining, visitedCataloguePages);
+                        requiredImplementationId, catalogueSearchesRemaining, visitedCataloguePages,
+                        disableTrustedTemplateOutputAdapters);
             }
         });
     }
@@ -471,7 +480,8 @@ public class GPTItemGenerator {
         }
     }
 
-    private static void normalizeAndValidateSelection(ItemResult result) {
+    private static void normalizeAndValidateSelection(
+            ItemResult result, boolean disableTrustedTemplateOutputAdapters) {
         if (result == null) {
             throw new IllegalArgumentException("AI returned an empty item result.");
         }
@@ -510,7 +520,7 @@ public class GPTItemGenerator {
         result.texture_resolution_reason = resolvedTextureReason;
 
         // This is a server-side registry lookup, not a trust in the model's claim.
-        GeneratedItemClassRegistry.resolve(result);
+        GeneratedItemClassRegistry.resolve(result, !disableTrustedTemplateOutputAdapters);
     }
 
     private static BookModifier findConfirmedBookModifier(ItemStackArray recipe) {
