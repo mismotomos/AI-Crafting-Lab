@@ -29,6 +29,7 @@ public final class VerificationSuite {
         verifyVisualArchitectResponseCompatibility();
         verifyRecipeIntentAndPatterns();
         verifyBrushAdapterSourceContract();
+        verifyStaffWandRecipePatterns();
         verifyPlannerSlotContextContract();
         verifyRecipeSnapshotSourceContract();
         verifyTransferOutcomeSourceContract();
@@ -263,6 +264,54 @@ public final class VerificationSuite {
             throw new AssertionError("The Brush output mechanic is not validated or communicated to the AI planner.");
         }
         System.out.println("[AICraft verification] Real archaeology BrushItem adapter and recipe roles: PASS");
+    }
+
+    /**
+     * Keeps staff/wand support honest: the matcher must use distinct exact
+     * nine-slot patterns, strict focus roles and explicit UNKNOWN mechanics
+     * until a trusted inspector proves the generated output's staff/wand use.
+     */
+    private static void verifyStaffWandRecipePatterns() throws Exception {
+        String matcher = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/RecipeShapeMatcher.java"));
+        String planner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
+        String catalogue = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        String validator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        if (!matcher.contains("Map.entry(\"Staff\", \"C   S   S\")")
+                || !matcher.contains("Map.entry(\"Wand\", \" C  S    \")")
+                || !matcher.contains("STAFF_FOCUS")
+                || !matcher.contains("STAFF_SHAFT")
+                || !matcher.contains("WAND_FOCUS")
+                || !matcher.contains("WAND_HANDLE")
+                || !matcher.contains("isStaffFocusCandidate(actual)")
+                || !matcher.contains("isStaffFocusMaterialName")
+                || !matcher.contains("selfTestStaffWandPatterns()")) {
+            throw new AssertionError("Staff/wand patterns or strict focus/shaft role validation are incomplete.");
+        }
+        if (!planner.contains("detectedShape.addProperty(\"focus_slot\", \"0\")")
+                || !planner.contains("detectedShape.addProperty(\"shaft_slots\", \"4,8\")")
+                || !planner.contains("detectedShape.addProperty(\"focus_slot\", \"1\")")
+                || !planner.contains("detectedShape.addProperty(\"handle_slot\", \"4\")")
+                || !catalogue.contains("staff staffitem stave magical staff focus crystal shaft rod")
+                || !catalogue.contains("wand wanditem magical wand focus crystal handle stick rod")) {
+            throw new AssertionError("AI catalogue/prompt staff and wand context does not match the actual 3x3 patterns.");
+        }
+        if (!debug.contains("RecipeShapeMatcher.selfTestStaffWandPatterns()")
+                || !debug.contains("Live staff/wand patterns require a real focus")
+                || !validator.contains("wand casting")
+                || !validator.contains("staff use")
+                || !generated.contains("boolean staffShape")
+                || !generated.contains("boolean wandShape")) {
+            throw new AssertionError("Staff/wand output is not guarded by exact mechanic validation and the server selftest.");
+        }
+        System.out.println("[AICraft verification] Staff/wand patterns and strict mechanic gate: PASS");
     }
 
     /**
