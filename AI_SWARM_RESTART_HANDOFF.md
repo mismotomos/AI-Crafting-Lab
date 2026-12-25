@@ -631,3 +631,20 @@ Owner asked whether the `start-testing` Minecraft instance is ready. Verified cu
 Because audit fails, integration harness stops before the controlled 3x3 recipe result, fresh AICraft block placement and save/reload. Those are NOT verified. Current newer Build run `51784576863` and runtime run `51784576890` on docs/cleanup-only HEAD `be115953...` were still in progress at last check; source blobs unchanged so they do not represent a new code candidate.
 
 The `minecraft/` supplied world exists (`minecraft/saves/testing/level.dat` present) and duplicate upload archives have been removed, but tree inspection confirmed there is no `minecraft/mods/` directory and no AICraft JAR installed. Therefore the profile is NOT ready as a downloadable modded instance or owner gameplay test package. The real server boot under Gradle runServer is proven, but no graphical client launch/player GUI or live external AI provider call has been performed. Next: diagnose/fix each failed audit check, rerun CREATE and VERIFY until both pass, then put the exact passing JAR into `minecraft/mods/` and prepare a clean ZIP with only top-level `minecraft/`.
+
+
+## 2026-12-25 handoff — full Minecraft client assets and standalone server validation
+
+Owner clarified that the test environment must include the actual Minecraft 1.21.1 client files and textures as well as a server launch. start-testing now has .github/workflows/full-minecraft-runtime.yml. It downloads the official vanilla 1.21.1 client via minecraft-launcher-lib, verifies client JAR/version metadata/libraries/asset index and 3,890 asset objects, downloads NeoForge 21.1.268 from official Maven with SHA-256 verification, installs both the NeoForge client profile and standalone server, builds the mod against 21.1.268, adds the resulting AICraft JAR to both mods folders on the runner, and uses a disposable copy of minecraft/saves/testing.
+
+Important installation bug/fix: the NeoForge client installer initially refused the test directory because no launcher_profiles.json existed. A minimal empty JSON metadata file (no credentials or account token) resolved that; exact commit 6694b0bc23e58064669d5ee96b032458c01a01e8. Vanilla assets and libraries already passed in the failed first installer run, with 3,890 asset objects.
+
+Security correction: both test workflows now set online-mode=true. Do not change this to false to make client connections easier. No owner credentials or tokens are to be requested or stored.
+
+Server result distinction:
+- On 7a4011cd170cdb6cf0636ffa8e6eb6d8d52c32fe, standalone NeoForge 21.1.268 loaded aicraft-2.0.0.jar, identified AI Crafting Table 2.0.0, and reached Done (0.719s) using the test-world copy. The job still failed because the timeout forcibly killed the server with code 137 after SIGINT did not end it. Therefore boot/mod discovery is proven; graceful stop was not.
+- Commit 8014d6ab08ae36d0e11f4dbb028aae8c64fa40b0 updates the harness to keep stdin open via a FIFO and send the normal stop command after the server is ready and AICraft is confirmed. Full install run 51787530452 must be checked before saying graceful shutdown passed.
+
+The independent AICraft debug audit on the same secure branch still reports 34/40, with six failing checks: untagged materials; BlockItem/BLOCK catalog/TNT; Efficiency enchanted book transfer; Elytra lore; staff/wand focus pattern; trusted template output adapter. The audit aborts before controlled block crafting, placement and save/reload. Stage 1 runtime gate is still NOT READY.
+
+Do not claim a graphical client launch, player GUI flow, authorized account login, external AI-provider response, or generated-block gameplay test. The complete client assets were downloaded on the ephemeral CI runner for testing and must not be committed or redistributed through public artifacts. Only text evidence may be uploaded. See DEC-20261225-018 in docs/ENGINEERING_NOTEBOOK.md for full run IDs, exact commits and evidence.
