@@ -1087,8 +1087,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     "Transferred from " + BuiltInRegistries.ITEM.getKey(selectedStack.getItem()),
                     true);
             recordTransferOutcome(target, ingredients, "energy", "APPLIED", selectedStack,
-                    stored + "/" + capacity + " FE", AICraftEnergyStorage.selfTest() ? "Storage adapter self-test available" :
-                            "Stored " + stored + "/" + capacity + " FE",
+                    stored + "/" + capacity + " FE", "Stored " + stored + "/" + capacity + " FE",
                     "Energy values and receive/extract flags were configured on the new output ItemStack.",
                     "aicraft:energy_storage");
         } catch (RuntimeException error) {
