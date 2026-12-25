@@ -25,21 +25,41 @@ public record GeneratedBlock(
         boolean shapeless,
         AIBlockAttach attach,
         BlockFaces faces,
-        String templateRegistryId
+        String templateRegistryId,
+        String visualDescription
 ) implements GeneratedResult {
+    public GeneratedBlock {
+        templateRegistryId = templateRegistryId == null ? "" : templateRegistryId;
+        visualDescription = visualDescription == null ? "" : visualDescription.trim();
+        if (visualDescription.length() > 384) visualDescription = visualDescription.substring(0, 384);
+    }
+
+    /** Source-compatible constructor for the previous canonical record shape. */
+    public GeneratedBlock(
+            AIBlockShape shape, AIBlockTool tool, AIBlockHardness hardness, AIBlockLight light,
+            AIBlockSound sound, String soundOf, boolean flammable, AIBlockTransparency transparency,
+            int count, boolean shapeless, AIBlockAttach attach, BlockFaces faces, String templateRegistryId) {
+        this(shape, tool, hardness, light, sound, soundOf, flammable, transparency,
+                count, shapeless, attach, faces, templateRegistryId, "");
+    }
 
     public GeneratedBlock(
             AIBlockShape shape, AIBlockTool tool, AIBlockHardness hardness, AIBlockLight light,
             AIBlockSound sound, String soundOf, boolean flammable, AIBlockTransparency transparency,
             int count, boolean shapeless, AIBlockAttach attach, BlockFaces faces) {
         this(shape, tool, hardness, light, sound, soundOf, flammable, transparency,
-                count, shapeless, attach, faces, "");
+                count, shapeless, attach, faces, "", "");
     }
 
     public GeneratedBlock withTemplateRegistryId(String registryId) {
         return new GeneratedBlock(shape, tool, hardness, light, sound, soundOf, flammable,
                 transparency, count, shapeless, attach, faces,
-                registryId == null ? "" : registryId);
+                registryId == null ? "" : registryId, visualDescription);
+    }
+    public GeneratedBlock withVisualDescription(String description) {
+        return new GeneratedBlock(shape, tool, hardness, light, sound, soundOf, flammable,
+                transparency, count, shapeless, attach, faces, templateRegistryId,
+                description == null ? "" : description);
     }
     private static final int MAX_COUNT = 64;
 
