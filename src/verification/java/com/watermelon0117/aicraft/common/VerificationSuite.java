@@ -308,7 +308,9 @@ public final class VerificationSuite {
                 || !catalogue.contains("wand wanditem magical wand focus crystal handle stick rod")) {
             throw new AssertionError("AI catalogue/prompt staff and wand context does not match the actual 3x3 patterns.");
         }
-        if (!debug.contains("RecipeShapeMatcher.selfTestStaffWandPatterns()")
+        if (!debug.contains("RecipeShapeMatcher.inspectStaffWandPatterns()")
+                || !debug.contains("staffWandDiagnostics.passed()")
+                || !debug.contains("staffWandDiagnostics.summary()")
                 || !debug.contains("Live staff/wand patterns require a real focus")
                 || !validator.contains("wand casting")
                 || !validator.contains("staff use")
