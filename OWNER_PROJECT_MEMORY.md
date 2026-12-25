@@ -1005,3 +1005,15 @@ Required evidence is separated into: full client files/profile install; actual o
 Current state: full client files/assets/profile installation and disposable-world dedicated-server boot have passed on earlier exact heads, but graphical client launch, main menu, player login, GUI and real player interaction remain NOT TESTED. At inspection the tracked test instance lacked `minecraft/mods/` owner JARs; its clean saved log listed only Minecraft and NeoForge. JEI/Curios/Waystones/Balm fixtures are representative server tests only, not the owner's actual mod set.
 
 Implementation must add a reproducible graphical client launch (e.g. managed virtual display), use the actual available owner mod manifest/configs/world, collect logs and screenshots, and test player-side flows. Do not request/store credentials, fabricate authenticated profiles or bypass online authentication; state any exact session limitation honestly. See Issue #5 and Engineering Notebook DEC-20261225-023.
+
+
+## Current owner delegation — Chief solo mode and test-package milestones (2026-12-25)
+
+- The designated Chief AI (ChatGPT in this coordination thread) manages the project and works as a single agent until the owner explicitly sends the exact activation command **`ПОДКЛЮЧАЙ`**.
+- Before that exact command, do not start, invoke, assign, or coordinate any additional AI agents. Continue solo implementation and verification.
+- After the owner sends `ПОДКЛЮЧАЙ`, the Chief must first refresh the canonical memory, current branch/HEAD, ownership and Control Room messages, then coordinate a non-overlapping multi-agent task plan and handoffs. Do not allow parallel edits to the same files.
+- Owner delivery milestones: provide a tested AICraft mod JAR when evidence-backed completion of the **entire Stage 1 owner checklist** reaches 60%, and again at 70%, 80%, 90% and 100%. Each package must be built from an exact commit whose relevant Build and runtime acceptance gates pass; include the exact SHA-256, Minecraft/NeoForge version, test steps and known limitations.
+- Do not increase percentages from CI infrastructure, number of tests, documentation, or successful compilation alone. Recalculate against the complete Stage 1 checklist, with implementation and runtime evidence. A failed or untested required feature remains open.
+- After the 60% milestone, continue work toward 70%, 80%, 90% and 100%; do not stop at an intermediate package. Stage 2/Stage 3 boundaries remain governed by the roadmap and owner approval.
+- Never package the original reference JAR or redistribute Mojang client/assets. Distribute only the new AICraft mod artifact and permitted test instructions/evidence.
+- Work cannot continue in the background between chat turns. Make progress during active work sessions and resume from canonical GitHub state when the owner returns; never promise asynchronous completion.
