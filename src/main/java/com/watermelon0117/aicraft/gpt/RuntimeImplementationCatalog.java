@@ -1309,11 +1309,46 @@ public final class RuntimeImplementationCatalog {
                 }
             }
         }
-        return java.util.Arrays.stream(context.toString().toLowerCase(Locale.ROOT)
-                        .replaceAll("[^\\p{L}\\p{N}]+", " ").trim().split("\\s+"))
+        String normalizedContext = context.toString().toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        Set<String> tokens = java.util.Arrays.stream(normalizedContext.split("\\s+"))
                 .filter(token -> token.length() >= 3)
                 .filter(token -> !Set.of("minecraft", "aicraft", "item", "block", "tool", "the", "and").contains(token))
                 .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+
+        // Expand common Russian crafting terms to the English class/registry
+        // vocabulary used by vanilla and modded implementations.
+        Map<String, List<String>> synonyms = Map.ofEntries(
+                Map.entry("посох", List.of("staff", "rod", "wand")),
+                Map.entry("посоха", List.of("staff", "rod", "wand")),
+                Map.entry("посохом", List.of("staff", "rod", "wand")),
+                Map.entry("жезл", List.of("wand", "staff", "rod")),
+                Map.entry("жезла", List.of("wand", "staff", "rod")),
+                Map.entry("палка", List.of("stick", "rod", "staff")),
+                Map.entry("стержень", List.of("rod", "shaft")),
+                Map.entry("кисточка", List.of("brush")),
+                Map.entry("кисть", List.of("brush")),
+                Map.entry("кирка", List.of("pickaxe")),
+                Map.entry("кирку", List.of("pickaxe")),
+                Map.entry("топор", List.of("axe")),
+                Map.entry("лопата", List.of("shovel", "spade")),
+                Map.entry("мотыга", List.of("hoe")),
+                Map.entry("шлем", List.of("helmet")),
+                Map.entry("нагрудник", List.of("chestplate")),
+                Map.entry("поножи", List.of("leggings")),
+                Map.entry("сапоги", List.of("boots")),
+                Map.entry("броня", List.of("armor", "armour")),
+                Map.entry("батарея", List.of("battery", "energy", "cell")),
+                Map.entry("заряд", List.of("charge", "energy")),
+                Map.entry("еда", List.of("food", "consumable")),
+                Map.entry("книга", List.of("book", "enchanted", "spellbook"))
+        );
+        for (Map.Entry<String, List<String>> synonym : synonyms.entrySet()) {
+            if (normalizedContext.contains(synonym.getKey())) {
+                tokens.addAll(synonym.getValue());
+            }
+        }
+        return tokens;
     }
 
     private static int itemRelevance(
