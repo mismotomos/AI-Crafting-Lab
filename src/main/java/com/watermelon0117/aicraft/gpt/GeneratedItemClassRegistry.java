@@ -389,11 +389,9 @@ public final class GeneratedItemClassRegistry {
                             "AI selected an unregistered or incompatible trusted output adapter: "
                                     + requestedOutputAdapterId + " for " + requestedId);
                 }
-            } else if (matchingOutputAdapters.size() == 1) {
-                selectedOutputAdapter = matchingOutputAdapters.get(0);
-            } else if (matchingOutputAdapters.size() > 1) {
+            } else if (!matchingOutputAdapters.isEmpty()) {
                 throw new IllegalArgumentException(
-                        "This template has multiple trusted output adapters; AI must select one exact output_adapter_id: "
+                        "This template has trusted output adapters; AI must explicitly select one exact output_adapter_id: "
                                 + matchingOutputAdapters.stream().map(TrustedItemTemplateOutputAdapter::id).toList());
             }
 
