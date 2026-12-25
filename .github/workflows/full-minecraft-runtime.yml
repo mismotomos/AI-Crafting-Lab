@@ -1,0 +1,373 @@
+name: Primary-source full Minecraft install and NeoForge server
+
+on:
+  push:
+    branches: [ chief/q01-primary-runtime-acceptance, chief/fix-untagged-materials ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: primary-full-minecraft-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-minecraft-primary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      PRIMARY_BASE_SHA: c8e78429f89587e11d6eec5a99f6e6b113bda2ec
+      TEST_FIXTURE_REF: c47f3f82290bd8d455c1290c2360e679fc30059b
+      NEOFORGE_VERSION: 21.1.268
+    steps:
+      - name: Check out the primary-derived validation source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prove exact primary ancestry and test-only scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse "$PRIMARY_BASE_SHA")" = "$PRIMARY_BASE_SHA"
+          git merge-base --is-ancestor "$PRIMARY_BASE_SHA" HEAD
+          test -f src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java
+          test -f src/main/java/com/watermelon0117/aicraft/gpt/opanai/RecipeShapeMatcher.java
+          unexpected_source_paths="$(git diff --name-only "$PRIMARY_BASE_SHA"...HEAD -- src/main/java src/main/resources | grep -Fvx 'src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java' | grep -Fvx 'src/main/java/com/watermelon0117/aicraft/gpt/opanai/RecipeShapeMatcher.java' || true)"
+          if [ -n "$unexpected_source_paths" ]; then
+            echo "Unexpected production Java/resources changes; only the approved RuntimeSmokeTest helper and RecipeShapeMatcher targeted fix are permitted:"
+            printf '%s\n' "$unexpected_source_paths"
+            exit 1
+          fi
+          while IFS= read -r path; do
+            case "$path" in
+              .github/workflows/runtime-smoke.yml|.github/workflows/full-minecraft-runtime.yml|.github/workflows/mod-compatibility.yml|.github/scripts/primary-runtime/*|src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java|src/main/java/com/watermelon0117/aicraft/gpt/opanai/RecipeShapeMatcher.java)
+                ;;
+              *)
+                echo "Non-allowlisted validation path: $path"
+                exit 1
+                ;;
+            esac
+          done < <(git diff --name-only "$PRIMARY_BASE_SHA"...HEAD)
+          {
+            echo "source_base=$PRIMARY_BASE_SHA"
+            echo "validation_head=$(git rev-parse HEAD)"
+            echo "environment_ref=$TEST_FIXTURE_REF"
+          } | tee primary-full-source-proof.txt
+          echo "[PRIMARY_FULL_MINECRAFT] SOURCE_PROOF_PASS"
+
+      - name: Check out only the supplied owner world as a separate fixture
+        uses: actions/checkout@v4
+        with:
+          ref: c47f3f82290bd8d455c1290c2360e679fc30059b
+          path: _test_environment
+          fetch-depth: 1
+          sparse-checkout: |
+            minecraft/saves/testing
+          sparse-checkout-cone-mode: false
+
+      - name: Verify the fixture checkout contains only world data
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f _test_environment/minecraft/saves/testing/level.dat
+          if find _test_environment -type f \( -name '*.java' -o -name '*.gradle' -o -name '*.jar' \) | grep -q .; then
+            echo "Unexpected source/build/binary file in sparse world fixture."
+            exit 1
+          fi
+          echo "[PRIMARY_FULL_MINECRAFT] SEPARATE_WORLD_FIXTURE_PASS"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Python for the official vanilla game-file installer
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install and verify full vanilla Minecraft 1.21.1 client files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "minecraft-launcher-lib==8.0"
+          python - <<'PY'
+          from pathlib import Path
+          import minecraft_launcher_lib
+
+          root = Path("minecraft").resolve()
+          root.mkdir(parents=True, exist_ok=True)
+          minecraft_launcher_lib.install.install_minecraft_version("1.21.1", str(root))
+
+          version_dir = root / "versions" / "1.21.1"
+          client_jar = version_dir / "1.21.1.jar"
+          version_json = version_dir / "1.21.1.json"
+          indexes = root / "assets" / "indexes"
+          objects = root / "assets" / "objects"
+          libraries = root / "libraries"
+          asset_count = sum(1 for path in objects.rglob("*") if path.is_file()) if objects.exists() else 0
+          index_count = sum(1 for path in indexes.glob("*.json")) if indexes.exists() else 0
+
+          checks = {
+              "vanilla_client_jar": client_jar.is_file(),
+              "vanilla_version_metadata": version_json.is_file(),
+              "asset_indexes": index_count > 0,
+              "asset_objects": asset_count > 1000,
+              "libraries": libraries.is_dir() and any(libraries.rglob("*.jar")),
+          }
+          for name, passed in checks.items():
+              print(f"[PRIMARY_FULL_MINECRAFT] {name}={'PASS' if passed else 'FAIL'}")
+          print(f"[PRIMARY_FULL_MINECRAFT] asset_index_count={index_count} asset_object_count={asset_count}")
+          if not all(checks.values()):
+              raise SystemExit("Full vanilla client-file installation was incomplete.")
+          PY
+
+      - name: Create non-authenticated empty launcher metadata only
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > minecraft/launcher_profiles.json <<'EOF'
+          {
+            "profiles": {},
+            "selectedProfile": null,
+            "settings": {},
+            "version": 3
+          }
+          EOF
+          python -m json.tool minecraft/launcher_profiles.json >/dev/null
+          echo "[PRIMARY_FULL_MINECRAFT] EMPTY_PROFILE_METADATA_ONLY (NO LOGIN OR AUTH SESSION)"
+
+      - name: Download and verify official NeoForge 21.1.268 installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          installer_url="https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE_VERSION/neoforge-$NEOFORGE_VERSION-installer.jar"
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url" -o neoforge-installer.jar
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url.sha256" -o neoforge-installer.jar.sha256
+          expected="$(awk '{print $1}' neoforge-installer.jar.sha256)"
+          actual="$(sha256sum neoforge-installer.jar | awk '{print $1}')"
+          test -n "$expected"
+          test "$actual" = "$expected"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --help | tee neoforge-installer-help.txt
+          grep -q -- '--installClient' neoforge-installer-help.txt
+          grep -q -- '--installServer' neoforge-installer-help.txt
+          echo "installer_sha256=$actual" | tee primary-full-neoforge-installer-sha256.txt
+          echo "[PRIMARY_FULL_MINECRAFT] OFFICIAL_INSTALLER_CHECKSUM_PASS"
+
+      - name: Install NeoForge client profile and build the primary AICraft JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --installClient "$GITHUB_WORKSPACE/minecraft"
+          profile_dir="$(find minecraft/versions -mindepth 1 -maxdepth 1 -type d -iname "*$NEOFORGE_VERSION*" -print -quit)"
+          test -n "$profile_dir"
+          test -f "$profile_dir/$(basename "$profile_dir").json"
+          echo "[PRIMARY_FULL_MINECRAFT] NEOFORGE_CLIENT_PROFILE_INSTALLED path=$profile_dir"
+
+          chmod +x ./gradlew
+          ./gradlew build -Pneo_version="$NEOFORGE_VERSION" --no-daemon --stacktrace
+          test -f build/libs/aicraft-2.0.0.jar
+          sha256sum build/libs/aicraft-2.0.0.jar | tee primary-full-aicraft-jar.sha256
+          echo "[PRIMARY_FULL_MINECRAFT] PRIMARY_AICRAFT_BUILD_PASS"
+
+      - name: Install the matching standalone NeoForge server and stage the same primary JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/run/primary-installed-server"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --installServer "$GITHUB_WORKSPACE/run/primary-installed-server"
+          test -f run/primary-installed-server/run.sh
+          mkdir -p minecraft/mods run/primary-installed-server/mods run/primary-installed-server/logs
+          install -m 0644 build/libs/aicraft-2.0.0.jar minecraft/mods/aicraft-2.0.0.jar
+          install -m 0644 build/libs/aicraft-2.0.0.jar run/primary-installed-server/mods/aicraft-2.0.0.jar
+          echo "[PRIMARY_FULL_MINECRAFT] CLIENT_PROFILE_AND_SERVER_MOD_STAGED"
+
+      - name: Prepare disposable test-world copy and online-mode server
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p run/primary-installed-server/testing
+          cp -a _test_environment/minecraft/saves/testing/. run/primary-installed-server/testing/
+          rm -f run/primary-installed-server/testing/session.lock
+          cat > run/primary-installed-server/eula.txt <<'EOF'
+          eula=true
+          EOF
+          cat > run/primary-installed-server/server.properties <<'EOF'
+          level-name=testing
+          server-ip=127.0.0.1
+          online-mode=true
+          server-port=25565
+          gamemode=creative
+          force-gamemode=true
+          difficulty=peaceful
+          spawn-protection=0
+          view-distance=5
+          simulation-distance=5
+          enable-command-block=true
+          motd=AI Crafting Lab primary source full environment validation
+          EOF
+          echo "[PRIMARY_FULL_MINECRAFT] DISPOSABLE_WORLD_AND_ONLINE_MODE_PASS"
+
+      - name: Run real AICraft generated-block CREATE and second-process VERIFY
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/run/primary-installed-server"
+          chmod +x run.sh
+
+          run_feature_pass() {
+            local pass="$1"
+            local upper
+            upper="$(printf '%s' "$pass" | tr '[:lower:]' '[:upper:]')"
+            local logfile="$GITHUB_WORKSPACE/run/primary-installed-server/primary-full-$pass.log"
+            local fifo="$RUNNER_TEMP/primary-full-$pass"
+            rm -f "$fifo"
+            mkfifo "$fifo"
+            echo "[PRIMARY_FULL_MINECRAFT] START feature_mode=$pass source=$GITHUB_SHA"
+            set +e
+            export JAVA_TOOL_OPTIONS="-Daicraft.runtimeSmokeTest=true -Daicraft.runtimeSmokeTest.mode=$pass"
+            timeout --signal=TERM --kill-after=10s 360s ./run.sh nogui < "$fifo" > "$logfile" 2>&1 &
+            local pid=$!
+            exec 3> "$fifo"
+            set -e
+
+            local feature=0
+            for attempt in $(seq 1 320); do
+              if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] ${upper}_PASS" "$logfile" 2>/dev/null; then feature=1; break; fi
+              if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] FAIL mode=$pass" "$logfile" 2>/dev/null; then break; fi
+              if ! kill -0 "$pid" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            if [ "$feature" -ne 1 ]; then
+              echo "[PRIMARY_FULL_MINECRAFT] FEATURE_PASS_MARKER_MISSING mode=$pass"
+              tail -n 280 "$logfile" || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            if ! grep -Fq 'Done (' "$logfile"; then
+              echo "[PRIMARY_FULL_MINECRAFT] SERVER_READY_MARKER_MISSING mode=$pass"
+              tail -n 220 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            if ! grep -Eiq 'aicraft.*2.0.0|Found mod file.*aicraft-2.0.0.jar|AI Crafting Table 2.0.0' "$logfile"; then
+              echo "[PRIMARY_FULL_MINECRAFT] AICRAFT_DISCOVERY_FAIL mode=$pass"
+              tail -n 220 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            if ! grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BASELINE_DEBUG_AUDIT_RESULT=' "$logfile"; then
+              echo "[PRIMARY_FULL_MINECRAFT] BASELINE_DEBUG_AUDIT_NOT_EXECUTED mode=$pass"
+              tail -n 180 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            grep -Eq 'Self-test result: [0-9]+/[0-9]+ PASS' "$logfile"
+            grep -Fq 'Block self-test: 8/8 PASS' "$logfile"
+            grep -Fq "[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS mode=$pass" "$logfile"
+            if [ "$pass" = "create" ]; then
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_CREATE_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ITEM_USE_ON_CREATE_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$logfile"
+            else
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_RELOAD_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ENTITY_RELOAD_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$logfile"
+            fi
+            exec 3>&-
+            set +e
+            wait "$pid"
+            local exit_code=$?
+            set -e
+            if [ "$exit_code" -ne 0 ] || ! grep -Fq 'Stopping the server' "$logfile"; then
+              echo "[PRIMARY_FULL_MINECRAFT] SERVER_SHUTDOWN_FAIL mode=$pass exit=$exit_code"
+              tail -n 220 "$logfile" || true
+              return 1
+            fi
+            echo "[PRIMARY_FULL_MINECRAFT] REAL_FEATURE_CREATE_VERIFY_PASS mode=$pass"
+            grep -E 'Self-test result:|Block self-test:|DEBUG AUDIT (PASSED|FAILED)|BASELINE_DEBUG_AUDIT_RESULT|TABLE_RESULT_|BLOCK_ITEM_USE_ON_|BLOCK_ENTITY_RELOAD_|_FEATURE_PASS|_PASS|Stopping the server|Saved the game|SAVE_PASS' "$logfile" | tail -n 180
+          }
+
+          run_feature_pass create
+          test -f primary-full-create.log
+          run_feature_pass verify
+          test -f primary-full-verify.log
+          echo "[PRIMARY_FULL_MINECRAFT] PRIMARY_SOURCE_REAL_BLOCK_CREATE_AND_SECOND_PROCESS_VERIFY_PASS"
+
+      - name: Enforce the primary baseline audit as a separate hard acceptance gate
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pass in create verify; do
+            log="run/primary-installed-server/primary-full-$pass.log"
+            if ! grep -Fq 'DEBUG AUDIT PASSED' "$log"; then
+              echo "[PRIMARY_FULL_MINECRAFT] FINAL_ACCEPTANCE_FAIL: primary built-in debug audit did not pass in $pass."
+              grep -E 'Self-test result:|: FAIL|DEBUG AUDIT (PASSED|FAILED)' "$log" | tail -n 120 || true
+              exit 1
+            fi
+          done
+          echo "[PRIMARY_FULL_MINECRAFT] FINAL_ACCEPTANCE_PASS: both feature CREATE/VERIFY and primary baseline debug audit passed."
+
+      - name: Record evidence-derived installation and non-tested client gates
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "Source base: $PRIMARY_BASE_SHA"
+            echo "Validation HEAD: $GITHUB_SHA"
+            echo "Test environment: $TEST_FIXTURE_REF (sparse world-data fixture only)"
+            echo "Graphical launcher process/main menu: NOT TESTED."
+            echo "Authenticated player login: NOT TESTED."
+            echo "Player GUI/table interaction/client rendering: NOT TESTED."
+            echo "Multiplayer/client reconnect: NOT TESTED."
+            echo "External AI provider request/response: NOT TESTED."
+            echo "Owner's complete modpack: NOT TESTED."
+            if [ -f minecraft/versions/1.21.1/1.21.1.jar ]; then echo "Vanilla Minecraft 1.21.1 client JAR: PRESENT"; else echo "Vanilla Minecraft 1.21.1 client JAR: NOT INSTALLED"; fi
+            if [ -d minecraft/assets/objects ]; then count=$(find minecraft/assets/objects -type f | wc -l); echo "Downloaded asset objects: $count"; else echo "Minecraft asset objects: NOT INSTALLED"; fi
+            if find minecraft/versions -mindepth 1 -maxdepth 1 -type d -iname "*$NEOFORGE_VERSION*" -print -quit | grep -q .; then echo "NeoForge $NEOFORGE_VERSION client profile: INSTALLED"; else echo "NeoForge $NEOFORGE_VERSION client profile: NOT INSTALLED"; fi
+            if [ -f build/libs/aicraft-2.0.0.jar ]; then echo "Primary-derived AICraft JAR: BUILT"; else echo "Primary-derived AICraft JAR: NOT BUILT"; fi
+            for pass in create verify; do
+              log="run/primary-installed-server/primary-full-$pass.log"
+              if [ -f "$log" ]; then
+                if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] ${pass^^}_PASS" "$log"; then echo "AICraft feature $pass: PASS"; elif grep -Fq "[AICRAFT_PRIMARY_RUNTIME] FAIL mode=$pass" "$log"; then echo "AICraft feature $pass: FAIL"; else echo "AICraft feature $pass: NOT COMPLETED"; fi
+                if grep -Fq 'Done (' "$log"; then echo "Dedicated server Ready ($pass): PASS"; else echo "Dedicated server Ready ($pass): NOT PROVEN"; fi
+                if grep -Fq 'DEBUG AUDIT PASSED' "$log"; then echo "Primary baseline debug audit ($pass): PASS"; elif grep -Fq 'DEBUG AUDIT FAILED' "$log"; then echo "Primary baseline debug audit ($pass): FAIL (red checks remain visible; not masked by feature test)"; else echo "Primary baseline debug audit ($pass): NOT COMPLETED"; fi
+                grep -E 'Self-test result:|Block self-test:' "$log" | tail -n 4 || true
+                if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$log"; then echo "Persistent chest output CREATE: PASS"; elif grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$log"; then echo "Persistent chest output reload: PASS"; else echo "Persistent chest output: NOT PROVEN in this process"; fi
+                if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS' "$log"; then echo "Dedicated-server save ($pass): PASS"; else echo "Dedicated-server save ($pass): NOT PROVEN"; fi
+                if grep -Fq 'Stopping the server' "$log"; then echo "Dedicated-server graceful stop ($pass): PASS"; else echo "Dedicated-server graceful stop ($pass): NOT PROVEN"; fi
+              else
+                echo "Dedicated-server process ($pass): NOT STARTED"
+              fi
+            done
+            echo "When CREATE and VERIFY feature markers pass, this proves a real AICraft crafting-table result, generated block ItemStack.useOn placement, BlockEntity/template metadata, saved face textures and second-process reload."
+            echo "The graphical launcher/main menu, authenticated login, player GUI/rendering, multiplayer/reconnect, external provider response, and full owner modpack remain NOT TESTED."
+            echo "Artifacts contain text logs and hash reports only; no Mojang game assets, mod JARs, original reference JAR or login data."
+          } > primary-full-minecraft-report.txt
+          cat primary-full-minecraft-report.txt
+
+      - name: Upload text logs and hash reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: primary-full-minecraft-evidence
+          path: |
+            primary-full-source-proof.txt
+            primary-full-neoforge-installer-sha256.txt
+            primary-full-aicraft-jar.sha256
+            primary-full-minecraft-report.txt
+            run/primary-installed-server/primary-full-create.log
+            run/primary-installed-server/primary-full-verify.log
+          if-no-files-found: warn
+          retention-days: 14

@@ -414,7 +414,7 @@ public final class RecipeShapeMatcher {
                 || stack.has(DataComponents.FOOD)
                 || stack.has(DataComponents.CONTAINER)
                 || stack.has(DataComponents.BUNDLE_CONTENTS)
-                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
+                || hasActiveAttributeModifiers(stack)
                 || stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
                 || stack.canPerformAction(ItemAbilities.AXE_DIG)
                 || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)
@@ -504,6 +504,16 @@ public final class RecipeShapeMatcher {
             }
         }
         return ' ';
+    }
+
+    private static boolean hasActiveAttributeModifiers(ItemStack stack) {
+        try {
+            var modifiers = stack.getAttributeModifiers();
+            return modifiers != null && !modifiers.modifiers().isEmpty();
+        } catch (RuntimeException error) {
+            // Unknown attribute state is not safe evidence for a generic material.
+            return true;
+        }
     }
 
     private static boolean isMaterialCandidate(ItemStack stack) {
