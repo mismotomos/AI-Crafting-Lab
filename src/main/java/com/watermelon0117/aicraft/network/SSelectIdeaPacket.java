@@ -4,10 +4,13 @@ import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.BlockFaces;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.VariationContext;
 import com.watermelon0117.aicraft.common.FileUtil;
 import com.watermelon0117.aicraft.common.ShapedBlockRecipe;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GenerationException;
+import com.watermelon0117.aicraft.gpt.ItemIdSanitizer;
 import com.watermelon0117.aicraft.common.AIBlockInstaller;
 import com.watermelon0117.aicraft.common.RateLimitManager;
 import com.watermelon0117.aicraft.common.RecipeManager;
@@ -171,6 +174,31 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 return;
             }
 
+            ServerLevel level = player.serverLevel();
+            MinecraftServer server = player.getServer();
+            if (server == null) {
+                return;
+            }
+
+            // Variation history is scoped to this player, normalized concept and
+            // exact positioned recipe. Modifier-book operations and explicit
+            // regeneration preserve the existing item's identity instead.
+            String variationConceptName = selectedName;
+            VariationContext variationContext = !override && !serverRecipe.hasBookModifierWithTarget()
+                    ? CraftVariationHistorySavedData.get(server).createContext(
+                            player.getUUID(), variationConceptName, serverRecipe)
+                    : VariationContext.none();
+            if (variationContext.isRepeat()) {
+                selectedID = ItemIdSanitizer.sanitize(
+                        selectedID + "-v" + variationContext.variationIndex());
+                selectedName = selectedName + " (Вариант " + variationContext.variationIndex() + ")";
+                if (selectedID.isBlank() || !ItemIdSanitizer.isClean(selectedID)) {
+                    sendRequestError(player, pos, serverRecipe,
+                            "Could not create a safe unique ID for this item variation.");
+                    return;
+                }
+            }
+
             int taskID = override
                     ? be.beginRegeneration(serverRecipe, resultBeingRegenerated)
                     : be.beginGeneration(serverRecipe);
@@ -179,13 +207,19 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 return;
             }
 
-            ServerLevel level = player.serverLevel();
             if (SpecialItemManager.get(level).hasItem(selectedID)
-                    && !override && selectedCandidateImplementationId.isBlank()
+                    && !override && !variationContext.isRepeat()
+                    && selectedCandidateImplementationId.isBlank()
                     && !serverRecipe.hasBookModifierWithTarget()) {
                 ItemStack stack = SpecialItemManager.get(level).getItem(selectedID);
+                CraftVariationHistorySavedData.attachVariationMetadata(stack, variationContext);
+                SpecialItemManager.get(level).put(stack);
                 RecipeManager.get().addRecipe(stack, serverRecipe.items, RecipeManager.get().itemIsShapeless(stack));
                 if (be.armGeneratedResult(taskID, stack, serverRecipe)) {
+                    if (variationContext.enabled()) {
+                        CraftVariationHistorySavedData.get(server).recordAcceptedVariant(
+                                player.getUUID(), variationConceptName, serverRecipe, stack, variationContext);
+                    }
                     menu.syncResultSlot(player);
                 }
                 return;
@@ -209,24 +243,20 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 }
             }
 
-            MinecraftServer server = player.getServer();
-            if (server == null) {
-                be.failGeneration(taskID);
-                return;
-            }
-
             ItemStackArray recipeSnapshot = ItemStackArray.deepCopy(serverRecipe);
             String resultID = selectedID;
+            String resultName = selectedName;
             new ItemGenerator().generate(
-                    resultID, selectedName, recipeSnapshot, player.getStringUUID(),
-                    selectedCandidateImplementationId)
+                    resultID, resultName, recipeSnapshot, player.getStringUUID(),
+                    selectedCandidateImplementationId, variationContext)
                     .whenComplete((generatedItem, error) -> server.execute(() -> {
                         if (error != null) {
                             applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, error);
                             return;
                         }
                         try {
-                            applyGeneratedResult(level, player, menu, pos, resultID, selectedName, recipeSnapshot, taskID, generatedItem);
+                            applyGeneratedResult(level, player, menu, pos, resultID, resultName,
+                                    variationConceptName, recipeSnapshot, taskID, generatedItem, variationContext);
                         } catch (Throwable applyError) {
                             applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, applyError);
                         }
@@ -262,8 +292,9 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
     }
 
     private static void applyGeneratedResult(ServerLevel level, ServerPlayer player, AICraftingTableMenu menu,
-                                             BlockPos pos, String id, String name, ItemStackArray recipe, int taskID,
-                                             GeneratedItem generatedItem) {
+                                             BlockPos pos, String id, String name, String variationConcept,
+                                             ItemStackArray recipe, int taskID, GeneratedItem generatedItem,
+                                             VariationContext variationContext) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (!(blockEntity instanceof AICraftingTableBlockEntity be)) {
             return;
@@ -328,10 +359,23 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 }
             }
         }
+        if (generatedItem.generatedBlock() == null) {
+            CraftVariationHistorySavedData.attachVariationMetadata(itemStack, variationContext);
+        }
         SpecialItemManager.get(level).put(itemStack);
         ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id);
         RecipeManager.get().addRecipe(canonicalStack, recipe.items, generatedItem.shapeless());
         if (be.armGeneratedResult(taskID, canonicalStack, recipe)) {
+            if (generatedItem.generatedBlock() == null && variationContext != null
+                    && variationContext.enabled()) {
+                try {
+                    CraftVariationHistorySavedData.get(level.getServer()).recordAcceptedVariant(
+                            player.getUUID(), variationConcept, recipe, canonicalStack, variationContext);
+                } catch (RuntimeException historyError) {
+                    System.err.println("[AICraft] Could not persist accepted craft variation: "
+                            + historyError.getMessage());
+                }
+            }
             if (processedTexture != null) {
                 PacketHandler.sendToAllClients(new CAddTexturePacket(processedTextureId, processedTexture));
             }
