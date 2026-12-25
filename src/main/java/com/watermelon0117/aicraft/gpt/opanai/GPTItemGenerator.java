@@ -132,6 +132,11 @@ public class GPTItemGenerator {
             slot.addProperty("position", SLOT_POSITIONS[i]);
             slot.addProperty("display_name", names != null && i < names.length ? safe(names[i]) : "");
             slot.addProperty("stack_snapshot", details != null && i < details.length ? safe(details[i]) : "");
+            slot.addProperty("semantic_role", recipe == null || shape == null
+                    ? "UNCLASSIFIED" : RecipeShapeMatcher.roleForSlot(recipe, shape, i));
+            slot.addProperty("role_source", recipe == null || shape == null
+                    ? "No exact ItemStack recipe pattern was recognized"
+                    : "Exact 3x3 stack-aware recipe pattern " + shape.shapeName());
             slots.add(slot);
         }
         payload.add("crafting_grid", slots);
