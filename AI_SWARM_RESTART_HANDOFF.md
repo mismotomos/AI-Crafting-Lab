@@ -385,3 +385,20 @@ Still missing/partial:
 9. Live client/dedicated-server/armor/brush/battery/enchantment/modpack tests and full original 2.0.0 parity evidence.
 
 The exact point-by-point evidence and conclusions are in docs/ENGINEERING_NOTEBOOK.md under AUDIT-20261225-001 and in STAGE1_START_CHECKLIST.md. Do not mark Stage 1 complete or provide the final owner test build before all acceptance gates pass.
+
+
+## Package K handoff — transfer outcome ledger (2026-12-25)
+
+Implementation branch `chief/restart-2.0.0-from-original`, latest code/test commit `b4f4f1bdefedd046ef9db8cb774238e6524b4483`. New shared ledger `aicraft.transferOutcomes` records per-field status, source slot/registry ID, source/output summaries, reason and adapter. `/aicraft debug provenance` displays it. Source fallback now refuses ambiguous multiple stateful ingredients (UNKNOWN instead of silently taking the first). Energy capacity and actual ingredient charge are separate outcomes. Provenance-only CustomData/attributes are not APPLIED. Ledger capped at 128 entries with truncation flag.
+
+Exact-head Build: push 51758240963 and PR 51758249318 were IN_PROGRESS at note time. Refresh exact SHA results before claiming PASS. Runtime remains NOT TESTED.
+
+Self-review notes: removed an accidental energy self-test invocation from the crafting path; fixed ambiguous source fields to UNKNOWN; split energy capacity from charge; added debug display and source contract tests.
+
+Next owner/AI tasks:
+1. Refresh exact-head CI and inspect build/test output.
+2. Review enchantment outcome semantics for cases where output already had the same enchantment.
+3. Add direct normal-craft pre-enchanted pickaxe test.
+4. Add charged-battery live test and verify charge/capacity/permissions after save, reload, reconnect, stack copy and client sync.
+5. Continue full AI-facing template pagination, trusted modded/staff adapters, learned example retrieval/evaluation, same-concept variations, full debug and original binary parity.
+6. Keep PR #14 draft and main untouched. Stage 1 is NOT complete.
