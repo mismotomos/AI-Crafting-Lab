@@ -1301,6 +1301,7 @@ public final class RuntimeImplementationCatalog {
                 case "Axe" -> context.append("axe mining tool ");
                 case "Shovel" -> context.append("shovel spade mining tool ");
                 case "Hoe" -> context.append("hoe till farming tool ");
+                case "Brush" -> context.append("brush brushitem archaeology brushing feather bristle ");
                 case "Helmet" -> context.append("armor helmet head equipment ");
                 case "Chestplate" -> context.append("armor chestplate chest equipment ");
                 case "Leggings" -> context.append("armor leggings legs equipment ");
