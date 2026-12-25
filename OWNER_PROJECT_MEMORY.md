@@ -595,3 +595,31 @@ Important safety/correctness refinements:
 - Added VerificationSuite source-contract assertions for ledger fields and debug visibility. These are build/source checks, not live Minecraft runtime proof.
 
 Known limitations remain: generic source attribute modifiers and arbitrary mod CustomData are still provenance-only without a compatible trusted adapter; foreign energy APIs are not supported by this package; enchantment and charged-battery end-to-end behavior still require live fixtures and save/reload/sync testing. The ledger is not proof that every mechanic was transferred. Exact-head Build run IDs: push 51758240963 and PR 51758249318; both were IN_PROGRESS at note time. Do not claim PASS until both finish on this exact SHA. PR #14 stays draft; main untouched.
+
+## Package L — catalogue-driven planning, strict mechanic validation and archaeology brush (2026-12-25)
+
+Implementation branch `chief/restart-2.0.0-from-original`. Code was added across commits including `f26403a`, `f38619c`, `e1b2538`, `905b429`, `c842d71`, `6f1cfdb`, `5fad0f7`, `3757fe1`, and the current implementation status commit `2212c25f057f70c941c681af94ee241434731382`. Current exact-head Build has been queued; do not claim PASS until run 51761745115 finishes.
+
+Implemented:
+- Full loaded registry item/block catalogue can be searched in bounded pages; debug command `/aicraft debug catalogsearch <item|block> <offset> <query>` exposes it.
+- AI planner has a bounded discovery protocol: at most three additional 20-entry pages, offsets 0/20/40, repeated page protection, no page discovery for forced implementation IDs or special book modifier.
+- Query expansion includes Russian terms for staff/rod/wand/brush/pickaxe/shovel/armor/battery/food/book; classes and registry IDs contribute to search relevance.
+- All nine prompt slots now include exact position, stack description, semantic role and role source, drawn from the actual matched recipe pattern.
+- Native DiggerItem family is not green merely because it is a tool class; its matching exact Pickaxe/Axe/Shovel/Hoe shape and matching subtype are required.
+- Special/turquoise book intent is not accepted by colour or name alone. It requires exact registration and a valid special-book + existing AICraft target recipe; otherwise it reports MISSING. Existing original-flow special-book target modification remains the explicit identity-preserving exception.
+- Added archaeology Brush recipe recognition (feather/bristle slot, core-material slot, handle slot), AI payload requirements, BrushItem template ranking and a fresh AICraft MainBrushItem output path.
+- Mechanic validator recognizes actual BrushItem inheritance as archaeology brushing behavior. A server selftest builds from the real brush template and checks the output is a BrushItem but not vanilla Items.BRUSH, and verifies the mechanic on that exact output.
+- Debug adapter inventory separates trusted inspection adapters from AICraft output factories.
+
+Verification added:
+- VerificationSuite source checks cover AI catalogue paging, Russian search synonyms, specialized-template safety, special turquoise-book gating, brush selection/ranking, nine-slot semantic context, and adapter inventories.
+- `/aicraft debug selftest` includes live Brush recipe and generated-output fixtures.
+
+Limits / honest status:
+- No millions-example dataset, retrieval index, model-training pipeline, or evaluation exists yet.
+- No stored same-concept variation seed/ID or repeat-craft variation selector exists yet.
+- Arbitrary modded staff/wands and proprietary subclasses can be indexed but are not automatically cloned. Without a trusted compiled output/mechanic adapter, unique behavior remains UNKNOWN/MISSING.
+- Generic arbitrary mod CustomData/attributes and foreign energy APIs are not universally applied; several are retained as provenance only.
+- AI catalogue paging is intentionally bounded to three extra page requests per normal craft; private helper classes in mod JARs are not discovered.
+- Runtime client/dedicated-server brush interaction, battery persistence, enchantment transfer, sync/reconnect, multiplayer, modpack tests and original-binary full parity are still NOT TESTED.
+- Exact-head CI pending at this update (push run 51761745115; inspect before claiming pass). Stage 1 remains NOT COMPLETE. PR #14 stays draft; main untouched.
