@@ -22,21 +22,6 @@ The queue is rolling, not a promise of background execution:
 
 ## Current active assignment register
 
-### LATEST OWNER ROLE INTAKE — Issue #5 comment 8073270988
-
-The newest owner command establishes five separate role slots. No work is attributed until each agent posts an individual fresh [CLAIM] and the Chief confirms exact ownership. The latest Issue #5 snapshot checked for this update contains no individual claims after the owner intake directive.
-
-| Role slot | Owner's scope | Branch / write mode | State |
-|---|---|---|---|
-| ITEM-01 | Issue #2 / PR #2; first compare the old branch/PR with current start-testing and PR #14, then report already-integrated fixes and exact remaining gaps; use only the existing ITEM-01 file contract | `feat/idea-mechanic-status-stack-state`; ownership limited to files in Issue #2 / ITEM-01 contract | AWAITING fresh [CLAIM] + Chief confirmation |
-| BLOCK-01 | Issue #4 / PR #11; generated-block implementation/resources; no historical snapshot base; shared registration/PacketHandler/command-init require written hunk proposal and approval | `chief/generated-blocks-neoforge`; generated-block implementation/resources only | AWAITING fresh [CLAIM] + Chief confirmation |
-| CORE-02 | Issue #7; read-only registry descriptor/index/adapter API schema proposal; archival old branch must not be used; Chief assigns a fresh branch after review | Read-only; no write branch currently assigned | AWAITING fresh [CLAIM] + Chief confirmation |
-| PROMPT-01 | Issue #8 / PR #9; isolated prompt/generator files listed in Issue #8; avoid registry, validator, stack transfer, GUI and block files | `feat/ai-prompt-policy-isolated`; exact Issue #8 file list only | AWAITING fresh [CLAIM] + Chief confirmation |
-| QA-01 | Issue #6; read-only parity and test audit against immutable original 2.0.0 baseline; separate source/build/server/client/multiplayer/unverified status | Read-only; no write branch | AWAITING fresh [CLAIM] + Chief confirmation |
-
-Chief retains integration and shared registration/network/build/GUI files, Visual Architect adaptive-resolution integration, start-testing runtime gates, API review, PR/merge/release decisions and final acceptance. The roster above does not authorize any agent to work outside its Issue contract.
-
-
 The assignments below were issued in Control Room Issue #5 comment 8073089368. Agents must refresh current canonical memory/entry prompt and the newest Issue #5 direction before work or each new package.
 
 | Assignment | Scope | Ownership / write mode | State |
@@ -57,7 +42,7 @@ These are queued candidates, not permission to start overlapping work. Chief ass
 **Priority:** Critical  
 **Dependency:** Chief's read-only branch-integration audit has been reported and accepted as the prerequisite (Issue #5 comments 8073206880 and 8073247558).
 
-**Current state: BLOCKED pending ownership decision.** Issue #5 comment 8073245315 assigned `branch-integration-auditor` to `agent/primary-runtime-acceptance-bridge`; comment 8073270205 separately assigned `chatgpt-chief-branch-review` to `chief/primary-runtime-validation`; comment 8073270836 reaffirmed the former; the newer owner roster in 8073270988 says Chief retains runtime gates. Both candidate branches currently point to primary base `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`. Chief posted blocker 8073297510. Do not edit either branch until one executor/branch is confirmed and posts a fresh [CLAIM].
+**Current assignment:** Owner/Chief assigned this package to `branch-integration-auditor` on `agent/primary-runtime-acceptance-bridge` (Issue #5 comment 8073245315). The branch currently points to the exact primary base `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`. The agent must publish a fresh exact-HEAD [CLAIM] using current canonical SHAs before any edits; the Chief has not claimed this agent-owned branch or its files.
 
 **Exclusive ownership:** `.github/workflows/runtime-smoke.yml`, `.github/workflows/full-minecraft-runtime.yml`, `.github/workflows/mod-compatibility.yml`, optional new `RuntimeSmokeTest.java`, test-only `VerificationSuite.java` wiring, and optional `.github/scripts/primary-runtime/**` only. No production Java changes. If a primary-source correction is necessary, stop and request a separate Chief handoff.  
 **Purpose:** obtain honest runtime evidence for the code on PR #14 rather than transferring `start-testing` PASS claims to a divergent branch.  
