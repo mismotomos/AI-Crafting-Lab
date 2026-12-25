@@ -5,6 +5,8 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.items.MainBrushItem;
+import com.watermelon0117.aicraft.items.MainFoodItem;
+import com.watermelon0117.aicraft.items.AICraftArmorItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
@@ -102,6 +104,11 @@ public final class GeneratedItemClassRegistry {
      */
     public static boolean isAllowedItemImplementation(Item item) {
         if (item == null || item == Items.AIR) return false;
+        // AICraft's own dynamic output bases are adapters, not templates.
+        // Excluding them prevents the model from selecting an adapter as its
+        // own implementation template on later crafts.
+        if (item instanceof MainItem || item instanceof MainFoodItem
+                || item instanceof MainBrushItem || item instanceof AICraftArmorItem) return false;
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         if (id == null || containsDisallowedIdPart(id.getPath())) return false;
         try {
