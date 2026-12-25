@@ -856,6 +856,7 @@ public final class AICraftDebugCommand {
         boolean distinctPassed = RecipeShapeMatcher.match(repeatedMaterial) == null;
         boolean brushPatternPassed = RecipeShapeMatcher.selfTestBrushPattern();
         boolean staffWandPatternsPassed = RecipeShapeMatcher.selfTestStaffWandPatterns();
+        boolean variationFingerprintPassed = CraftVariationHistorySavedData.selfTestRecipeFingerprint();
         ItemStackArray brushGrid = new ItemStackArray(new ItemStack[]{
                 ItemStack.EMPTY, new ItemStack(Items.FEATHER), ItemStack.EMPTY,
                 ItemStack.EMPTY, new ItemStack(Items.COPPER_INGOT), ItemStack.EMPTY,
@@ -1086,7 +1087,7 @@ public final class AICraftDebugCommand {
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
                 brushPatternPassed, brushOutputPassed, staffWandPatternsPassed,
-                bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
+                variationFingerprintPassed, bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
                 adapterChargeScopePassed, adapterDispatchPassed, trustedOutputAdapterPassed,
@@ -1117,6 +1118,7 @@ public final class AICraftDebugCommand {
                 "Live vanilla brush pattern maps feather, core and handle slots exactly",
                 "Generated brush is a fresh AICraft BrushItem with verified archaeology behavior",
                 "Live staff/wand patterns require a real focus and preserve separate shaft/handle roles",
+                "Repeat-concept recipe fingerprints are stable but distinguish exact 3x3 ingredient positions and state",
                 "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly",
                 "SpritePipeline records normal, fallback and unreadable image routes",
