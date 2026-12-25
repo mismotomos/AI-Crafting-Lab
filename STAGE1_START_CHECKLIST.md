@@ -350,3 +350,16 @@ Latest Package N branch-head confirmation: BRANCH_STATUS-only commit `a3e353b23d
 - [ ] Owner must retest the reported block/item and legacy-provider cases in game; retain `latest.log` if either recurs.
 
 The two fixes do not establish full original parity or close Stage 1. Overall owner-list estimate remains ~51%; Stage 1 NOT COMPLETE; PR #14 Draft; main untouched.
+
+
+## Package O — final build verification
+
+- [x] Fix missing `MainItem` import found by first exact-head compile.
+- [x] Exact code head `1aea68f543d23d6b8d76686ed4959177b31debe2`: Push Build 51770387174 PASS.
+- [x] Same exact code head: PR Build 51770393168 PASS.
+- [x] `verifyModLogic`: `BlockItem catalogue separation and original legacy fallback: PASS`; all focused regression checks passed.
+- [x] Package artifact 17843135088 downloaded and inspected; JAR/ZIP checksums and unchanged original reference JAR checksum verified.
+- [ ] Owner gameplay retest in Minecraft: block concepts route through BLOCK and create fresh AICraft blocks; `/aicraft debug selftest`; original legacy provider format succeeds without an unregistered-legacy error.
+- [ ] Record actual owner runtime results/latest.log before claiming the screenshot issue is fully resolved.
+
+Stage 1 remains incomplete; overall owner-list estimate ~51%; PR #14 Draft; main untouched.
