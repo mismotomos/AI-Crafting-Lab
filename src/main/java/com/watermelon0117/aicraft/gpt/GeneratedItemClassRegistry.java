@@ -497,7 +497,16 @@ public final class GeneratedItemClassRegistry {
     }
 
     public static boolean usesGeneratedTexture(ItemResult result) {
-        ItemStack output = resolve(result).stack();
+        ResolvedImplementation resolved = resolve(result);
+        if (resolved.adapterId().startsWith("trusted_output:")) {
+            String adapterId = resolved.adapterId().substring("trusted_output:".length());
+            TrustedItemTemplateOutputAdapter adapter;
+            synchronized (GeneratedItemClassRegistry.class) {
+                adapter = TEMPLATE_OUTPUT_ADAPTERS.get(adapterId);
+            }
+            return adapter != null && adapter.usesGeneratedTexture();
+        }
+        ItemStack output = resolved.stack();
         return !output.isEmpty()
                 && (output.getItem() instanceof MainItem
                 || output.getItem() instanceof MainBrushItem
