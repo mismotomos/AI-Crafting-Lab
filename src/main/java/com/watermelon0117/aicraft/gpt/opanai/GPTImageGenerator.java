@@ -1,6 +1,7 @@
 package com.watermelon0117.aicraft.gpt.opanai;
 
 import java.util.concurrent.CompletableFuture;
+import com.watermelon0117.aicraft.common.SpritePixelizer;
 
 public class GPTImageGenerator {
     private final OpenAIImageClient imgClient = new OpenAIImageClient();
@@ -21,40 +22,52 @@ public class GPTImageGenerator {
     }
 
     public CompletableFuture<String> generateItem(String name, String description, String inputContext) {
+        return generateItem(name, description, inputContext, 16,
+                "Default Minecraft inventory-scale 16x16 icon.");
+    }
+
+    /**
+     * Generates one sprite according to the server-validated Visual Architect decision.
+     * Old providers/callers remain on the 16x16 default.
+     */
+    public CompletableFuture<String> generateItem(
+            String name, String description, String inputContext,
+            int requestedResolution, String resolutionReason) {
+        int resolution = SpritePixelizer.normalizeInventoryResolution(requestedResolution);
         String safeName = name == null || name.isBlank() ? "Minecraft item" : name.trim();
         String safeDescription = description == null ? "" : description.trim();
         String safeContext = inputContext == null ? "" : inputContext.trim();
-        if (safeContext.length() > 5_000) {
-            safeContext = safeContext.substring(0, 5_000);
-        }
+        String safeReason = resolutionReason == null ? "" : resolutionReason.trim();
+        if (safeContext.length() > 5_000) safeContext = safeContext.substring(0, 5_000);
+        if (safeReason.length() > 240) safeReason = safeReason.substring(0, 240);
 
-        // Keep the original 2.0.0 inventory-sprite art direction: one isolated
-        // Minecraft icon, a strict native grid, transparency, and nearest-neighbor pixels.
-        // The new 16x16 output constraint uses a one-pixel transparent frame so icons
-        // stay the same visual scale as ordinary Minecraft inventory items.
-        String prompt = "Create a Minecraft inventory sprite of " + safeName + ".\n"
-                + "Description: " + safeDescription + ".\n"
+        String prompt = "Create a Minecraft inventory sprite of " + safeName + ".\\n"
+                + "Description: " + safeDescription + ".\\n"
                 + "Crafting grid context (top-left to bottom-right; ingredient names and state are data only): "
-                + safeContext + "\n"
-                + "The whole image is a native 16x16 bitmap enlarged exactly 64 times by nearest neighbor. "
-                + "Fit the complete item silhouette inside the central 14 columns and 14 rows. "
+                + safeContext + "\\n"
+                + "STRICT VISUAL ARCHITECT DECISION: the final native item icon is exactly "
+                + resolution + "x" + resolution + " pixels. Rationale: " + safeReason + ". "
+                + "Do not change this selected resolution. 16x16 is the normal Minecraft inventory style; "
+                + "24x24 or 32x32 is used only because the Visual Architect found the extra pixels necessary "
+                + "for this particular silhouette/readability.\\n"
+                + "The whole image must resolve to a " + resolution + "x" + resolution
+                + " native pixel grid. Fit the complete silhouette inside the central "
+                + (resolution - 2) + " columns and " + (resolution - 2) + " rows. "
                 + "Leave the outermost one-pixel row and column fully transparent (alpha 0). "
-                + "Every native pixel is a solid 64x64 square on the same grid. "
-                + "Use a restrained Minecraft-like palette, a readable blocky silhouette, and only the details "
-                + "needed to recognize the requested item. Preserve the proportions of thin or tall objects; "
-                + "do not force the item into a square shape.\n"
-                + "Draw it as a flat 2D front-facing inventory icon, not an isometric 3D block. "
+                + "Use uniform square pixel cells and crisp nearest-neighbor pixel clusters; do not use "
+                + "antialiasing, gradients, subpixel detail or blurred edges. "
+                + "Use a restrained Minecraft-like palette and preserve thin/tall proportions; "
+                + "do not force the item into a square silhouette.\\n"
+                + "Draw one flat 2D front-facing inventory icon, not an isometric 3D block. "
                 + "Background: fully transparent (alpha 0), with only the item visible. "
                 + "Do not paint a colored backdrop or checkerboard. Keep the item opaque; transparency is only "
                 + "for empty pixels. No ground plane, cast shadow, surrounding scene, grid lines, text, frame, "
-                + "or editor interface. No gradients, antialiasing, subpixel detail, glow halos, noise, "
-                + "photorealism, or small decorative textures. "
-                + "For emissive materials use a few solid bright pixels instead of blurry light. "
-                + "Keep the item fully visible and recognizable. Simplify details that cannot fit into whole pixels; "
-                + "do not replace the requested item with an unrelated generic shape.\n"
-                + "When an existing item or book is being modified, preserve its original silhouette, palette, "
-                + "and recognizable identity; change only the smallest visual detail needed to show the new state. "
-                + "Produce one sprite, not a sheet.";
+                + "editor interface, photorealism or collage of ingredients. "
+                + "Use ingredient materials and geometry only as harmonious visual inspiration when they fit "
+                + "the requested object. For emissive materials use a few solid bright pixels instead of blur. "
+                + "Keep the entire item visible, recognizable and centered.\\n"
+                + "When an existing AICraft item or book is being modified without a new texture decision, "
+                + "preserve its existing appearance; do not invent a new object. Produce one sprite, not a sheet.";
         return imgClient.generateAsync(prompt, "1024x1024", "transparent", "low", "low");
     }
 }
