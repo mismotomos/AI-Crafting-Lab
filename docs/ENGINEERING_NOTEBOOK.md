@@ -513,3 +513,58 @@ G. Complete debug surface and execute the live server/client/armor/battery/encha
 H. Only then run the complete Stage 1 acceptance gate and request owner gameplay testing.
 
 **Conclusion:** The owner's list is NOT all done. Packages H (adaptive texture), I (armor adapter source/resources), and J (recipe provenance v2) have build-tested implementation slices. Several central owner requirements are still partial or not implemented. This audit is source-based, not a runtime certification.
+
+
+## DEC-20261225-004 — field-level transfer outcomes and conservative source selection
+
+**Date:** 2026-12-25  
+**Implementation branch:** `chief/restart-2.0.0-from-original`  
+**Latest implementation/test commit:** `b4f4f1bdefedd046ef9db8cb774238e6524b4483`  
+**Status:** implemented in source; exact-head CI pending at note time; Minecraft runtime NOT TESTED.
+
+### Problem / source evidence
+
+Before this decision, `GeneratedItem.transferCompatibleIngredientState` could select the first stateful ingredient when the chosen template was absent. In a recipe containing multiple stateful ingredients this could silently attribute damage, CustomData or attributes to the wrong source. Existing provenance also stored source CustomData and attribute summaries without a single field-level record distinguishing operational application from historical retention. Energy transfer combined capability setup and ingredient charge into one status, which could make a template's default empty capability appear to be a transferred charge.
+
+### Chosen implementation
+
+- Added bounded `aicraft.transferOutcomes` schema v1. Each entry records field, status, source slot, source registry ID, source value, output value, reason and adapter ID.
+- Status vocabulary: `APPLIED`, `PRESERVED_NOT_APPLIED`, `MISSING`, `UNKNOWN`. The ledger has a 128-entry cap and an explicit truncation flag.
+- Durability outcome records ratio mapping to the actual generated output's durability range.
+- Arbitrary source CustomData and generic attribute modifier summaries are recorded as `PRESERVED_NOT_APPLIED`; provenance is not treated as live behavior.
+- Exact template stack remains preferred. Fallback is allowed only when exactly one stateful ingredient exists. Multiple possible sources produce UNKNOWN; never pick the first candidate.
+- Energy capacity and ingredient charge are distinct outcomes. A template probe may configure output capacity, but if it is not an actual recipe ingredient its default charge is not labelled as transferred.
+- Compatible active enchantments receive per-enchantment outcomes; unsupported stored enchantments remain explicitly provenance-only.
+- `/aicraft debug provenance` now displays transfer outcomes, status colors, source slot/registry ID, adapter, values and reason.
+- VerificationSuite checks source contract and debug visibility. It does not substitute for runtime ItemStack tests.
+
+### Changes and review corrections
+
+1. Initial implementation added ledger helper and outcomes for state, energy and enchantments.
+2. Self-review found an accidental call to `AICraftEnergyStorage.selfTest()` in the crafting path; removed immediately. Self-tests must never run per craft.
+3. Self-review found ambiguous state selection was separately logged UNKNOWN while individual fields could still say MISSING. Corrected field outcomes to UNKNOWN when source ambiguity is the cause.
+4. Split energy capacity from energy charge so a non-ingredient template probe cannot be mistaken for charge transfer.
+5. Added provenance debug output and source-contract assertions.
+
+### Preserved invariants
+
+- Original AICraftingTable 2.0.0 flow remains the foundation; no wholesale rewrite.
+- Ordinary generated crafting still returns fresh AICraft outputs, not external vanilla/mod template stacks.
+- The special-book modifier remains its explicit existing-AICraft-target exception.
+- Stage 1 remains the only active development stage; no Stage 2 work was introduced.
+- Main is untouched; PR #14 remains draft.
+
+### Validation
+
+- Exact implementation/test commit: `b4f4f1bdefedd046ef9db8cb774238e6524b4483`.
+- Push Build run `51758240963` and PR Build run `51758249318` were IN_PROGRESS when this record was written. Refresh exact-head results before claiming pass.
+- Live durability transfer, pre-enchanted pickaxe ingredient, charged battery transfer, debug provenance command, save/reload, reconnect, capability sync, multiplayer, dedicated server and modpack tests: NOT TESTED.
+
+### Remaining risks / next actions
+
+- Add a real server-side fixture for normal enchanted tool ingredient transfer (not only special-book flow).
+- Validate charged energy ingredient transfer including exact source slot, stored amount, capacity, canReceive/canExtract and stack copies after save/reload/reconnect.
+- Implement trusted adapters for compatible mod-specific CustomData/attributes and foreign energy APIs; do not generically copy foreign state into unrelated item classes.
+- Review enchantment outcomes against pre-existing output enchantments to avoid overstating newly applied state.
+- Extend debug to pagination, adapter inventory, model/quality/budget trace, variations, sync and persistence.
+- Keep APPLIED reserved for actual output state. Never mark the Stage 1 checklist green based on provenance-only values or source text contracts.
