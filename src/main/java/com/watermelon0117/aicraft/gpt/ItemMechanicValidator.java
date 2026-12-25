@@ -416,7 +416,7 @@ public final class ItemMechanicValidator {
                             : "This result requests a turquoise/special book modifier, but the selected output is not registered by exact item ID as a special-book modifier. It would be an ordinary item without the required function."));
         }
 
-        Set<Mechanic> requirements = detectRequirements(normalized);
+        Set<Mechanic> requirements = detectRequirements(normalized, concept);
         String unsupportedIntent = detectUnsupportedMechanicIntent(normalized);
         if (requirements.isEmpty() && unsupportedIntent.isBlank()) {
             return List.of();
