@@ -343,3 +343,40 @@ Overall owner-list estimate remains **~51%**; Stage 1 NOT COMPLETE. PR #14 OPEN/
 - This does not implement the million-example craft corpus, model training/evaluation, per-mod staff/wand mechanics, broad component transfer, or full parity/runtime acceptance.
 
 **Overall owner-list estimate: ~52%. Stage 1 remains NOT COMPLETE.** Do not merge; PR #14 stays Draft; main untouched.
+
+## Package Q — restore explicit BLOCK crafting through both providers (2026-12-25)
+
+**Verified code head:** `8d070efe77c5b27666798ffa61caf6d6be5df957`. PR #14 head matched this SHA at verification time.
+**Exact-head CI:** Push Build `51775206865` PASS; PR Build `51775214362` PASS.
+**Focused verifier:** `:verifyModLogic` PASS. Logs explicitly report:
+- `Explicit BLOCK output routing and legacy-provider image adapter: PASS`
+- `Tall-grass block intent, CROSS image conversion and whole-word placeability: PASS`
+- `All focused regression checks passed.`
+
+**Owner retest artifact:** `17844835635`, `AI-Crafting-Lab-Minecraft-1.21.1`.
+- Mod JAR: 765,645 bytes; SHA-256 `10cbb4eb056cc63dc307376a8915a505f9230d46cc367ecfa67d9cf419e9d508`.
+- ZIP: 1,136,244 bytes; SHA-256 `0159fa7d0225f815a30b736ca2927cd51fd94cac30ae194a5de44e6e69e7426f`.
+- ZIP contains `aicraft-2.0.0.jar` and `aicraft-2.0.0-original-reference.jar`.
+- Original reference JAR SHA-256 remains `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
+
+### Source changes
+1. Added `BlockOutputIntent`: whole-word Russian/English block detection; exact registered BLOCK ID routing; shape selection for CROSS plants and cube/slab/stairs/fence/wall. `Блокнот` is deliberately not a block request.
+2. `ItemGenerator` now routes explicit block intent before the provider split. The local OpenAI mode uses the existing `GPTBlockGenerator`; the original remote-provider mode keeps its existing `ItemRequest(craftingGrid,id,name)` and reuses the returned image to create a fresh AICraft `GeneratedBlock`/`AIBlockItem`. No new remote endpoint was invented.
+3. For the legacy provider, solid block faces are normalized to 16x16; high/tall grass uses `CROSS` plant bounds and an optional exact `minecraft:tall_grass` template for supported physical properties. Unsupported storage/machine/energy mechanics remain MISSING and are not fabricated.
+4. `CrossTexture` now falls back to the existing bounded guaranteed pixelizer when a legacy image has a recognizable plant but weak grid edges.
+5. `SSelectIdeaPacket` bypasses the cached ordinary-item result when the selected concept/registry ID explicitly requests a block. Once generated, the AICraft block is stored under its stable ID and the original recipe/result-slot path remains in use.
+6. `ItemMechanicValidator` uses whole-word block tokens, so `Блокнот` no longer receives a false `Block placement` requirement.
+7. Added runtime selftests and VerificationSuite fixtures for Russian/English block intent, tall-grass CROSS image conversion, false-positive rejection, both provider routes and cached-item bypass.
+
+### Owner test required
+**Live Minecraft test is NOT YET DONE.** In a backup/throwaway world, use the same provider mode that previously failed:
+1. Craft/select `Блок высокой травы` and verify the result is an AICraft plant BlockItem, not a generic `MainItem`; place it and confirm it appears as a plant.
+2. Repeat a normal block craft and confirm it also reaches the BLOCK path.
+3. Craft an ordinary item and confirm it still uses the legacy item route.
+4. Check `Блокнот` does not become a placeable-block mechanic request.
+5. Run `/aicraft debug selftest`; keep exact chat output and `latest.log`.
+
+### Limits / honesty
+- The original remote proxy provides a single generated image, not the local block planner's three-face block plan. Its fallback reuses that image for the block texture and infers basic block shape/properties; the local OpenAI mode still uses the richer `GPTBlockGenerator`.
+- No client placement, save/reload, multiplayer, dedicated-server or owner gameplay acceptance is claimed by CI.
+- This closes a block-routing defect, not every original feature. Overall owner-list estimate remains **~52%**; Stage 1 NOT COMPLETE. PR #14 remains OPEN/DRAFT; `main` untouched.
