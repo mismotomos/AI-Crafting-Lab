@@ -21,21 +21,26 @@ import com.watermelon0117.aicraft.items.MainItem;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -70,6 +75,8 @@ public final class RuntimeSmokeTest {
     private static final String FOOD_ID = "runtime_food_";
     private static final String ENERGY_TRANSFER_ID = "runtime_energy_transferred";
     private static final String ENERGY_AMBIGUOUS_ID = "runtime_energy_ambiguous";
+    private static final String BRUSH_TEST_ID = "runtime_generated_brush";
+    private static final String BRUSH_TEST_NAME = "Runtime Turquoise Brush";
     private static final UUID VARIATION_TEST_PLAYER = UUID.fromString("1b8746e4-4d8c-4bd5-a72e-4b7014b9c521");
     private static final String VARIATION_TEST_CONCEPT = "Runtime Repeated Item";
 
@@ -201,6 +208,7 @@ public final class RuntimeSmokeTest {
         createAndStoreFoodDrink(level);
         createAndStoreEnergyTransfer(level);
         createAndStoreVariationHistory(level);
+        createAndStoreBrush(level);
 
         // Test the BlockItem's real useOn path with a NeoForge FakePlayer,
         // rather than setting the output BlockState directly.
@@ -274,6 +282,7 @@ public final class RuntimeSmokeTest {
         verifySavedFoodDrink(level);
         verifySavedEnergyTransfer(level);
         verifySavedVariationHistory(level);
+        verifySavedBrush(level);
 
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] RELOAD_DETAILS tableReady={} outputId={} placedId={} template={} textureBytes={}",
                 table.isGeneratedResultReady(), AIBlockItem.getGeneratedId(output),
@@ -515,6 +524,117 @@ public final class RuntimeSmokeTest {
                     testCase.registryId(), data.getString("id"), properties.nutrition(),
                     properties.saturation(), foodItem.getUseAnimation(output));
         }
+    }
+
+    private static ItemStackArray createBrushRecipe() {
+        ItemStack[] grid = new ItemStack[9];
+        for (int slot = 0; slot < grid.length; slot++) grid[slot] = ItemStack.EMPTY;
+        grid[1] = new ItemStack(Items.FEATHER);
+        grid[4] = new ItemStack(Items.COPPER_INGOT);
+        grid[7] = new ItemStack(Items.STICK);
+        return new ItemStackArray(grid);
+    }
+
+    /**
+     * Creates a brush through the same GeneratedItem pipeline as real crafts,
+     * then starts the inherited vanilla BrushItem interaction on suspicious
+     * gravel using a server-side FakePlayer.
+     */
+    private static void createAndStoreBrush(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The generated-brush verification chest is missing.");
+        }
+
+        ItemStackArray recipe = createBrushRecipe();
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:brush";
+        design.item_class = "minecraft:brush";
+        design.visual_description = "A compact turquoise archaeology brush with a clear feather bristle and copper core.";
+
+        ItemStack output = GeneratedItem.makeItem(
+                design, BRUSH_TEST_ID, BRUSH_TEST_NAME, recipe);
+        CompoundTag data = MainItem.getAICraftData(output);
+        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+        if (!(output.getItem() instanceof BrushItem)
+                || output.getItem() == Items.BRUSH
+                || !"minecraft:brush".equals(data.getString("templateRegistryId"))
+                || !"Brush".equals(data.getString("recipeShape"))
+                || !"verified".equals(data.getString("mechanicStatus"))
+                || !BRUSH_TEST_NAME.equals(MainItem.getGeneratedDisplayName(output, "Generated Brush").getString())
+                || output.getMaxDamage() <= 0
+                || output.getItem().getUseAnimation(output) != UseAnim.BRUSH
+                || output.getItem().getUseDuration(output, fakePlayer) <= 0) {
+            throw new IllegalStateException("The brush recipe did not produce a fresh, verified AICraft BrushItem: "
+                    + data);
+        }
+
+        BlockPos suspiciousPos = testPosition(level, 64, 0, 8);
+        level.getChunkAt(suspiciousPos);
+        level.setBlock(suspiciousPos, Blocks.SUSPICIOUS_GRAVEL.defaultBlockState(), Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(suspiciousPos) instanceof BrushableBlockEntity brushable)) {
+            throw new IllegalStateException("Suspicious gravel did not create its native BrushableBlockEntity.");
+        }
+        brushable.setLootTable(ResourceKey.create(
+                Registries.LOOT_TABLE,
+                ResourceLocation.parse("minecraft:archaeology/trail_ruins_common")), 0xA1C2A3L);
+
+        fakePlayer.setPos(suspiciousPos.getX() + 0.5, suspiciousPos.getY() + 0.5, suspiciousPos.getZ() - 2.0);
+        fakePlayer.setYRot(0.0F);
+        fakePlayer.setXRot(0.0F);
+        ItemStack useStack = output.copy();
+        fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, useStack);
+        BlockHitResult hit = new BlockHitResult(
+                Vec3.atCenterOf(suspiciousPos), Direction.NORTH, suspiciousPos, false);
+        InteractionResult useResult = useStack.useOn(
+                new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, hit));
+        boolean beganNativeUse = useResult.consumesAction() && fakePlayer.isUsingItem()
+                && fakePlayer.getUseItem().getItem() instanceof BrushItem;
+        fakePlayer.stopUsingItem();
+        if (!beganNativeUse) {
+            throw new IllegalStateException("The fresh AICraft BrushItem did not start native brushing on suspicious gravel: "
+                    + useResult + " data=" + data);
+        }
+
+        chest.setItem(12, output.copy());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} action={} nativeUseStarted={} status={}",
+                BRUSH_TEST_ID, data.getString("templateRegistryId"),
+                output.getItem().getClass().getName(), output.getItem().getUseAnimation(output),
+                output.getItem().getUseDuration(output, fakePlayer), useResult, beganNativeUse,
+                data.getString("mechanicStatus"));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS");
+    }
+
+    /**
+     * Confirms the generated brush identity, template, mechanic state and
+     * inherited BrushItem behavior survive a world save and server restart.
+     */
+    private static void verifySavedBrush(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The generated-brush chest did not survive world reload.");
+        }
+        ItemStack saved = chest.getItem(12);
+        CompoundTag data = MainItem.getAICraftData(saved);
+        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+        if (!(saved.getItem() instanceof BrushItem)
+                || saved.getItem() == Items.BRUSH
+                || !BRUSH_TEST_ID.equals(data.getString("id"))
+                || !BRUSH_TEST_NAME.equals(MainItem.getGeneratedDisplayName(saved, "Generated Brush").getString())
+                || !"minecraft:brush".equals(data.getString("templateRegistryId"))
+                || !"Brush".equals(data.getString("recipeShape"))
+                || !"verified".equals(data.getString("mechanicStatus"))
+                || saved.getItem().getUseAnimation(saved) != UseAnim.BRUSH
+                || saved.getItem().getUseDuration(saved, fakePlayer) <= 0
+                || saved.getMaxDamage() <= 0) {
+            throw new IllegalStateException("The generated BrushItem identity/native behavior did not survive restart: "
+                    + data);
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD id={} template={} animation={} durability={} status={}",
+                data.getString("id"), data.getString("templateRegistryId"),
+                saved.getItem().getUseAnimation(saved), saved.getMaxDamage(), data.getString("mechanicStatus"));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD_PASS");
     }
 
     private static ItemStackArray createVariationRecipe() {

@@ -37,6 +37,7 @@ public final class VerificationSuite {
         verifyRuntimeSmokeFoodDrink();
         verifyRuntimeSmokeEnergyTransfer();
         verifyRuntimeSmokeVariationHistory();
+        verifyRuntimeSmokeBrush();
         verifyCraftVariationContinuity();
         verifyPlannerSlotContextContract();
         verifyRecipeSnapshotSourceContract();
@@ -462,6 +463,33 @@ public final class VerificationSuite {
             throw new AssertionError("CraftVariationHistorySavedData persistence/fingerprint contract is missing.");
         }
         System.out.println("[AICraft verification] Same-concept repeat variants, positional recipe identity and save/reload runtime coverage: PASS");
+    }
+
+    private static void verifyRuntimeSmokeBrush() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String matcher = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/RecipeShapeMatcher.java"));
+        String brush = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/MainBrushItem.java"));
+        for (String required : new String[]{
+                "createAndStoreBrush(level)", "verifySavedBrush(level)",
+                "BRUSH_CREATE_PASS", "BRUSH_RELOAD_PASS",
+                "Items.FEATHER", "Items.COPPER_INGOT", "Items.STICK",
+                "implementation_id = \"minecraft:brush\"",
+                "useStack.useOn(", "fakePlayer.isUsingItem()",
+                "UseAnim.BRUSH", "Blocks.SUSPICIOUS_GRAVEL"
+        }) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live BrushItem test is missing " + required);
+            }
+        }
+        if (!matcher.contains("selfTestBrushPattern()")
+                || !brush.contains("extends BrushItem")
+                || !brush.contains("MainItem.validateGeneratedIdentity(")) {
+            throw new AssertionError("The production brush pattern/output inheritance contract is missing.");
+        }
+        System.out.println("[AICraft verification] Generated BrushItem native use-on-brushable-block and save/reload runtime coverage: PASS");
     }
 
     private static void verifyRuntimeSmokeBlockShapeMatrix() throws Exception {
