@@ -5,7 +5,7 @@ CANONICAL START PROTOCOL — READ BEFORE THE HISTORICAL PROMPT BELOW
 The only canonical full owner memory is:
 https://github.com/mismotomos/AI-Crafting-Lab/blob/archive/project-memory/OWNER_PROJECT_MEMORY.md
 
-At the start of every new AI session, read OWNER_PROJECT_MEMORY.md FIRST. Then read:
+At the start of every new AI session, read OWNER_PROJECT_MEMORY.md FIRST, then read `AI_SWARM_ENTRY_PROMPT.md` SECOND and follow its synchronization rules. Re-read both at every defined checkpoint and after new owner/Chief instructions. Then read:
 - docs/AI_SWARM_CONTINUITY.md;
 - docs/ENGINEERING_NOTEBOOK.md;
 - AI_SWARM_RESTART_HANDOFF.md;
