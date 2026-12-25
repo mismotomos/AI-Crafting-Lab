@@ -200,7 +200,13 @@ public final class VerificationSuite {
                 "data/minecraft/tags/item/head_armor.json",
                 "data/minecraft/tags/item/chest_armor.json",
                 "data/minecraft/tags/item/leg_armor.json",
-                "data/minecraft/tags/item/foot_armor.json"
+                "data/minecraft/tags/item/foot_armor.json",
+                "data/minecraft/tags/item/enchantable/head_armor.json",
+                "data/minecraft/tags/item/enchantable/chest_armor.json",
+                "data/minecraft/tags/item/enchantable/leg_armor.json",
+                "data/minecraft/tags/item/enchantable/foot_armor.json",
+                "data/minecraft/tags/item/dyeable.json",
+                "data/minecraft/tags/item/trimmable_armor.json"
         };
         for (String path : tagPaths) {
             if (!Files.isRegularFile(Path.of(path))) {
