@@ -30,6 +30,7 @@ public final class VerificationSuite {
         verifyRecipeIntentAndPatterns();
         verifyBrushAdapterSourceContract();
         verifyStaffWandRecipePatterns();
+        verifyCraftVariationContinuity();
         verifyPlannerSlotContextContract();
         verifyRecipeSnapshotSourceContract();
         verifyTransferOutcomeSourceContract();
@@ -318,6 +319,80 @@ public final class VerificationSuite {
      * Ensures the planning model sees exact semantic ingredient roles in
      * addition to the nine positions and detailed source-stack snapshots.
      */
+    /**
+     * Repeat crafting of the same concept and exact positioned ingredients must
+     * receive a new persisted variation index/seed and previous-design context.
+     * The same-item ID remains unique per player; failed generation is never
+     * written to accepted history.
+     */
+    private static void verifyCraftVariationContinuity() throws Exception {
+        String history = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/CraftVariationHistorySavedData.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String planner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
+        String delegate = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/delegate/ItemGenerator.java"));
+        String packet = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/network/SSelectIdeaPacket.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+
+        String[] historyContracts = {
+                "SavedData", "aicraft_variation_history", "MAX_RECORDS = 512",
+                "MAX_VARIANTS_PER_CONCEPT = 8", "recipeFingerprint(ItemStackArray recipe)",
+                "MessageDigest.getInstance(\"SHA-256\")", "nextVariationIndex(matching)",
+                "mapToInt(VariantRecord::variationIndex)", "templateRegistryId",
+                "visualDescription", "variationConcept", "variationRecipeFingerprint",
+                "variationIndex", "variationSeed", "previousVariationCount",
+                "recordAcceptedVariant(", "setDirty()", "selfTestRecipeFingerprint()",
+                "historyFor(UUID playerId)"
+        };
+        for (String contract : historyContracts) {
+            if (!history.contains(contract)) {
+                throw new AssertionError("Persistent repeat-concept variation contract is missing: " + contract);
+            }
+        }
+        if (!generated.contains("tag.putString(\"templateRegistryId\", resolved.templateRegistryId())")
+                || !generated.contains("tag.putString(\"visualDescription\", snapshotText(json.visual_description, 384))")) {
+            throw new AssertionError("The generated output does not retain the template ID and visual summary needed by future variations.");
+        }
+        if (!planner.contains("repeat_concept_variation")
+                || !planner.contains("previous_variants")
+                || !planner.contains("preserve_functional_role_and_required_mechanics")
+                || !planner.contains("variationContext.previous()")
+                || !planner.contains("VariationContext.none()")) {
+            throw new AssertionError("The AI planner does not receive previous same-concept designs while preserving required mechanics.");
+        }
+        if (!delegate.contains("VariationContext variationContext")
+                || !delegate.contains("safeVariationContext")) {
+            throw new AssertionError("The item-generation delegate does not carry variation context into the local AI planner.");
+        }
+        if (!packet.contains("createContext(")
+                || !packet.contains("variationContext.isRepeat()")
+                || !packet.contains("selectedID + \"-v\" + variationContext.variationIndex()")
+                || !packet.contains("playerVariationKey")
+                || !packet.contains("!variationContext.isRepeat()")
+                || !packet.contains("attachVariationMetadata(itemStack, variationContext)")
+                || !packet.contains("recordAcceptedVariant(")
+                || !packet.contains("if (be.armGeneratedResult(taskID, canonicalStack, recipe))")) {
+            throw new AssertionError("Repeat crafts do not create unique outputs or commit history only after result acceptance.");
+        }
+        int armPosition = packet.indexOf("if (be.armGeneratedResult(taskID, canonicalStack, recipe))");
+        int historyPosition = packet.indexOf("recordAcceptedVariant(", armPosition);
+        if (armPosition < 0 || historyPosition <= armPosition) {
+            throw new AssertionError("Variation history must be committed only after the table arms the generated output.");
+        }
+        if (!debug.contains("literal(\"variations\")")
+                || !debug.contains("inspectVariationHistory")
+                || !debug.contains("historyFor(player.getUUID())")
+                || !debug.contains("Variation: #")) {
+            throw new AssertionError("Saved variation metadata is not inspectable through /aicraft debug variations.");
+        }
+        System.out.println("[AICraft verification] Repeat-concept variation history and AI context: PASS");
+    }
+
     private static void verifyPlannerSlotContextContract() throws Exception {
         String planner = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
