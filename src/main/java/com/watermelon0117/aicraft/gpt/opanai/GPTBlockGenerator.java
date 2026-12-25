@@ -7,6 +7,7 @@ import com.watermelon0117.aicraft.common.CrossTexture;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedResult;
+import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import org.slf4j.Logger;
 
 import java.util.Base64;
