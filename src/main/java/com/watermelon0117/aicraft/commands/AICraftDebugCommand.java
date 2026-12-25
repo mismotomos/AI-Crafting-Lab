@@ -10,6 +10,7 @@ import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.common.LegacyModEncoder;
@@ -970,6 +971,8 @@ public final class AICraftDebugCommand {
                 && !GeneratedItemClassRegistry.isAllowedItemImplementation(Items.TNT)
                 && GeneratedItemClassRegistry.selfTestItemBlockTemplateSeparation()
                 && GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility();
+        boolean blockOutputPassed = BlockOutputIntent.selfTest()
+                && ItemMechanicValidator.selfTestPlaceableIntentTokenization();
 
         ItemStack emptyEnchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
         ItemStack bookTarget = new ItemStack(Items.DIAMOND_PICKAXE);
@@ -1086,7 +1089,7 @@ public final class AICraftDebugCommand {
                 decorativePassed, functionalPassed, candidateIdPassed, combinedMechanicsPassed,
                 unsupportedMechanicIsUnknown, ideaPacketCandidateRoundTrip,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
-                catalogPassed, emptyBookRejected, enchantTransferPassed,
+                catalogPassed, blockOutputPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
                 brushPatternPassed, brushOutputPassed, staffWandPatternsPassed,
@@ -1112,6 +1115,7 @@ public final class AICraftDebugCommand {
                 "ItemStack snapshot includes damage, custom data, attributes, enchantments and energy state",
                 "Placeable BlockItem implementation is detected",
                 "Live catalog separates BlockItem from BLOCK templates, preserves legacy fallback and rejects TNT",
+                "Explicit Russian/English block concepts route to generated blocks; block notebook is not a placeable block",
                 "Empty enchanted book is not accepted as an enchantment modifier",
                 "Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe",
                 "Unrecognized requested mechanics remain UNKNOWN instead of being marked verified by a generic hook",
