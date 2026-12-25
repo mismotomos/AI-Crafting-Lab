@@ -1223,3 +1223,20 @@ The new JEI + Curios API + Waystones + Balm (+ required libraries) workflow is a
 Build a persistent, reproducible `start-testing` client environment using a managed virtual display, the actual available owner mod manifest/configs and disposable world, and collected client/server logs plus screenshots. Do not request/store account credentials, fabricate authenticated profiles or bypass online authentication. If the authentication/session boundary blocks a player login, report that exact boundary; do not fake a graphical or authenticated test.
 
 This requirement is part of the central purpose of `start-testing`, not a later optional enhancement. Build, dedicated server, graphical client, login/connection, GUI, gameplay and persistence remain separately reported statuses.
+
+
+## DEC-20261225-024 — repeat-concept candidate not yet accepted (2026-12-25)
+
+Candidate HEAD: `b3bca4afcfcbc15e50e3aba74156347b9a803630` (`fix(variations): capture resolved repeat concept as final lambda value`).
+
+Exact-head workflow results:
+- Build [51812400464](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51812400464) FAIL.
+- NeoForge runtime smoke [51812400418](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51812400418) FAIL.
+- Third-party compatibility [51812400560](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51812400560) FAIL before its server compatibility stage.
+- Full Minecraft install/server runtime [51812400428](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51812400428) FAIL before client/server installation stages.
+
+All four workflows stop in the shared Gradle `:verifyModLogic` gate. The observed assertion is `Repeated-recipe ideas are not constrained to the last accepted concept and output kind.`, thrown by `VerificationSuite.verifyRuntimeSmokeVariationHistory` at line 569. The current evidence identifies the failing contract assertion; it does not yet isolate which expected prompt/source condition is missing. Do not label this an actual client/server runtime failure: the downstream workflows did not get that far.
+
+The last accepted full Stage 1 estimate remains approximately **53%** (DEC-20261225-022). No percentage increase is credited to this candidate until the repeat-concept contract passes on an exact tested HEAD. The owner's >=60% target remains OPEN. Earlier passing baseline `4516f9b5910574d8c5dd8ccd6152702f5704f2d6` remains the last fully green exact-head baseline, not the current branch tip.
+
+The graphical Minecraft client, authenticated player login, player GUI interaction, exact owner modpack and real gameplay acceptance gates remain NOT TESTED / OPEN. `main` remains untouched; PR #14 remains Draft.
