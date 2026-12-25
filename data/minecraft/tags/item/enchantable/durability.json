@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
-    "aicraft:meta_item"
+    "aicraft:meta_item",
+    "aicraft:meta_helmet_item",
+    "aicraft:meta_chestplate_item",
+    "aicraft:meta_leggings_item",
+    "aicraft:meta_boots_item"
   ]
 }
