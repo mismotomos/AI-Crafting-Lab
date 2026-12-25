@@ -1,0 +1,330 @@
+name: Primary-source full Minecraft install and NeoForge server
+
+on:
+  push:
+    branches: [ chief/q01-primary-runtime-acceptance ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: primary-full-minecraft-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-minecraft-primary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      PRIMARY_BASE_SHA: c8e78429f89587e11d6eec5a99f6e6b113bda2ec
+      TEST_FIXTURE_REF: c47f3f82290bd8d455c1290c2360e679fc30059b
+      NEOFORGE_VERSION: 21.1.268
+    steps:
+      - name: Check out the primary-derived validation source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prove exact primary ancestry and test-only scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse "$PRIMARY_BASE_SHA")" = "$PRIMARY_BASE_SHA"
+          git merge-base --is-ancestor "$PRIMARY_BASE_SHA" HEAD
+          if ! git diff --quiet "$PRIMARY_BASE_SHA" HEAD -- src/main/java src/main/resources; then
+            echo "Production source/resource paths changed; refusing full environment test."
+            git diff --name-only "$PRIMARY_BASE_SHA" HEAD -- src/main/java src/main/resources
+            exit 1
+          fi
+          while IFS= read -r path; do
+            case "$path" in
+              .github/workflows/runtime-smoke.yml|.github/workflows/full-minecraft-runtime.yml|.github/workflows/mod-compatibility.yml|.github/scripts/primary-runtime/*|src/verification/java/com/watermelon0117/aicraft/common/PrimaryRuntimeVerification.java|BRANCH_STATUS.md)
+                ;;
+              *)
+                echo "Non-allowlisted validation path: $path"
+                exit 1
+                ;;
+            esac
+          done < <(git diff --name-only "$PRIMARY_BASE_SHA"...HEAD)
+          {
+            echo "source_base=$PRIMARY_BASE_SHA"
+            echo "validation_head=$(git rev-parse HEAD)"
+            echo "environment_ref=$TEST_FIXTURE_REF"
+          } | tee primary-full-source-proof.txt
+          echo "[PRIMARY_FULL_MINECRAFT] SOURCE_PROOF_PASS"
+
+      - name: Check out only the supplied owner world as a separate fixture
+        uses: actions/checkout@v4
+        with:
+          ref: c47f3f82290bd8d455c1290c2360e679fc30059b
+          path: _test_environment
+          fetch-depth: 1
+          sparse-checkout: |
+            minecraft/saves/testing
+          sparse-checkout-cone-mode: true
+
+      - name: Verify the fixture checkout contains only world data
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f _test_environment/minecraft/saves/testing/level.dat
+          if find _test_environment -type f \( -name '*.java' -o -name '*.gradle' -o -name '*.jar' \) | grep -q .; then
+            echo "Unexpected source/build/binary file in sparse world fixture."
+            exit 1
+          fi
+          echo "[PRIMARY_FULL_MINECRAFT] SEPARATE_WORLD_FIXTURE_PASS"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Python for the official vanilla game-file installer
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install and verify full vanilla Minecraft 1.21.1 client files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "minecraft-launcher-lib==8.0"
+          python - <<'PY'
+          from pathlib import Path
+          import minecraft_launcher_lib
+
+          root = Path("minecraft").resolve()
+          root.mkdir(parents=True, exist_ok=True)
+          minecraft_launcher_lib.install.install_minecraft_version("1.21.1", str(root))
+
+          version_dir = root / "versions" / "1.21.1"
+          client_jar = version_dir / "1.21.1.jar"
+          version_json = version_dir / "1.21.1.json"
+          indexes = root / "assets" / "indexes"
+          objects = root / "assets" / "objects"
+          libraries = root / "libraries"
+          asset_count = sum(1 for path in objects.rglob("*") if path.is_file()) if objects.exists() else 0
+          index_count = sum(1 for path in indexes.glob("*.json")) if indexes.exists() else 0
+
+          checks = {
+              "vanilla_client_jar": client_jar.is_file(),
+              "vanilla_version_metadata": version_json.is_file(),
+              "asset_indexes": index_count > 0,
+              "asset_objects": asset_count > 1000,
+              "libraries": libraries.is_dir() and any(libraries.rglob("*.jar")),
+          }
+          for name, passed in checks.items():
+              print(f"[PRIMARY_FULL_MINECRAFT] {name}={'PASS' if passed else 'FAIL'}")
+          print(f"[PRIMARY_FULL_MINECRAFT] asset_index_count={index_count} asset_object_count={asset_count}")
+          if not all(checks.values()):
+              raise SystemExit("Full vanilla client-file installation was incomplete.")
+          PY
+
+      - name: Create non-authenticated empty launcher metadata only
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > minecraft/launcher_profiles.json <<'EOF'
+          {
+            "profiles": {},
+            "selectedProfile": null,
+            "settings": {},
+            "version": 3
+          }
+          EOF
+          python -m json.tool minecraft/launcher_profiles.json >/dev/null
+          echo "[PRIMARY_FULL_MINECRAFT] EMPTY_PROFILE_METADATA_ONLY (NO LOGIN OR AUTH SESSION)"
+
+      - name: Download and verify official NeoForge 21.1.268 installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          installer_url="https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE_VERSION/neoforge-$NEOFORGE_VERSION-installer.jar"
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url" -o neoforge-installer.jar
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url.sha256" -o neoforge-installer.jar.sha256
+          expected="$(awk '{print $1}' neoforge-installer.jar.sha256)"
+          actual="$(sha256sum neoforge-installer.jar | awk '{print $1}')"
+          test -n "$expected"
+          test "$actual" = "$expected"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --help | tee neoforge-installer-help.txt
+          grep -q -- '--installClient' neoforge-installer-help.txt
+          grep -q -- '--installServer' neoforge-installer-help.txt
+          echo "installer_sha256=$actual" | tee primary-full-neoforge-installer-sha256.txt
+          echo "[PRIMARY_FULL_MINECRAFT] OFFICIAL_INSTALLER_CHECKSUM_PASS"
+
+      - name: Install NeoForge client profile and build the primary AICraft JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --installClient "$GITHUB_WORKSPACE/minecraft"
+          profile_dir="$(find minecraft/versions -mindepth 1 -maxdepth 1 -type d -iname "*$NEOFORGE_VERSION*" -print -quit)"
+          test -n "$profile_dir"
+          test -f "$profile_dir/$(basename "$profile_dir").json"
+          echo "[PRIMARY_FULL_MINECRAFT] NEOFORGE_CLIENT_PROFILE_INSTALLED path=$profile_dir"
+
+          chmod +x ./gradlew
+          ./gradlew build -Pneo_version="$NEOFORGE_VERSION" --no-daemon --stacktrace
+          test -f build/libs/aicraft-2.0.0.jar
+          sha256sum build/libs/aicraft-2.0.0.jar | tee primary-full-aicraft-jar.sha256
+          echo "[PRIMARY_FULL_MINECRAFT] PRIMARY_AICRAFT_BUILD_PASS"
+
+      - name: Install the matching standalone NeoForge server and stage the same primary JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/run/primary-installed-server"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --installServer "$GITHUB_WORKSPACE/run/primary-installed-server"
+          test -f run/primary-installed-server/run.sh
+          mkdir -p minecraft/mods run/primary-installed-server/mods run/primary-installed-server/logs
+          install -m 0644 build/libs/aicraft-2.0.0.jar minecraft/mods/aicraft-2.0.0.jar
+          install -m 0644 build/libs/aicraft-2.0.0.jar run/primary-installed-server/mods/aicraft-2.0.0.jar
+          echo "[PRIMARY_FULL_MINECRAFT] CLIENT_PROFILE_AND_SERVER_MOD_STAGED"
+
+      - name: Prepare disposable test-world copy and online-mode server
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p run/primary-installed-server/testing
+          cp -a _test_environment/minecraft/saves/testing/. run/primary-installed-server/testing/
+          rm -f run/primary-installed-server/testing/session.lock
+          cat > run/primary-installed-server/eula.txt <<'EOF'
+          eula=true
+          EOF
+          cat > run/primary-installed-server/server.properties <<'EOF'
+          level-name=testing
+          server-ip=127.0.0.1
+          online-mode=true
+          server-port=25565
+          gamemode=creative
+          force-gamemode=true
+          difficulty=peaceful
+          spawn-protection=0
+          view-distance=5
+          simulation-distance=5
+          enable-command-block=true
+          motd=AI Crafting Lab primary source full environment validation
+          EOF
+          echo "[PRIMARY_FULL_MINECRAFT] DISPOSABLE_WORLD_AND_ONLINE_MODE_PASS"
+
+      - name: Boot the installed server, run the primary audit, save and stop cleanly
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/run/primary-installed-server"
+          chmod +x run.sh
+          server_log="$GITHUB_WORKSPACE/run/primary-installed-server/primary-full-server.log"
+          fifo="$RUNNER_TEMP/primary-full-server-console"
+          rm -f "$fifo"
+          mkfifo "$fifo"
+          set +e
+          timeout --signal=TERM --kill-after=10s 300s ./run.sh nogui < "$fifo" > "$server_log" 2>&1 &
+          server_pid=$!
+          exec 3> "$fifo"
+          set -e
+
+          ready=0
+          for attempt in $(seq 1 180); do
+            if grep -Fq 'Done (' "$server_log" 2>/dev/null; then ready=1; break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            tail -n 260 "$server_log" || true
+            printf 'stop\n' >&3 || true
+            exec 3>&-
+            wait "$server_pid" || true
+            exit 1
+          fi
+
+          if ! grep -Eiq 'aicraft@2\.0\.0|Found mod file.*aicraft-2\.0\.0\.jar|AI Crafting Table 2\.0\.0' "$server_log"; then
+            echo "[PRIMARY_FULL_MINECRAFT] AICRAFT_DISCOVERY_FAIL"
+            tail -n 220 "$server_log" || true
+            printf 'stop\n' >&3 || true
+            exec 3>&-
+            wait "$server_pid" || true
+            exit 1
+          fi
+
+          printf 'aicraft debug audit\n' >&3
+          audit=0
+          for attempt in $(seq 1 90); do
+            if grep -Fq 'DEBUG AUDIT PASSED' "$server_log" 2>/dev/null; then audit=1; break; fi
+            if grep -Fq 'DEBUG AUDIT FAILED' "$server_log" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [ "$audit" -ne 1 ]; then
+            grep -E 'PASS|FAIL|Self-test result:|Block self-test:|DEBUG AUDIT' "$server_log" | tail -n 220 || true
+            printf 'stop\n' >&3 || true
+            exec 3>&-
+            wait "$server_pid" || true
+            exit 1
+          fi
+          grep -Eq 'Self-test result: [0-9]+/[0-9]+ PASS' "$server_log"
+          grep -Fq 'Block self-test: 8/8 PASS' "$server_log"
+
+          printf 'save-all flush\n' >&3
+          saved=0
+          for attempt in $(seq 1 30); do
+            if grep -Fq 'Saved the game' "$server_log" 2>/dev/null; then saved=1; break; fi
+            sleep 1
+          done
+          if [ "$saved" -ne 1 ]; then
+            tail -n 180 "$server_log" || true
+            printf 'stop\n' >&3 || true
+            exec 3>&-
+            wait "$server_pid" || true
+            exit 1
+          fi
+
+          printf 'stop\n' >&3
+          exec 3>&-
+          set +e
+          wait "$server_pid"
+          server_exit=$?
+          set -e
+          if [ "$server_exit" -ne 0 ] || ! grep -Fq 'Stopping the server' "$server_log"; then
+            echo "[PRIMARY_FULL_MINECRAFT] SERVER_SHUTDOWN_FAIL exit=$server_exit"
+            tail -n 180 "$server_log" || true
+            exit 1
+          fi
+          echo "[PRIMARY_FULL_MINECRAFT] PRIMARY_SERVER_BOOT_AUDIT_SAVE_STOP_PASS"
+          grep -E 'Self-test result:|Block self-test:|DEBUG AUDIT PASSED|Done \(|Stopping the server|Saved the game' "$server_log" | tail -n 120
+
+      - name: Record actual installation and non-tested client gates
+        if: always()
+        shell: bash
+        run: |
+          cat > primary-full-minecraft-report.txt <<EOF
+          Source base: $PRIMARY_BASE_SHA
+          Validation HEAD: $GITHUB_SHA
+          Test environment: $TEST_FIXTURE_REF (only minecraft/saves/testing is checked out)
+          Minecraft 1.21.1 vanilla client files/assets: installed and inventoried.
+          NeoForge $NEOFORGE_VERSION client profile: installed.
+          AICraft: built from primary-derived validation source and staged in client/server mods.
+          NeoForge dedicated server: booted, loaded AICraft, executed /aicraft debug audit, saved and stopped.
+          Graphical launcher process/main menu: NOT TESTED.
+          Authenticated player login: NOT TESTED.
+          Player GUI/table interaction/client rendering: NOT TESTED.
+          Multiplayer/client reconnect: NOT TESTED.
+          External AI provider request/response: NOT TESTED.
+          Owner's complete modpack: NOT TESTED; this workflow uses only the supplied world fixture.
+          No Mojang client/assets, launcher credentials, or mod/reference binaries are uploaded as artifacts.
+          EOF
+          cat primary-full-minecraft-report.txt
+
+      - name: Upload text logs and hash reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: primary-full-minecraft-evidence
+          path: |
+            primary-full-source-proof.txt
+            primary-full-neoforge-installer-sha256.txt
+            primary-full-aicraft-jar.sha256
+            primary-full-minecraft-report.txt
+            run/primary-installed-server/primary-full-server.log
+          if-no-files-found: warn
+          retention-days: 14
