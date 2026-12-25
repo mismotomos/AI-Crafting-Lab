@@ -417,14 +417,18 @@ public final class VerificationSuite {
                 "ENERGY_AMBIGUOUS_CREATE", "ENERGY_AMBIGUOUS_RELOAD",
                 "sourceEnergyState", "findTransferOutcome(generatedData, \"energy_charge\")",
                 "findTransferOutcome(generatedData, \"ingredient_state_source\")",
-                "hasActiveAttributeState", "No effective attribute modifiers",
                 "sourceSlot", "sourceRegistryId", "aicraft:energy_storage"
         }) {
             if (!smoke.contains(required)) {
                 throw new AssertionError("The live EnergyStorage transfer test is missing " + required);
             }
         }
-        if (!energyStorage.contains("public static void configure(")
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        if (!generated.contains("hasActiveAttributeState")
+                || !generated.contains("No effective attribute modifiers")
+                || !generated.contains("sourceInspectionUnknown")
+                || !energyStorage.contains("public static void configure(")
                 || !energyStorage.contains("private static void updateAicraftData(")
                 || !mod.contains("event.registerItem(Capabilities.EnergyStorage.ITEM")
                 || !mod.contains("ItemInit.MAIN_ITEM.get()")) {

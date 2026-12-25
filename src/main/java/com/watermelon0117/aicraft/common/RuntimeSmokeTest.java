@@ -557,6 +557,8 @@ public final class RuntimeSmokeTest {
         CompoundTag generatedData = MainItem.getAICraftData(generated);
         CompoundTag appliedEnergyCapacity = findTransferOutcome(generatedData, "energy_capacity");
         CompoundTag appliedEnergyCharge = findTransferOutcome(generatedData, "energy_charge");
+        CompoundTag appliedStateSource = findTransferOutcome(generatedData, "ingredient_state_source");
+        CompoundTag missingAttributeState = findTransferOutcome(generatedData, "attribute_modifiers");
         if (transferred == null
                 || transferred.getEnergyStored() != 735
                 || transferred.getMaxEnergyStored() != 1_200
@@ -571,9 +573,11 @@ public final class RuntimeSmokeTest {
                 || !"APPLIED".equals(appliedEnergyCharge.getString("status"))
                 || appliedEnergyCharge.getInt("sourceSlot") != 4
                 || !"aicraft:meta_item".equals(appliedEnergyCharge.getString("sourceRegistryId"))
-                || !"APPLIED".equals(findTransferOutcome(generatedData, "ingredient_state_source").getString("status"))
-                || findTransferOutcome(generatedData, "ingredient_state_source").getInt("sourceSlot") != 4
-                || !"MISSING".equals(findTransferOutcome(generatedData, "attribute_modifiers").getString("status"))
+                || appliedStateSource == null
+                || !"APPLIED".equals(appliedStateSource.getString("status"))
+                || appliedStateSource.getInt("sourceSlot") != 4
+                || missingAttributeState == null
+                || !"MISSING".equals(missingAttributeState.getString("status"))
                 || !"aicraft:energy_storage".equals(appliedEnergyCharge.getString("adapterId"))) {
             throw new IllegalStateException("A fresh AICraft output did not receive/record the exact charged ingredient state: "
                     + generatedData);
