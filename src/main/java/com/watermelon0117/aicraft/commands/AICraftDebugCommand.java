@@ -102,6 +102,8 @@ public final class AICraftDebugCommand {
                                         StringArgumentType.getString(context, "id")))))
                 .then(literal("descriptors").executes(context ->
                         listImplementationDescriptors(context.getSource())))
+                .then(literal("adapters").executes(context ->
+                        listTrustedAdapters(context.getSource())))
                 .then(literal("catalogrefresh").executes(context ->
                         refreshImplementationCatalog(context.getSource())))
                 .then(literal("catalogsearch")
@@ -157,6 +159,48 @@ public final class AICraftDebugCommand {
                         + ": " + RuntimeImplementationCatalog.itemCount() + " items; "
                         + RuntimeImplementationCatalog.blockCount() + " blocks")
                 .withStyle(ChatFormatting.AQUA), true);
+        return 1;
+    }
+
+    private static int listTrustedAdapters(CommandSourceStack source) {
+        List<String> itemAdapters = RuntimeImplementationCatalog.registeredItemAdapterIds();
+        List<String> blockAdapters = RuntimeImplementationCatalog.registeredBlockAdapterIds();
+        List<GeneratedItemClassRegistry.Implementation> outputAdapters =
+                GeneratedItemClassRegistry.getImplementations();
+
+        source.sendSuccess(() -> Component.literal(
+                "Trusted mechanic inspection adapters: "
+                        + itemAdapters.size() + " item / " + blockAdapters.size() + " block")
+                .withStyle(ChatFormatting.AQUA), false);
+        if (itemAdapters.isEmpty()) {
+            source.sendSuccess(() -> Component.literal(
+                    "ITEM: none registered. Specialized mod Item behavior cannot be assumed or copied.")
+                    .withStyle(ChatFormatting.YELLOW), false);
+        } else {
+            for (String id : itemAdapters) {
+                source.sendSuccess(() -> Component.literal("ITEM inspection adapter: " + id), false);
+            }
+        }
+        if (blockAdapters.isEmpty()) {
+            source.sendSuccess(() -> Component.literal(
+                    "BLOCK: none registered. Only generic registered block evidence is available.")
+                    .withStyle(ChatFormatting.YELLOW), false);
+        } else {
+            for (String id : blockAdapters) {
+                source.sendSuccess(() -> Component.literal("BLOCK inspection adapter: " + id), false);
+            }
+        }
+
+        source.sendSuccess(() -> Component.literal(
+                "Compiled AICraft output factories: " + outputAdapters.size())
+                .withStyle(ChatFormatting.AQUA), false);
+        for (GeneratedItemClassRegistry.Implementation adapter : outputAdapters) {
+            source.sendSuccess(() -> Component.literal(
+                    "OUTPUT " + adapter.id() + " | " + adapter.description()), false);
+        }
+        source.sendSuccess(() -> Component.literal(
+                "These inventories are different: inspection adapters prove source mechanics; output factories create fresh AICraft stacks. Neither list is proof of arbitrary mod behavior.")
+                .withStyle(ChatFormatting.GRAY), false);
         return 1;
     }
 
