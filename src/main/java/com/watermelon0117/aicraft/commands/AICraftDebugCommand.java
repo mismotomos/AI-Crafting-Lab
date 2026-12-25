@@ -168,6 +168,8 @@ public final class AICraftDebugCommand {
         List<String> blockAdapters = RuntimeImplementationCatalog.registeredBlockAdapterIds();
         List<GeneratedItemClassRegistry.Implementation> outputAdapters =
                 GeneratedItemClassRegistry.getImplementations();
+        List<com.watermelon0117.aicraft.gpt.TrustedItemTemplateOutputAdapter> templateOutputAdapters =
+                GeneratedItemClassRegistry.getTemplateOutputAdapters();
 
         source.sendSuccess(() -> Component.literal(
                 "Trusted mechanic inspection adapters: "
@@ -200,7 +202,14 @@ public final class AICraftDebugCommand {
                     "OUTPUT " + adapter.id() + " | " + adapter.description()), false);
         }
         source.sendSuccess(() -> Component.literal(
-                "These inventories are different: inspection adapters prove source mechanics; output factories create fresh AICraft stacks. Neither list is proof of arbitrary mod behavior.")
+                "Trusted template-output adapters: " + templateOutputAdapters.size())
+                .withStyle(ChatFormatting.AQUA), false);
+        for (com.watermelon0117.aicraft.gpt.TrustedItemTemplateOutputAdapter adapter : templateOutputAdapters) {
+            source.sendSuccess(() -> Component.literal(
+                    "TEMPLATE OUTPUT " + adapter.id() + " | " + adapter.description()), false);
+        }
+        source.sendSuccess(() -> Component.literal(
+                "Inspection adapters prove mechanics on the exact output; template-output adapters create fresh AICraft output implementations. Neither an adapter's name nor description proves requested mechanics.")
                 .withStyle(ChatFormatting.GRAY), false);
         return 1;
     }
