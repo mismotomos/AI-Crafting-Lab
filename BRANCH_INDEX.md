@@ -33,6 +33,9 @@
 ## Canonical owner specifications and Stage 1 plan
 - [Stage 1 start checklist](STAGE1_START_CHECKLIST.md) — implementation sequence, partial/open status and Stage 1 acceptance gate.
 
+## Canonical AI swarm entry protocol
+- [AI_SWARM_ENTRY_PROMPT.md](AI_SWARM_ENTRY_PROMPT.md) — mandatory short prompt for every agent; live policy synchronization and reporting rules.
+
 ## Canonical owner specifications and audit records
 These documents live only in this archive branch:
 - [Implementation blueprint](docs/IMPLEMENTATION_BLUEPRINT.md)
