@@ -1312,3 +1312,30 @@ Created canonical planning file `SWARM_TASK_QUEUE.md` with:
 
 This records project coordination only. It does not complete a gameplay feature, does not by itself increase Stage 1 percentage, and does not guarantee independent agent processes remain alive in the background. Every new task must be meaningful, non-overlapping and explicitly assigned by Chief after the previous report is reviewed. Main remains untouched; PR #14 remains Draft; current Stage 1 estimate remains approximately 53%.
 
+
+
+## DEC-20261225-028 — exact-primary Q-01 server CREATE/VERIFY and artifact evidence
+
+**Purpose:** distinguish the current PR #14 primary source from the divergent, earlier tested `start-testing` source. The validation branch is `chief/q01-primary-runtime-acceptance@32ef73524d021c1e1921e4378140039c0afdd2a4`, based exactly on primary `chief/restart-2.0.0-from-original@c8e78429f89587e11d6eec5a99f6e6b113bda2ec`. Relative to primary, the branch adds exactly two new runtime workflow YAMLs and one new opt-in test helper. No existing production Java/resources, primary source, start-testing source, or main were changed.
+
+**Implementation/test harness:** the new opt-in `RuntimeSmokeTest` requires `-Daicraft.runtimeSmokeTest=true` and runs one of two modes. CREATE uses the real AICraft table's 3x3 generation authorization/result, `BlockOutputIntent.fromProxyImage` as deterministic test texture input, `AIBlockInstaller.install`, fresh registered AICraft BlockItem identity, real `ItemStack.useOn` placement with FakePlayer on a NeoForge server, verifies the placed `AIBlockEntity`, stores the generated item in a persistent ChestBlockEntity, and saves/stops. VERIFY is a distinct second server process and checks table output, placed block metadata, textures and chest-stored item identity/metadata after world reload. The deterministic texture fixture is not an external AI response.
+
+**Exact-head evidence:**
+- Runtime smoke [51831770914](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770914): primary source guard PASS; separate world fixture PASS; Java 21/Gradle Build and `verifyModLogic` PASS; official NeoForge 21.1.268 server install PASS; CREATE and second-process VERIFY PASS; Block self-test 8/8 PASS; save/graceful stop PASS. Overall workflow FAILURE at the separate primary baseline-audit gate.
+- Full Minecraft install/server [51831770934](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51831770934): vanilla Minecraft 1.21.1 client-file/assets install PASS (3,890 objects), official NeoForge 21.1.268 installer checksum and client profile PASS, primary AICraft build/staging PASS, separate world fixture PASS, dedicated server CREATE/VERIFY PASS, Block self-test 8/8 PASS, save/graceful stop PASS. Overall workflow FAILURE at the separate primary baseline-audit gate.
+- Both CREATE runs emitted `TABLE_RESULT_CREATE_PASS`, `BLOCK_ITEM_USE_ON_CREATE_PASS`, `CONTAINER_ITEM_CREATE_PASS`, `CREATE_PASS`, `SAVE_PASS`; both VERIFY runs emitted `TABLE_RESULT_RELOAD_PASS`, `BLOCK_ENTITY_RELOAD_PASS`, `CONTAINER_ITEM_RELOAD_PASS`, `VERIFY_PASS`, `SAVE_PASS`. Reloaded block metadata: template `minecraft:stone`, mechanicStatus `verified`, textureBytes 375.
+- Both artifacts upload exactly six text evidence files including separate CREATE/VERIFY logs. Runtime artifact 17865344788, SHA-256 `c1f0e23437d5140de97de128d2323eb8c70e843937d23b49e78feb66ce47e9f2`; full artifact 17866747493, SHA-256 `8335c5691649575626f7bf44568ba0800b6262dbeb3b75f82dc70e06ef804ff8`.
+
+**Primary baseline defect findings:** the existing primary debug audit reports 34/40 in both server processes and emits `DEBUG AUDIT FAILED`. Six failed categories remain visible and are separately blocking final acceptance:
+1. arbitrary distinct untagged material acceptance;
+2. BlockItem vs BLOCK/legacy/TNT catalog semantics;
+3. real Efficiency transfer from enchanted book;
+4. verified Elytra flight capability Lore;
+5. staff/wand focus with distinct shaft/handle roles;
+6. trusted template-output adapter, fresh-stack creation and unknown-ID rejection.
+
+Both workflow final hard gates require `DEBUG AUDIT PASSED` in both CREATE and VERIFY logs. The CI failure is therefore correct; successful feature CREATE/VERIFY does not mask the six baseline defects. Do not repair these production problems in the Q-01 test-only branch. Each needs its own source scope, review and exact-head test on a new authorized implementation branch.
+
+**Limitations:** authenticated graphical client/main menu, player GUI/rendering, player login, multiplayer/reconnect, external AI provider response and owner's exact modpack remain NOT TESTED. The Q-01 FakePlayer feature test is not a real player GUI/client acceptance test.
+
+**Coordination/acceptance:** Chief Q-01 [REPORT] comments 8073980611 and [HANDOFF] 8073981176. Independent Q-09 read-only review is dispatched in Issue #5 and remains pending. Whole Stage 1 stays approximately 53%; this is validation infrastructure and defect discovery, not a feature-completion percentage increment. `main` untouched; PR #14 remains Draft.
