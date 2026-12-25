@@ -43,6 +43,7 @@ public final class GeneratedItemClassRegistry {
     public static final String BRUSH = "brush";
 
     private static final Map<String, Implementation> IMPLEMENTATIONS = new LinkedHashMap<>();
+    private static final Map<String, TrustedItemTemplateOutputAdapter> TEMPLATE_OUTPUT_ADAPTERS = new LinkedHashMap<>();
     private static final Set<String> DISALLOWED_CLASS_NAMES = Set.of(
             "sworditem", "bowitem", "crossbowitem", "tridentitem", "maceitem",
             "shielditem", "fireworkrocketitem", "tntminecart", "projectileweaponitem",
@@ -71,6 +72,56 @@ public final class GeneratedItemClassRegistry {
     }
 
     private GeneratedItemClassRegistry() {
+    }
+
+    /**
+     * Registers a compiled mapping from an exact source template class to a
+     * fresh AICraft output implementation. The AI may select only this stable
+     * adapter ID; it cannot provide code or arbitrary class-loading requests.
+     */
+    public static synchronized boolean registerTemplateOutputAdapter(
+            TrustedItemTemplateOutputAdapter adapter) {
+        Objects.requireNonNull(adapter, "adapter");
+        String rawId = adapter.id();
+        ResourceLocation parsed = rawId == null ? null : ResourceLocation.tryParse(rawId);
+        if (parsed == null || !parsed.toString().equals(rawId)) {
+            throw new IllegalArgumentException("Template output adapter ID must be a lowercase namespaced resource ID.");
+        }
+        if (adapter.description() == null || adapter.description().isBlank()) {
+            throw new IllegalArgumentException("Template output adapter description cannot be blank.");
+        }
+        return TEMPLATE_OUTPUT_ADAPTERS.putIfAbsent(rawId, adapter) == null;
+    }
+
+    public static synchronized List<String> templateOutputAdapterIdsFor(Item template) {
+        if (template == null) return List.of();
+        return TEMPLATE_OUTPUT_ADAPTERS.values().stream()
+                .filter(adapter -> safelySupportsTemplate(adapter, template))
+                .map(TrustedItemTemplateOutputAdapter::id)
+                .sorted()
+                .toList();
+    }
+
+    public static synchronized List<TrustedItemTemplateOutputAdapter> templateOutputAdaptersFor(Item template) {
+        if (template == null) return List.of();
+        return TEMPLATE_OUTPUT_ADAPTERS.values().stream()
+                .filter(adapter -> safelySupportsTemplate(adapter, template))
+                .sorted(java.util.Comparator.comparing(TrustedItemTemplateOutputAdapter::id))
+                .toList();
+    }
+
+    public static synchronized List<TrustedItemTemplateOutputAdapter> getTemplateOutputAdapters() {
+        return TEMPLATE_OUTPUT_ADAPTERS.values().stream()
+                .sorted(java.util.Comparator.comparing(TrustedItemTemplateOutputAdapter::id))
+                .toList();
+    }
+
+    private static boolean safelySupportsTemplate(TrustedItemTemplateOutputAdapter adapter, Item template) {
+        try {
+            return adapter.supports(template);
+        } catch (RuntimeException error) {
+            return false;
+        }
     }
 
     /** Register an optional implementation supplied by trusted mod code. */
@@ -239,7 +290,42 @@ public final class GeneratedItemClassRegistry {
             boolean adapterVerified = true;
             String adapterFailureReason = "";
 
-            if (item instanceof ArmorItem armorTemplate) {
+            String requestedOutputAdapterId = normalizeKey(result.output_adapter_id);
+            if ("none".equals(requestedOutputAdapterId)) requestedOutputAdapterId = "";
+            List<TrustedItemTemplateOutputAdapter> matchingOutputAdapters = templateOutputAdaptersFor(item);
+            TrustedItemTemplateOutputAdapter selectedOutputAdapter = null;
+            if (!requestedOutputAdapterId.isBlank()) {
+                synchronized (GeneratedItemClassRegistry.class) {
+                    selectedOutputAdapter = TEMPLATE_OUTPUT_ADAPTERS.get(requestedOutputAdapterId);
+                }
+                if (selectedOutputAdapter == null || !safelySupportsTemplate(selectedOutputAdapter, item)) {
+                    throw new IllegalArgumentException(
+                            "AI selected an unregistered or incompatible trusted output adapter: "
+                                    + requestedOutputAdapterId + " for " + requestedId);
+                }
+            } else if (matchingOutputAdapters.size() == 1) {
+                selectedOutputAdapter = matchingOutputAdapters.get(0);
+            } else if (matchingOutputAdapters.size() > 1) {
+                throw new IllegalArgumentException(
+                        "This template has multiple trusted output adapters; AI must select one exact output_adapter_id: "
+                                + matchingOutputAdapters.stream().map(TrustedItemTemplateOutputAdapter::id).toList());
+            }
+
+            if (selectedOutputAdapter != null) {
+                output = selectedOutputAdapter.createOutput(item, result);
+                if (output == null || output.isEmpty() || output.getItem() == item) {
+                    throw new IllegalStateException(
+                            "Trusted output adapter must return a non-empty, fresh output ItemStack distinct from the source template: "
+                                    + selectedOutputAdapter.id());
+                }
+                output.setCount(1);
+                adapterId = "trusted_output:" + selectedOutputAdapter.id();
+                // Adapter registration proves a trusted fresh-output route,
+                // not that every requested mechanic exists. Exact output
+                // mechanics are checked by ItemMechanicValidator below.
+                adapterVerified = true;
+                adapterFailureReason = "";
+            } else if (item instanceof ArmorItem armorTemplate) {
                 EquipmentSlot slot = armorTemplate.getEquipmentSlot();
                 output = switch (slot) {
                     case HEAD -> new ItemStack(ItemInit.MAIN_HELMET.get());
@@ -305,7 +391,6 @@ public final class GeneratedItemClassRegistry {
                     adapterFailureReason = "UNKNOWN — the selected template EnergyStorage capability could not be inspected safely.";
                 }
             }
-
             return new ResolvedImplementation("template_item", id.toString(),
                     output, item.getClass().getName(), id.toString(), adapterId,
                     adapterVerified, adapterFailureReason);
