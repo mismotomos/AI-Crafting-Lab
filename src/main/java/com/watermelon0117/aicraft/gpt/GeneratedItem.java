@@ -912,21 +912,43 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (source.isEmpty() && allowUnmatchedStateFallback) {
             ItemStack onlyStatefulSource = ItemStack.EMPTY;
             int statefulSourceCount = 0;
+            boolean sourceInspectionUnknown = false;
             for (ItemStack candidate : ingredients.items) {
                 if (candidate == null || candidate.isEmpty()) continue;
+                boolean hasActiveAttributeState = false;
+                try {
+                    ItemAttributeModifiers candidateModifiers = candidate.getAttributeModifiers();
+                    hasActiveAttributeState = candidateModifiers != null
+                            && !candidateModifiers.modifiers().isEmpty();
+                } catch (RuntimeException error) {
+                    // Unknown attribute state must not be treated as empty.
+                    sourceInspectionUnknown = true;
+                }
                 boolean hasState = candidate.getDamageValue() > 0
                         || !candidate.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty()
                         || candidate.has(DataComponents.CUSTOM_DATA)
-                        || candidate.has(DataComponents.ATTRIBUTE_MODIFIERS);
+                        || hasActiveAttributeState;
                 if (hasState) {
                     statefulSourceCount++;
                     onlyStatefulSource = candidate;
                 }
             }
-            // Never attribute state from an arbitrary first ingredient. A
-            // fallback is valid only when exactly one stateful source exists.
-            if (statefulSourceCount == 1) {
+            // Never attribute state from an arbitrary first ingredient. Empty
+            // default ATTRIBUTE_MODIFIERS components are not state, and an
+            // unreadable component makes source selection UNKNOWN.
+            if (sourceInspectionUnknown) {
+                ambiguousStateSource = true;
+                recordTransferOutcome(target, ingredients, "ingredient_state_source",
+                        "UNKNOWN", null, "Attribute modifier inspection failed", "No source selected",
+                        "At least one ingredient's attribute modifiers could not be inspected safely.",
+                        "aicraft:state_transfer");
+            } else if (statefulSourceCount == 1) {
                 source = onlyStatefulSource;
+                recordTransferOutcome(target, ingredients, "ingredient_state_source",
+                        "APPLIED", source, "One unambiguous stateful ingredient",
+                        "Source slot " + findIngredientSlot(ingredients, source),
+                        "Exactly one ingredient contains transferable non-default stack state.",
+                        "aicraft:state_transfer");
             } else if (statefulSourceCount > 1) {
                 ambiguousStateSource = true;
                 recordTransferOutcome(target, ingredients, "ingredient_state_source",
@@ -981,21 +1003,29 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             }
 
             if (!(target.getItem() instanceof ArmorItem)) {
-                if (source.has(DataComponents.ATTRIBUTE_MODIFIERS)) {
-                    CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-                    CompoundTag targetAicraft = root.getCompound("aicraft").copy();
-                    String attributes = String.valueOf(source.get(DataComponents.ATTRIBUTE_MODIFIERS));
-                    targetAicraft.putString("sourceAttributeModifiers", attributes);
-                    root.put("aicraft", targetAicraft);
-                    target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
-                    recordTransferOutcome(target, ingredients, "attribute_modifiers", "PRESERVED_NOT_APPLIED", source,
-                            snapshotText(attributes, 512), "Stored as sourceAttributeModifiers",
-                            "The source modifiers are retained for inspection but are not installed without a compatible, validated attribute adapter.",
-                            "aicraft:state_transfer");
-                } else {
-                    recordTransferOutcome(target, ingredients, "attribute_modifiers", "MISSING", source,
-                            "No source ATTRIBUTE_MODIFIERS component", "not_applicable",
-                            "The selected source ingredient has no explicit attribute modifier component.",
+                try {
+                    ItemAttributeModifiers effectiveModifiers = source.getAttributeModifiers();
+                    if (effectiveModifiers != null && !effectiveModifiers.modifiers().isEmpty()) {
+                        CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+                        CompoundTag targetAicraft = root.getCompound("aicraft").copy();
+                        String attributes = String.valueOf(effectiveModifiers);
+                        targetAicraft.putString("sourceAttributeModifiers", attributes);
+                        root.put("aicraft", targetAicraft);
+                        target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+                        recordTransferOutcome(target, ingredients, "attribute_modifiers", "PRESERVED_NOT_APPLIED", source,
+                                snapshotText(attributes, 512), "Stored as sourceAttributeModifiers",
+                                "The source's effective modifiers are retained for inspection but are not installed without a compatible, validated attribute adapter.",
+                                "aicraft:state_transfer");
+                    } else {
+                        recordTransferOutcome(target, ingredients, "attribute_modifiers", "MISSING", source,
+                                "No effective attribute modifiers", "not_applicable",
+                                "The selected source ingredient exposes no effective attribute modifiers; an empty default component is not transferable state.",
+                                "aicraft:state_transfer");
+                    }
+                } catch (RuntimeException error) {
+                    recordTransferOutcome(target, ingredients, "attribute_modifiers", "UNKNOWN", source,
+                            "Effective attribute modifiers could not be inspected",
+                            "not_applied", "The source's attribute modifiers could not be read safely.",
                             "aicraft:state_transfer");
                 }
             }

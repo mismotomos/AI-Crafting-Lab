@@ -566,11 +566,14 @@ public final class RuntimeSmokeTest {
                 || appliedEnergyCapacity == null
                 || !"APPLIED".equals(appliedEnergyCapacity.getString("status"))
                 || appliedEnergyCapacity.getInt("sourceSlot") != 4
-                || !"aicraft:main_item".equals(appliedEnergyCapacity.getString("sourceRegistryId"))
+                || !"aicraft:meta_item".equals(appliedEnergyCapacity.getString("sourceRegistryId"))
                 || appliedEnergyCharge == null
                 || !"APPLIED".equals(appliedEnergyCharge.getString("status"))
                 || appliedEnergyCharge.getInt("sourceSlot") != 4
-                || !"aicraft:main_item".equals(appliedEnergyCharge.getString("sourceRegistryId"))
+                || !"aicraft:meta_item".equals(appliedEnergyCharge.getString("sourceRegistryId"))
+                || !"APPLIED".equals(findTransferOutcome(generatedData, "ingredient_state_source").getString("status"))
+                || findTransferOutcome(generatedData, "ingredient_state_source").getInt("sourceSlot") != 4
+                || !"MISSING".equals(findTransferOutcome(generatedData, "attribute_modifiers").getString("status"))
                 || !"aicraft:energy_storage".equals(appliedEnergyCharge.getString("adapterId"))) {
             throw new IllegalStateException("A fresh AICraft output did not receive/record the exact charged ingredient state: "
                     + generatedData);

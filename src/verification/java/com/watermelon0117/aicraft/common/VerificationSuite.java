@@ -416,6 +416,8 @@ public final class VerificationSuite {
                 "ENERGY_TRANSFER_CREATE_PASS", "ENERGY_TRANSFER_RELOAD_PASS",
                 "ENERGY_AMBIGUOUS_CREATE", "ENERGY_AMBIGUOUS_RELOAD",
                 "sourceEnergyState", "findTransferOutcome(generatedData, \"energy_charge\")",
+                "findTransferOutcome(generatedData, \"ingredient_state_source\")",
+                "hasActiveAttributeState", "No effective attribute modifiers",
                 "sourceSlot", "sourceRegistryId", "aicraft:energy_storage"
         }) {
             if (!smoke.contains(required)) {
