@@ -802,6 +802,7 @@ public final class AICraftDebugCommand {
         boolean wrongPassed = RecipeShapeMatcher.match(wrongHandlePosition) == null;
         boolean distinctPassed = RecipeShapeMatcher.match(repeatedMaterial) == null;
         boolean brushPatternPassed = RecipeShapeMatcher.selfTestBrushPattern();
+        boolean staffWandPatternsPassed = RecipeShapeMatcher.selfTestStaffWandPatterns();
         ItemStackArray brushGrid = new ItemStackArray(new ItemStack[]{
                 ItemStack.EMPTY, new ItemStack(Items.FEATHER), ItemStack.EMPTY,
                 ItemStack.EMPTY, new ItemStack(Items.COPPER_INGOT), ItemStack.EMPTY,
@@ -1031,7 +1032,7 @@ public final class AICraftDebugCommand {
                 catalogPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
-                brushPatternPassed, brushOutputPassed,
+                brushPatternPassed, brushOutputPassed, staffWandPatternsPassed,
                 bookStateVisualPassed, pixelizerPassed, spritePipelinePassed,
                 sameCandidateAndPassed, descriptorIndexPassed,
                 namespaceIdentityPassed, chargeStackBoundPassed,
@@ -1062,6 +1063,7 @@ public final class AICraftDebugCommand {
                 "Verified Elytra flight capability is described in item Lore",
                 "Live vanilla brush pattern maps feather, core and handle slots exactly",
                 "Generated brush is a fresh AICraft BrushItem with verified archaeology behavior",
+                "Live staff/wand patterns require a real focus and preserve separate shaft/handle roles",
                 "Open/sealed book state marks preserve the sprite size and change at most a few pixels",
                 "Item pixelizer outputs a square 16-32px sprite and legacy processor round-trips it exactly",
                 "SpritePipeline records normal, fallback and unreadable image routes",
