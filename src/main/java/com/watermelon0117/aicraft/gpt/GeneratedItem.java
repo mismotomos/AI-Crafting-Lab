@@ -203,6 +203,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.putString("templateJavaClass", resolved.type().equals("book_modifier")
                 ? "" : resolved.javaClass());
         tag.putString("outputAdapterId", resolved.adapterId());
+        if (json != null && json.visual_description != null && !json.visual_description.isBlank()) {
+            tag.putString("visualDescription", snapshotText(json.visual_description, 384));
+        }
         if (!specialBookModifier) {
             int textureResolution = json == null ? 16 : json.resolvedTextureResolution();
             tag.putInt("textureResolution", textureResolution);
