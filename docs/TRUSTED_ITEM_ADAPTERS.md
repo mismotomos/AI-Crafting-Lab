@@ -61,7 +61,7 @@ An inspector's `supports(Item)` must match the generated output implementation, 
 - UNKNOWN: inspection cannot safely determine whether it works.
 - Conflicting VERIFIED and MISSING evidence fails closed as UNKNOWN.
 
-Example evidence key for teleporting staff is the validator's requested label `teleportation`. A mod must verify its own real teleport implementation on the supplied stack before returning VERIFIED.
+Example evidence keys for staff and wand integrations are the exact validator labels `staff use` and `wand casting`. When the craft intent asks for a specific ability (for example teleportation), that exact requested label is passed to the inspector instead. A mod must verify its real staff/wand implementation on the supplied generated stack before returning VERIFIED; identifying a source class or matching a staff/wand recipe is not proof of the ability.
 
 ## AI selection and diagnostics
 
