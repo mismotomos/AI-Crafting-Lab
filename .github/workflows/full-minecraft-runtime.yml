@@ -41,7 +41,7 @@ jobs:
           fi
           while IFS= read -r path; do
             case "$path" in
-              .github/workflows/runtime-smoke.yml|.github/workflows/full-minecraft-runtime.yml|.github/workflows/mod-compatibility.yml|.github/scripts/primary-runtime/*|src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java|src/verification/java/com/watermelon0117/aicraft/common/PrimaryRuntimeVerification.java|BRANCH_STATUS.md)
+              .github/workflows/runtime-smoke.yml|.github/workflows/full-minecraft-runtime.yml|.github/workflows/mod-compatibility.yml|.github/scripts/primary-runtime/*|src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java|BRANCH_STATUS.md)
                 ;;
               *)
                 echo "Non-allowlisted validation path: $path"
