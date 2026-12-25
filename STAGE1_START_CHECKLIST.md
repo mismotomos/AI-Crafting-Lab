@@ -306,3 +306,12 @@ The complete point-by-point audit is in docs/ENGINEERING_NOTEBOOK.md under AUDIT
 - [ ] Million-example corpus/retrieval/training/evaluation; repeat-concept variation IDs/seeds.
 - [ ] Broad custom-data, attribute and foreign-energy transfer; original binary parity.
 - **Stage 1 remains incomplete; no final gameplay-test build yet.**
+
+
+## Full owner-list audit — 2026-12-25
+
+The complete item-by-item matrix and evidence boundaries are recorded in docs/ENGINEERING_NOTEBOOK.md under FULL OWNER REQUIREMENTS AUDIT — STAGE 1. Overall status: **~50%; Stage 1 NOT COMPLETE**.
+
+Package M correction: stale brush test expected fixed adapter ID; changed to actual BrushItem output behavior. Push 51766864913 and PR 51766869078 both PASS on PR head 079cbcb486dc53e52233e78f7785f685fb0be62c. No in-game runtime acceptance has yet been done.
+
+Audit execution rule: do not stop at inspection. While checking code, compare to this list and implement the next safe missing checklist item; add tests, update BRANCH_STATUS, archive and Issue #5.
