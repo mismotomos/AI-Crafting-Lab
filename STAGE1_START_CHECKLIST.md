@@ -444,3 +444,14 @@ Owner-test artifact: `17843135088`. Mod JAR SHA `5ab53e4a5c4c3a89eea2afc93f072e8
 - `~` = partial implementation, source-only, automated-only where runtime is required, or compatibility is not yet complete.
 - `—` = no implementation/evidence yet.
 - Keep CI PASS, source confirmed, server runtime, client runtime, save/reload, multiplayer and owner acceptance as distinct evidence levels.
+
+
+## Owner test-environment requirement — 2026-12-25
+
+- [~] Maintain a dedicated `start-testing` branch and port every candidate code/JAR to it for each test cycle. The branch exists and has a server smoke workflow; exact-head build/runtime results must be verified every time.
+- [—] Download and launch a complete Minecraft 1.21.1 + NeoForge 21.1.244+ client in a real graphical environment. Local container is blocked by unavailable network DNS and missing GPU device; no client run claimed.
+- [~] Launch the actual NeoForge dedicated server in CI and retain startup/latest logs. Workflow added; awaiting observed pass.
+- [—] Drive in-game commands/GameTests against the running world for table open, 3x3 input, idea generation/selection, item/food/brush/block output, block placement and mechanic inspection.
+- [—] Original 2.0.0 behavior parity under real runtime: recipe/ghost recipe/remainders, save/load, networking/client sync, commands/config/provider fallback.
+- [—] Stress tests: repeated crafting, many generated blocks, save/reload, reconnect/multiple players and error recovery.
+- [~] Every meaningful issue/fix/result recorded in archive memory and Control Room Issue #5.
