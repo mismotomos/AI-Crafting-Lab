@@ -77,8 +77,8 @@ jobs:
               seen_versions.add(version_id)
               version = get_json(f"https://api.modrinth.com/v2/version/{version_id}")
 
-              if version.get("version_type") != "release":
-                  raise SystemExit(f"Refusing non-release compatibility fixture: {version_id}")
+              if version.get("version_type") not in {"release", "beta"}:
+                  raise SystemExit(f"Refusing unsupported compatibility fixture type: {version_id} ({version.get('version_type')})")
               if "1.21.1" not in version.get("game_versions", []):
                   raise SystemExit(f"Wrong Minecraft version for {version_id}: {version.get('game_versions')}")
               if "neoforge" not in [loader.lower() for loader in version.get("loaders", [])]:
@@ -132,16 +132,24 @@ jobs:
                   )
                   compatible = [
                       candidate for candidate in candidates
-                      if candidate.get("version_type") == "release"
+                      if candidate.get("version_type") in {"release", "beta"}
                       and "1.21.1" in candidate.get("game_versions", [])
                       and "neoforge" in [loader.lower() for loader in candidate.get("loaders", [])]
                   ]
                   if not compatible:
                       raise SystemExit(
                           f"Required dependency {dependency_project} has no compatible "
-                          "Minecraft 1.21.1 NeoForge release."
+                          "Minecraft 1.21.1 NeoForge release or beta."
                       )
-                  compatible.sort(key=lambda candidate: candidate.get("date_published", ""), reverse=True)
+                  # A stable release is preferred. A beta is a valid fallback
+                  # for required libraries that publish no stable 1.21.1 build.
+                  compatible.sort(
+                      key=lambda candidate: (
+                          {"release": 2, "beta": 1}.get(candidate.get("version_type"), 0),
+                          candidate.get("date_published", ""),
+                      ),
+                      reverse=True,
+                  )
                   queue.append(compatible[0]["id"])
 
           if len(manifest) < len(roots):
