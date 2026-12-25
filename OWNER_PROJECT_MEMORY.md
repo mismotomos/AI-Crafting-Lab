@@ -663,3 +663,10 @@ Implementation head tested: `1e029f5432d2318853328e085ffe468fa7da3fc8`; Push 517
 - Fixed C-token matcher bug in both actual ItemStack and string fixture paths: valid focus must be recorded as a matched material.
 - Owner gameplay-test build: artifact 17840889824; mod SHA-256 `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`; artifact ZIP SHA-256 `ca1582125f92cbe6c330757d9690ce526c433463e304da8df6c83b2b46190680`. Original JAR checksum matches baseline `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
 - Current estimate **~51%** of all owner requirements; Stage 1 NOT COMPLETE. No actual modded staff/wand mechanics are bundled. Build is for targeted owner testing of recipe pattern, fail-closed UNKNOWN and brush selftest.
+
+
+## Package N latest-head verification and artifact refresh (2026-12-25)
+
+After the Package N code head `1e029f5432d2318853328e085ffe468fa7da3fc8` and its Push/PR PASS, the implementation branch received a BRANCH_STATUS-only commit `a3e353b23d88c441752201c5242695b0104323b3`. Current PR head is now `a3e353b23d88c441752201c5242695b0104323b3`; exact-head Push Build 51768698071 PASS and PR Build 51768703824 PASS.
+
+Refreshed exact-head artifact ID 17841028404. Mod JAR SHA stays `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`; artifact ZIP SHA `7160c813f09d697c55a018f9ec331ef4ecc9ae2a8cf2403fce96f201f35b016b`; original JAR remains exact baseline checksum. The direct mod JAR and package ZIP have been retrieved/materialized and verified in the active runtime.
