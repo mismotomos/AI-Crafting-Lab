@@ -1,8 +1,8 @@
 # Branch status — start-testing
 
 **Role:** persistent Minecraft test instance + runtime integration branch for AI-Crafting-Lab.  
-**Current tested code/workflow HEAD:** 8014d6ab08ae36d0e11f4dbb028aae8c64fa40b0.  
-**Source candidate:** 256844e64b0f25de108731f3ee7a73472cfdbf8e (the subsequent changes on this branch are CI workflows, launcher metadata/test configuration, and documentation; no gameplay source fix is included in the full-runtime workflow commits).  
+**Current tested code/workflow HEAD:** `d132ab2d855de45d067b71b69d05f250de148c99` (latest exact-head Build, runtime smoke, full install/server, and representative compatibility workflows PASS).  
+**Current test candidate:** `d132ab2d855de45d067b71b69d05f250de148c99`; the latest change is a test-contract correction for persistent BrushItem archaeology loot, not a production BrushItem implementation change.  
 **Target:** Minecraft 1.21.1 / NeoForge 21.1.268 / Java 21.  
 **Rule:** main untouched; PR #14 remains Draft; never merge without explicit owner approval.
 
@@ -177,3 +177,39 @@ The new local name is part of the preceding fix that captures the resolved conce
 Therefore the observed `:verifyModLogic` failure is a **stale source-test literal** (test expects the old variable name), not evidence that the actual concept-continuity implementation is broken. The four workflows all stop at this shared gate, so they do not represent four independent runtime failures. Fix the assertion to verify the current resolved-variable flow (prefer structural/behavioral evidence over a fragile exact local-variable name), then rerun exact-head Build, runtime smoke, third-party compatibility and full Minecraft install/server workflows. Do not mark the candidate accepted until the reruns pass.
 
 This diagnosis does not yet raise whole Stage 1 completion above the last accepted ~53%. It removes a false blocker only; repeat-idea runtime behavior, owner live test, full original 2.0.0 parity, remaining state-transfer work, brush use, graphical client/GUI and actual owner modpack remain separate acceptance items.
+
+
+## DEC-20261225-026 — native BrushItem archaeology use and persistent-loot reload VERIFIED (2026-12-25)
+
+**Claim:** CHIEF / SOLO (`chatgpt-chief-solo`)  
+**Branch / exact tested HEAD:** `start-testing` / `d132ab2d855de45d067b71b69d05f250de148c99`  
+**Canonical owner-memory blob at synchronization:** `cf82351ba1b862a668b3e0c881be4c6e76d050cc`  
+**Entry-prompt blob at synchronization:** `d7511bc8690b997180ba8057991ed01f4074db73`  
+**Latest Issue #5 synchronization comment:** `8073012488`
+
+### Exact-head workflow results
+
+All four workflows completed with conclusion **success** on the exact HEAD above:
+
+- Build: [51825280618](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51825280618).
+- NeoForge CREATE/VERIFY runtime smoke: [51825280612](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51825280612).
+- Full Minecraft 1.21.1 install + NeoForge 21.1.268 standalone-server boot: [51825280615](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51825280615).
+- Representative third-party mod compatibility: [51825280620](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51825280620).
+
+### Native brush evidence
+
+The opt-in test ran in a real NeoForge server against a disposable copy of the owner's supplied `testing` world. The generated output was a fresh `MainBrushItem`, not `Items.BRUSH`. The real inherited BrushItem use path was accepted; its native use tick targeted the expected suspicious-gravel block and produced archaeology loot `minecraft:oak_hanging_sign`. CREATE emitted `BRUSH_CREATE_PASS`.
+
+A separate server process then reloaded the saved world. The chest still contained the generated AICraft brush with its identity, template, recipe and native brush properties, and the suspicious-gravel block entity still contained the generated archaeology loot. VERIFY intentionally checks the persistent loot, not transient `hitDirection` animation state. It emitted `BRUSH_RELOAD_PASS`; the workflow required both CREATE and VERIFY markers.
+
+The live AICraft debug audit reported **41/41 PASS** and `DEBUG AUDIT PASSED` in both CREATE and VERIFY processes. The block self-test reported **8/8 PASS**.
+
+### Other gates and limits
+
+- Build/source regression verification: **PASS**.
+- Representative mod-server CREATE + reload with pinned JEI, Curios API, Waystones, Balm and mezz_config fixtures: **PASS**. This is not the owner's complete modpack.
+- Full Minecraft 1.21.1 client-file/assets and NeoForge 21.1.268 client-profile installation: **PASS** on the workflow runner.
+- Standalone dedicated server with AICraft and a disposable supplied-world copy: **PASS**; it reached `Done`, stopped gracefully and saved the world.
+- Graphical client launch, authenticated player login, GUI/table interaction, external AI provider response/image, actual owner modpack, multiplayer/reconnect, client rendering/sync and full original AICraftingTable 2.0.0 behavior parity: **NOT TESTED / OPEN**.
+
+This closes the focused server-side native BrushItem CREATE/VERIFY test. It does not prove graphical-client or real-player GUI acceptance. This was a test-harness/verification correction, so the full Stage 1 estimate remains **approximately 53%** and the owner's 60% target remains open. `main` is untouched; PR #14 remains Draft.
