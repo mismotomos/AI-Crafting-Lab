@@ -210,6 +210,7 @@ public final class VerificationSuite {
                 || !planner.contains("functional_archaeology_brush")
                 || !planner.contains("slot.addProperty(\"semantic_role\"")
                 || !catalogue.contains("brush brushitem archaeology brushing feather bristle")
+                || !catalogue.contains("shape.shapeName().equals(\"Brush\") && corpus.contains(\"brushitem\")")
                 || !debug.contains("boolean brushPatternPassed = RecipeShapeMatcher.selfTestBrushPattern()")
                 || !debug.contains("generatedBrush.getItem() instanceof BrushItem")
                 || !debug.contains("generatedBrush.getItem() != Items.BRUSH")
