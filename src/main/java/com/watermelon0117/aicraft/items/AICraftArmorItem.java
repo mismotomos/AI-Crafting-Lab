@@ -9,6 +9,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.core.Holder;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
@@ -25,8 +26,8 @@ import java.util.function.Consumer;
  * registered armor template when that source exposes a normal armor material.
  */
 public final class AICraftArmorItem extends ArmorItem {
-    public AICraftArmorItem(ArmorMaterial material, Type type, Properties properties) {
-        super(material.builtInRegistryHolder(), type, properties);
+    public AICraftArmorItem(Holder<ArmorMaterial> material, Type type, Item.Properties properties) {
+        super(material, type, properties);
     }
 
     @Override
