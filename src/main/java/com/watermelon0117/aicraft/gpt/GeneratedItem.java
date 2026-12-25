@@ -88,7 +88,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
     public static ItemStack makeItem(ItemResult json, String id, String name, ItemStackArray ingredients) {
         boolean specialBookModifier = ingredients != null && ingredients.hasSpecialBookModifierWithTarget();
-        GeneratedItemClassRegistry.ResolvedImplementation resolved = GeneratedItemClassRegistry.resolve(json);
+        GeneratedItemClassRegistry.ResolvedImplementation resolved =
+                GeneratedItemClassRegistry.resolve(json, !specialBookModifier);
         ItemStack itemStack = resolved.stack();
 
         // Explicit special-book modification is the sole identity-preserving
