@@ -9,6 +9,7 @@ import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.Variatio
 import com.watermelon0117.aicraft.common.FileUtil;
 import com.watermelon0117.aicraft.common.ShapedBlockRecipe;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
+import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.GenerationException;
 import com.watermelon0117.aicraft.gpt.ItemIdSanitizer;
 import com.watermelon0117.aicraft.common.AIBlockInstaller;
@@ -212,6 +213,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             if (SpecialItemManager.get(level).hasItem(selectedID)
                     && !override && !variationContext.isRepeat()
                     && selectedCandidateImplementationId.isBlank()
+                    && !BlockOutputIntent.requestsBlockOutput(selectedName, selectedCandidateImplementationId)
                     && !serverRecipe.hasBookModifierWithTarget()) {
                 ItemStack stack = SpecialItemManager.get(level).getItem(selectedID);
                 CraftVariationHistorySavedData.attachVariationMetadata(stack, variationContext);
