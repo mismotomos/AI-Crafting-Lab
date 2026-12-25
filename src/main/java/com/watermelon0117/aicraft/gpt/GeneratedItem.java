@@ -13,6 +13,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
@@ -124,6 +129,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean hoeShape = recipeShape != null && "Hoe".equals(recipeShape.shapeName());
         boolean requiredToolShape = requiredToolFeature != null;
         boolean requiredEquipmentShape = requiredEquipmentFeature != null;
+        boolean armorTemplate = resolved.adapterId().startsWith("aicraft:armor:");
 
         String specialBookOperation = json == null || json.special_book_operation == null
                 ? "none" : json.special_book_operation.trim().toLowerCase(java.util.Locale.ROOT);
@@ -234,6 +240,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         customData.put("aicraft", tag);
         itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
 
+        ArmorAdapterResult armorAdapter = armorTemplate
+                ? applyArmorTemplate(itemStack, ingredients, resolved.templateRegistryId(), recipeShape)
+                : new ArmorAdapterResult(true, "");
+
         if (functionalTool) {
             itemStack.set(DataComponents.MAX_STACK_SIZE, 1);
             if (json.tier == null || !json.tier.equals("bedrock")) {
@@ -246,14 +256,15 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         // Configure the output first, then transfer only compatible state.
         if (ingredients != null && !specialBookModifier) {
-            transferCompatibleIngredientState(itemStack, ingredients, resolved.templateRegistryId());
+            transferCompatibleIngredientState(
+                    itemStack, ingredients, resolved.templateRegistryId(), !armorTemplate);
         }
         if (ingredients != null) {
             transferEnchantments(itemStack, ingredients);
         }
 
         String mechanicConcept = name + " "
-                + (requiredEquipmentShape ? "equipment armor " : "")
+                + (requiredEquipmentShape || armorTemplate ? "equipment armor attributes " : "")
                 + (json == null || json.mechanic_description == null ? "" : json.mechanic_description);
         ItemMechanicValidator.IdeaInspection conceptInspection =
                 ItemMechanicValidator.inspectIdeaOnStack(mechanicConcept, itemStack);
@@ -271,8 +282,12 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         boolean hasDeclaredMechanicDescription = json != null
                 && json.mechanic_description != null && !json.mechanic_description.isBlank();
+        boolean adapterMechanicsVerified = armorTemplate
+                ? armorAdapter.verified() : resolved.adapterMechanicsVerified();
+        String adapterFailureReason = armorTemplate
+                ? armorAdapter.failureReason() : resolved.adapterFailureReason();
         boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
-                || requiredEquipmentShape || !resolved.adapterMechanicsVerified()
+                || requiredEquipmentShape || armorTemplate || !adapterMechanicsVerified
                 || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible))
                 || hasDeclaredMechanicDescription;
         // A generic custom use/tick hook proves only that some custom behavior
@@ -281,7 +296,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // mechanic description is itself a requested capability declaration.
         boolean unknownMechanicRequest = hasDeclaredMechanicDescription
                 && !conceptInspection.mechanicRequired();
-        boolean verified = resolved.adapterMechanicsVerified()
+        boolean verified = adapterMechanicsVerified
                 && !unknownMechanicRequest
                 && (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
@@ -291,7 +306,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 && (json == null || !json.requires_mechanic || inspection.hasMechanics());
 
         boolean unknown = unknownMechanicRequest
-                || (!verified && conceptInspection.description().contains(": UNKNOWN —"));
+                || (!verified && (conceptInspection.description().contains(": UNKNOWN —")
+                || adapterFailureReason.startsWith("UNKNOWN")));
         tag.putBoolean("mechanicRequired", requiresMechanic);
         tag.putBoolean("mechanicVerified", verified);
         tag.putString("mechanicStatus", !requiresMechanic ? "not_required"
@@ -302,7 +318,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.putString("mechanicFailureReason", requiresMechanic && !verified
                 ? (unknownMechanicRequest
                     ? "UNKNOWN — this capability is not covered by the runtime mechanic validators; a generic class hook is not proof."
-                    : !resolved.adapterMechanicsVerified() ? resolved.adapterFailureReason()
+                    : !adapterMechanicsVerified ? adapterFailureReason
                     : conceptInspection.mechanicRequired() ? conceptInspection.description()
                     : "The selected implementation has no verifiable gameplay behavior or required item components.")
                 : "");
@@ -332,6 +348,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
                     : unknownMechanicRequest
                         ? "UNKNOWN — this capability is not covered by the runtime mechanic validators; a generic class hook is not proof."
+                        : !adapterMechanicsVerified ? adapterFailureReason
                         : (conceptInspection.mechanicRequired() ? conceptInspection.description()
                         : "The selected implementation has no verifiable gameplay behavior.");
             ChatFormatting color = verified ? ChatFormatting.GREEN
@@ -364,6 +381,126 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         return compact.length() > 220 ? compact.substring(0, 217) + "..." : compact;
     }
 
+    private record ArmorAdapterResult(boolean verified, String failureReason) {
+    }
+
+    private static ArmorAdapterResult applyArmorTemplate(
+            ItemStack target, ItemStackArray ingredients, String templateRegistryId,
+            RecipeShapeMatcher.Match recipeShape) {
+        Item templateItem = null;
+        ResourceLocation templateId = ResourceLocation.tryParse(
+                templateRegistryId == null ? "" : templateRegistryId);
+        if (templateId != null) {
+            templateItem = BuiltInRegistries.ITEM.getOptional(templateId).orElse(null);
+        }
+        if (!(templateItem instanceof ArmorItem templateArmor)
+                || !(target.getItem() instanceof ArmorItem outputArmor)) {
+            return recordArmorFailure(target, templateRegistryId,
+                    "MISSING — selected template/output is not a supported ArmorItem.");
+        }
+
+        EquipmentSlot expectedSlot = recipeShape == null ? null : switch (recipeShape.shapeName()) {
+            case "Helmet" -> EquipmentSlot.HEAD;
+            case "Chestplate" -> EquipmentSlot.CHEST;
+            case "Leggings" -> EquipmentSlot.LEGS;
+            case "Boots" -> EquipmentSlot.FEET;
+            default -> null;
+        };
+        EquipmentSlot templateSlot = templateArmor.getEquipmentSlot();
+        EquipmentSlot outputSlot = outputArmor.getEquipmentSlot();
+
+        if (expectedSlot == null) {
+            return recordArmorFailure(target, templateRegistryId,
+                    "MISSING — no supported 3x3 helmet/chestplate/leggings/boots pattern was recognized.");
+        }
+        if (templateSlot != expectedSlot || outputSlot != expectedSlot) {
+            return recordArmorFailure(target, templateRegistryId,
+                    "MISSING — recipe requests " + expectedSlot.getName()
+                            + " but selected template/output slot is " + templateSlot.getName() + ".");
+        }
+
+        ItemStack exactIngredient = findTemplateIngredient(ingredients, templateRegistryId);
+        boolean actualIngredientState = !exactIngredient.isEmpty();
+        ItemStack source = actualIngredientState ? exactIngredient : new ItemStack(templateArmor);
+
+        ItemAttributeModifiers modifiers;
+        try {
+            modifiers = source.getAttributeModifiers();
+        } catch (RuntimeException error) {
+            return recordArmorFailure(target, templateRegistryId,
+                    "UNKNOWN — armor attributes could not be read from the selected template stack.");
+        }
+        if (modifiers == null || modifiers.modifiers().isEmpty()) {
+            return recordArmorFailure(target, templateRegistryId,
+                    "MISSING — selected armor template exposes no effective armor attribute modifiers.");
+        }
+
+        int maxDamage = source.getMaxDamage();
+        if (maxDamage <= 0) {
+            return recordArmorFailure(target, templateRegistryId,
+                    "MISSING — selected armor template has no usable durability component.");
+        }
+
+        target.set(DataComponents.ATTRIBUTE_MODIFIERS, modifiers);
+        target.set(DataComponents.MAX_DAMAGE, maxDamage);
+        target.set(DataComponents.MAX_STACK_SIZE, 1);
+
+        // These cosmetic components are copied only from the actual matching
+        // recipe stack; a default template probe is never mistaken for player state.
+        if (actualIngredientState) {
+            if (source.has(DataComponents.DYED_COLOR)) {
+                target.set(DataComponents.DYED_COLOR, source.get(DataComponents.DYED_COLOR));
+            }
+            if (source.has(DataComponents.TRIM)) {
+                target.set(DataComponents.TRIM, source.get(DataComponents.TRIM));
+            }
+        }
+
+        ItemAttributeModifiers applied = target.getAttributeModifiers();
+        if (applied == null || applied.modifiers().isEmpty()) {
+            return recordArmorFailure(target, templateRegistryId,
+                    "MISSING — output does not expose the transferred effective armor attributes.");
+        }
+
+        int visualLayers = templateArmor.getMaterial().value().layers().size();
+        String visualStatus = visualLayers == 0 ? "OUTPUT_FALLBACK_LAYER"
+                : visualLayers == 1 ? "TEMPLATE_LAYER_APPLIED"
+                : "PARTIAL_EXTRA_TEMPLATE_LAYERS_NOT_TRANSFERRED";
+        writeArmorProvenance(target, "APPLIED", templateSlot.getName(),
+                templateRegistryId, actualIngredientState ? "ACTUAL_RECIPE_STACK" : "TEMPLATE_DEFAULT_STACK",
+                applied.modifiers().size(), maxDamage, visualLayers, visualStatus, "");
+        return new ArmorAdapterResult(true, "");
+    }
+
+    private static ArmorAdapterResult recordArmorFailure(
+            ItemStack target, String templateRegistryId, String reason) {
+        writeArmorProvenance(target, "MISSING", "", templateRegistryId, "UNVERIFIED",
+                0, 0, 0, "NOT_VERIFIED", reason);
+        return new ArmorAdapterResult(false, reason);
+    }
+
+    private static void writeArmorProvenance(
+            ItemStack target, String status, String slot, String templateRegistryId,
+            String stateSource, int attributeCount, int maxDamage, int visualLayers,
+            String visualStatus, String reason) {
+        if (target == null || target.isEmpty()) return;
+        CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft").copy();
+        aicraft.putString("equipmentAdapterId", "aicraft:armor");
+        aicraft.putString("equipmentStatus", status);
+        aicraft.putString("equipmentSlot", slot == null ? "" : slot);
+        aicraft.putString("equipmentTemplateRegistryId",
+                templateRegistryId == null ? "" : templateRegistryId);
+        aicraft.putString("equipmentStateSource", stateSource == null ? "" : stateSource);
+        aicraft.putInt("equipmentAttributeCount", attributeCount);
+        aicraft.putInt("equipmentMaxDamage", maxDamage);
+        aicraft.putInt("equipmentVisualLayerCount", visualLayers);
+        aicraft.putString("equipmentVisualStatus", visualStatus == null ? "" : visualStatus);
+        aicraft.putString("equipmentFailureReason", reason == null ? "" : reason);
+        root.put("aicraft", aicraft);
+        target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
     /**
      * Transfers compatible state from recipe ingredients into the fresh
      * AICraft output. The original source stack is never returned as output.
@@ -372,10 +509,16 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
      */
     private static void transferCompatibleIngredientState(
             ItemStack target, ItemStackArray ingredients, String templateRegistryId) {
+        transferCompatibleIngredientState(target, ingredients, templateRegistryId, true);
+    }
+
+    private static void transferCompatibleIngredientState(
+            ItemStack target, ItemStackArray ingredients, String templateRegistryId,
+            boolean allowUnmatchedStateFallback) {
         if (target == null || target.isEmpty() || ingredients == null) return;
 
         ItemStack source = findTemplateIngredient(ingredients, templateRegistryId);
-        if (source.isEmpty()) {
+        if (source.isEmpty() && allowUnmatchedStateFallback) {
             for (ItemStack candidate : ingredients.items) {
                 if (candidate == null || candidate.isEmpty()) continue;
                 boolean hasState = candidate.getDamageValue() > 0
