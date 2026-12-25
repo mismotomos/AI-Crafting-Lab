@@ -148,3 +148,19 @@ Latest Control Room dispatch: Issue #5 comment 8073392314 resolves Q-01 executor
 ## Latest live dispatch record
 
 Issue #5 comment 8073366796 established the seven independent lanes. The latest explicit Q-01 executor/branch resolution is 8073392314: `chatgpt-chief` owns Q-01 on `chief/q01-runtime-validation-2026-12-25`, based on exact primary c8e7842. Earlier intermediate branch choices are superseded and remain untouched. The seven independent specialist/read-only lanes remain separate from Chief's Q-01 implementation.
+
+
+### Q-01 final executor correction — 2026-12-25 UTC
+
+The latest correction is Issue #5 comment 8073403887 and supersedes the earlier interim branch wording in 8073392314 for this coordination package:
+
+- **Sole active Q-01 executor:** `chatgpt-chief-q01`.
+- **Canonical Q-01 branch:** `chief/q01-primary-runtime-acceptance`, currently based at exact primary SHA `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`; fresh claim `8073394639`.
+- **Chief's role:** coordinator/reviewer and queue maintainer only; not Q-01 implementation owner.
+- **`agent/primary-runtime-acceptance-bridge`:** READ_ONLY after the transfer; the former branch-integration-auditor remains read-only for Q-01.
+- **`chief/primary-runtime-validation`:** VOID / QUARANTINED.
+- **`chief/q01-runtime-validation-2026-12-25`:** an interim branch created during the ownership ambiguity, with no file changes or commits; READ_ONLY / UNUSED. Do not edit, merge, delete or reuse it.
+
+Q-01 stays test-infrastructure-only on the canonical branch: new runtime/full-install/compatibility workflows, new test-only helpers/verification wiring, optional `.github/scripts/primary-runtime/**`, and its branch-local status file. No existing production Java, PR metadata, `main`, primary, `start-testing`, archive files other than this Chief-owned queue, or specialist-owned files may be changed. If test coverage needs a production hook, stop and request a separate written decision. The source under test remains primary c8; `start-testing` may be a separate fixture checkout only and must never be compiled as source under test.
+
+This correction does not change any Stage 1 completion estimate or runtime evidence.
