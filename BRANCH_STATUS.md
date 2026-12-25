@@ -184,3 +184,29 @@ Canonical archive records: DEC-20261225-004 in `archive/project-memory/docs/ENGI
 - Full debug coverage and original 2.0.0 live parity/client/dedicated-server/modpack tests remain open.
 
 **Invariant:** keep the original AICraftingTable 2.0.0 flow as the foundation; do not rewrite the mod wholesale; generate fresh custom AICraft outputs from behavior templates; Stage 1 remains base-functionality design only; PR #14 remains draft; `main` untouched.
+
+
+## Stage 1 Package M — trusted fresh-output contract and third-party adapter bridge (2026-12-25)
+
+**Scope:** extend Stage 1 through trusted compiled mod integrations, without dynamic class loading or AI-generated Java code.
+
+Implemented:
+- Added `TrustedItemTemplateOutputAdapter`: maps an exact registered source Item template to a fresh generated output.
+- AI catalogue now lists only output adapters whose `supports(Item)` accepts that exact template. If any adapter is available, AI must select its exact `output_adapter_id`; omitting it, inventing it, or using it for block/legacy selection is rejected.
+- Output factory is deterministic/side-effect-free and cannot consume ingredients. It may be called multiple times during validation and texture routing.
+- Added `AICraftGeneratedOutput` marker/initializer. Trusted output adapters must return a new Item implementing this contract, not merely an unrelated new vanilla/mod Item. Common generation initializes identity after recipe/transfer provenance and rejects missing ID/name.
+- Fresh trusted outputs have stale nested AICraft metadata removed before generating new ID/name/provenance; unrelated mod CustomData remains.
+- Built-in `MainItem`, `MainBrushItem` and `AICraftArmorItem` implement the new identity contract; `MainFoodItem` inherits it through MainItem.
+- Brush and armor now use shared generated-name status logic, so required but unverified mechanics are visibly RED on those output classes as well.
+- Trusted mechanic inspectors now explicitly inspect the exact generated output stack separately from source template evidence; conflicting VERIFIED/MISSING answers fail closed as UNKNOWN.
+- Late `registerItemAdapter` / `registerBlockAdapter` calls refresh an existing catalogue snapshot automatically.
+- Added `docs/TRUSTED_ITEM_ADAPTERS.md` explaining how mods register a compiled template-output adapter and a separate exact-output mechanic inspector (e.g. a modded staff).
+- Extended server debug self-test: an adapter-selected brush output goes through full `GeneratedItem.makeItem`, checks generated identity/name/status, and rejects unmarked unrelated Item outputs plus unknown adapter IDs.
+- VerificationSuite source contracts now cover the output marker, call order after provenance, stale AICraft metadata cleanup, consistent name status, exact adapter selection and late adapter registration.
+
+Important limits:
+- This is an integration API, not a built-in universal staff/wand mechanic implementation. Individual mod integrations still need to register and test their real output and mechanic adapters.
+- Output factory registration does not itself prove mechanics; each requested ability is inspected on the exact final output.
+- Game runtime selftests, actual brush interaction, modded staff behavior, custom renderer/name behavior for external integrations, battery/enchantment persistence/sync, reconnect, dedicated server and multiplayer remain NOT TESTED.
+- Millions-example corpus/training/retrieval and persisted same-concept variations are still not implemented.
+- Current exact-head Build is pending; inspect push and PR conclusions before claiming Package M passes. Stage 1 remains NOT COMPLETE; PR #14 stays draft; main untouched.
