@@ -258,3 +258,6 @@ Standing rule: each code audit is paired with checklist execution. Identify next
 - Runtime fixture added to debug selftest and VerificationSuite. Focus C-token match result bug fixed in ItemStack + string paths.
 - Package N owner test build artifact 17840889824; mod JAR SHA-256 `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`; artifact ZIP SHA-256 `ca1582125f92cbe6c330757d9690ce526c433463e304da8df6c83b2b46190680`; original JAR checksum verified.
 - Overall owner list ~51%; actual in-game selftest/brush/staff/wand remains for owner to test in backup world. This is not final Stage 1.
+
+
+Package N exact latest branch head `a3e353b23d88c441752201c5242695b0104323b3`: Push 51768698071 PASS; PR 51768703824 PASS. Refreshed CI artifact 17841028404. Mod JAR SHA `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`; ZIP SHA `7160c813f09d697c55a018f9ec331ef4ecc9ae2a8cf2403fce96f201f35b016b`.
