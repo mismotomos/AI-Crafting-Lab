@@ -329,12 +329,22 @@ public final class VerificationSuite {
         }
         if (!planner.contains("implementation_type=catalogue_search")
                 || !planner.contains("catalogueSearchesRemaining")
+                || !planner.contains("? 3 : 0")
                 || !planner.contains("RuntimeImplementationCatalog.promptSearchPage")
                 || !planner.contains("validateCatalogueSearch")
+                || !planner.contains("visitedCataloguePages.contains(pageKey)")
+                || !planner.contains("catalogue_search_offset % 20 != 0")
                 || !response.contains("catalogue_search_kind")
                 || !response.contains("catalogue_search_query")
                 || !response.contains("catalogue_search_offset")) {
-            throw new AssertionError("The AI planner cannot request and consume additional exact registry pages.");
+            throw new AssertionError("The AI planner cannot request bounded, non-repeating additional registry pages.");
+        }
+        if (!catalogue.contains("Map.entry(\"посох\"")
+                || !catalogue.contains("Map.entry(\"жезл\"")
+                || !catalogue.contains("Map.entry(\"кисточка\"")
+                || !catalogue.contains("Map.entry(\"кирка\"")
+                || !catalogue.contains("tokens.addAll(synonym.getValue())")) {
+            throw new AssertionError("Russian item concepts are not expanded to searchable template class vocabulary.");
         }
         System.out.println("[AICraft verification] AI full-registry search/pagination contract: PASS");
     }
