@@ -741,3 +741,31 @@ Going forward, code audit must happen together with checklist execution: compare
 - This is a targeted owner gameplay-test checkpoint. In a backup/throwaway world run `/aicraft debug selftest`, test brush on archaeology blocks, staff layout slots 0/4/8 and wand layout slots 1/4. Staff/wand are expected to remain RED/UNKNOWN until actual mod integrations supply output and mechanic adapters; this package intentionally does not pretend to ship spellcasting.
 - Runtime test has NOT YET been performed by the owner or developer. Exact gameplay, renderer, save/reload, network, battery/enchantment persistence and multiplayer remain open.
 - Overall estimate adjusted modestly from ~50% to **~51%**. Stage 1 NOT COMPLETE. PR #14 remains Draft.
+
+
+## DEC-20261225-009 — BlockItem selection leak and legacy response fallback (2026-12-25)
+
+### Trigger / observed behaviour
+Owner supplied an in-game screenshot showing two sequential AI-workbench failures:
+- `java.lang.IllegalArgumentException: A BlockItem is a block template, not an item output. Select its exact BLOCK registry entry.`
+- `java.lang.IllegalArgumentException: AI selected an unregistered legacy implementation:`
+
+### Source-confirmed root causes
+1. The runtime catalogue indexes both registered Items and Blocks. For a placeable block, the ITEM registry also contains its `BlockItem` wrapper. `isAllowedItemImplementation` excluded combat/explosive candidates and AICraft output bases but did not exclude `BlockItem`. The prompt/search path then marked that wrapper as ITEM-eligible. The resolver correctly rejected it only after selection. Thus the late exception was valid but the candidate catalogue was inconsistent with resolver rules.
+2. Legacy response resolution intentionally supports original 2.0.0 provider responses that predate `implementation_type` and `implementation_id`. The code path converted a blank type to `legacy`, but then used a raw `item_class` as `implementation_id`. That bypassed the existing `normalize(requestedClass, edible)` compatibility method. Older provider class labels or missing class labels therefore became strict unregistered factory IDs instead of safely mapping to the registered `standard` / `food` output factories.
+
+### Minimal repair
+- Reject every `BlockItem` from `isAllowedItemImplementation`. Do not remove its corresponding `Block` from the independent BLOCK registry. The initial prompt and paged item search both filter on `generationAllowed`, so the excluded wrapper no longer appears as an ITEM candidate.
+- For legacy answers, do not copy `item_class` into the newer `implementation_id` field when the latter is absent. Let the resolver normalize the old class label and apply the original safe default: `standard` for non-food or `food` for edible output. An explicitly supplied `implementation_id` remains strict and unknown IDs still fail closed.
+- Include the actual server-side validation reason in the single correction retry prompt, with explicit ITEM/BLOCK and legacy compatibility guidance.
+
+### Regression tests
+- `GeneratedItemClassRegistry.selfTestItemBlockTemplateSeparation()` checks `Items.STONE` is a BlockItem but is not a generation-allowed ITEM candidate, `Blocks.STONE` remains a valid BLOCK candidate, and `Items.STICK` remains allowed.
+- `GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility()` checks an empty old basic response selects `MAIN_ITEM`, an empty edible response selects `MAIN_FOOD_ITEM`, and a deliberately unknown explicit legacy ID is rejected.
+- Both runtime fixtures are called by the existing permission-2 `/aicraft debug selftest`.
+- `VerificationSuite.verifyItemBlockAndLegacySelectionSafety()` asserts the source contract, retry diagnostic, resolver fallback and debug-test wiring.
+
+### Build / release boundary
+Implementation commits: `c59bbb1e4a6795bae980ff27468e20da8387fd0b`, `8d8727064b0da748a37e0e3ca30c44cb9ebacc07`, `2c19233219c03d4a92e1a1c1f1667d825772346d`, `52dbe5c9be49de53ce28b5a5cade98750235afbc`. Exact branch head at time of record: `8832f2a3ae257ee3d3f679f9bf8f79f6f676546c`. Push 51770015594 and PR 51770020534 were still in progress. Refresh exact-head results; do not infer a build pass from source review.
+No live owner retest is claimed. After the exact-head artifact is available, retest the two reported failures using the existing table/flow; preserve the original mod UI and all generated-block functionality.
+Stage 1 remains incomplete; overall estimate stays ~51%; PR #14 remains Draft; `main` untouched.
