@@ -28,6 +28,7 @@ public final class VerificationSuite {
         verifyAdaptiveTextureResolutions();
         verifyVisualArchitectResponseCompatibility();
         verifyRecipeIntentAndPatterns();
+        verifyRecipeSnapshotSourceContract();
         verifyAICraftArmorAdapterSourceContract();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
@@ -80,8 +81,21 @@ public final class VerificationSuite {
                 "empty", "minecraft:stick", "empty",
                 "empty", "minecraft:stick", "empty"
         };
-        assert "Pickaxe".equals(RecipeShapeMatcher.match(mixedPickaxe).shapeName())
+        RecipeShapeMatcher.Match mixedMatch = RecipeShapeMatcher.match(mixedPickaxe);
+        assert mixedMatch != null && "Pickaxe".equals(mixedMatch.shapeName())
                 : "Three different head materials should match the pickaxe silhouette.";
+        assert "TOOL_HEAD_MATERIAL".equals(
+                RecipeShapeMatcher.roleForSlot(mixedPickaxe, mixedMatch, 0))
+                && "TOOL_HEAD_MATERIAL".equals(
+                RecipeShapeMatcher.roleForSlot(mixedPickaxe, mixedMatch, 1))
+                && "TOOL_HEAD_MATERIAL".equals(
+                RecipeShapeMatcher.roleForSlot(mixedPickaxe, mixedMatch, 2))
+                : "A mixed pickaxe must preserve each of its three distinct head-material roles.";
+        assert "HANDLE".equals(RecipeShapeMatcher.roleForSlot(mixedPickaxe, mixedMatch, 4))
+                && "HANDLE".equals(RecipeShapeMatcher.roleForSlot(mixedPickaxe, mixedMatch, 7))
+                : "A mixed pickaxe must preserve both exact handle roles.";
+        assert "EMPTY".equals(RecipeShapeMatcher.roleForSlot(mixedPickaxe, mixedMatch, 3))
+                : "An unoccupied pickaxe slot must remain explicitly empty.";
         assert RecipeShapeMatcher.match(mixedPickaxe, "Turquoise Book") == null
                 : "A pickaxe-shaped grid requested as a book must not be classified as a pickaxe.";
         assert "Pickaxe".equals(RecipeShapeMatcher.match(mixedPickaxe, "Mixed Alloy Pickaxe").shapeName())
@@ -99,8 +113,14 @@ public final class VerificationSuite {
                 "minecraft:iron_ingot", "empty", "minecraft:iron_ingot",
                 "empty", "empty", "empty"
         };
-        assert "Helmet".equals(RecipeShapeMatcher.match(helmet, "Iron Helmet").shapeName())
+        RecipeShapeMatcher.Match helmetMatch = RecipeShapeMatcher.match(helmet, "Iron Helmet");
+        assert helmetMatch != null && "Helmet".equals(helmetMatch.shapeName())
                 : "A helmet silhouette plus a helmet name should classify as armor.";
+        assert "ARMOR_MATERIAL".equals(RecipeShapeMatcher.roleForSlot(helmet, helmetMatch, 0))
+                && "ARMOR_MATERIAL".equals(RecipeShapeMatcher.roleForSlot(helmet, helmetMatch, 5))
+                : "Every occupied helmet slot must retain the armor-material role.";
+        assert "EMPTY".equals(RecipeShapeMatcher.roleForSlot(helmet, helmetMatch, 4))
+                : "The empty helmet center slot must remain empty.";
         assert RecipeShapeMatcher.match(helmet, "Iron Pickaxe") == null
                 : "A helmet silhouette must not become a pickaxe by name alone.";
 
@@ -134,6 +154,47 @@ public final class VerificationSuite {
                 : "Russian boots naming should match.";
         assert !RecipeShapeMatcher.matchesRequestedShape("Axe", "Oak Board")
                 : "A board request must not be classified as an axe.";
+    }
+
+    /**
+     * Build-time contract for the durable recipe provenance schema and its
+     * operator-facing inspection command. Runtime data integrity is checked
+     * by the armor server self-test after registries are loaded.
+     */
+    private static void verifyRecipeSnapshotSourceContract() throws Exception {
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String matcher = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/RecipeShapeMatcher.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+
+        String[] requiredSnapshotFields = {
+                "recipeSnapshotVersion", "aicraft:recipe_snapshot_v2",
+                "recipeRequestedName", "recipeShape", "recipeShapeless",
+                "recipeCapturedAtEpochMs", "recipeSlots", "recipeSlotCount",
+                "recipeOccupiedSlots", "recipeSnapshotStatus", "registryId",
+                "itemClass", "activeEnchantmentsData", "storedEnchantmentsData",
+                "effectiveAttributeModifiers", "sourceCustomData",
+                "sourceCustomDataStatus", "energyState", "sourceCustomDataReason"
+        };
+        for (String field : requiredSnapshotFields) {
+            if (!generated.contains(field)) {
+                throw new AssertionError("Recipe provenance snapshot is missing field/contract: " + field);
+            }
+        }
+        if (!generated.contains("snapshotEnchantments")
+                || !generated.contains("snapshotPartial = true")
+                || !matcher.contains("roleForSlot(String[] grid, Match match, int slot)")) {
+            throw new AssertionError("Structured enchantment snapshots, partial-state semantics or slot roles are missing.");
+        }
+        if (!debug.contains(".then(literal(\"provenance\")")
+                || !debug.contains("inspectHeldProvenance")
+                || !debug.contains("recipeSnapshotStatus")
+                || !debug.contains("recipeSlots")) {
+            throw new AssertionError("The permission-gated provenance inspection command is not wired.");
+        }
+        System.out.println("[AICraft verification] Recipe provenance v2 and debug inspection contract: PASS");
     }
 
     /**
