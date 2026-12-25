@@ -493,3 +493,19 @@ Code head `1aea68f543d23d6b8d76686ed4959177b31debe2`; Push Build 51770387174 PAS
 Artifact 17843135088: mod JAR SHA-256 `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`; ZIP SHA-256 `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`; reference JAR SHA-256 `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971` unchanged. ZIP includes new JAR plus reference JAR.
 
 Do not treat CI as proof of live gameplay. Owner still needs to run `/aicraft debug selftest`, make a real block craft to check the BLOCK path/fresh AICraft output, and verify the original legacy provider response path if that provider is active. Keep latest.log if either error returns. Stage 1 remains incomplete; overall ~51%; PR #14 Draft; main untouched.
+
+## Package P handoff — repeat-concept variations (2026-12-25)
+
+Implementation code SHA `1aea68f543d23d6b8d76686ed4959177b31debe2`; latest BRANCH_STATUS-only commit `411364b0c81632a2c510d6839dea15fdd899d623`. Push 51770387174 PASS and PR 51770393168 PASS. PR #14 remains Draft, main untouched.
+
+Files:
+- `common/CraftVariationHistorySavedData.java` — per-player/concept/exact-9-slot recipe history, SHA-256, max 512 total/8 per group, accepted variants only.
+- `gpt/opanai/GPTItemGenerator.java` — receives previous variants and seed, instructs same concept/same functionality, different visual treatment; prompt uses base concept.
+- `gpt/delegate/ItemGenerator.java` — carries VariationContext into local planner.
+- `network/SSelectIdeaPacket.java` — repeat ID `-vN-playerKey`, label suffix, cache bypass on repeat, attach metadata and persist only after result arm.
+- `commands/AICraftDebugCommand.java` — `/aicraft debug variations`; fingerprint fixture wired into selftest.
+- `VerificationSuite.java` — one combined `verifyCraftVariationContinuity`, not duplicate.
+
+Important limits: legacy proxy does not receive prior visual history; no simultaneous multi-choice variation selector exists. Current behavior creates next variation when same concept/grid is crafted again. Runtime world persistence/multiplayer tests remain.
+
+Owner test build artifact 17843135088; mod JAR SHA `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`; ZIP SHA `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`. The ZIP includes the unchanged original 2.0.0 reference JAR.
