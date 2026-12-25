@@ -4,7 +4,9 @@ import com.mojang.logging.LogUtils;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
+import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
+import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
@@ -23,6 +25,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -50,6 +53,19 @@ public final class RuntimeSmokeTest {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String BLOCK_ID = "runtime_smoke_stone";
     private static final String BLOCK_NAME = "Runtime Smoke Stone";
+    private static final String SHAPE_CHEST_ID_PREFIX = "runtime_shape_";
+
+    private record ShapeTemplateCase(String registryId, AIBlockShape shape, String suffix) {
+    }
+
+    private static final ShapeTemplateCase[] SAFE_SHAPE_TEMPLATES = {
+            new ShapeTemplateCase("minecraft:stone", AIBlockShape.CUBE, "cube"),
+            new ShapeTemplateCase("minecraft:stone_slab", AIBlockShape.SLAB, "slab"),
+            new ShapeTemplateCase("minecraft:oak_stairs", AIBlockShape.STAIRS, "stairs"),
+            new ShapeTemplateCase("minecraft:oak_fence", AIBlockShape.FENCE, "fence"),
+            new ShapeTemplateCase("minecraft:cobblestone_wall", AIBlockShape.WALL, "wall"),
+            new ShapeTemplateCase("minecraft:tall_grass", AIBlockShape.CROSS, "cross")
+    };
 
     private RuntimeSmokeTest() {
     }
@@ -154,6 +170,8 @@ public final class RuntimeSmokeTest {
             throw new IllegalStateException("The result slot does not contain the new AICraft BlockItem.");
         }
 
+        createAndStoreSafeShapeTemplates(level);
+
         // Test the BlockItem's real useOn path with a NeoForge FakePlayer,
         // rather than setting the output BlockState directly.
         level.setBlock(supportPos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
@@ -188,6 +206,8 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CREATE_DETAILS table={} result={} template={} placed={} status={} recipeSlots={}",
                 tablePos, aiBlockItem.getBlock(), placedData.getString("templateRegistryId"),
                 outputPos, placedData.getString("mechanicStatus"), recipe.items.length);
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_MATRIX_CREATE_PASS templates={}",
+                SAFE_SHAPE_TEMPLATES.length);
         runCommand(server, "aicraft debug blockselftest", "Block self-test:");
         // Persist both the ready table result and the placed generated block.
         runCommand(server, "save-all flush", "Saved the game");
@@ -220,12 +240,104 @@ public final class RuntimeSmokeTest {
         }
         BlockFaces restoredFaces = BlockTextureStore.load(FileUtil.getBlockTextureFolder(), BLOCK_ID);
         restoredFaces.validated();
+        verifySavedSafeShapeTemplates(level);
 
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] RELOAD_DETAILS tableReady={} outputId={} placedId={} template={} textureBytes={}",
                 table.isGeneratedResultReady(), AIBlockItem.getGeneratedId(output),
                 placedData.getString("id"), placedData.getString("templateRegistryId"), restoredFaces.byteSize());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_MATRIX_RELOAD_PASS templates={}",
+                SAFE_SHAPE_TEMPLATES.length);
         runCommand(server, "aicraft debug blockselftest", "Block self-test:");
         runCommand(server, "save-all flush", "Saved the game");
+    }
+
+    /**
+     * Exercises the selected native block family across every supported safe
+     * shape. Each result is a fresh AICraft BlockItem stored in a real chest so
+     * template ID, verified base properties and textures can be checked after
+     * a second dedicated-server process reloads the supplied world.
+     */
+    private static void createAndStoreSafeShapeTemplates(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        level.getChunkAt(chestPos);
+        level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("Could not create the block-shape verification chest.");
+        }
+
+        for (int slot = 0; slot < SAFE_SHAPE_TEMPLATES.length; slot++) {
+            ShapeTemplateCase testCase = SAFE_SHAPE_TEMPLATES[slot];
+            RuntimeImplementationCatalog.BlockDescriptor template =
+                    RuntimeImplementationCatalog.findBlock(testCase.registryId()).orElseThrow(
+                            () -> new IllegalStateException("Safe shape template is missing from live registry: "
+                                    + testCase.registryId()));
+            if (!template.generationAllowed() || !template.placeable()) {
+                throw new IllegalStateException("Safe shape template is not generation-allowed/placeable: "
+                        + testCase.registryId());
+            }
+
+            GeneratedBlock generated = BlockOutputIntent.fromProxyImage(
+                    "Template Shape Test", createTextureFixture(), false, testCase.registryId());
+            if (generated.shape() != testCase.shape()
+                    || !testCase.registryId().equals(generated.templateRegistryId())) {
+                throw new IllegalStateException("Selected native template did not select its expected AICraft shape: "
+                        + testCase + " got=" + generated.shape() + "/" + generated.templateRegistryId());
+            }
+            String compatibilityFailure =
+                    BlockOutputIntent.templateCompatibilityFailure(template, generated.shape());
+            if (!compatibilityFailure.isBlank()) {
+                throw new IllegalStateException("Supported native template family was not compatible: "
+                        + testCase + " reason=" + compatibilityFailure);
+            }
+
+            String generatedId = SHAPE_CHEST_ID_PREFIX + testCase.suffix();
+            ItemStack output = AIBlockInstaller.install(
+                    generatedId, "Runtime Shape " + testCase.suffix(), generated);
+            if (!(output.getItem() instanceof AIBlockItem blockItem)
+                    || !(blockItem.getBlock() instanceof AIPlacedBlock)) {
+                throw new IllegalStateException("Shape case did not create a fresh placeable AICraft BlockItem: "
+                        + testCase);
+            }
+            CompoundTag data = output.getOrDefault(DataComponents.CUSTOM_DATA,
+                    net.minecraft.world.item.component.CustomData.EMPTY)
+                    .copyTag().getCompound(AIBlockEntity.DATA_KEY);
+            if (!testCase.registryId().equals(data.getString("templateRegistryId"))
+                    || !"verified".equals(data.getString("mechanicStatus"))) {
+                throw new IllegalStateException("Shape output lost selected template or verified properties: "
+                        + testCase + " data=" + data);
+            }
+            chest.setItem(slot, output.copy());
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_TEMPLATE_CREATE id={} expectedShape={} output={} status={}",
+                    testCase.registryId(), testCase.shape(), generatedId, data.getString("mechanicStatus"));
+        }
+    }
+
+    private static void verifySavedSafeShapeTemplates(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The safe block-shape verification chest did not survive reload.");
+        }
+        for (int slot = 0; slot < SAFE_SHAPE_TEMPLATES.length; slot++) {
+            ShapeTemplateCase testCase = SAFE_SHAPE_TEMPLATES[slot];
+            String expectedId = SHAPE_CHEST_ID_PREFIX + testCase.suffix();
+            ItemStack output = chest.getItem(slot);
+            if (!(output.getItem() instanceof AIBlockItem)
+                    || !expectedId.equals(AIBlockItem.getGeneratedId(output))) {
+                throw new IllegalStateException("A fresh AICraft shape output did not survive chest/world reload: "
+                        + testCase + " stack=" + output);
+            }
+            CompoundTag data = output.getOrDefault(DataComponents.CUSTOM_DATA,
+                    net.minecraft.world.item.component.CustomData.EMPTY)
+                    .copyTag().getCompound(AIBlockEntity.DATA_KEY);
+            if (!testCase.registryId().equals(data.getString("templateRegistryId"))
+                    || !"verified".equals(data.getString("mechanicStatus"))) {
+                throw new IllegalStateException("Saved shape output lost its selected template/mechanic evidence: "
+                        + testCase + " data=" + data);
+            }
+            BlockTextureStore.load(FileUtil.getBlockTextureFolder(), expectedId).validated();
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_TEMPLATE_RELOAD id={} expectedShape={} output={} status=verified",
+                    testCase.registryId(), testCase.shape(), expectedId);
+        }
     }
 
     private static BlockPos testPosition(ServerLevel level, int offsetX, int offsetY, int offsetZ) {

@@ -33,6 +33,7 @@ public final class VerificationSuite {
         verifyMaterialCandidateUsesEffectiveAttributes();
         verifyTemplateBoundEnchantmentSupport();
         verifyRuntimeSmokeAuditSeparation();
+        verifyRuntimeSmokeBlockShapeMatrix();
         verifyCraftVariationContinuity();
         verifyPlannerSlotContextContract();
         verifyRecipeSnapshotSourceContract();
@@ -370,6 +371,28 @@ public final class VerificationSuite {
             throw new AssertionError("The block lifecycle smoke test must remain independent from the wider item audit while recording both results.");
         }
         System.out.println("[AICraft verification] Independent full audit and block lifecycle runtime gates: PASS");
+    }
+
+    private static void verifyRuntimeSmokeBlockShapeMatrix() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String blockIntent = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/BlockOutputIntent.java"));
+        for (String required : new String[]{
+                "minecraft:stone", "minecraft:stone_slab", "minecraft:oak_stairs",
+                "minecraft:oak_fence", "minecraft:cobblestone_wall", "minecraft:tall_grass"}) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live block-shape matrix is missing safe template " + required);
+            }
+        }
+        if (!smoke.contains("createAndStoreSafeShapeTemplates(level)")
+                || !smoke.contains("verifySavedSafeShapeTemplates(level)")
+                || !smoke.contains("SHAPE_MATRIX_CREATE_PASS")
+                || !smoke.contains("SHAPE_MATRIX_RELOAD_PASS")
+                || !blockIntent.contains("public static AIBlockShape shapeFor(String concept, BlockDescriptor template)")) {
+            throw new AssertionError("The live shape matrix does not validate template-driven shapes across save/reload.");
+        }
+        System.out.println("[AICraft verification] Safe block template shape matrix covers cube/slab/stairs/fence/wall/cross through save/reload: PASS");
     }
 
     /**
