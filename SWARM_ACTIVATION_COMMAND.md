@@ -21,7 +21,9 @@ Interpretation rules:
 
 ## Current mode
 
-**SOLO MODE — active.** The owner has not issued the standalone activation command in this message. Continue implementation and integration as Chief alone.
+**SWARM ACTIVE — owner activation completed.** The owner directly instructed the Chief to connect the swarm using the supplied prompt, then confirmed seven agents are active and that ChatGPT is Chief. This newer direct owner instruction supersedes the earlier SOLO state and is recorded in Control Room Issue #5 comment 8073135719. The standalone phrase above remains the historical trigger for the original activation protocol; it is not a reason to block the already-activated swarm.
+
+Chief maintains the rolling queue in `SWARM_TASK_QUEUE.md`. After accepting an agent's handoff, Chief gives the next meaningful unclaimed task with explicit non-overlapping ownership and acceptance tests. No filler work. Do not claim or promise background process execution; each agent must continue in its own live session and leave a resumable report if it cannot continue.
 
 ## Progress and delivery
 
