@@ -476,7 +476,8 @@ public final class VerificationSuite {
         if (!catalogue.contains("registeredItemAdapterIds()")
                 || !catalogue.contains("registeredBlockAdapterIds()")
                 || !catalogue.contains("snapshot().itemAdapters")
-                || !catalogue.contains("snapshot().blockAdapters")) {
+                || !catalogue.contains("snapshot().blockAdapters")
+                || !catalogue.contains("if (added && snapshot != null) refresh()")) {
             throw new AssertionError("Trusted mechanic adapter inventory is not exposed from the live registry snapshot.");
         }
         if (!debug.contains("literal(\"adapters\")")
