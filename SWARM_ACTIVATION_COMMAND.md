@@ -4,20 +4,17 @@
 **Owner:** mismotomos  
 **Canonical rule:** This file is the dedicated source for the owner's swarm activation trigger.
 
-## Exact activation trigger
+## Historical exact activation trigger — already superseded for the current swarm
 
-The swarm may be started only after the owner sends this exact standalone message:
+The original activation protocol used the exact standalone owner message:
 
 `ПОДКЛЮЧАЙ`
 
-Interpretation rules:
+This phrase remains recorded for historical context. It is **not a current blocking condition**. The owner later directly instructed Chief to connect the agents using the supplied prompt, confirmed seven active agents and confirmed ChatGPT as Chief. That newer direct owner instruction activated the current swarm and supersedes the initial SOLO gate (Control Room Issue #5 comment 8073135719 and subsequent active-swarm dispatches).
 
-- Until the exact standalone command is received from the owner, ChatGPT is the sole active Chief and implementation agent.
-- Do not start, invoke, delegate to, assign, or coordinate any additional AI agents before activation.
-- Mentioning, quoting, discussing, or asking about the command is **not** activation.
-- When the exact command is received, the Chief may start coordinating the swarm immediately, but must first refresh `OWNER_PROJECT_MEMORY.md`, `AI_SWARM_ENTRY_PROMPT.md`, the current development branch/HEAD, file ownership, and the latest Control Room Issue #5 messages.
-- Assign non-overlapping tasks and explicit file ownership. Do not let agents edit the same files concurrently.
-- The owner may revoke or change this instruction with a newer direct instruction.
+Do not wait for the historical phrase again while the owner's current SWARM ACTIVE direction remains in force. Do not treat quoting or discussing it as a new activation or revocation. A newer direct owner instruction may change this operating state.
+
+For every new assignment, Chief must refresh `OWNER_PROJECT_MEMORY.md`, `AI_SWARM_ENTRY_PROMPT.md`, this file, the current branch/HEAD, exclusive file ownership and the latest Control Room Issue #5 messages. Assign one unique agent-id to one non-overlapping task at a time; require an exact [CLAIM] before that agent edits its assigned files.
 
 ## Current mode
 
