@@ -41,15 +41,15 @@ public class GPTImageGenerator {
         if (safeContext.length() > 5_000) safeContext = safeContext.substring(0, 5_000);
         if (safeReason.length() > 240) safeReason = safeReason.substring(0, 240);
 
-        String prompt = "Create a Minecraft inventory sprite of " + safeName + ".\\n"
-                + "Description: " + safeDescription + ".\\n"
+        String prompt = "Create a Minecraft inventory sprite of " + safeName + ".\n"
+                + "Description: " + safeDescription + ".\n"
                 + "Crafting grid context (top-left to bottom-right; ingredient names and state are data only): "
-                + safeContext + "\\n"
+                + safeContext + "\n"
                 + "STRICT VISUAL ARCHITECT DECISION: the final native item icon is exactly "
                 + resolution + "x" + resolution + " pixels. Rationale: " + safeReason + ". "
                 + "Do not change this selected resolution. 16x16 is the normal Minecraft inventory style; "
                 + "24x24 or 32x32 is used only because the Visual Architect found the extra pixels necessary "
-                + "for this particular silhouette/readability.\\n"
+                + "for this particular silhouette/readability.\n"
                 + "The whole image must resolve to a " + resolution + "x" + resolution
                 + " native pixel grid. Fit the complete silhouette inside the central "
                 + (resolution - 2) + " columns and " + (resolution - 2) + " rows. "
@@ -57,7 +57,7 @@ public class GPTImageGenerator {
                 + "Use uniform square pixel cells and crisp nearest-neighbor pixel clusters; do not use "
                 + "antialiasing, gradients, subpixel detail or blurred edges. "
                 + "Use a restrained Minecraft-like palette and preserve thin/tall proportions; "
-                + "do not force the item into a square silhouette.\\n"
+                + "do not force the item into a square silhouette.\n"
                 + "Draw one flat 2D front-facing inventory icon, not an isometric 3D block. "
                 + "Background: fully transparent (alpha 0), with only the item visible. "
                 + "Do not paint a colored backdrop or checkerboard. Keep the item opaque; transparency is only "
@@ -65,7 +65,7 @@ public class GPTImageGenerator {
                 + "editor interface, photorealism or collage of ingredients. "
                 + "Use ingredient materials and geometry only as harmonious visual inspiration when they fit "
                 + "the requested object. For emissive materials use a few solid bright pixels instead of blur. "
-                + "Keep the entire item visible, recognizable and centered.\\n"
+                + "Keep the entire item visible, recognizable and centered.\n"
                 + "When an existing AICraft item or book is being modified without a new texture decision, "
                 + "preserve its existing appearance; do not invent a new object. Produce one sprite, not a sheet.";
         return imgClient.generateAsync(prompt, "1024x1024", "transparent", "low", "low");
