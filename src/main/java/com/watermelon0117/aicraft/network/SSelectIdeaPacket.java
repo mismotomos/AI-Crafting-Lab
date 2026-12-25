@@ -189,8 +189,10 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                             player.getUUID(), variationConceptName, serverRecipe)
                     : VariationContext.none();
             if (variationContext.isRepeat()) {
+                String playerVariationKey = player.getUUID().toString()
+                        .replace("-", "").substring(0, 8);
                 selectedID = ItemIdSanitizer.sanitize(
-                        selectedID + "-v" + variationContext.variationIndex());
+                        selectedID + "-v" + variationContext.variationIndex() + "-" + playerVariationKey);
                 selectedName = selectedName + " (Вариант " + variationContext.variationIndex() + ")";
                 if (selectedID.isBlank() || !ItemIdSanitizer.isClean(selectedID)) {
                     sendRequestError(player, pos, serverRecipe,
