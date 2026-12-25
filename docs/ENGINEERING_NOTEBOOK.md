@@ -1098,3 +1098,32 @@ Current conclusion: full Minecraft client files/resources + NeoForge profile ins
 
 ### Runtime evidence interpretation note
 The 40-assertion live debug audit is a subset of Stage 1 evidence. The latest result 34/40 must not be used as the overall Stage 1 percentage. Its six exact failures are copied above and in Issue #5. The successful full-install workflow is environment/server evidence only; it does not close original-mod parity, client GUI, player/network, generated-block craft, placement, persistence, or AI provider requirements.
+
+
+## DEC-20261225-019 — 60% target and stricter block-shape/runtime evidence (2026-12-25)
+
+Owner target: reach at least 60% against the complete Stage 1 owner checklist. The latest whole-list estimate remains approximately 52%; do not use 39/40 from the 40-assertion live debug audit as project completion. Add percentage only when real requirements close with exact code/test/runtime evidence.
+
+Baseline on `start-testing` HEAD `32f4cd5d1101fb5113569a499bee4299940f3d6b`:
+- Build, full Minecraft/NeoForge install + standalone-server workflow and runtime smoke workflow succeeded.
+- Live AICraft audit: 39/40; staff/wand focus/role test was the one red assertion.
+- Actual single cube AICraft block path passed 3x3 table-result setup, fresh AICraft BlockItem installation, real `ItemStack.useOn` placement, AIBlockEntity metadata, texture writes, save-all and second-server reload.
+- Six shapes cube/slab/stairs/fence/wall/cross had output/template/property/texture persistence checks, but individual placement had not been run. This remains open until the exact-shape placement path is tested.
+
+Candidate commit `3d623e32565f7fe6f9095fc4605da5fba20a4673` applies:
+- Staff/wand focus predicate uses `hasActiveAttributeModifiers(stack)` rather than rejecting simple component presence. Active modifier stacks remain rejected.
+- Additional diagnostic positives/negatives expose empty-component vs active-modifier behavior and each semantic slot role.
+- Each of six generated shape outputs is now placed via `ItemStack.useOn`, checked against the exact generated BlockItem and AIBlockEntity data, and checked again after a second server-process reload.
+- VerificationSuite requires the actual per-shape placement and reload assertions.
+- Runtime workflow now makes full debug audit a separate hard gate after CREATE and VERIFY complete; a red audit cannot be hidden by successful block lifecycle tests.
+
+Exact-head CI runs started on `3d623e3...`: Build 51797691043; runtime smoke 51797690513; full Minecraft/NeoForge standalone server run 51797690509. At note time they were still running. Record their eventual exact-head status in the next addendum before making claims.
+
+### Test quality rules
+1. Keep test outcomes granular: build, source-contract, live debug audit, base block placement, per-shape placement, save/reload, client launch, player GUI, provider response and multiplayer are different gates.
+2. Log each failing check and the diagnostic values needed to reproduce it. Avoid summary-only logs such as 39/40 without the red test name.
+3. Do not let the smoke job return success solely because CREATE/VERIFY markers exist when the independent full debug audit is red.
+4. Use the same exact candidate SHA across Push Build, smoke and full-runtime checks; never test stale JARs.
+5. Preserve the user's supplied world by copying it into an isolated disposable server folder before writes.
+
+Current whole Stage 1 estimate remains ~52%. No progress increase for test harness improvements alone; raise only after verified feature requirements close.

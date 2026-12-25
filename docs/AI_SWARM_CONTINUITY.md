@@ -423,3 +423,18 @@ Read DEC-20261225-018 in the canonical Engineering Notebook and section M in the
 - Run 51788154524 FAIL: live audit 34/40, six failures detailed in DEC-20261225-018. It aborts before controlled block craft/placement/save-reload.
 - Full Stage 1 estimate remains ~52%; never substitute 34/40 for the complete owner checklist percentage or add progress for test infrastructure.
 - Continue with: diagnose six exact failures; re-run audit; only then execute block craft -> fresh AICraft output -> placement -> save/reload; arrange an authorized real graphical client runtime only if a legitimate session is available; keep client and server evidence separate. Update all canonical memory files and Issue #5 after every material change.
+
+
+## 2026-12-25 handoff — 60% whole-project target and stronger runtime gates
+
+Owner target: progress the whole Stage 1 checklist to >=60% on `start-testing`. The current whole-list estimate remains ~52%, not 39/40. The prior 39/40 was a separate in-game debug audit subset.
+
+Last baseline source `32f4cd5d1101fb5113569a499bee4299940f3d6b`:
+- Build/runtime/full Minecraft+NeoForge server workflows passed.
+- Live debug audit 39/40; one staff/wand pattern assertion red.
+- Main generated cube block passed real useOn placement and save/reload.
+- Six block shape families were created and metadata/texture-reloaded, but not individually placed.
+
+Candidate `3d623e32565f7fe6f9095fc4605da5fba20a4673` includes the empty-vs-active attribute guard fix, richer staff/wand diagnostics, real placement + restart checks for all six shapes, and a hard workflow gate requiring the full live audit and block lifecycle both pass.
+
+Check exact-head runs: Build 51797691043; runtime 51797690513; full Minecraft/NeoForge standalone server 51797690509. They were in progress when this note was written. Preserve all known limitations and update this handoff with the final exact-head run results before claiming a pass.

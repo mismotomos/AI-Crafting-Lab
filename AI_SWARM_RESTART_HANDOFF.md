@@ -668,3 +668,21 @@ The full vanilla game client files/assets and NeoForge client profile were insta
 - This did NOT launch the graphical client. The workflow explicitly skipped authentication and GUI. No actual player login, client mod loading, resource rendering, server join or player GUI test is proven. Do not request or store credentials or bypass authentication.
 - Independent gameplay smoke [51788154524](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51788154524) failed the live AICraft audit at 34/40. Six failing checks: arbitrary untagged materials; BlockItem/BLOCK/legacy/TNT catalogue behavior; enchanted-book Efficiency transfer; Elytra Lore; staff/wand real-focus and role pattern; trusted output adapter fresh-stack/unknown-ID handling. Server reached Done, resource/block selftests and catalogue passed, but generated block craft/placement/save-reload were not reached.
 - Keep client install, actual graphical launch, player GUI, dedicated-server boot, real gameplay fixture, block placement, save/reload, client-server networking and provider response as separate evidence levels. Maintain approximate 52% full-list estimate until real requirements close. See DEC-20261225-018 and checklist section M.
+
+
+## Current owner target — reach 60% with evidence-backed Stage 1 progress
+
+Owner explicitly asks to reach >=60% of the full Stage 1 checklist using `start-testing`, while testing more carefully. The last confirmed overall estimate was ~52%; do not claim 60% yet.
+
+Last verified source/test baseline: `start-testing` commit `32f4cd5d1101fb5113569a499bee4299940f3d6b`.
+- Build, dedicated-server smoke and full Minecraft/NeoForge standalone server setup were green.
+- Live debug audit 39/40. The remaining red was staff/wand focus/slot classification.
+- Base cube output: actual ItemStack useOn placement, metadata, generated texture, save/reload passed.
+- Six shape families had output and metadata/texture save/reload coverage, but not individual placement.
+
+Current candidate `3d623e32565f7fe6f9095fc4605da5fba20a4673`:
+- fixes the focus predicate to distinguish empty default attribute components from active modifiers and adds detailed live diagnostics;
+- places every shape family through real ItemStack.useOn and validates the placed AICraft BlockEntity after second-server reload;
+- makes the full live audit an independent hard gate; a green block lifecycle cannot hide red overall audit.
+
+Exact candidate runs still need results: Build 51797691043; runtime smoke 51797690513; full Minecraft/NeoForge install + dedicated server 51797690509. Continue after the runs complete; do not stop at an audit-only report. Then work down the missing Stage 1 feature requirements until the whole-list score reaches 60%, without weakening original 2.0.0 parity or claiming unsupported mechanics.

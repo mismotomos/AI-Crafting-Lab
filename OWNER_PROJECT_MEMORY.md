@@ -865,3 +865,41 @@ The owner asked for an honest completion percentage against the **entire Stage 1
 - This owner clarification and the run outcomes must stay in the canonical checklist, owner memory, engineering notebook, restart handoff, continuity file, `start-testing/BRANCH_STATUS.md`, and Control Room Issue #5.
 
 Current conclusion: full Minecraft client files/resources + NeoForge profile installation PASS; real standalone NeoForge server boot with AICraft and the disposable supplied world PASS; graphical client launch/player interaction NOT TESTED; AICraft runtime gameplay acceptance FAIL pending the six audit items; Stage 1 remains NOT COMPLETE at approximately 52%.
+ 
+
+## DEC-20261225-019 — Owner commitment: reach 60% with stricter real-game acceptance (2026-12-25)
+
+The owner explicitly agreed on a goal: advance AI-Crafting-Lab on the persistent `start-testing` branch to at least 60% of the **complete Stage 1 owner checklist**, while improving verification so the project is checked more thoroughly and accurately. This is a work target, not a license to inflate the estimate.
+
+### Non-negotiable progress discipline
+- The target is **>=60% of the full Stage 1 requirements**, not 60% or 85% of the 40-case debug audit.
+- Keep the current full Stage 1 estimate at approximately 52% until evidence-backed checklist items are genuinely closed.
+- Do not award percentage for build plumbing, GitHub workflow setup, Minecraft downloads, or test harness code alone.
+- Each progress increase must list the precise requirements closed, implementation commit, passing build/verification, and live Minecraft evidence where the requirement calls for runtime behavior.
+- Keep source-contract tests, build tests, in-game debug audit, standalone server tests, client GUI tests, save/reload, networking, owner acceptance and original-JAR parity as distinct evidence levels.
+
+### Latest verified baseline before the current candidate
+- `start-testing` commit `32f4cd5d1101fb5113569a499bee4299940f3d6b`: regular Build, runtime smoke workflow and full Minecraft install/standalone-server workflow all succeeded.
+- Live AICraft debug suite still reports **39/40 PASS**, so it remains one red assertion. The detailed staff/wand diagnostic from this run must be inspected; it was the only remaining failing test.
+- On the same baseline, the live block lifecycle successfully created a fresh AICraft stone-template block through the 3x3 table BlockEntity path, placed the cube via real `ItemStack.useOn`, saved and restored table result, placed BlockEntity metadata and texture data.
+- The six template shapes cube / slab / stairs / fence / wall / cross were each produced as fresh AICraft BlockItems, stored, and their template IDs/mechanic metadata/texture files were checked after a second server process reload. **Those six shape outputs were not yet individually placed**. Do not call the shape family placement gate closed until every shape is placed and its AIBlockEntity metadata survives a server restart.
+- The existing runtime workflow could produce a green job while deliberately continuing after a red full audit to execute block tests. This was misleading as an overall gate. Correct the workflow so block CREATE/VERIFY and full AICraft audit are independently reported, but the job cannot finish green unless both are green.
+
+### Current candidate commit and changes awaiting exact-head CI/runtime
+Candidate pushed to `start-testing`: `3d623e32565f7fe6f9095fc4605da5fba20a4673`.
+
+1. Staff/wand focus matching now checks **effective attribute modifiers**, not raw presence of the `ATTRIBUTE_MODIFIERS` component. Empty default components no longer reject an otherwise valid amethyst focus; active or unreadable modifier data still fails closed.
+2. Expanded live staff/wand diagnostics to report accepted focus/shaft/handle roles, ordinary-item rejection, active-attribute rejection and whether the default focus stack has active modifiers. This should make the next live failure actionable rather than just printing NONE roles.
+3. Expanded the six-shape server matrix so each generated shape is placed through real `ItemStack.useOn` using a NeoForge FakePlayer, then its generated ID, exact template ID and verified mechanic status are checked on the placed AIBlockEntity after a second server process reload.
+4. Strengthened VerificationSuite source checks to require those live placement/reload assertions.
+5. Strengthened `runtime-smoke.yml`: show PASS/FAIL diagnostics in logs, require shape CREATE/RELOAD markers, and independently require `DEBUG AUDIT PASSED` in both server runs. A passing block lifecycle must never mask a red full audit.
+
+Exact-head validation triggered:
+- Build run: [51797691043](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51797691043)
+- NeoForge runtime smoke: [51797690513](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51797690513)
+- Full Minecraft/NeoForge standalone-server install: [51797690509](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51797690509)
+
+At the time of this memory update these three runs were still in progress. Do not claim this candidate passed until results are fetched for exact SHA `3d623e3...`. If shape placement fails, retain the failure and repair the actual placement/support/persistence path; do not skip the case or mark it green.
+
+### Continued implementation target
+Continue through the full Stage 1 list after the above tests, prioritizing missing production functionality and source-to-live gaps (full original 2.0.0 parity, complete state transfer, trusted adapters, client GUI/provider/networking, provenance and persistence). Keep `main` untouched and PR #14 Draft until owner approval.

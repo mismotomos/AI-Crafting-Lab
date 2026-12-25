@@ -532,3 +532,19 @@ Evidence and exact current runs:
 - AICraft live runtime audit: [51788154524](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51788154524), FAILED at 34/40 because six named live assertions fail. Do not treat 34/40 as the overall Stage 1 percentage.
 
 Owner progress reporting rule: continue reporting the full owner-list estimate separately (latest estimate approximately 52%). Do not count environment setup or server boot as new gameplay-feature completion. Do not request, store, fabricate or bypass account authentication to claim the graphical client ran.
+
+
+## N. Owner commitment — 60% whole Stage 1 goal and stronger live acceptance (2026-12-25)
+
+The owner asked us to reach at least **60% of the complete Stage 1 checklist** using `start-testing`, while improving the thoroughness and correctness of testing. This is a target, not current progress.
+
+- [ ] **OPEN — 60% full-list completion target:** close real feature requirements until the weighted/evidence-based whole Stage 1 estimate reaches >=60%. Never substitute the 40-case self-test ratio.
+- [ ] **OPEN — full AICraft runtime audit:** require 40/40 live checks on exact candidate SHA. Latest prior baseline was 39/40; staff/wand focus pattern was the last failure.
+- [ ] **IN PROGRESS — correct staff/wand focus validation:** allow recognized focus materials that have an empty default attribute component while continuing to reject active or unknown modifiers. Candidate commit: `3d623e32565f7fe6f9095fc4605da5fba20a4673`; exact-head CI/runtime pending.
+- [ ] **IN PROGRESS — real placement for every generated block shape:** cube, slab, stairs, fence, wall and cross must each traverse real `ItemStack.useOn`, create correct AIBlockEntity metadata and survive a second server process restart. Previous matrix only created/stored/reloaded all six, with separate real placement for the cube output. Candidate commit: `3d623e32565f7fe6f9095fc4605da5fba20a4673`; exact-head runtime pending.
+- [ ] **IN PROGRESS — no false-green runtime gate:** build/runtime workflow must show the exact failed audit assertion and only report green when both the full live audit and block CREATE/VERIFY lifecycle pass.
+- [ ] **NOT TESTED — authenticated graphical client / player GUI:** installed game files and client profile do not prove an interactive client launch. Continue to report separately.
+
+Candidate exact-head runs: Build 51797691043; runtime smoke 51797690513; full Minecraft/NeoForge server 51797690509. Check all three before closing any item.
+
+Full-list estimate remains ~52% until actual feature requirements are verified. Test infrastructure alone does not increase feature completion.
