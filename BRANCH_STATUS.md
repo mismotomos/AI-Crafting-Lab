@@ -160,3 +160,20 @@ All four workflows stop in the shared Gradle `:verifyModLogic` gate. The observe
 The last accepted full Stage 1 estimate remains approximately **53%** (DEC-20261225-022). No percentage increase is credited to this candidate until the repeat-concept contract passes on an exact tested HEAD. The owner's >=60% target remains OPEN. Earlier passing baseline `4516f9b5910574d8c5dd8ccd6152702f5704f2d6` remains the last fully green exact-head baseline, not the current branch tip.
 
 The graphical Minecraft client, authenticated player login, player GUI interaction, exact owner modpack and real gameplay acceptance gates remain NOT TESTED / OPEN. `main` remains untouched; PR #14 remains Draft.
+
+
+## DEC-20261225-025 — repeat-concept workflow failure isolated to stale source assertion (2026-12-25)
+
+Follow-up source inspection on candidate HEAD `b3bca4afcfcbc15e50e3aba74156347b9a803630` resolved the immediate cause of the four workflow failures recorded in DEC-20261225-024.
+
+The failing VerificationSuite assertion expects the exact source line:
+`if (!previousConcept.isBlank()) variationConceptName = previousConcept;`
+
+The current production source in `SSelectIdeaPacket.java` instead uses:
+`if (!previousConcept.isBlank()) resolvedVariationConceptName = previousConcept;`
+
+The new local name is part of the preceding fix that captures the resolved concept as a final lambda value. The remainder of the source contract checks in `VerificationSuite.java` are present in `GPTIdeaGenerator.java`: `buildRepeatVariationContext(exampleContext)`, `CONTINUE_LAST_ACCEPTED_CONCEPT`, `required_output_kind`, `same_concept_only`, and `latestExactExample`.
+
+Therefore the observed `:verifyModLogic` failure is a **stale source-test literal** (test expects the old variable name), not evidence that the actual concept-continuity implementation is broken. The four workflows all stop at this shared gate, so they do not represent four independent runtime failures. Fix the assertion to verify the current resolved-variable flow (prefer structural/behavioral evidence over a fragile exact local-variable name), then rerun exact-head Build, runtime smoke, third-party compatibility and full Minecraft install/server workflows. Do not mark the candidate accepted until the reruns pass.
+
+This diagnosis does not yet raise whole Stage 1 completion above the last accepted ~53%. It removes a false blocker only; repeat-idea runtime behavior, owner live test, full original 2.0.0 parity, remaining state-transfer work, brush use, graphical client/GUI and actual owner modpack remain separate acceptance items.
