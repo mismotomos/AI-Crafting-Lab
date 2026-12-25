@@ -1,6 +1,7 @@
 package com.watermelon0117.aicraft.gpt;
 
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -339,7 +340,18 @@ public final class ItemMechanicValidator {
      * making an unsupported selected output appear valid.
      */
     public static IdeaInspection inspectIdeaOnStack(String concept, ItemStack stack) {
-        List<MechanicEvidence> evidence = inspectMechanicsOnStack(concept, stack);
+        return inspectIdeaOnStack(concept, stack, false);
+    }
+
+    /**
+     * The explicit true value is supplied only by the existing exact-ID
+     * special-book modifier recipe path, after its two-stack target/modifier
+     * structure has been validated.
+     */
+    public static IdeaInspection inspectIdeaOnStack(
+            String concept, ItemStack stack, boolean specialBookModifierConfirmed) {
+        List<MechanicEvidence> evidence = inspectMechanicsOnStack(
+                concept, stack, specialBookModifierConfirmed);
         if (evidence.isEmpty()) {
             return new IdeaInspection(false, true, "No explicit active mechanic requested; this idea is not marked as missing a mechanic.");
         }
@@ -363,9 +375,25 @@ public final class ItemMechanicValidator {
      * method never combines evidence from other registry entries.
      */
     public static List<MechanicEvidence> inspectMechanicsOnStack(String concept, ItemStack stack) {
+        return inspectMechanicsOnStack(concept, stack, false);
+    }
+
+    public static List<MechanicEvidence> inspectMechanicsOnStack(
+            String concept, ItemStack stack, boolean specialBookModifierConfirmed) {
         String normalized = normalizeConcept(concept);
         if (normalized.isBlank()) {
             return List.of();
+        }
+
+        if (requestsSpecialTurquoiseBookModifier(normalized)) {
+            boolean verified = specialBookModifierConfirmed
+                    || (stack != null && !stack.isEmpty() && SpecialBookRegistry.isModifier(stack));
+            return List.of(new MechanicEvidence(
+                    "Special turquoise book modifier",
+                    verified ? EvidenceState.VERIFIED : EvidenceState.MISSING,
+                    verified
+                            ? "The exact special-book modifier is registered and the validated modifier recipe path is active."
+                            : "This result requests a turquoise/special book modifier, but the selected output is not registered by exact item ID as a special-book modifier. It would be an ordinary item without the required function."));
         }
 
         Set<Mechanic> requirements = detectRequirements(normalized);
@@ -441,6 +469,13 @@ public final class ItemMechanicValidator {
      * This list is intentionally capability-only: decorative words and visual
      * descriptions do not create a gameplay requirement.
      */
+    private static boolean requestsSpecialTurquoiseBookModifier(String concept) {
+        boolean book = containsAny(concept, "book", "книг");
+        boolean turquoise = containsAny(concept, "turquoise", "teal", "cyan", "бирюз");
+        boolean explicitModifier = containsAny(concept, "modifier", "модифик", "улучшител");
+        return book && (turquoise || explicitModifier);
+    }
+
     private static String detectUnsupportedMechanicIntent(String concept) {
         String[][] intents = {
                 {"teleportation", "teleport", "teleportation", "телепорт"},
