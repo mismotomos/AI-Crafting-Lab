@@ -308,22 +308,28 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean unknown = unknownMechanicRequest
                 || (!verified && (conceptInspection.description().contains(": UNKNOWN —")
                 || adapterFailureReason.startsWith("UNKNOWN")));
-        tag.putBoolean("mechanicRequired", requiresMechanic);
-        tag.putBoolean("mechanicVerified", verified);
-        tag.putString("mechanicStatus", !requiresMechanic ? "not_required"
+        // Re-read the live stack data because adapter/state-transfer helpers
+        // may have appended provenance after the initial output metadata write.
+        // Reusing the stale local 'tag' here would silently erase that evidence.
+        CompoundTag finalCustomData = itemStack.getOrDefault(
+                DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag finalTag = finalCustomData.getCompound("aicraft").copy();
+        finalTag.putBoolean("mechanicRequired", requiresMechanic);
+        finalTag.putBoolean("mechanicVerified", verified);
+        finalTag.putString("mechanicStatus", !requiresMechanic ? "not_required"
                 : verified ? "verified" : unknown ? "unknown" : "missing");
-        tag.putString("mechanicDescription", requiresMechanic && verified
+        finalTag.putString("mechanicDescription", requiresMechanic && verified
                 ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
                 : "");
-        tag.putString("mechanicFailureReason", requiresMechanic && !verified
+        finalTag.putString("mechanicFailureReason", requiresMechanic && !verified
                 ? (unknownMechanicRequest
                     ? "UNKNOWN — this capability is not covered by the runtime mechanic validators; a generic class hook is not proof."
                     : !adapterMechanicsVerified ? adapterFailureReason
                     : conceptInspection.mechanicRequired() ? conceptInspection.description()
                     : "The selected implementation has no verifiable gameplay behavior or required item components.")
                 : "");
-        customData.put("aicraft", tag);
-        itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
+        finalCustomData.put("aicraft", finalTag);
+        itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(finalCustomData));
 
         Component displayName = Component.literal(name);
         if (requiresMechanic && !verified) displayName = displayName.copy().withStyle(ChatFormatting.RED);
