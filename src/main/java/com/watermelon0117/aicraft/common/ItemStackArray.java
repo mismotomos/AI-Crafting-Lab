@@ -208,6 +208,22 @@ public class ItemStackArray {
         return pair == null ? ItemStack.EMPTY : pair.target().copy();
     }
 
+    /**
+     * Read-only recipe-stack reference for provenance attribution. Callers must
+     * not mutate this stack; use getBookModifierTarget() when a defensive copy
+     * is required.
+     */
+    public ItemStack getBookModifierTargetReference() {
+        BookModifierPair pair = findBookModifierPair();
+        return pair == null ? ItemStack.EMPTY : pair.target();
+    }
+
+    /** Read-only original ingredient reference, used to record its exact grid slot. */
+    public ItemStack getEnchantedBookModifierReference() {
+        BookModifierPair pair = findBookModifierPair();
+        return pair != null && !pair.special() ? pair.modifier() : ItemStack.EMPTY;
+    }
+
     private BookModifierPair findBookModifierPair() {
         ItemStack first = ItemStack.EMPTY;
         ItemStack second = ItemStack.EMPTY;
