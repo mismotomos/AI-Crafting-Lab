@@ -248,3 +248,13 @@ See docs/ENGINEERING_NOTEBOOK.md, section FULL OWNER REQUIREMENTS AUDIT — STAG
 Overall owner-list estimate corrected to ~50%. Package M exact head (PR #14 head 079cbcb486dc53e52233e78f7785f685fb0be62c) now has Push 51766864913 PASS and PR 51766869078 PASS after fixing stale Brush test. Runtime Minecraft acceptance remains NOT TESTED.
 
 Standing rule: each code audit is paired with checklist execution. Identify next safe gap, implement it, add tests, and record every meaningful idea/change/fix in BRANCH_STATUS, archive and Issue #5. Stage 1 only. PR #14 Draft. main untouched.
+
+
+## Package N — staff/wand recipe recognition + owner test checkpoint (2026-12-25)
+
+- Exact-head CI: Push 51768360283 PASS / PR 51768367645 PASS on `1e029f5432d2318853328e085ffe468fa7da3fc8`.
+- Staff pattern: 0 focus, 4/8 shaft; wand: 1 focus, 4 handle. Strict focus gate rejects ordinary planks/tools/food/sticks. Semantic roles reach AI.
+- Exact generated output requires `staff use` / `wand casting` trusted mechanic evidence. Without adapters the result remains UNKNOWN/RED.
+- Runtime fixture added to debug selftest and VerificationSuite. Focus C-token match result bug fixed in ItemStack + string paths.
+- Package N owner test build artifact 17840889824; mod JAR SHA-256 `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`; artifact ZIP SHA-256 `ca1582125f92cbe6c330757d9690ce526c433463e304da8df6c83b2b46190680`; original JAR checksum verified.
+- Overall owner list ~51%; actual in-game selftest/brush/staff/wand remains for owner to test in backup world. This is not final Stage 1.
