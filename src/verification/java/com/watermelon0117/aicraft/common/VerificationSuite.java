@@ -611,7 +611,9 @@ public final class VerificationSuite {
                 || !ideas.contains("candidateImplementationIds[i] = inspection.supportingImplementationId()")) {
             throw new AssertionError("Block ideas still use the ITEM-only implementation scanner.");
         }
-        if (!intent.contains("selectTemplateRegistryId(String concept, String requestedBlockId, ItemStackArray recipe)")
+        // The resolver declaration is intentionally wrapped across lines; assert
+        // its complete parameter tail instead of requiring a one-line signature.
+        if (!intent.contains("String concept, String requestedBlockId, ItemStackArray recipe)")
                 || !intent.contains("applyTemplateProperties(GeneratedBlock generated, String templateRegistryId)")
                 || !intent.contains("enforceTemplateShape(")
                 || !intent.contains("templateCompatibilityFailure(")
