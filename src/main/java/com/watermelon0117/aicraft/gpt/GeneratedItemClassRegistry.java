@@ -264,6 +264,7 @@ public final class GeneratedItemClassRegistry {
      */
     public static boolean selfTestTemplateOutputAdapterSelection() {
         final String adapterId = "aicraft:debug_template_output_fixture";
+        final String invalidAdapterId = "aicraft:debug_invalid_template_output_fixture";
         TrustedItemTemplateOutputAdapter fixture = new TrustedItemTemplateOutputAdapter() {
             @Override public String id() { return adapterId; }
             @Override public boolean supports(Item template) { return template == Items.BRUSH; }
@@ -272,10 +273,22 @@ public final class GeneratedItemClassRegistry {
             }
             @Override public String description() { return "Temporary debug fixture only."; }
         };
+        TrustedItemTemplateOutputAdapter invalidFixture = new TrustedItemTemplateOutputAdapter() {
+            @Override public String id() { return invalidAdapterId; }
+            @Override public boolean supports(Item template) { return template == Items.BRUSH; }
+            @Override public ItemStack createOutput(Item template, ItemResult design) {
+                // A new Item is not enough. It must explicitly implement
+                // the AICraft generated-output contract.
+                return new ItemStack(new Item(new Item.Properties()));
+            }
+            @Override public String description() { return "Temporary invalid debug fixture."; }
+        };
 
         TrustedItemTemplateOutputAdapter previous;
+        TrustedItemTemplateOutputAdapter previousInvalid;
         synchronized (GeneratedItemClassRegistry.class) {
             previous = TEMPLATE_OUTPUT_ADAPTERS.put(adapterId, fixture);
+            previousInvalid = TEMPLATE_OUTPUT_ADAPTERS.put(invalidAdapterId, invalidFixture);
         }
         try {
             ItemResult requested = new ItemResult();
@@ -288,6 +301,14 @@ public final class GeneratedItemClassRegistry {
                     && resolved.adapterId().equals("trusted_output:" + adapterId)
                     && resolved.adapterMechanicsVerified();
 
+            requested.output_adapter_id = invalidAdapterId;
+            boolean unrelatedNewItemRejected = false;
+            try {
+                resolve(requested);
+            } catch (IllegalStateException expected) {
+                unrelatedNewItemRejected = expected.getMessage().contains("AICraftGeneratedOutput");
+            }
+
             requested.output_adapter_id = "aicraft:missing_output_adapter";
             boolean unknownAdapterRejected = false;
             try {
@@ -295,11 +316,13 @@ public final class GeneratedItemClassRegistry {
             } catch (IllegalArgumentException expected) {
                 unknownAdapterRejected = true;
             }
-            return selectedFreshOutput && unknownAdapterRejected;
+            return selectedFreshOutput && unrelatedNewItemRejected && unknownAdapterRejected;
         } finally {
             synchronized (GeneratedItemClassRegistry.class) {
                 if (previous == null) TEMPLATE_OUTPUT_ADAPTERS.remove(adapterId, fixture);
                 else TEMPLATE_OUTPUT_ADAPTERS.put(adapterId, previous);
+                if (previousInvalid == null) TEMPLATE_OUTPUT_ADAPTERS.remove(invalidAdapterId, invalidFixture);
+                else TEMPLATE_OUTPUT_ADAPTERS.put(invalidAdapterId, previousInvalid);
             }
         }
     }
