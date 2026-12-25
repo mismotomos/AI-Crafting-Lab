@@ -27,7 +27,11 @@ public interface TrustedItemTemplateOutputAdapter {
 
     /**
      * Create a fresh AICraft output for the selected source template.
-     * Do not return the template or any copy of the source ItemStack.
+     * Do not return the template or any copy of the source ItemStack. This
+     * method may be called more than once while the generator validates its
+     * plan and chooses texture routing, so it must be side-effect-free and
+     * deterministic for the supplied template/design. Do not persist state
+     * or consume ingredients here; common craft finalization handles that.
      */
     ItemStack createOutput(Item template, ItemResult design);
 
