@@ -951,7 +951,11 @@ public final class RuntimeSmokeTest {
         // callback against the targeted world block.
         fakePlayer.startUsingItem(InteractionHand.MAIN_HAND);
         int useDuration = useStack.getItem().getUseDuration(useStack, fakePlayer);
-        useStack.getItem().onUseTick(level, fakePlayer, useStack, Math.max(0, useDuration - 1));
+        // Vanilla BrushItem performs its first archaeology action on use tick 5:
+        // i = maxUseTime - remainingUseDuration + 1, then i % 10 == 5.
+        // Pass the remaining duration for that fifth tick, not the second tick.
+        int firstBrushActionRemaining = Math.max(0, useDuration - 4);
+        useStack.getItem().onUseTick(level, fakePlayer, useStack, firstBrushActionRemaining);
         boolean brushTickAccepted = brushable.getHitDirection() == Direction.NORTH;
         fakePlayer.stopUsingItem();
         if (!brushTickAccepted) {
@@ -961,11 +965,11 @@ public final class RuntimeSmokeTest {
         }
 
         chest.setItem(12, output.copy());
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} action={} nativeUseTick={} hitDirection={} status={}",
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} firstBrushRemaining={} action={} nativeUseTick={} hitDirection={} status={}",
                 BRUSH_TEST_ID, data.getString("templateRegistryId"),
                 output.getItem().getClass().getName(), output.getItem().getUseAnimation(output),
-                useDuration, useResult, brushTickAccepted, brushable.getHitDirection(),
-                data.getString("mechanicStatus"));
+                useDuration, firstBrushActionRemaining, useResult, brushTickAccepted,
+                brushable.getHitDirection(), data.getString("mechanicStatus"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS");
     }
 
