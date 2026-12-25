@@ -987,11 +987,12 @@ public final class RuntimeSmokeTest {
         // Pass the remaining duration for that fifth tick, not the second tick.
         int firstBrushActionRemaining = Math.max(0, useDuration - 4);
         useStack.getItem().onUseTick(level, fakePlayer, useStack, firstBrushActionRemaining);
-        boolean brushTickAccepted = brushable.getHitDirection() == Direction.NORTH;
+        boolean brushTickAccepted = brushable.getHitDirection() == Direction.NORTH
+                && !brushable.getItem().isEmpty();
         fakePlayer.stopUsingItem();
         if (!brushTickAccepted) {
             throw new IllegalStateException("The native BrushItem use tick did not update suspicious gravel: "
-                    + "hitDirection=" + brushable.getHitDirection() + " useResult=" + useResult
+                    + "hitDirection=" + brushable.getHitDirection() + " brushedLoot=" + brushable.getItem() + " useResult=" + useResult
                     + " useDuration=" + useDuration + " eye=" + brushEye + " look=" + brushLook
                     + " range=" + brushRange + " projectileRay=" + brushRay
                     + " colliderRay=" + blockOnlyRay + " outlineRay=" + outlineOnlyRay
@@ -999,11 +1000,11 @@ public final class RuntimeSmokeTest {
         }
 
         chest.setItem(15, output.copy());
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} firstBrushRemaining={} action={} nativeUseTick={} hitDirection={} status={}",
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE id={} template={} type={} animation={} duration={} firstBrushRemaining={} action={} nativeUseTick={} hitDirection={} brushedLoot={} status={}",
                 BRUSH_TEST_ID, data.getString("templateRegistryId"),
                 output.getItem().getClass().getName(), output.getItem().getUseAnimation(output),
                 useDuration, firstBrushActionRemaining, useResult, brushTickAccepted,
-                brushable.getHitDirection(), data.getString("mechanicStatus"));
+                brushable.getHitDirection(), brushable.getItem(), data.getString("mechanicStatus"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS");
     }
 
@@ -1022,8 +1023,8 @@ public final class RuntimeSmokeTest {
         BlockPos suspiciousPos = testPosition(level, 64, 0, 8);
         if (!(level.getBlockState(suspiciousPos).is(Blocks.SUSPICIOUS_GRAVEL))
                 || !(level.getBlockEntity(suspiciousPos) instanceof BrushableBlockEntity brushable)
-                || brushable.getHitDirection() != Direction.NORTH) {
-            throw new IllegalStateException("The native archaeology block's brush interaction state did not survive save/reload.");
+                || brushable.getItem().isEmpty()) {
+            throw new IllegalStateException("The native archaeology loot produced by brushing did not survive save/reload.");
         }
         if (!(saved.getItem() instanceof BrushItem)
                 || saved.getItem() == Items.BRUSH
@@ -1038,10 +1039,10 @@ public final class RuntimeSmokeTest {
             throw new IllegalStateException("The generated BrushItem identity/native behavior did not survive restart: "
                     + data);
         }
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD id={} template={} animation={} durability={} hitDirection={} status={}",
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD id={} template={} animation={} durability={} savedArchaeologyLoot={} status={}",
                 data.getString("id"), data.getString("templateRegistryId"),
                 saved.getItem().getUseAnimation(saved), saved.getMaxDamage(),
-                brushable.getHitDirection(), data.getString("mechanicStatus"));
+                brushable.getItem(), data.getString("mechanicStatus"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD_PASS");
     }
 
