@@ -360,3 +360,11 @@ Do not claim live runtime tested: armor item registration, equip behavior, worn 
 Code SHA 094ff0d9654fa873d5566a640090da46c92a7555 passed push Build run 51753899833. Artifact 17836226103 was downloaded and inspected. Built mod JAR SHA-256: e5bdb090eb2229f971c254cb133d16181b65f6e480e6c43ed9653d39aef0fe59; 700,681 bytes; 384 entries. It contains four armor item models; four base armor slot tags; four enchantable armor slot tags; durability, dyeable and trimmable_armor tags. The original reference JAR was included and its SHA-256 matches the canonical original binary exactly. ZIP SHA-256: 30987e224c42b6111d3ab63befab4abb2226f3d4db66b79b4bea582e87d6d45d.
 
 PR Build run 51753902677 was still in progress at handoff time. Client/server runtime and live /aicraft debug selftest remain NOT TESTED. Multi-layer armor visuals still partial. Do not treat this as user gameplay-test build or Stage 1 complete.
+
+## Package J — latest verified provenance build (2026-12-25)
+
+Primary implementation HEAD: b8292d50dd99c26c1f4680abe9cc0732c6ade9ba. PR #14 remains draft. Push Build 51756084181 and PR Build 51756091214 both PASS on the exact same SHA. Artifact 17836283966 (1,078,290 bytes), ZIP SHA-256 959125977dec939a90faab0a508e8b97cdce486f18615741fb5f677f58db86a8. Built mod JAR SHA-256 46f20577db23c1f59d870d28a08693ad7c7f431f07903d1bb0c8ac2ed1abb037; 706,426 bytes; 384 entries. Original reference JAR included unchanged and SHA-verified.
+
+Package J stores all 9 recipe positions, semantic roles, exact item IDs/classes/counts, durability, active/stored enchantments, effective attribute summary, bounded component and source CustomData provenance, and per-stack energy state. Operator command: /aicraft debug provenance. Live in-game use and persistence/sync remain NOT TESTED.
+
+Build failure at 2aad9cec was caused by accidentally removing snapshotText; restored at b8292d5, after which both exact-head workflows passed. Next: add the per-field transfer outcome ledger (APPLIED/PRESERVED_NOT_APPLIED/MISSING/UNKNOWN) with exact source slot/ID/reason. Do not treat snapshot/provenance alone as proof of live behavior.
