@@ -560,7 +560,7 @@ public final class VerificationSuite {
             throw new AssertionError("CraftVariationHistorySavedData persistence/fingerprint/repeat-concept contract is missing.");
         }
         if (!select.contains("mostRecentConceptForRecipe(")
-                || !select.contains("if (!previousConcept.isBlank()) variationConceptName = previousConcept;")
+                || !select.contains("if (!previousConcept.isBlank()) resolvedVariationConceptName = previousConcept;")
                 || !prompt.contains("buildRepeatVariationContext(exampleContext)")
                 || !prompt.contains("CONTINUE_LAST_ACCEPTED_CONCEPT")
                 || !prompt.contains("required_output_kind")
