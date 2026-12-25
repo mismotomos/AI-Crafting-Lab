@@ -277,3 +277,52 @@ After DEC-20261224-003 was recorded, the audit added a 14-line documentation-onl
 - commit-status query for the new tip returned zero statuses (pending/no checks).
 
 Therefore, when starting a new session, use 4219d8e as the branch/PR tip and 9949f4 as the last code-bearing parent until a later code commit appears. Do not call either commit CI-passing based on earlier workflows.
+
+## BUG-20261224-001 implementation slice — Visual Architect adaptive item texture sizes (2026-12-25)
+
+**Implementation branch:** chief/restart-2.0.0-from-original  
+**Starting code base:** 9949f4ef616340afa999f47cd5e1303129d15b1f (branch tip 4219d8eaa0a67fa86010673bec11f3f9a4d69f2c included only a documentation/status update after that code base).  
+**Current code HEAD:** 9bcbbe2a13b078d173fe9047c1244625009a573a  
+**PR:** #14, draft.
+
+### Confirmed defect revisited
+
+The original source defect remains exactly the owner-reported behavior: GPTItemGenerator/GPTImageGenerator only requested 16x16, and TextureManager's final SpritePixelizer.fitNativeInventoryIcon(source) call always allocated a 16x16 canvas even though SpritePixelizer's recovery path could already return a bounded 16–32px sprite. A justified 24x24 decision therefore could not survive the final texture pipeline.
+
+### Changes committed
+
+- Added backward-compatible Visual Architect response fields to ItemResult: texture_resolution and texture_resolution_reason. Missing legacy provider fields default to 16x16. Only 16, 24 or 32 are accepted; 24/32 require a non-empty rationale, otherwise the safe default is 16.
+- Added a strict Visual Architect policy and explicit decision context to GPTItemGenerator. It defaults to 16x16, chooses 24x24/32x32 only when silhouette/readability genuinely requires more pixels, selects the smallest suitable size, and cannot use visual choice as evidence of mechanics.
+- Passed the selected size/rationale into GPTImageGenerator. Existing callers still use the old overload and therefore retain 16x16. The generated-image prompt now describes the exact requested native grid, transparent one-pixel border, Minecraft pixel-art style, and recipe-context visual inspiration.
+- Added normalizeInventoryResolution and an overloaded pixelizeGuaranteed/fitNativeInventoryIcon in SpritePixelizer. Existing single-argument methods remain compatible and default to 16. The selected size is constrained to 16/24/32, all use a one-pixel transparent margin, and an already-normalized sprite is returned unchanged (idempotent).
+- Added a resolution-aware SpritePipeline.process overload. All three successful routes (legacy encoder reconstruction, direct recovered sprite, deterministic fallback) now return the Visual Architect's selected native dimensions.
+- Added a resolution-aware TextureManager.applyTexture overload. The legacy method remains and defaults to 16; the selected size now survives the final fit and saved PNG.
+- Persisted selected and applied resolution, rationale, actual width/height and status in the generated AICraft item's CustomData.
+- Added focused regression checks for 16/24/32 fitter output, fallback output, idempotent final normalization, and old provider response defaults/rationale requirements. Added a complete SpritePipeline resolution fixture as well.
+
+### Self-review corrections recorded
+
+- Initial image prompt patch accidentally emitted literal backslash-n text instead of newline separators. Corrected the Java string escapes in commit 94ecc2e159a6df84ebe749f7cb5b90f8185b39e3.
+- Initial normalization order could overwrite the original rationale before capturing it. Corrected by resolving the size and rationale into local variables before writing normalized fields in 740d449eb175085d36577e5d7a3b732f37322e23.
+- Initial self-test only tested the final fitter; expanded it to exercise the guaranteed fallback and repeated normalization in d0ec3215983f7ba2e89673a0a7a0b38461832309.
+- A later review noticed the recovered/legacy SpritePipeline routes did not use the requested size internally (only TextureManager's later call did). Fixed all recovered routes in 45d6e8c9e5d471172e752aea0dbbfe33dbd0bf69 and added an end-to-end pure pipeline fixture in 9bcbbe2a13b078d173fe9047c1244625009a573a.
+- A first verification-edit attempt used the wrong import anchor; it made no repository change. The subsequent test edit used the correct same-package/explicit ItemResult imports and committed successfully.
+
+### Changed source/test files
+
+- src/main/java/com/watermelon0117/aicraft/gpt/opanai/ItemResult.java
+- src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java
+- src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTImageGenerator.java
+- src/main/java/com/watermelon0117/aicraft/common/SpritePixelizer.java
+- src/main/java/com/watermelon0117/aicraft/common/SpritePipeline.java
+- src/main/java/com/watermelon0117/aicraft/common/TextureManager.java
+- src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java
+- src/main/java/com/watermelon0117/aicraft/network/SSelectIdeaPacket.java
+- src/verification/java/com/watermelon0117/aicraft/common/VerificationSuite.java
+
+### Tests and verification boundary
+
+- PASS (source-level inspection): Visual Architect size and rationale flow is wired from planner response through image prompting and selected-size texture storage; previous public method signatures are retained as 16x16 defaults.
+- PENDING: exact-HEAD GitHub Actions build and focused verification suite for 9bcbbe2a13b078d173fe9047c1244625009a573a. Run IDs 51747327698 (push) and 51747330385 (pull_request) were queued/in progress when this entry was prepared. Do not copy PASS from an earlier SHA.
+- NOT TESTED: live Minecraft client dynamic renderer, dedicated server, save/reload, reconnect, networking, client sync, resource reload, actual generated artwork quality and representative modpack runtime.
+- NOT COMPLETE: this is only the first Stage 1 package. It does not complete craft-example retrieval/training, complete template search pagination, armor/equipment adapters, same-concept variation persistence, the full debug suite, or the full Stage 1 acceptance gate.
