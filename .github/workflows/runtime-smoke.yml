@@ -65,7 +65,7 @@ jobs:
           fetch-depth: 1
           sparse-checkout: |
             minecraft/saves/testing
-          sparse-checkout-cone-mode: true
+          sparse-checkout-cone-mode: false
 
       - name: Verify the fixture is data-only and prepare a disposable world copy
         shell: bash
