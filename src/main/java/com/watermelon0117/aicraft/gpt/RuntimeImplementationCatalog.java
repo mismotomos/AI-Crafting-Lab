@@ -815,7 +815,9 @@ public final class RuntimeImplementationCatalog {
 
     /** Exercises both trusted adapter dispatch paths with the exact supplied objects. */
     public static boolean selfTestAdapterDispatch() {
-        Item fixtureItem = new Item(new Item.Properties());
+        // Use a registered item identity: runtime test fixtures must not
+        // construct intrusive Items after Minecraft freezes BuiltInRegistries.
+        Item fixtureItem = Items.PAPER;
         ItemStack actualStack = new ItemStack(fixtureItem);
         java.util.concurrent.atomic.AtomicReference<ItemStack> seenStack =
                 new java.util.concurrent.atomic.AtomicReference<>();
@@ -878,7 +880,9 @@ public final class RuntimeImplementationCatalog {
      */
     public static boolean selfTestOutputMechanicAdapterBridge() {
         final String adapterId = "aicraft:debug_output_mechanic_fixture";
-        Item fixtureOutputItem = new Item(new Item.Properties());
+        // A registered exact item can stand in for the adapter output fixture;
+        // the adapter is still bound to this one Item identity and stack.
+        Item fixtureOutputItem = Items.CLAY_BALL;
         TrustedItemMechanicAdapter fixtureAdapter = new TrustedItemMechanicAdapter() {
             @Override public String id() { return adapterId; }
             @Override public boolean supports(Item item) { return item == fixtureOutputItem; }
