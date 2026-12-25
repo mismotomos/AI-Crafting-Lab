@@ -302,13 +302,19 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
         String debug = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        String planner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
+        String response = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/ItemResult.java"));
         String[] catalogueContracts = {
                 "searchItems(String query, int offset, int pageSize)",
                 "searchBlocks(String query, int offset, int pageSize)",
                 "CataloguePage<T>", "Math.min(pageSize, 100)",
                 "current.items.stream()", "current.blocks.stream()",
                 "ItemDescriptor::generationAllowed", "BlockDescriptor::generationAllowed",
-                "current.generation", "end < matches.size()"
+                "current.generation", "end < matches.size()",
+                "promptSearchPage", "ADDITIONAL REGISTERED ITEM TEMPLATE PAGE",
+                "ADDITIONAL REGISTERED BLOCK TEMPLATE PAGE"
         };
         for (String contract : catalogueContracts) {
             if (!catalogue.contains(contract)) {
@@ -321,7 +327,16 @@ public final class VerificationSuite {
                 || !debug.contains("IntegerArgumentType.integer(0)")) {
             throw new AssertionError("The permission-gated paginated template search command is not wired.");
         }
-        System.out.println("[AICraft verification] Full registered template search/pagination contract: PASS");
+        if (!planner.contains("implementation_type=catalogue_search")
+                || !planner.contains("catalogueSearchesRemaining")
+                || !planner.contains("RuntimeImplementationCatalog.promptSearchPage")
+                || !planner.contains("validateCatalogueSearch")
+                || !response.contains("catalogue_search_kind")
+                || !response.contains("catalogue_search_query")
+                || !response.contains("catalogue_search_offset")) {
+            throw new AssertionError("The AI planner cannot request and consume additional exact registry pages.");
+        }
+        System.out.println("[AICraft verification] AI full-registry search/pagination contract: PASS");
     }
 
     private static void verifyAICraftArmorAdapterSourceContract() throws Exception {
