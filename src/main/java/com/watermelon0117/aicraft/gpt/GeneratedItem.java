@@ -480,7 +480,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
     private static ArmorAdapterResult recordArmorFailure(
             ItemStack target, String templateRegistryId, String reason) {
-        writeArmorProvenance(target, "MISSING", "", templateRegistryId, "UNVERIFIED",
+        String status = reason != null && reason.startsWith("UNKNOWN") ? "UNKNOWN" : "MISSING";
+        writeArmorProvenance(target, status, "", templateRegistryId, "UNVERIFIED",
                 0, 0, 0, "NOT_VERIFIED", reason);
         return new ArmorAdapterResult(false, reason);
     }
