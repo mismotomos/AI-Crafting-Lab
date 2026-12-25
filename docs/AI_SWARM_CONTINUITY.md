@@ -211,3 +211,17 @@ Latest implementation/test commit at handoff: `b4f4f1bdefedd046ef9db8cb774238e65
 - Exact-head Build runs 51758240963 (push) and 51758249318 (PR) were in progress when written; refresh both.
 - Source-contract checks are not gameplay validation. Battery/enchantment/durability runtime, persistence, sync, reconnect, multiplayer and modpack tests remain NOT TESTED.
 - Keep Stage 1 open, PR #14 draft, main untouched.
+
+## 11. Package L — catalogue-aware AI planning and BrushItem chain (2026-12-25)
+
+See DEC-20261225-005 in the engineering notebook. Implementation status commit: `2212c25f057f70c941c681af94ee241434731382`. Exact-head push Build run 51761745115 was queued at handoff.
+
+- AI can request up to three extra 20-entry pages from complete loaded registered ITEM/BLOCK catalogue; bounded offsets 0/20/40, repeated pages rejected, exact IDs only.
+- Russian item terms expand to staff/rod/wand/brush/pickaxe/shovel class vocabulary.
+- Each prompt slot contains exact index, position, stack snapshot, semantic role and role source.
+- Native DiggerItem selection requires matching pattern/subtype; unadapted specialized classes remain non-green.
+- Turquoise special-book intent requires exact registry registration plus an existing AICraft target recipe; no colour/name-only verification.
+- Real archaeology Brush recipe recognizes bristle/core/handle slots. AI receives roles; BrushItem candidates rank higher; output is a fresh MainBrushItem and its actual BrushItem behavior is checked.
+- Debug `adapters` separates evidence adapters from output factories.
+- Source tests and server debug fixtures added. Exact-head Build pending; old pre-Package L Build PASS is not evidence for new changes.
+- Runtime Minecraft selftests/brush interaction, persistence, sync, multiplayer, modded staff adapters, millions-example training, variations and full parity remain open. Stage 1 is NOT complete. PR #14 draft; main untouched.
