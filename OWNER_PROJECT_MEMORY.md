@@ -686,3 +686,23 @@ The BlockItem and legacy-provider fixes passed exact-head CI on `1aea68f543d23d6
 Artifact 17843135088: JAR SHA-256 `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`; ZIP SHA-256 `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`; original reference JAR SHA-256 `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971` (unchanged). ZIP contains the new mod JAR and untouched original reference.
 
 Runtime selftests are compiled and wired into `/aicraft debug selftest`, but no owner Minecraft retest has yet confirmed the screenshot errors are gone in a live session. In a backup/throwaway world, test a block craft routing via BLOCK to fresh AICraft block, run the full debug selftest, and exercise the legacy-shaped provider path when applicable. Keep latest.log if it recurs. Overall remains ~51%; Stage 1 NOT COMPLETE; PR #14 Draft; main untouched.
+
+## Package P — persistent same-concept craft variations (2026-12-25)
+
+Implementation code tree validated at SHA `1aea68f543d23d6b8d76686ed4959177b31debe2`; the later `BRANCH_STATUS.md`-only commit is `411364b0c81632a2c510d6839dea15fdd899d623`. Exact-head Push Build 51770387174 PASS and PR Build 51770393168 PASS.
+
+- World SavedData `aicraft_variation_history` is keyed by player UUID + normalized idea concept + exact 9-slot positioned grid SHA-256 fingerprint. Limits: 512 global records, 8 accepted variants per player/concept/grid.
+- Every accepted generated variant stores its ID, display name, exact source template registry ID, output registry ID, bounded visual summary, index, seed and timestamp.
+- AI planner receives previous variant information plus a seed and is told to create a visually distinct version of the SAME concept while preserving function and mechanics. Prompt uses the base normalized concept, not the newly suffixed output ID.
+- On a repeated normal craft, the table creates a new result ID `<base>-vN-<playerKey>` and a visible `(Вариант N)` label; player-specific suffix prevents global ID collisions. The first accepted craft is saved as #1, also when the original saved-item cache path is used.
+- Result gets variation metadata before storing. Persistent history is committed only after `armGeneratedResult` accepts the output.
+- Added `/aicraft debug variations` to inspect held item variation metadata plus the player's recent saved variants. Added fingerprint fixture to `/aicraft debug selftest` and source contract `verifyCraftVariationContinuity`.
+- Special book modifier and explicit identity-preserving regeneration do not switch to a new variant ID.
+
+Owner testing package:
+- Artifact ID 17843135088, ZIP SHA `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`.
+- Mod JAR SHA `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`.
+- Original reference JAR checksum inside ZIP verified unchanged: `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
+- Push 51770387174 PASS and PR 51770393168 PASS on exact code SHA `1aea68f543d23d6b8d76686ed4959177b31debe2`.
+
+Limitations: no simultaneous multi-choice variation selector yet; current behavior creates the next distinct variation on repeat crafting. Legacy remote proxy receives variant ID/name but not prior visual-summary prompt context, so distinct visual designs are not guaranteed in that provider mode. Minecraft live behavior/persistence/multi-player testing remains for owner. Overall owner-list estimate ~52%; Stage 1 is not complete.
