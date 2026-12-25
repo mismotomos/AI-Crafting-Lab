@@ -38,6 +38,7 @@ public final class VerificationSuite {
         verifyItemBlockAndLegacySelectionSafety();
         verifyExplicitBlockOutputRouting();
         verifyExplicitBlockOutputIntentFixtures();
+        verifySelectedBlockTemplatePropertyContract();
         verifyCataloguePaginationSourceContract();
         verifyTurquoiseBookIntentSafety();
         verifyTrustedAdapterInventory();
@@ -585,6 +586,63 @@ public final class VerificationSuite {
         }
         System.out.println(
                 "[AICraft verification] BlockItem catalogue separation and original legacy fallback: PASS");
+    }
+
+    /**
+     * Ensures a selected BLOCK template reaches both provider paths, preserves
+     * its exact structural family and supported native properties, and is
+     * never called green before the fresh AICraft output passes validation.
+     */
+    private static void verifySelectedBlockTemplatePropertyContract() throws Exception {
+        String intent = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/BlockOutputIntent.java"));
+        String ideas = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/ItemIdeas.java"));
+        String localGenerator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTBlockGenerator.java"));
+        String proxyGenerator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/BlockOutputIntent.java"));
+        String installer = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/AIBlockInstaller.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+
+        if (!ideas.contains("BlockOutputIntent.inspectIdea(concept, recipe)")
+                || !ideas.contains("candidateImplementationIds[i] = inspection.supportingImplementationId()")) {
+            throw new AssertionError("Block ideas still use the ITEM-only implementation scanner.");
+        }
+        if (!intent.contains("selectTemplateRegistryId(String concept, String requestedBlockId, ItemStackArray recipe)")
+                || !intent.contains("applyTemplateProperties(GeneratedBlock generated, String templateRegistryId)")
+                || !intent.contains("enforceTemplateShape(")
+                || !intent.contains("templateCompatibilityFailure(")
+                || !intent.contains("UNKNOWN — exact BLOCK template")
+                || !intent.contains("return applyTemplateProperties(generated")) {
+            throw new AssertionError("The selected BLOCK template is not mapped through the safe AICraft block adapter.");
+        }
+        if (!localGenerator.contains("BlockOutputIntent.enforceTemplateShape(name, templateRegistryId, plan)")
+                || !localGenerator.contains("BlockOutputIntent.applyTemplateProperties(")) {
+            throw new AssertionError("The local provider can still ignore the selected block template's shape or properties.");
+        }
+        if (!proxyGenerator.contains("return applyTemplateProperties(generated")) {
+            throw new AssertionError("The original provider block path does not apply the same block-template properties.");
+        }
+        if (!installer.contains("templatePropertyMismatch(selectedTemplate, block)")
+                || !installer.contains("stack.getItem() instanceof AIBlockItem blockItem")
+                || !installer.contains("blockItem.getBlock() instanceof AIPlacedBlock")
+                || !installer.contains("Required but not verified:")
+                || !installer.contains("UNKNOWN - ")) {
+            throw new AssertionError("Generated blocks are not checked for real placeability and exact template-property parity.");
+        }
+        if (!debug.contains("AIBlockInstaller.selfTestMechanicStatus()")
+                || !debug.contains("BlockOutputIntent.selfTest()")) {
+            throw new AssertionError("The operator selftest does not execute the generated-block/template regressions.");
+        }
+        if (!com.watermelon0117.aicraft.gpt.BlockOutputIntent.selfTest()
+                || !com.watermelon0117.aicraft.common.AIBlockInstaller.selfTestMechanicStatus()) {
+            throw new AssertionError("Selected block template routing/property/placement runtime fixture failed.");
+        }
+        System.out.println(
+                "[AICraft verification] Exact BLOCK template routing, shape/property transfer and placeability gate: PASS");
     }
 
     /**
