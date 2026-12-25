@@ -93,3 +93,19 @@ Exact code-bearing HEAD: 9bcbbe2a13b078d173fe9047c1244625009a573a.
 - Actual generated image quality at 24x24/32x32 needs owner gameplay review at the eventual Stage 1 test handoff.
 - Other Stage 1 packages remain open: AI-facing complete registry pagination, armor/equipment adapters and behavior, real battery state across runtime persistence/sync, traceable craft-example retrieval/evaluation, same-concept variation persistence, comprehensive debug suite and full Stage 1 acceptance.
 - Do not provide this development artifact as the Stage 1 user-test build. Continue the owner checklist and only request gameplay testing after all acceptance gates pass.
+
+## Stage 1 Package I — AICraft armor equipment adapter (2026-12-25)
+
+**Status:** source implemented; exact-head CI for latest packaging fix pending; live Minecraft runtime NOT TESTED. PR #14 remains draft.
+
+Dedicated fresh AICraftArmorItem outputs now exist for helmet/chestplate/leggings/boots. GeneratedItemClassRegistry maps exact ArmorItem template slots to matching outputs. GeneratedItem verifies the exact recipe pattern/template/output slots, transfers effective armor attribute modifiers and max damage, copies damage/dye/trim only when the exact selected armor stack is a real ingredient, and records equipment provenance. Native Minecraft 1.21.1 Equipable is used for mechanic validation. AICraftArmorItem uses the original dynamic AICraft inventory-icon renderer and resolves the worn texture to the first template armor material layer. Multi-layer templates remain partial and are recorded as such.
+
+Live runtime assertions for all four outputs and a slot mismatch are wired into /aicraft debug selftest; they have not been executed in a launched Minecraft world. Client equip/render, repair/enchant, save/reload, reconnect, resource reload and multiplayer are NOT TESTED.
+
+Build history:
+- SHA a08eee5c0025306037ae6df9aeebf399325b1139 failed both exact-head workflows because GeneratedItem.java lacked the AICraftArmorItem import.
+- Commit a15e279589eedce0e3e5c7d7b8a5af9c7dc8d7e6 added that import; push run 51752649650 and PR run 51752656975 both succeeded.
+- A JAR inspection found root data/minecraft/tags/item resources were not packaged. Added a processResources copy from data/ into JAR /data/. The latest code/status at the time of this note is b9b2ebf13325b5cdd584fcf3c01367f992af79d2; inspect its exact CI and JAR contents before claiming package pass.
+- Full errors, fixes, files and verification boundaries are recorded in the canonical archive engineering notebook/handoff/checklist.
+
+This is one Stage 1 work package, not Stage 1 completion. Keep main untouched.
