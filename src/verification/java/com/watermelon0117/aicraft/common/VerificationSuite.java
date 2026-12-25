@@ -692,7 +692,7 @@ public final class VerificationSuite {
                 "fakePlayer.yRotO = fakePlayer.getYRot()",
                 "fakePlayer.xRotO = fakePlayer.getXRot()",
                 "ClipContext.Block.OUTLINE",
-                "fakePlayer.getViewVector(0.0F)",,
+                "fakePlayer.getViewVector(0.0F)",
                 "useStack.getItem().onUseTick(level, fakePlayer, useStack",
                 "brushable.getHitDirection() == Direction.NORTH",
                 "BRUSH_RELOAD_PASS", "UseAnim.BRUSH", "Blocks.SUSPICIOUS_GRAVEL"
