@@ -32,6 +32,8 @@ public final class RecipeShapeMatcher {
             Map.entry("Axe", "II IS  S "),
             Map.entry("Axe", " II SI S "),
             Map.entry("Shovel", " I  S  S "),
+            // Vanilla archaeology brush: feather/bristle, copper-like core, stick handle.
+            Map.entry("Brush", " F  I  S "),
             Map.entry("Hoe", "II  S  S "),
             Map.entry("Hoe", " II S  S "),
             Map.entry("Helmet", "IIII I   "),
@@ -81,6 +83,14 @@ public final class RecipeShapeMatcher {
                 || shape.equals("Leggings") || shape.equals("Boots")) {
             return "ARMOR_MATERIAL";
         }
+        if (shape.equals("Brush")) {
+            return switch (patternCharacterForSlot(grid, shape, slot)) {
+                case 'F' -> "BRUSH_BRISTLE";
+                case 'I' -> "BRUSH_CORE_MATERIAL";
+                case 'S' -> "HANDLE";
+                default -> "INGREDIENT";
+            };
+        }
 
         if (shape.equals("Pickaxe") && matchMixedMaterialPickaxe(grid) != null) {
             if (slot == 0 || slot == 1 || slot == 2) return "TOOL_HEAD_MATERIAL";
@@ -92,7 +102,8 @@ public final class RecipeShapeMatcher {
             for (String shifted : shiftPattern(entry.getValue())) {
                 if (!tryMatchStacks(grid, shifted).isEmpty()) {
                     return switch (shifted.charAt(slot)) {
-                        case 'I' -> "TOOL_MATERIAL";
+                        case 'F' -> "BRUSH_BRISTLE";
+                        case 'I' -> shape.equals("Brush") ? "BRUSH_CORE_MATERIAL" : "TOOL_MATERIAL";
                         case 'S' -> "HANDLE";
                         default -> "INGREDIENT";
                     };
@@ -112,6 +123,14 @@ public final class RecipeShapeMatcher {
         if (shape.equals("Helmet") || shape.equals("Chestplate")
                 || shape.equals("Leggings") || shape.equals("Boots")) {
             return "ARMOR_MATERIAL";
+        }
+        if (shape.equals("Brush")) {
+            return switch (patternCharacterForSlot(grid, shape, slot)) {
+                case 'F' -> "BRUSH_BRISTLE";
+                case 'I' -> "BRUSH_CORE_MATERIAL";
+                case 'S' -> "HANDLE";
+                default -> "INGREDIENT";
+            };
         }
 
         if (shape.equals("Pickaxe") && matchMixedMaterialPickaxe(grid) != null) {
@@ -148,6 +167,7 @@ public final class RecipeShapeMatcher {
             case "axe" -> hasAnyPrefix(tokens, "axe", "hatchet", "топор");
             case "shovel" -> hasAnyPrefix(tokens, "shovel", "spade", "лопат");
             case "hoe" -> hasAnyPrefix(tokens, "hoe", "мотыг");
+            case "brush" -> hasAnyPrefix(tokens, "brush", "кист", "щетк");
             case "helmet" -> hasAnyPrefix(tokens, "helmet", "helm", "headgear", "шлем", "каск");
             case "chestplate" -> hasAnyPrefix(tokens, "chestplate", "breastplate", "нагруд");
             case "leggings" -> hasAnyPrefix(tokens, "leggings", "pants", "greaves", "понож", "штаны");
@@ -253,6 +273,9 @@ public final class RecipeShapeMatcher {
                 case 'S' -> {
                     if (!isStickLike(actual)) return "";
                 }
+                case 'F' -> {
+                    if (!isBrushBristle(actual)) return "";
+                }
                 case 'I' -> {
                     if (!isMaterialCandidate(actual)) return "";
                     if (firstMaterial == null) {
@@ -276,6 +299,45 @@ public final class RecipeShapeMatcher {
         // Production stacks are registered; the class fallback also lets the
         // debug suite exercise arbitrary untagged Item implementations.
         return id == null ? stack.getItem().getClass().getName() : id.toString();
+    }
+
+    private static boolean isBrushBristle(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        if (stack.is(Items.FEATHER)
+                || hasAnyItemTag(stack, "c:feathers", "forge:feathers")) {
+            return true;
+        }
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (id == null) return false;
+        String path = normalize(id.getPath());
+        return containsAny(path, "feather", "bristle", "brush_head", "перо", "щетин");
+    }
+
+    private static boolean isBrushBristle(String value) {
+        String normalized = normalize(value);
+        return containsAny(normalized, "feather", "bristle", "brushhead", "перо", "щетин");
+    }
+
+    private static char patternCharacterForSlot(ItemStack[] grid, String shape, int slot) {
+        if (grid == null || grid.length != 9 || slot < 0 || slot >= 9) return ' ';
+        for (Map.Entry<String, String> entry : PATTERNS) {
+            if (!entry.getKey().equals(shape)) continue;
+            for (String shifted : shiftPattern(entry.getValue())) {
+                if (!tryMatchStacks(grid, shifted).isEmpty()) return shifted.charAt(slot);
+            }
+        }
+        return ' ';
+    }
+
+    private static char patternCharacterForSlot(String[] grid, String shape, int slot) {
+        if (grid == null || grid.length != 9 || slot < 0 || slot >= 9) return ' ';
+        for (Map.Entry<String, String> entry : PATTERNS) {
+            if (!entry.getKey().equals(shape)) continue;
+            for (String shifted : shiftPattern(entry.getValue())) {
+                if (!tryMatch(grid, shifted).isEmpty()) return shifted.charAt(slot);
+            }
+        }
+        return ' ';
     }
 
     private static boolean isMaterialCandidate(ItemStack stack) {
@@ -364,6 +426,9 @@ public final class RecipeShapeMatcher {
                 }
                 case 'S' -> {
                     if (!isStickLike(actual)) return "";
+                }
+                case 'F' -> {
+                    if (!isBrushBristle(actual)) return "";
                 }
                 case 'I' -> {
                     if (!isMaterialLike(actual) || isStickLike(actual)) return "";
