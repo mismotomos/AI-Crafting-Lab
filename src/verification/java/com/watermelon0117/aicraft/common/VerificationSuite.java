@@ -28,6 +28,7 @@ public final class VerificationSuite {
         verifyAdaptiveTextureResolutions();
         verifyVisualArchitectResponseCompatibility();
         verifyRecipeIntentAndPatterns();
+        verifyBrushAdapterSourceContract();
         verifyRecipeSnapshotSourceContract();
         verifyTransferOutcomeSourceContract();
         verifySpecializedTemplateAdapterSafety();
@@ -113,6 +114,21 @@ public final class VerificationSuite {
         assert RecipeShapeMatcher.match(invalidHandle, "Iron Pickaxe") == null
                 : "A pickaxe pattern must reject a non-handle item in the handle slot.";
 
+        String[] brush = {
+                "empty", "minecraft:feather", "empty",
+                "empty", "minecraft:copper_ingot", "empty",
+                "empty", "minecraft:stick", "empty"
+        };
+        RecipeShapeMatcher.Match brushMatch = RecipeShapeMatcher.match(brush, "Turquoise Brush");
+        assert brushMatch != null && "Brush".equals(brushMatch.shapeName())
+                : "Feather/core/handle vertical recipe plus brush intent must match a Brush.";
+        assert "BRUSH_BRISTLE".equals(RecipeShapeMatcher.roleForSlot(brush, brushMatch, 1))
+                && "BRUSH_CORE_MATERIAL".equals(RecipeShapeMatcher.roleForSlot(brush, brushMatch, 4))
+                && "HANDLE".equals(RecipeShapeMatcher.roleForSlot(brush, brushMatch, 7))
+                : "A brush recipe must preserve its bristle, core and handle ingredient roles.";
+        assert RecipeShapeMatcher.match(brush, "Iron Shovel") == null
+                : "A brush pattern must not be misclassified as a shovel by its vertical silhouette.";
+
         String[] helmet = {
                 "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot",
                 "minecraft:iron_ingot", "empty", "minecraft:iron_ingot",
@@ -159,6 +175,40 @@ public final class VerificationSuite {
                 : "Russian boots naming should match.";
         assert !RecipeShapeMatcher.matchesRequestedShape("Axe", "Oak Board")
                 : "A board request must not be classified as an axe.";
+    }
+
+    /**
+     * Ensures the Brush recipe resolves only to the real BrushItem-backed
+     * output and that the new output is checked for archaeology brushing.
+     */
+    private static void verifyBrushAdapterSourceContract() throws Exception {
+        String brush = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/MainBrushItem.java"));
+        String registry = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
+        String validator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String planner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
+        String catalogue = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
+        if (!brush.contains("extends BrushItem")
+                || !registry.contains("item instanceof net.minecraft.world.item.BrushItem")
+                || !registry.contains("new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get())")
+                || !registry.contains("adapterId = \"aicraft:brush\"")) {
+            throw new AssertionError("Brush template is not converted to a fresh BrushItem-backed AICraft output.");
+        }
+        if (!validator.contains("Can perform archaeology brushing")
+                || !validator.contains("Mechanic.BRUSHING")
+                || !generated.contains("requiredBrushFeature")
+                || !generated.contains("brushShape && !\"aicraft:brush\".equals(resolved.adapterId())")
+                || !planner.contains("functional_archaeology_brush")
+                || !catalogue.contains("brush brushitem archaeology brushing feather bristle")) {
+            throw new AssertionError("The Brush output mechanic is not validated or communicated to the AI planner.");
+        }
+        System.out.println("[AICraft verification] Real archaeology BrushItem adapter and recipe roles: PASS");
     }
 
     /**
