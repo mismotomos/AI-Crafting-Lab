@@ -580,7 +580,10 @@ public final class ItemMechanicValidator {
                 {"underwater breathing", "waterbreathing", "underwaterbreathing", "дыханиеподводой"},
                 {"vacuum or suction", "vacuum", "suction", "сосание", "всасыв"},
                 {"pumping", "pump", "pumping", "насос", "перекач"},
-                {"plant growth", "plantgrowth", "fertilizer", "fertiliser", "growthaccelerator", "ускорениероста"}
+                {"plant growth", "plantgrowth", "fertilizer", "fertiliser", "growthaccelerator", "ускорениероста"},
+                {"staff use", "staffuse", "stafffunction", "staveuse", "посох"},
+                {"wand casting", "wandcasting", "spellcasting", "spell", "wand", "жезл", "волшебнаяпалоч"},
+                {"magic use", "magical", "magic", "arcane", "магическ", "волшебн", "заклин", "чар"}
         };
         for (String[] intent : intents) {
             for (int i = 1; i < intent.length; i++) {
