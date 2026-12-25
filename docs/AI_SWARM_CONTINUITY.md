@@ -279,3 +279,16 @@ Package N exact latest branch head `a3e353b23d88c441752201c5242695b0104323b3`: P
 - Artifact 17843135088: JAR SHA `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`; ZIP SHA `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`; original reference JAR SHA `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971` unchanged.
 - Owner live Minecraft test remains mandatory: block output must be routed through BLOCK, debug selftests should pass, and legacy-shaped original provider response must not produce an unregistered legacy error. No runtime acceptance claim until owner reports it.
 - Overall ~51%; Stage 1 incomplete; PR #14 Draft; main untouched.
+
+## Package P — persistent same-concept variation history (2026-12-25)
+
+See DEC-20261225-010. Code SHA `1aea68f543d23d6b8d76686ed4959177b31debe2`; Push 51770387174 PASS; PR 51770393168 PASS.
+
+- Per-player/concept/exact 9-slot recipe SHA-256 SavedData history, bounded 512 records / 8 variants per key.
+- Monotonic variant index uses max retained index; saves templateRegistryId, output registry ID, display name, visual summary, seed and time.
+- Local planner receives previous variants and must preserve original normalized concept/mechanics, creating a new visual variant.
+- Repeated normal craft produces new `-vN-playerKey` AICraft result and `(Вариант N)` display name; first accepted craft is variant #1.
+- Metadata attaches before output storage; accepted history is saved only after `armGeneratedResult` succeeds.
+- `/aicraft debug variations` and debug selftest fingerprint fixture added; VerificationSuite has a single repeat variation continuity method.
+- Exact owner test artifact 17843135088; mod SHA `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`; zip SHA `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`.
+- Live owner tests pending. No multiple-choice variation selector; next variant auto-generated on repeat. Proxy fallback does not receive visual history. Stage 1 incomplete; overall estimate ~52%.
