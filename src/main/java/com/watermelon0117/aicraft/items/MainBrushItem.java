@@ -16,16 +16,21 @@ import java.util.function.Consumer;
  * Dynamic AI-created brush which keeps the real vanilla BrushItem behavior.
  * Only its identity, name and visual are supplied by the AI crafting system.
  */
-public class MainBrushItem extends BrushItem {
+public class MainBrushItem extends BrushItem implements AICraftGeneratedOutput {
     public MainBrushItem(Properties properties) {
         super(properties.durability(64));
     }
 
     @Override
     public Component getName(ItemStack stack) {
-        CompoundTag tag = MainItem.getAICraftData(stack);
-        String name = tag.getString("name");
-        return Component.literal(name.isBlank() ? "Generated Brush" : name);
+        return MainItem.getGeneratedDisplayName(stack, "Generated Brush");
+    }
+
+    @Override
+    public void initializeAICraftOutput(
+            ItemStack output, String generatedId, String displayName,
+            com.watermelon0117.aicraft.gpt.opanai.ItemResult design) {
+        MainItem.validateGeneratedIdentity(output, generatedId, displayName);
     }
 
     @Override
