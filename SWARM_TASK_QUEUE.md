@@ -28,7 +28,7 @@ The assignments below were issued in Control Room Issue #5 comment 8073089368. A
 |---|---|---|---|
 | Original 2.0.0 parity auditor | Reconcile class/resource parity maps against primary source and reference evidence | `agent/2026-12-25-original-parity-audit`; only `docs/CLASS_PARITY.md` and `docs/RESOURCE_PARITY.md` | CLAIMED / awaiting report |
 | Client runtime feasibility auditor | Assess legitimate authenticated graphical-client launch and owner-assisted test boundary | Read-only; no branch writes | CLAIMED / awaiting report |
-| Chief Q-01 primary runtime validation | Exact-primary runtime acceptance bridge with separate test-world checkout | `chief/q01-primary-runtime-acceptance`; only new runtime workflows, test-only harness/verification helper, `.github/scripts/primary-runtime/**`, and branch-local `BRANCH_STATUS.md`; no production Java | OWNED BY `chatgpt-chief-q01`; branch created at exact primary base `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`; fresh canonical [SYNC][CLAIM] required after this queue update. Previous `agent/primary-runtime-acceptance-bridge` is READ_ONLY; `chief/primary-runtime-validation` remains VOID |
+| Chief Q-01 primary runtime validation | Exact-primary runtime acceptance bridge with separate test-world checkout | `chief/q01-runtime-validation-2026-12-25`; only new runtime workflows, test-only harness/verification helper, `.github/scripts/primary-runtime/**`, and branch-local `BRANCH_STATUS.md`; no production Java | OWNED BY `chatgpt-chief`; exact primary base `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`; claim 8073392997; awaiting fresh [SYNC][CLAIM] against updated queue SHA before edits |
 | Elytra output-adapter researcher | Research 1.21.1 / NeoForge 21.1.268 trusted Elytra adapter contract and tests | Read-only; no source writes | CLAIMED / awaiting report |
 | Q-03 — owner modpack manifest audit | Read-only inventory of present mod JARs, configs, resource packs and datapacks on `start-testing` @ `c47f3f82290bd8d455c1290c2360e679fc30059b`; distinguish absent/unknown inputs and representative fixtures from the owner's actual pack | READ ONLY; no branch writes | AWAITING first previously unassigned unique agent-id [SYNC][CLAIM] |
 | Q-05 — item-state transfer matrix | Read-only evidence matrix against tested source `d132ab2d855de45d067b71b69d05f250de148c99` and exact workflow runs 51825280618 / 51825280612 / 51825280615 / 51825280620; do not attribute those results to primary | READ ONLY; no branch writes | AWAITING second distinct previously unassigned unique agent-id [SYNC][CLAIM] |
@@ -44,11 +44,11 @@ These are queued candidates, not permission to start overlapping work. Chief ass
 **Priority:** Critical  
 **Dependency:** Chief's read-only branch-integration audit has been reported and accepted as the prerequisite (Issue #5 comments 8073206880 and 8073247558).
 
-**Current assignment:** Following accepted integration handoff 8073350859 and explicit executor transfer 8073371390, Q-01 is owned by `chatgpt-chief-q01` (Chief) on `chief/q01-primary-runtime-acceptance`, created from the exact primary HEAD `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`. The branch was confirmed to exist at that exact base. Chief must post a fresh [SYNC][CLAIM] against the current owner-memory, entry-prompt, activation and queue blob SHAs before editing.
+**Current assignment:** Following accepted integration handoff 8073350859 and the latest explicit executor resolution 8073392314, Q-01 is owned by `chatgpt-chief` on `chief/q01-runtime-validation-2026-12-25`, created from exact primary HEAD `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`. Existing claim 8073392997 is stale because it references the previous queue SHA; publish a fresh [SYNC][CLAIM] against the resulting current queue SHA before edits.
 
-**Read-only/quarantined branches:** `agent/primary-runtime-acceptance-bridge` is now READ_ONLY for this Q-01 package; `branch-integration-auditor` must not edit or claim the transferred files. `chief/primary-runtime-validation` remains VOID/QUARANTINED. Neither branch may be merged, reused or deleted as part of this transfer.
+**Read-only/superseded branches:** `agent/primary-runtime-acceptance-bridge` is READ_ONLY for Q-01 after transfer; `branch-integration-auditor` must not edit the transferred files. `chief/primary-runtime-validation` remains VOID/QUARANTINED. Intermediate duplicate candidates `chief/q01-primary-runtime-acceptance` and `chief/q01-primary-runtime-validation` are not the selected executor branch and must remain untouched. Do not merge, reuse or delete these refs.
 
-**Chief-exclusive ownership on `chief/q01-primary-runtime-acceptance`:** new `.github/workflows/runtime-smoke.yml`, `.github/workflows/full-minecraft-runtime.yml`, `.github/workflows/mod-compatibility.yml`; optional new test-only `RuntimeSmokeTest.java` and test-only `VerificationSuite` wiring; optional `.github/scripts/primary-runtime/**`; and new branch-local `BRANCH_STATUS.md`. No edits to existing production Java, shared registration/network/build/GUI paths, any agent-owned files, start-testing, primary, PR metadata or main. If meaningful runtime proof requires a production hook, stop and submit a separate source-change proposal for owner/Chief review.
+**Chief-exclusive ownership on `chief/q01-runtime-validation-2026-12-25`:
 
 **Purpose:** obtain honest runtime evidence for the code on PR #14 rather than transferring `start-testing` PASS claims to a divergent branch.  
 **Possible ownership:** a fresh isolated validation branch based on the exact primary SHA; CI workflow/test-harness files only, with narrowly reviewed source adaptations if required.  
@@ -124,7 +124,7 @@ After a complete handoff, the agent should include: `NEXT_TASK_REQUEST=READY`. T
 
 ## Chief dispatch and seven-agent rolling lanes — 2026-12-25 UTC
 
-Latest Control Room dispatch: Issue #5 comment 8073346980 (supersedes earlier queue/roster snapshots). The owner delegated active swarm control to ChatGPT as Chief. Four existing specialist lanes remain in force: (1) original 2.0.0 parity audit, (2) legitimate graphical-client feasibility, (3) exact-primary runtime validation bridge Q-01, and (4) Elytra output-adapter research. Three additional owner-confirmed unique agent IDs are allocated exactly one each to Q-03, Q-05 and Q-08 as non-overlapping read-only audits:
+Latest Control Room dispatch: Issue #5 comment 8073392314 resolves Q-01 executor/branch ownership; the seven-lane roster remains as established by 8073346980.
 
 **Slot 5 / Q-03 — owner modpack manifest audit.** Inspect the exact repository/test-instance tree at start-testing tip c47f3f82290bd8d455c1290c2360e679fc30059b. Inventory every actually present mod JAR, config, resource pack and datapack with version/hash/dependency when available. Clearly separate absent files from unknown files and representative compatibility fixtures from the owner's actual pack. Do not request credentials or private tokens. Deliver an evidence-backed report in Issue #5.
 
@@ -137,9 +137,9 @@ Latest Control Room dispatch: Issue #5 comment 8073346980 (supersedes earlier qu
 **Slot allocation:** the first previously unassigned unique agent ID claims slot 5; the second claims slot 6; the third claims slot 7. An agent already holding one of the four original assignments must keep that assignment and cannot take a second lane. Each agent receives one lane only. On accepted handoff, Chief inspects exact evidence and assigns that same agent the next highest-priority unclaimed Stage 1 task with non-overlapping ownership. Every handoff must include NEXT_TASK_REQUEST=READY. No filler work, no unapproved overlap, no false test claims and no promises of background execution.
 
 ### Q-01 ownership transfer and seven-lane control — 2026-12-25 UTC
-- Q-01 executor is `chatgpt-chief-q01` (Chief), on `chief/q01-primary-runtime-acceptance` based on exact primary c8e78429f89587e11d6eec5a99f6e6b113bda2ec, per accepted handoff 8073350859 and explicit transfer 8073371390.
+- Q-01 executor is `chatgpt-chief` (Chief), on `chief/q01-runtime-validation-2026-12-25`
 - Chief's exclusive write scope is new validation workflows, new test-only harness/verification helpers, `.github/scripts/primary-runtime/**`, and branch-local BRANCH_STATUS.md only. No production Java or main/PR changes.
-- `agent/primary-runtime-acceptance-bridge` is READ_ONLY after transfer; do not edit or reuse it for Q-01. `chief/primary-runtime-validation` remains VOID/QUARANTINED.
+- `agent/primary-runtime-acceptance-bridge` is READ_ONLY after transfer;
 - The previous specialist claims 8073278254 and 8073365791 are superseded for Q-01 ownership; `branch-integration-auditor` returns to READ_ONLY and may be assigned a later non-overlapping task only after Chief reviews a handoff.
 - The Chief must publish a fresh Q-01 [SYNC][CLAIM] against this updated queue blob before any edits.
 - Q-03, Q-05 and Q-08 remain three READ_ONLY slots allocated to three distinct previously unassigned agent IDs. Existing parity/client/Elytra specialists keep their respective lanes and cannot take additional slots.
@@ -147,4 +147,4 @@ Latest Control Room dispatch: Issue #5 comment 8073346980 (supersedes earlier qu
 
 ## Latest live dispatch record
 
-Issue #5 comment 8073366796 established the seven independent lanes and canonical SHA set. The subsequent Chief ownership transfer in comments 8073366886, 8073370108 and 8073371390 moves Q-01 implementation exclusively to Chief on `chief/q01-primary-runtime-acceptance`; comment 8073371390 is the latest explicit ownership decision. This queue update records that transfer; all seven independent agent lanes remain separate from Chief's Q-01 work.
+Issue #5 comment 8073366796 established the seven independent lanes. The latest explicit Q-01 executor/branch resolution is 8073392314: `chatgpt-chief` owns Q-01 on `chief/q01-runtime-validation-2026-12-25`, based on exact primary c8e7842. Earlier intermediate branch choices are superseded and remain untouched. The seven independent specialist/read-only lanes remain separate from Chief's Q-01 implementation.
