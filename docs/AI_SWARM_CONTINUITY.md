@@ -269,3 +269,13 @@ Package N exact latest branch head `a3e353b23d88c441752201c5242695b0104323b3`: P
 - Preserve the original 2.0.0 legacy provider path: when the newer implementation ID is absent, resolve known legacy aliases or safe `standard` / `food` fallback from `item_class` and `is_edible`. Do not turn an arbitrary old class label into an explicit ID. Explicit unknown IDs still fail.
 - AI correction retries include the exact server validation cause. Runtime fixtures and VerificationSuite assertions are wired.
 - Code fix commits: `c59bbb1e4a6795bae980ff27468e20da8387fd0b`, `8d8727064b0da748a37e0e3ca30c44cb9ebacc07`, `2c19233219c03d4a92e1a1c1f1667d825772346d`, `52dbe5c9be49de53ce28b5a5cade98750235afbc`. Exact-head Push/PR runs 51770015594 / 51770020534 were pending at handoff head `8832f2a3ae257ee3d3f679f9bf8f79f6f676546c`; re-check. Owner runtime retest remains outstanding. Stage 1 remains incomplete; PR #14 Draft; main untouched.
+
+
+## Package O final verification state
+
+- Final code head `1aea68f543d23d6b8d76686ed4959177b31debe2`: exact Push Build 51770387174 PASS and PR Build 51770393168 PASS.
+- `verifyModLogic` explicitly passes BlockItem catalogue separation + legacy fallback and reports all focused regression checks passed.
+- The first compile attempt failed only due to missing `MainItem` import in `AICraftDebugCommand`; added in `e8a244bfcb5208122bcaa9ca3b26b9a25e182f92`, then exact-head CI passed.
+- Artifact 17843135088: JAR SHA `5ab53e4a5c4c3a89eea2afc93f072e8854e598aff0ae9c95f98566a03164c4c9`; ZIP SHA `9df2d74702aade8178a2c2ae326382b66580170f4216d0005e015fbfad30cab4`; original reference JAR SHA `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971` unchanged.
+- Owner live Minecraft test remains mandatory: block output must be routed through BLOCK, debug selftests should pass, and legacy-shaped original provider response must not produce an unregistered legacy error. No runtime acceptance claim until owner reports it.
+- Overall ~51%; Stage 1 incomplete; PR #14 Draft; main untouched.
