@@ -183,6 +183,12 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         }
 
         CompoundTag customData = itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (!specialBookModifier && resolved.adapterId().startsWith("trusted_output:")) {
+            // A template-output factory may provide its own mod components,
+            // but stale AICraft identity/provenance from a reused prototype
+            // must never leak into a newly generated result.
+            customData.remove("aicraft");
+        }
         CompoundTag tag = customData.getCompound("aicraft").copy();
         tag.putString("id", id);
         tag.putString("name", name);
