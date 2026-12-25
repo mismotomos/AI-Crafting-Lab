@@ -87,6 +87,7 @@ public final class RuntimeSmokeTest {
     private static final String BRUSH_TEST_ID = "runtime_generated_brush";
     private static final String BRUSH_TEST_NAME = "Runtime Turquoise Brush";
     private static final String ENCHANTED_TOOL_ID = "runtime_enchanted_pickaxe";
+    private static final String AMBIGUOUS_TEMPLATE_STATE_ID = "runtime_ambiguous_template_state";
     private static final UUID VARIATION_TEST_PLAYER = UUID.fromString("1b8746e4-4d8c-4bd5-a72e-4b7014b9c521");
     private static final String VARIATION_TEST_CONCEPT = "Runtime Repeated Item";
     private static final UUID GOLD_RAIL_EXAMPLE_PLAYER =
@@ -253,6 +254,7 @@ public final class RuntimeSmokeTest {
         createAndStoreVariationHistory(level);
         createAndStoreGoldRailVisualExample(level);
         createAndStoreEnchantedToolState(level);
+        createAndStoreAmbiguousTemplateState(level);
         if (brushRuntimeDiagnosticEnabled()) {
             createAndStoreBrush(level);
         } else {
@@ -365,6 +367,7 @@ public final class RuntimeSmokeTest {
         verifySavedVariationHistory(level);
         verifySavedGoldRailVisualExample(level);
         verifySavedEnchantedToolState(level);
+        verifySavedAmbiguousTemplateState(level);
         if (brushRuntimeDiagnosticEnabled()) {
             verifySavedBrush(level);
         } else {
@@ -777,6 +780,98 @@ public final class RuntimeSmokeTest {
                 transferred.getLevel(efficiency), transferred.getLevel(unbreaking),
                 transferred.getLevel(mending), durabilityOutcome.getInt("sourceSlot"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_RELOAD_PASS");
+    }
+
+    /**
+     * Ensures duplicate exact template stacks never cause the first stack's
+     * private CustomData to be copied arbitrarily into a new AICraft output.
+     */
+    private static void createAndStoreAmbiguousTemplateState(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The ambiguous-template verification chest is missing.");
+        }
+
+        ItemStack first = new ItemStack(Items.APPLE);
+        CompoundTag firstCustomData = new CompoundTag();
+        firstCustomData.putString("ownerMarker", "first-template-stack");
+        first.set(DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.of(firstCustomData));
+
+        ItemStack second = new ItemStack(Items.APPLE);
+        CompoundTag secondCustomData = new CompoundTag();
+        secondCustomData.putString("ownerMarker", "second-template-stack");
+        second.set(DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.of(secondCustomData));
+
+        ItemStack[] grid = new ItemStack[9];
+        for (int slot = 0; slot < grid.length; slot++) grid[slot] = ItemStack.EMPTY;
+        grid[2] = first;
+        grid[6] = second;
+
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:apple";
+        design.item_class = "minecraft:apple";
+        design.is_edible = true;
+        design.nutrition_value = 8;
+        design.food_is_solid_or_liquid = "solid";
+
+        ItemStack output = GeneratedItem.makeItem(
+                design, AMBIGUOUS_TEMPLATE_STATE_ID, "Runtime Ambiguous Template Apple",
+                new ItemStackArray(grid));
+        CompoundTag data = MainItem.getAICraftData(output);
+        CompoundTag sourceOutcome = findTransferOutcome(data, "ingredient_state_source");
+        CompoundTag customDataOutcome = findTransferOutcome(data, "custom_data");
+        if (!(output.getItem() instanceof MainFoodItem)
+                || !AMBIGUOUS_TEMPLATE_STATE_ID.equals(data.getString("id"))
+                || !"minecraft:apple".equals(data.getString("templateRegistryId"))
+                || sourceOutcome == null
+                || !"UNKNOWN".equals(sourceOutcome.getString("status"))
+                || sourceOutcome.getInt("sourceSlot") != -1
+                || !"UNKNOWN".equals(sourceOutcome.getString("sourceRegistryId"))
+                || customDataOutcome == null
+                || !"UNKNOWN".equals(customDataOutcome.getString("status"))
+                || customDataOutcome.getInt("sourceSlot") != -1
+                || !"UNKNOWN".equals(customDataOutcome.getString("sourceRegistryId"))
+                || data.contains("sourceCustomData")) {
+            throw new IllegalStateException("Duplicate exact template stacks must produce UNKNOWN rather than copying the first CustomData: "
+                    + data);
+        }
+        chest.setItem(14, output.copy());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] AMBIGUOUS_TEMPLATE_STATE_CREATE id={} matches=2 sourceStatus={} customDataStatus={} sourceSlot={}",
+                data.getString("id"), sourceOutcome.getString("status"),
+                customDataOutcome.getString("status"), customDataOutcome.getInt("sourceSlot"));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] AMBIGUOUS_TEMPLATE_STATE_CREATE_PASS");
+    }
+
+    private static void verifySavedAmbiguousTemplateState(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The ambiguous-template verification chest did not survive reload.");
+        }
+
+        ItemStack output = chest.getItem(14);
+        CompoundTag data = MainItem.getAICraftData(output);
+        CompoundTag sourceOutcome = findTransferOutcome(data, "ingredient_state_source");
+        CompoundTag customDataOutcome = findTransferOutcome(data, "custom_data");
+        if (!(output.getItem() instanceof MainFoodItem)
+                || !AMBIGUOUS_TEMPLATE_STATE_ID.equals(data.getString("id"))
+                || !"minecraft:apple".equals(data.getString("templateRegistryId"))
+                || sourceOutcome == null
+                || !"UNKNOWN".equals(sourceOutcome.getString("status"))
+                || sourceOutcome.getInt("sourceSlot") != -1
+                || customDataOutcome == null
+                || !"UNKNOWN".equals(customDataOutcome.getString("status"))
+                || customDataOutcome.getInt("sourceSlot") != -1
+                || data.contains("sourceCustomData")) {
+            throw new IllegalStateException("Duplicate-template UNKNOWN decision or no-copy guarantee did not survive save/reload: "
+                    + data);
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] AMBIGUOUS_TEMPLATE_STATE_RELOAD id={} sourceStatus={} customDataStatus={} sourceSlot={}",
+                data.getString("id"), sourceOutcome.getString("status"),
+                customDataOutcome.getString("status"), customDataOutcome.getInt("sourceSlot"));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] AMBIGUOUS_TEMPLATE_STATE_RELOAD_PASS");
     }
 
     private static boolean brushRuntimeDiagnosticEnabled() {
