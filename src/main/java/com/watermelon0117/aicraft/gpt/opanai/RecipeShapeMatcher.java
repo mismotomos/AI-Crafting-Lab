@@ -65,6 +65,47 @@ public final class RecipeShapeMatcher {
                 ? structural : null;
     }
 
+    /**
+     * Describes the semantic role of one exact 3x3 ingredient slot for the
+     * already matched recipe shape. Unknown/unmatched slots are not guessed.
+     */
+    public static String roleForSlot(ItemStack[] grid, Match match, int slot) {
+        if (grid == null || grid.length != 9 || slot < 0 || slot >= 9 || match == null) {
+            return "UNCLASSIFIED";
+        }
+        ItemStack stack = grid[slot];
+        if (stack == null || stack.isEmpty()) return "EMPTY";
+
+        String shape = match.shapeName();
+        if (shape.equals("Helmet") || shape.equals("Chestplate")
+                || shape.equals("Leggings") || shape.equals("Boots")) {
+            return "ARMOR_MATERIAL";
+        }
+
+        if (shape.equals("Pickaxe") && matchMixedMaterialPickaxe(grid) != null) {
+            if (slot == 0 || slot == 1 || slot == 2) return "TOOL_HEAD_MATERIAL";
+            if (slot == 4 || slot == 7) return "HANDLE";
+        }
+
+        for (Map.Entry<String, String> entry : PATTERNS) {
+            if (!entry.getKey().equals(shape)) continue;
+            for (String shifted : shiftPattern(entry.getValue())) {
+                if (!tryMatchStacks(grid, shifted).isEmpty()) {
+                    return switch (shifted.charAt(slot)) {
+                        case 'I' -> "TOOL_MATERIAL";
+                        case 'S' -> "HANDLE";
+                        default -> "INGREDIENT";
+                    };
+                }
+            }
+        }
+        return "INGREDIENT";
+    }
+
+    public static String roleForSlot(ItemStackArray recipe, Match match, int slot) {
+        return recipe == null ? "UNCLASSIFIED" : roleForSlot(recipe.items, match, slot);
+    }
+
     public static boolean matchesRequestedShape(String shapeName, String requestedResultName) {
         String shape = normalizeIntent(shapeName);
         String requested = normalizeIntent(requestedResultName);
