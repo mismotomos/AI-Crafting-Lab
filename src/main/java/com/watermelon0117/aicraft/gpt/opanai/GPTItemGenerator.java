@@ -362,7 +362,9 @@ public class GPTItemGenerator {
                         + "\n\nYour previous response did not satisfy the required JSON contract or did not "
                         + "select a resolvable registered implementation. Return one corrected JSON object "
                         + "with every required field, a valid exact implementation ID from the supplied "
-                        + "catalogue (or standard/food/brush legacy factory), and no unsupported mechanics. "
+                        + "catalogue (or standard/food/brush legacy factory). If the selected ITEM lists trusted_output_adapters, " +
+                        "return one exact matching output_adapter_id; otherwise leave it empty. Do not invent adapter IDs. " +
+                        "Do not add output_adapter_id to block or legacy selections. Return no unsupported mechanics. "
                         + (requiredImplementationId == null || requiredImplementationId.isBlank()
                         ? "" : "The exact required implementation_id is " + requiredImplementationId
                         + " and implementation_type must be item. ")
@@ -494,6 +496,10 @@ public class GPTItemGenerator {
         }
         if (result.implementation_id == null || result.implementation_id.isBlank()) {
             throw new IllegalArgumentException("Missing exact implementation_id.");
+        }
+        if (result.output_adapter_id != null && !result.output_adapter_id.isBlank()
+                && !"item".equalsIgnoreCase(result.implementation_type)) {
+            throw new IllegalArgumentException("output_adapter_id is valid only for an exact ITEM template selection.");
         }
 
         if (result.visual_description == null) result.visual_description = "";
