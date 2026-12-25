@@ -263,6 +263,13 @@ jobs:
               wait "$pid" || true
               return 1
             fi
+            if ! grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BASELINE_DEBUG_AUDIT_RESULT=' "$logfile"; then
+              echo "[PRIMARY_FULL_MINECRAFT] BASELINE_DEBUG_AUDIT_NOT_EXECUTED mode=$pass"
+              tail -n 180 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
             grep -Eq 'Self-test result: [0-9]+/[0-9]+ PASS' "$logfile"
             grep -Fq 'Block self-test: 8/8 PASS' "$logfile"
             grep -Fq "[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS mode=$pass" "$logfile"
@@ -292,6 +299,21 @@ jobs:
           run_feature_pass verify
           test -f primary-full-verify.log
           echo "[PRIMARY_FULL_MINECRAFT] PRIMARY_SOURCE_REAL_BLOCK_CREATE_AND_SECOND_PROCESS_VERIFY_PASS"
+
+      - name: Enforce the primary baseline audit as a separate hard acceptance gate
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pass in create verify; do
+            log="run/primary-installed-server/primary-full-$pass.log"
+            if ! grep -Fq 'DEBUG AUDIT PASSED' "$log"; then
+              echo "[PRIMARY_FULL_MINECRAFT] FINAL_ACCEPTANCE_FAIL: primary built-in debug audit did not pass in $pass."
+              grep -E 'Self-test result:|: FAIL|DEBUG AUDIT (PASSED|FAILED)' "$log" | tail -n 120 || true
+              exit 1
+            fi
+          done
+          echo "[PRIMARY_FULL_MINECRAFT] FINAL_ACCEPTANCE_PASS: both feature CREATE/VERIFY and primary baseline debug audit passed."
 
       - name: Record evidence-derived installation and non-tested client gates
         if: always()
