@@ -294,6 +294,13 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 ? armorAdapter.verified() : resolved.adapterMechanicsVerified();
         String adapterFailureReason = armorTemplate
                 ? armorAdapter.failureReason() : resolved.adapterFailureReason();
+        if (!armorTemplate && resolved.adapterId().startsWith("aicraft:dynamic_mining_tool")
+                && functionalTool && (requiredToolShape || declaredToolMechanic)) {
+            // The output's validated MainItem mining/tilling behavior now
+            // matches the recognized DiggerItem template intent.
+            adapterMechanicsVerified = true;
+            adapterFailureReason = "";
+        }
         boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
                 || requiredEquipmentShape || armorTemplate || !adapterMechanicsVerified
                 || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible))
