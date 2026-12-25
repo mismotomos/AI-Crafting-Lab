@@ -528,3 +528,10 @@ Still open / limitations:
 - No authenticated graphical client launch, player login, crafting GUI interaction, multiplayer/reconnect, external provider call, or full original 2.0.0 gameplay parity has been tested.
 - Vanilla archaeology BrushItem use remains NOT TESTED; BRUSH_RUNTIME_NOT_TESTED_SKIPPED is deliberately not a PASS.
 - Whole Stage 1 estimate may move from approximately 52% to approximately 53% because accepted block-example retrieval is a real feature runtime-verified. This is not 60%; test infrastructure alone is not counted. main remains untouched; PR #14 remains Draft.
+
+## 2026-12-25 — SWARM ACTIVE / rolling task queue
+
+The previous SOLO-only instruction has been superseded by the owner's newer direct activation instruction in this conversation: the owner connected the swarm through the supplied prompt, confirmed seven active agents, and confirmed ChatGPT is Chief. Current mode is SWARM ACTIVE (Control Room Issue #5 comment 8073135719).
+
+Use `SWARM_TASK_QUEUE.md` as the Chief-owned rolling backlog. After every accepted agent handoff, the Chief selects the next highest-priority unclaimed Stage 1 task and publishes a new assignment with exact branch/HEAD, exclusive file ownership, acceptance criteria and tests. The agent refreshes current instructions and posts a new CLAIM before continuing. If blocked, use bounded independent diagnostics/test-design/docs only when non-overlapping. Do not create filler tasks just to keep a process busy. This is not background execution: agents can continue only during their active sessions, and must leave resumable handoffs.
+
