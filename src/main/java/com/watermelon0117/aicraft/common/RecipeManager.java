@@ -200,7 +200,7 @@ public final class RecipeManager {
     private void dirtyAndSync() {
         if (isServer()) {
             ServerSide.data().setDirty();
-            PacketHandler.sendToAllClients(new CSyncRecipesPacket(ServerSide.data().recipes));
+            PacketHandler.sendRecipesToAllClients(ServerSide.data().recipes);
         }
     }
 
@@ -216,7 +216,13 @@ public final class RecipeManager {
         public static final List<RecipeManager.Recipe> CACHE = new ArrayList<>();
         /* Packet handler fills the cache */
         public static void refill(List<RecipeManager.Recipe> fresh) {
-            CACHE.clear();
+            applySync(fresh, true);
+        }
+
+        public static void applySync(List<RecipeManager.Recipe> fresh, boolean replace) {
+            if (replace) {
+                CACHE.clear();
+            }
             CACHE.addAll(fresh);
         }
     }
