@@ -12,6 +12,7 @@ import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.opanai.GPTIdeaGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.init.ItemInit;
@@ -910,11 +911,17 @@ public final class RuntimeSmokeTest {
                     + "exact=" + exactExamples + " moved=" + movedExamples);
         }
 
+        if (!new GPTIdeaGenerator().selfTestRetrievedExamplePrompt(recipe, exactExamples)
+                || !new GPTIdeaGenerator().selfTestRetrievedExamplePrompt(recipe,
+                        CraftVariationHistorySavedData.CraftExampleContext.none())) {
+            throw new IllegalStateException("Retrieved examples did not serialize to the local GPT idea prompt exactly.");
+        }
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_CREATE exactCount={} exactScore={} movedScore={} slots={} firstOutput={} visualSummary={}",
                 exactExamples.examples().size(), exactExamples.examples().get(0).similarityScore(),
                 movedExamples.examples().get(0).similarityScore(), firstExample.recipeSlots().size(),
                 firstExample.generatedId(), firstExample.visualSummary());
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_CREATE_PASS");
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_PROMPT_CREATE_PASS");
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] VARIATION_CREATE first=runtime_variation_one index1={} second=runtime_variation_two index2={} previousCount={} fingerprint={}",
                 firstContext.variationIndex(), secondContext.variationIndex(),
                 secondContext.previous().size(), firstContext.recipeFingerprint());
@@ -981,12 +988,17 @@ public final class RuntimeSmokeTest {
                     + restoredExamples);
         }
 
+        if (!new GPTIdeaGenerator().selfTestRetrievedExamplePrompt(
+                createVariationRecipe(), restoredExamples)) {
+            throw new IllegalStateException("Reloaded craft examples did not serialize to the local GPT idea prompt.");
+        }
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_RELOAD count={} first={} second={} slots={}",
                 restoredExamples.examples().size(),
                 restoredExamples.examples().get(0).generatedId(),
                 restoredExamples.examples().get(1).generatedId(),
                 restoredExamples.examples().get(0).recipeSlots().size());
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_RELOAD_PASS");
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] CRAFT_EXAMPLE_PROMPT_RELOAD_PASS");
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] VARIATION_RELOAD first={} second={} savedCount={} nextIndex={} previousCount={}",
                 firstData.getString("id"), secondData.getString("id"), saved.size(),
                 next.variationIndex(), next.previous().size());

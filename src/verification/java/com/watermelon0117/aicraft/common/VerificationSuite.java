@@ -479,6 +479,7 @@ public final class VerificationSuite {
                 "retrieveExamples(VARIATION_TEST_PLAYER, recipe, 3)",
                 "retrieveExamples(VARIATION_TEST_PLAYER, new ItemStackArray(movedGrid), 3)",
                 "CRAFT_EXAMPLE_CREATE_PASS", "CRAFT_EXAMPLE_RELOAD_PASS",
+                "CRAFT_EXAMPLE_PROMPT_CREATE_PASS", "CRAFT_EXAMPLE_PROMPT_RELOAD_PASS",
                 "recipeSlots().size() != 9", "similarityScore()",
                 "minecraft:redstone", "minecraft:stone", "minecraft:copper_ingot"
         }) {
@@ -490,6 +491,8 @@ public final class VerificationSuite {
                 || !history.contains("RecipeSlotEvidence")
                 || !history.contains("RecipeShapeMatcher.roleForSlot")
                 || !history.contains("tag.putInt(\"SchemaVersion\", 2)")
+                || !ideaGenerator.contains("public boolean selfTestRetrievedExamplePrompt(")
+                || !ideaGenerator.contains("retrieved_craft_examples")
                 || !ideaGenerator.contains("retrieved_craft_examples")
                 || !ideaGenerator.contains("historical_mechanic_status_not_evidence")
                 || !delegate.contains("proxyIdeaGenerator.generate(recipe, lang, user)")
