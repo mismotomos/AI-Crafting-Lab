@@ -135,6 +135,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean shovelShape = recipeShape != null && "Shovel".equals(recipeShape.shapeName());
         boolean hoeShape = recipeShape != null && "Hoe".equals(recipeShape.shapeName());
         boolean brushShape = recipeShape != null && "Brush".equals(recipeShape.shapeName());
+        boolean staffShape = recipeShape != null && "Staff".equals(recipeShape.shapeName());
+        boolean wandShape = recipeShape != null && "Wand".equals(recipeShape.shapeName());
         boolean requiredToolShape = requiredToolFeature != null;
         boolean requiredEquipmentShape = requiredEquipmentFeature != null;
         boolean armorTemplate = resolved.adapterId().startsWith("aicraft:armor:");
@@ -291,6 +293,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         String mechanicConcept = name + " "
                 + (requiredEquipmentShape || armorTemplate ? "equipment armor attributes " : "")
+                + (staffShape ? "staff use " : "")
+                + (wandShape ? "wand casting " : "")
                 + (json == null || json.mechanic_description == null ? "" : json.mechanic_description);
         ItemMechanicValidator.IdeaInspection conceptInspection =
                 ItemMechanicValidator.inspectIdeaOnStack(mechanicConcept, itemStack, specialBookModifier);
