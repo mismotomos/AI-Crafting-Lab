@@ -438,18 +438,25 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 || !(output.getItem() instanceof ArmorItem armor)) return false;
 
         Item template = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(templateId)).orElse(null);
-        if (template == null || output.getItem() == template || output.getItem() != expectedAICraftItem) return false;
+        if (template == null || !(template instanceof ArmorItem templateArmor)
+                || output.getItem() == template || output.getItem() != expectedAICraftItem) return false;
         if (armor.getEquipmentSlot() != expectedSlot || !MainItem.isMainItem(output)) return false;
         if (output.getMaxDamage() <= 0 || output.getDamageValue() != 0
                 || output.getOrDefault(DataComponents.MAX_STACK_SIZE, 64) != 1) return false;
         if (output.getAttributeModifiers() == null
                 || output.getAttributeModifiers().modifiers().isEmpty()) return false;
 
+        AICraftArmorItem armorOutput = (AICraftArmorItem) output.getItem();
+        if (armorOutput.getEnchantmentValue(output) != templateArmor.getEnchantmentValue()) return false;
+        if (!armorOutput.isValidRepairItem(output, new ItemStack(Items.IRON_INGOT))) return false;
+
         CompoundTag data = MainItem.getAICraftData(output);
         return "verified".equals(data.getString("mechanicStatus"))
                 && "APPLIED".equals(data.getString("equipmentStatus"))
                 && expectedSlot.getName().equals(data.getString("equipmentSlot"))
-                && templateId.equals(data.getString("equipmentTemplateRegistryId"));
+                && templateId.equals(data.getString("equipmentTemplateRegistryId"))
+                && data.getInt("equipmentTemplateEnchantmentValue") == templateArmor.getEnchantmentValue()
+                && "TEMPLATE_REPAIR_RULES_DELEGATED".equals(data.getString("equipmentRepairSemantics"));
     }
 
     private static ItemResult selfTestArmorResult(String templateId) {
