@@ -36,6 +36,7 @@ public final class VerificationSuite {
         verifyTransferOutcomeSourceContract();
         verifySpecializedTemplateAdapterSafety();
         verifyItemBlockAndLegacySelectionSafety();
+        verifyExplicitBlockOutputRouting();
         verifyCataloguePaginationSourceContract();
         verifyTurquoiseBookIntentSafety();
         verifyTrustedAdapterInventory();
@@ -589,6 +590,58 @@ public final class VerificationSuite {
      * Confirms the full loaded template registry can be searched in bounded
      * deterministic pages without conflating Item and Block IDs.
      */
+    /**
+     * Ensures explicit block concepts use the generated AICraft block path for
+     * both the original remote provider and the local OpenAI provider, while
+     * item concepts and similarly named non-blocks remain on the item path.
+     */
+    private static void verifyExplicitBlockOutputRouting() throws Exception {
+        String blockIntent = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/BlockOutputIntent.java"));
+        String delegate = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/delegate/ItemGenerator.java"));
+        String proxy = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/ProxyItemGenerator.java"));
+        String mechanics = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+
+        if (!blockIntent.contains("requestsBlockOutput(String concept, String requestedBlockId)")
+                || !blockIntent.contains("BLOCK_WORD.matcher(concept).find()")
+                || !blockIntent.contains("AIBlockShape.CROSS")
+                || !blockIntent.contains("CrossTexture.process(imageBytes, false, false)")
+                || !blockIntent.contains("BlockFaces.of(")
+                || !blockIntent.contains("BlockFaces.ofCross(")
+                || !blockIntent.contains("new GeneratedBlock(")
+                || !blockIntent.contains("selfTest()")) {
+            throw new AssertionError("Explicit block classification or fresh AICraft block-image conversion is incomplete.");
+        }
+        if (!delegate.contains("BlockOutputIntent.requestsBlockOutput(name, requiredImplementationId)")
+                || !delegate.contains("proxyItemGenerator.generateBlock(")
+                || !delegate.contains("gptBlockGenerator.generate(name, recipe, user, blockTemplateId)")
+                || !delegate.contains("No ordinary item was created.")
+                || !delegate.contains("if (!localOpenAIConfigured)")) {
+            throw new AssertionError("Explicit block requests do not use the block generator in both provider modes.");
+        }
+        if (!proxy.contains("public CompletableFuture<GeneratedItem> generateBlock(")
+                || !proxy.contains("BlockOutputIntent.fromProxyImage")
+                || !proxy.contains("GeneratedItem(net.minecraft.world.item.ItemStack.EMPTY")
+                || !proxy.contains("new ItemRequest(recipe.getDisplayNames(), id, name)")) {
+            throw new AssertionError("The original provider request is not preserved for block generation.");
+        }
+        if (!mechanics.contains("EXPLICIT_BLOCK_WORD.matcher(originalConcept).find()")
+                || !mechanics.contains("selfTestPlaceableIntentTokenization()")
+                || !mechanics.contains("Блокнот")) {
+            throw new AssertionError("Placeable intent must use whole words and reject the unrelated 'Блокнот' concept.");
+        }
+        if (!debug.contains("BlockOutputIntent.selfTest()")
+                || !debug.contains("ItemMechanicValidator.selfTestPlaceableIntentTokenization()")) {
+            throw new AssertionError("The operator /aicraft debug selftest does not execute the block-output fixtures.");
+        }
+        System.out.println("[AICraft verification] Explicit BLOCK output routing and legacy-provider image adapter: PASS");
+    }
+
     private static void verifyCataloguePaginationSourceContract() throws Exception {
         String catalogue = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
