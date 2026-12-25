@@ -83,6 +83,9 @@ public final class RuntimeSmokeTest {
     private static final String ENCHANTED_TOOL_ID = "runtime_enchanted_pickaxe";
     private static final UUID VARIATION_TEST_PLAYER = UUID.fromString("1b8746e4-4d8c-4bd5-a72e-4b7014b9c521");
     private static final String VARIATION_TEST_CONCEPT = "Runtime Repeated Item";
+    private static final UUID GOLD_RAIL_EXAMPLE_PLAYER =
+            UUID.fromString("6a44cb28-3d35-4c61-8bbf-6a6d9fc8ab02");
+    private static final String GOLD_RAIL_EXAMPLE_ID = "runtime_gold_gold_rails";
 
     private record ShapeTemplateCase(String registryId, AIBlockShape shape, String suffix) {
     }
@@ -212,6 +215,7 @@ public final class RuntimeSmokeTest {
         createAndStoreFoodDrink(level);
         createAndStoreEnergyTransfer(level);
         createAndStoreVariationHistory(level);
+        createAndStoreGoldRailVisualExample(level);
         createAndStoreEnchantedToolState(level);
         if (brushRuntimeDiagnosticEnabled()) {
             createAndStoreBrush(level);
@@ -291,6 +295,7 @@ public final class RuntimeSmokeTest {
         verifySavedFoodDrink(level);
         verifySavedEnergyTransfer(level);
         verifySavedVariationHistory(level);
+        verifySavedGoldRailVisualExample(level);
         verifySavedEnchantedToolState(level);
         if (brushRuntimeDiagnosticEnabled()) {
             verifySavedBrush(level);
@@ -798,6 +803,135 @@ public final class RuntimeSmokeTest {
                 saved.getItem().getUseAnimation(saved), saved.getMaxDamage(),
                 brushable.getHitDirection(), data.getString("mechanicStatus"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BRUSH_RELOAD_PASS");
+    }
+
+    private static ItemStackArray createGoldGoldRailsRecipe() {
+        ItemStack[] grid = new ItemStack[9];
+        for (int slot = 0; slot < grid.length; slot++) grid[slot] = ItemStack.EMPTY;
+        grid[3] = new ItemStack(Items.GOLD_INGOT);
+        grid[4] = new ItemStack(Items.RAIL);
+        grid[5] = new ItemStack(Items.GOLD_INGOT);
+        return new ItemStackArray(grid);
+    }
+
+    private static ItemStackArray createRelatedGoldRailsRecipe() {
+        ItemStack[] grid = new ItemStack[9];
+        for (int slot = 0; slot < grid.length; slot++) grid[slot] = ItemStack.EMPTY;
+        grid[6] = new ItemStack(Items.GOLD_INGOT);
+        grid[7] = new ItemStack(Items.RAIL);
+        grid[8] = new ItemStack(Items.GOLD_INGOT);
+        return new ItemStackArray(grid);
+    }
+
+    private static void createAndStoreGoldRailVisualExample(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The gold+gold+rails example chest is missing.");
+        }
+        ItemStackArray recipe = createGoldGoldRailsRecipe();
+        CraftVariationHistorySavedData history = CraftVariationHistorySavedData.get(level.getServer());
+        CraftVariationHistorySavedData.VariationContext context = history.createContext(
+                GOLD_RAIL_EXAMPLE_PLAYER, "Golden Rail Relic", recipe);
+        if (!context.enabled() || context.variationIndex() != 1 || context.isRepeat()) {
+            throw new IllegalStateException("The gold+gold+rails acceptance example did not start a fresh history: "
+                    + context);
+        }
+
+        ItemResult design = createVariationDesign(
+                "A newly composed relic using a harmonious warm gold-metal palette. "
+                + "Two gold accents frame a central rail-inspired line motif with repeated parallel metal details. "
+                + "Use the ingredients as visual inspiration only; do not copy ingredient icons or assemble a sprite collage.");
+        ItemStack output = GeneratedItem.makeItem(
+                design, GOLD_RAIL_EXAMPLE_ID, "Golden Rail Relic", recipe);
+        CraftVariationHistorySavedData.attachVariationMetadata(output, context);
+        history.recordAcceptedVariant(
+                GOLD_RAIL_EXAMPLE_PLAYER, "Golden Rail Relic", recipe, output, context);
+        chest.setItem(12, output.copy());
+
+        CraftVariationHistorySavedData.CraftExampleContext exact =
+                history.retrieveExamples(GOLD_RAIL_EXAMPLE_PLAYER, recipe, 3);
+        if (!exact.hasExamples() || exact.examples().size() != 1) {
+            throw new IllegalStateException("The exact gold+gold+rails recipe did not retrieve its accepted visual example: "
+                    + exact);
+        }
+        CraftVariationHistorySavedData.CraftExample example = exact.examples().get(0);
+        CraftVariationHistorySavedData.RecipeSlotEvidence[] slots =
+                new CraftVariationHistorySavedData.RecipeSlotEvidence[9];
+        example.recipeSlots().forEach(slot -> slots[slot.slot()] = slot);
+        if (!GOLD_RAIL_EXAMPLE_ID.equals(example.generatedId())
+                || example.recipeSlots().size() != 9
+                || !"minecraft:gold_ingot".equals(slots[3].registryId())
+                || !"minecraft:rail".equals(slots[4].registryId())
+                || !"minecraft:gold_ingot".equals(slots[5].registryId())
+                || !example.visualSummary().contains("warm gold-metal palette")
+                || !example.visualSummary().contains("rail-inspired line motif")) {
+            throw new IllegalStateException("The accepted gold+gold+rails example lost its exact materials, positions or visual associations: "
+                    + example);
+        }
+
+        CraftVariationHistorySavedData.CraftExampleContext related =
+                history.retrieveExamples(GOLD_RAIL_EXAMPLE_PLAYER, createRelatedGoldRailsRecipe(), 3);
+        if (!related.hasExamples()
+                || !GOLD_RAIL_EXAMPLE_ID.equals(related.examples().get(0).generatedId())
+                || related.examples().get(0).similarityScore() >= example.similarityScore()) {
+            throw new IllegalStateException("A related gold+gold+rails layout did not retrieve the reusable example below the exact-match score: "
+                    + "exact=" + exact + " related=" + related);
+        }
+        if (!new GPTIdeaGenerator().selfTestRetrievedExamplePrompt(recipe, exact)
+                || !new GPTIdeaGenerator().selfTestRetrievedExamplePrompt(recipe,
+                        CraftVariationHistorySavedData.CraftExampleContext.none())) {
+            throw new IllegalStateException("The gold+gold+rails visual example/policy did not survive local prompt JSON serialization.");
+        }
+
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] GOLD_RAIL_EXAMPLE_CREATE id={} slots={} exactScore={} relatedScore={} visualSummary={}",
+                example.generatedId(), example.recipeSlots().size(), example.similarityScore(),
+                related.examples().get(0).similarityScore(), example.visualSummary());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] GOLD_RAIL_EXAMPLE_CREATE_PASS");
+    }
+
+    private static void verifySavedGoldRailVisualExample(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The gold+gold+rails example chest did not survive world reload.");
+        }
+        ItemStack output = chest.getItem(12);
+        CompoundTag data = MainItem.getAICraftData(output);
+        if (!GOLD_RAIL_EXAMPLE_ID.equals(data.getString("id"))
+                || !"Golden Rail Relic".equals(data.getString("variationConcept"))
+                || data.getInt("variationIndex") != 1) {
+            throw new IllegalStateException("The accepted gold+gold+rails output identity/variation metadata did not survive reload: "
+                    + data);
+        }
+
+        CraftVariationHistorySavedData history = CraftVariationHistorySavedData.get(level.getServer());
+        ItemStackArray recipe = createGoldGoldRailsRecipe();
+        CraftVariationHistorySavedData.CraftExampleContext exact =
+                history.retrieveExamples(GOLD_RAIL_EXAMPLE_PLAYER, recipe, 3);
+        if (!exact.hasExamples() || exact.examples().size() != 1) {
+            throw new IllegalStateException("The accepted gold+gold+rails example was not restored by SavedData: " + exact);
+        }
+        CraftVariationHistorySavedData.CraftExample example = exact.examples().get(0);
+        if (!GOLD_RAIL_EXAMPLE_ID.equals(example.generatedId())
+                || example.recipeSlots().size() != 9
+                || !example.visualSummary().contains("warm gold-metal palette")
+                || !example.visualSummary().contains("rail-inspired line motif")
+                || !new GPTIdeaGenerator().selfTestRetrievedExamplePrompt(recipe, exact)) {
+            throw new IllegalStateException("The gold+gold+rails visual association or structured prompt payload changed after reload: "
+                    + example);
+        }
+        CraftVariationHistorySavedData.CraftExampleContext related =
+                history.retrieveExamples(GOLD_RAIL_EXAMPLE_PLAYER, createRelatedGoldRailsRecipe(), 3);
+        if (!related.hasExamples()
+                || !GOLD_RAIL_EXAMPLE_ID.equals(related.examples().get(0).generatedId())
+                || related.examples().get(0).similarityScore() >= example.similarityScore()) {
+            throw new IllegalStateException("The related recipe lost gold+gold+rails example ranking after reload: "
+                    + related);
+        }
+
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] GOLD_RAIL_EXAMPLE_RELOAD id={} slots={} exactScore={} relatedScore={} visualSummary={}",
+                example.generatedId(), example.recipeSlots().size(), example.similarityScore(),
+                related.examples().get(0).similarityScore(), example.visualSummary());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] GOLD_RAIL_EXAMPLE_RELOAD_PASS");
     }
 
     private static ItemStackArray createVariationRecipe() {

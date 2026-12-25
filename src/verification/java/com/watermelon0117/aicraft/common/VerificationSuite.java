@@ -40,6 +40,7 @@ public final class VerificationSuite {
         verifyRuntimeSmokeFoodDrink();
         verifyRuntimeSmokeEnergyTransfer();
         verifyRuntimeSmokeVariationHistory();
+        verifyRuntimeSmokeGoldRailVisualExample();
         verifyRuntimeSmokeCraftExampleRetrieval();
         verifyRuntimeSmokeEnchantedToolState();
         verifyRuntimeSmokeBrush();
@@ -500,6 +501,30 @@ public final class VerificationSuite {
             throw new AssertionError("The persistent accepted-example retrieval or legacy-provider isolation contract is missing.");
         }
         System.out.println("[AICraft verification] Accepted craft example storage/retrieval, slot evidence, ranking and prompt wiring: PASS");
+    }
+
+    private static void verifyRuntimeSmokeGoldRailVisualExample() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String generator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTIdeaGenerator.java"));
+        for (String required : new String[]{
+                "createAndStoreGoldRailVisualExample(level)", "verifySavedGoldRailVisualExample(level)",
+                "GOLD_RAIL_EXAMPLE_CREATE_PASS", "GOLD_RAIL_EXAMPLE_RELOAD_PASS",
+                "Items.GOLD_INGOT", "Items.RAIL",
+                "warm gold-metal palette", "rail-inspired line motif",
+                "createRelatedGoldRailsRecipe()", "similarityScore() >= example.similarityScore()"
+        }) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The gold+gold+rails visual-learning acceptance scenario is missing " + required);
+            }
+        }
+        if (!generator.contains("RETRIEVED_EXAMPLE_VISUAL_POLICY")
+                || !generator.contains("repeated geometry and motif relationships")
+                || !generator.contains("copy an example sprite")) {
+            throw new AssertionError("The retrieved-example prompt must teach reusable visual abstractions without sprite copying/collage.");
+        }
+        System.out.println("[AICraft verification] Owner gold+gold+rails visual learning example, related-recipe ranking and no-collage prompt policy: PASS");
     }
 
     private static void verifyRuntimeSmokeVariationHistory() throws Exception {
