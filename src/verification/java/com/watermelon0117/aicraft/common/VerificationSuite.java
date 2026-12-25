@@ -29,6 +29,7 @@ public final class VerificationSuite {
         verifyVisualArchitectResponseCompatibility();
         verifyRecipeIntentAndPatterns();
         verifyBrushAdapterSourceContract();
+        verifyPlannerSlotContextContract();
         verifyRecipeSnapshotSourceContract();
         verifyTransferOutcomeSourceContract();
         verifySpecializedTemplateAdapterSafety();
@@ -209,6 +210,29 @@ public final class VerificationSuite {
             throw new AssertionError("The Brush output mechanic is not validated or communicated to the AI planner.");
         }
         System.out.println("[AICraft verification] Real archaeology BrushItem adapter and recipe roles: PASS");
+    }
+
+    /**
+     * Ensures the planning model sees exact semantic ingredient roles in
+     * addition to the nine positions and detailed source-stack snapshots.
+     */
+    private static void verifyPlannerSlotContextContract() throws Exception {
+        String planner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
+        String matcher = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/RecipeShapeMatcher.java"));
+        if (!planner.contains("slot.addProperty(\"slot_index\", i)")
+                || !planner.contains("slot.addProperty(\"position\", SLOT_POSITIONS[i])")
+                || !planner.contains("slot.addProperty(\"stack_snapshot\"")
+                || !planner.contains("slot.addProperty(\"semantic_role\"")
+                || !planner.contains("RecipeShapeMatcher.roleForSlot(recipe, shape, i)")
+                || !matcher.contains("BRUSH_BRISTLE")
+                || !matcher.contains("BRUSH_CORE_MATERIAL")
+                || !matcher.contains("TOOL_HEAD_MATERIAL")
+                || !matcher.contains("ARMOR_MATERIAL")) {
+            throw new AssertionError("AI planner does not receive exact semantic roles for nine crafting slots.");
+        }
+        System.out.println("[AICraft verification] AI nine-slot semantic crafting context: PASS");
     }
 
     /**
