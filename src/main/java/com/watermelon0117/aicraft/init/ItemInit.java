@@ -25,14 +25,14 @@ public class ItemInit {
 
     public static final DeferredHolder<Item, AICraftArmorItem> MAIN_HELMET =
             ITEMS.register("meta_helmet_item", () -> new AICraftArmorItem(
-                    ArmorMaterials.IRON.value(), ArmorItem.Type.HELMET, new Item.Properties()));
+                    ArmorMaterials.IRON, ArmorItem.Type.HELMET, new Item.Properties()));
     public static final DeferredHolder<Item, AICraftArmorItem> MAIN_CHESTPLATE =
             ITEMS.register("meta_chestplate_item", () -> new AICraftArmorItem(
-                    ArmorMaterials.IRON.value(), ArmorItem.Type.CHESTPLATE, new Item.Properties()));
+                    ArmorMaterials.IRON, ArmorItem.Type.CHESTPLATE, new Item.Properties()));
     public static final DeferredHolder<Item, AICraftArmorItem> MAIN_LEGGINGS =
             ITEMS.register("meta_leggings_item", () -> new AICraftArmorItem(
-                    ArmorMaterials.IRON.value(), ArmorItem.Type.LEGGINGS, new Item.Properties()));
+                    ArmorMaterials.IRON, ArmorItem.Type.LEGGINGS, new Item.Properties()));
     public static final DeferredHolder<Item, AICraftArmorItem> MAIN_BOOTS =
             ITEMS.register("meta_boots_item", () -> new AICraftArmorItem(
-                    ArmorMaterials.IRON.value(), ArmorItem.Type.BOOTS, new Item.Properties()));
+                    ArmorMaterials.IRON, ArmorItem.Type.BOOTS, new Item.Properties()));
 }
