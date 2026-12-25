@@ -174,8 +174,10 @@ Current rule: owner-confirmed seven-agent swarm remains active; ChatGPT is Chief
 The exact validation branch/head, two completed run IDs, feature results, six red baseline checks and both text-artifact IDs/digests are recorded in the Q-01 section above and the corresponding Control Room reports 8073980611 / 8073981176. Final deliverable status is FEATURE_TESTS_PASS / PROJECT_ACCEPTANCE_BLOCKED_BY_PRIMARY_AUDIT; independent Q-09 review remains open.
 
 The current independent task roster after Q-01 handoff:
-- Original parity auditor — claimed / report pending.
-- Client runtime feasibility auditor — claimed / report pending.
-- Elytra output-adapter researcher — claimed / report pending.
-- Branch integration auditor — Q-09 read-only Q-01 harness review / report pending.
-- Q-03 owner modpack manifest, Q-05 item-state matrix, Q-08 GUI/player-flow plan — dispatched as three separate read-only slots; unique agent IDs and fresh claims still required.
+- Original parity auditor — original branch/scope retained; fresh [SYNC][CLAIM] and [REPORT] not observed at this sync.
+- Client runtime feasibility auditor — read-only scope retained; fresh [SYNC][CLAIM] and [REPORT] not observed at this sync.
+- Elytra output-adapter researcher — read-only scope retained; fresh [SYNC][CLAIM] and [REPORT] not observed at this sync.
+- Branch integration auditor — Q-09 read-only Q-01 harness review dispatched; fresh [SYNC][CLAIM] and [REPORT] not observed at this sync.
+- Q-03 owner modpack manifest, Q-05 item-state matrix, Q-08 GUI/player-flow plan — dispatched as three separate read-only slots; their placeholder agent-id text is instructional only, and real unique agent IDs/claims remain required.
+
+Owner has confirmed seven agents active; however, this queue records only claims/reports actually visible in Issue #5. Do not equate assignment with work started or accepted.
