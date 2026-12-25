@@ -993,3 +993,14 @@ Still open / limitations:
 - No authenticated graphical client launch, player login, crafting GUI interaction, multiplayer/reconnect, external provider call, or full original 2.0.0 gameplay parity has been tested.
 - Vanilla archaeology BrushItem use remains NOT TESTED; BRUSH_RUNTIME_NOT_TESTED_SKIPPED is deliberately not a PASS.
 - Whole Stage 1 estimate may move from approximately 52% to approximately 53% because accepted block-example retrieval is a real feature runtime-verified. This is not 60%; test infrastructure alone is not counted. main remains untouched; PR #14 remains Draft.
+
+
+## 2026-12-25 — start-testing must become a full playable Minecraft test environment
+
+Owner clarification: the purpose of `start-testing` is to provide a reproducible full Minecraft 1.21.1 + NeoForge 21.1.268 environment that can be launched and exercised like the owner's own game. Build-only, installed client files/profile, and headless dedicated-server boot are not enough.
+
+Required evidence is separated into: full client files/profile install; actual owner modpack/config/resource/data pack reproduction; graphical client launch and observable main menu; player connection to a matching local test server/world; actual AICraftingTable GUI interaction; gameplay checks for generation/crafting/items/blocks/use/equip/textures/mod interactions; save/reload and client/server sync. Dedicated server PASS is a separate gate and never substitutes for client or GUI PASS.
+
+Current state: full client files/assets/profile installation and disposable-world dedicated-server boot have passed on earlier exact heads, but graphical client launch, main menu, player login, GUI and real player interaction remain NOT TESTED. At inspection the tracked test instance lacked `minecraft/mods/` owner JARs; its clean saved log listed only Minecraft and NeoForge. JEI/Curios/Waystones/Balm fixtures are representative server tests only, not the owner's actual mod set.
+
+Implementation must add a reproducible graphical client launch (e.g. managed virtual display), use the actual available owner mod manifest/configs/world, collect logs and screenshots, and test player-side flows. Do not request/store credentials, fabricate authenticated profiles or bypass online authentication; state any exact session limitation honestly. See Issue #5 and Engineering Notebook DEC-20261225-023.
