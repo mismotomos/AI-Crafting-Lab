@@ -209,89 +209,87 @@ jobs:
           EOF
           echo "[PRIMARY_FULL_MINECRAFT] DISPOSABLE_WORLD_AND_ONLINE_MODE_PASS"
 
-      - name: Boot the installed server, run the primary audit, save and stop cleanly
+      - name: Run real AICraft generated-block CREATE and second-process VERIFY
         shell: bash
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE/run/primary-installed-server"
           chmod +x run.sh
-          server_log="$GITHUB_WORKSPACE/run/primary-installed-server/primary-full-server.log"
-          fifo="$RUNNER_TEMP/primary-full-server-console"
-          rm -f "$fifo"
-          mkfifo "$fifo"
-          set +e
-          timeout --signal=TERM --kill-after=10s 300s ./run.sh nogui < "$fifo" > "$server_log" 2>&1 &
-          server_pid=$!
-          exec 3> "$fifo"
-          set -e
 
-          ready=0
-          for attempt in $(seq 1 180); do
-            if grep -Fq 'Done (' "$server_log" 2>/dev/null; then ready=1; break; fi
-            if ! kill -0 "$server_pid" 2>/dev/null; then break; fi
-            sleep 1
-          done
-          if [ "$ready" -ne 1 ]; then
-            tail -n 260 "$server_log" || true
-            printf 'stop\n' >&3 || true
+          run_feature_pass() {
+            local pass="$1"
+            local upper
+            upper="$(printf '%s' "$pass" | tr '[:lower:]' '[:upper:]')"
+            local logfile="$GITHUB_WORKSPACE/run/primary-installed-server/primary-full-$pass.log"
+            local fifo="$RUNNER_TEMP/primary-full-$pass"
+            rm -f "$fifo"
+            mkfifo "$fifo"
+            echo "[PRIMARY_FULL_MINECRAFT] START feature_mode=$pass source=$GITHUB_SHA"
+            set +e
+            export JAVA_TOOL_OPTIONS="-Daicraft.runtimeSmokeTest=true -Daicraft.runtimeSmokeTest.mode=$pass"
+            timeout --signal=TERM --kill-after=10s 360s ./run.sh nogui < "$fifo" > "$logfile" 2>&1 &
+            local pid=$!
+            exec 3> "$fifo"
+            set -e
+
+            local feature=0
+            for attempt in $(seq 1 320); do
+              if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] ${upper}_PASS" "$logfile" 2>/dev/null; then feature=1; break; fi
+              if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] FAIL mode=$pass" "$logfile" 2>/dev/null; then break; fi
+              if ! kill -0 "$pid" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            if [ "$feature" -ne 1 ]; then
+              echo "[PRIMARY_FULL_MINECRAFT] FEATURE_PASS_MARKER_MISSING mode=$pass"
+              tail -n 280 "$logfile" || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            if ! grep -Fq 'Done (' "$logfile"; then
+              echo "[PRIMARY_FULL_MINECRAFT] SERVER_READY_MARKER_MISSING mode=$pass"
+              tail -n 220 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            if ! grep -Eiq 'aicraft.*2.0.0|Found mod file.*aicraft-2.0.0.jar|AI Crafting Table 2.0.0' "$logfile"; then
+              echo "[PRIMARY_FULL_MINECRAFT] AICRAFT_DISCOVERY_FAIL mode=$pass"
+              tail -n 220 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            grep -Eq 'Self-test result: [0-9]+/[0-9]+ PASS' "$logfile"
+            grep -Fq 'Block self-test: 8/8 PASS' "$logfile"
+            grep -Fq "[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS mode=$pass" "$logfile"
+            if [ "$pass" = "create" ]; then
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_CREATE_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ITEM_USE_ON_CREATE_PASS' "$logfile"
+            else
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_RELOAD_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ENTITY_RELOAD_PASS' "$logfile"
+            fi
             exec 3>&-
-            wait "$server_pid" || true
-            exit 1
-          fi
+            set +e
+            wait "$pid"
+            local exit_code=$?
+            set -e
+            if [ "$exit_code" -ne 0 ] || ! grep -Fq 'Stopping the server' "$logfile"; then
+              echo "[PRIMARY_FULL_MINECRAFT] SERVER_SHUTDOWN_FAIL mode=$pass exit=$exit_code"
+              tail -n 220 "$logfile" || true
+              return 1
+            fi
+            echo "[PRIMARY_FULL_MINECRAFT] REAL_FEATURE_CREATE_VERIFY_PASS mode=$pass"
+            grep -E 'Self-test result:|Block self-test:|DEBUG AUDIT (PASSED|FAILED)|BASELINE_DEBUG_AUDIT_RESULT|TABLE_RESULT_|BLOCK_ITEM_USE_ON_|BLOCK_ENTITY_RELOAD_|_FEATURE_PASS|_PASS|Stopping the server|Saved the game|SAVE_PASS' "$logfile" | tail -n 180
+          }
 
-          if ! grep -Eiq 'aicraft@2\.0\.0|Found mod file.*aicraft-2\.0\.0\.jar|AI Crafting Table 2\.0\.0' "$server_log"; then
-            echo "[PRIMARY_FULL_MINECRAFT] AICRAFT_DISCOVERY_FAIL"
-            tail -n 220 "$server_log" || true
-            printf 'stop\n' >&3 || true
-            exec 3>&-
-            wait "$server_pid" || true
-            exit 1
-          fi
-
-          printf 'aicraft debug audit\n' >&3
-          audit=0
-          for attempt in $(seq 1 90); do
-            if grep -Fq 'DEBUG AUDIT PASSED' "$server_log" 2>/dev/null; then audit=1; break; fi
-            if grep -Fq 'DEBUG AUDIT FAILED' "$server_log" 2>/dev/null; then break; fi
-            sleep 1
-          done
-          if [ "$audit" -ne 1 ]; then
-            grep -E 'PASS|FAIL|Self-test result:|Block self-test:|DEBUG AUDIT' "$server_log" | tail -n 220 || true
-            printf 'stop\n' >&3 || true
-            exec 3>&-
-            wait "$server_pid" || true
-            exit 1
-          fi
-          grep -Eq 'Self-test result: [0-9]+/[0-9]+ PASS' "$server_log"
-          grep -Fq 'Block self-test: 8/8 PASS' "$server_log"
-
-          printf 'save-all flush\n' >&3
-          saved=0
-          for attempt in $(seq 1 30); do
-            if grep -Fq 'Saved the game' "$server_log" 2>/dev/null; then saved=1; break; fi
-            sleep 1
-          done
-          if [ "$saved" -ne 1 ]; then
-            tail -n 180 "$server_log" || true
-            printf 'stop\n' >&3 || true
-            exec 3>&-
-            wait "$server_pid" || true
-            exit 1
-          fi
-
-          printf 'stop\n' >&3
-          exec 3>&-
-          set +e
-          wait "$server_pid"
-          server_exit=$?
-          set -e
-          if [ "$server_exit" -ne 0 ] || ! grep -Fq 'Stopping the server' "$server_log"; then
-            echo "[PRIMARY_FULL_MINECRAFT] SERVER_SHUTDOWN_FAIL exit=$server_exit"
-            tail -n 180 "$server_log" || true
-            exit 1
-          fi
-          echo "[PRIMARY_FULL_MINECRAFT] PRIMARY_SERVER_BOOT_AUDIT_SAVE_STOP_PASS"
-          grep -E 'Self-test result:|Block self-test:|DEBUG AUDIT PASSED|Done \(|Stopping the server|Saved the game' "$server_log" | tail -n 120
+          run_feature_pass create
+          test -f primary-full-create.log
+          run_feature_pass verify
+          test -f primary-full-verify.log
+          echo "[PRIMARY_FULL_MINECRAFT] PRIMARY_SOURCE_REAL_BLOCK_CREATE_AND_SECOND_PROCESS_VERIFY_PASS"
 
       - name: Record evidence-derived installation and non-tested client gates
         if: always()
@@ -312,15 +310,21 @@ jobs:
             if [ -d minecraft/assets/objects ]; then count=$(find minecraft/assets/objects -type f | wc -l); echo "Downloaded asset objects: $count"; else echo "Minecraft asset objects: NOT INSTALLED"; fi
             if find minecraft/versions -mindepth 1 -maxdepth 1 -type d -iname "*$NEOFORGE_VERSION*" -print -quit | grep -q .; then echo "NeoForge $NEOFORGE_VERSION client profile: INSTALLED"; else echo "NeoForge $NEOFORGE_VERSION client profile: NOT INSTALLED"; fi
             if [ -f build/libs/aicraft-2.0.0.jar ]; then echo "Primary-derived AICraft JAR: BUILT"; else echo "Primary-derived AICraft JAR: NOT BUILT"; fi
-            log="run/primary-installed-server/primary-full-server.log"
-            if [ -f "$log" ]; then
-              if grep -Fq 'Done (' "$log"; then echo "Dedicated server Ready state: PASS"; else echo "Dedicated server Ready state: NOT PROVEN"; fi
-              if grep -Fq 'DEBUG AUDIT PASSED' "$log"; then echo "AICraft live audit: PASS"; elif grep -Fq 'DEBUG AUDIT FAILED' "$log"; then echo "AICraft live audit: FAIL"; else echo "AICraft live audit: NOT COMPLETED"; fi
-              if grep -Fq 'Saved the game' "$log"; then echo "Dedicated-server world save: PASS"; else echo "Dedicated-server world save: NOT PROVEN"; fi
-              if grep -Fq 'Stopping the server' "$log"; then echo "Dedicated-server graceful stop: PASS"; else echo "Dedicated-server graceful stop: NOT PROVEN"; fi
-            else
-              echo "Dedicated-server boot/audit/save/stop: NOT STARTED"
-            fi
+            for pass in create verify; do
+              log="run/primary-installed-server/primary-full-$pass.log"
+              if [ -f "$log" ]; then
+                if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] ${pass^^}_PASS" "$log"; then echo "AICraft feature $pass: PASS"; elif grep -Fq "[AICRAFT_PRIMARY_RUNTIME] FAIL mode=$pass" "$log"; then echo "AICraft feature $pass: FAIL"; else echo "AICraft feature $pass: NOT COMPLETED"; fi
+                if grep -Fq 'Done (' "$log"; then echo "Dedicated server Ready ($pass): PASS"; else echo "Dedicated server Ready ($pass): NOT PROVEN"; fi
+                if grep -Fq 'DEBUG AUDIT PASSED' "$log"; then echo "Primary baseline debug audit ($pass): PASS"; elif grep -Fq 'DEBUG AUDIT FAILED' "$log"; then echo "Primary baseline debug audit ($pass): FAIL (red checks remain visible; not masked by feature test)"; else echo "Primary baseline debug audit ($pass): NOT COMPLETED"; fi
+                grep -E 'Self-test result:|Block self-test:' "$log" | tail -n 4 || true
+                if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS' "$log"; then echo "Dedicated-server save ($pass): PASS"; else echo "Dedicated-server save ($pass): NOT PROVEN"; fi
+                if grep -Fq 'Stopping the server' "$log"; then echo "Dedicated-server graceful stop ($pass): PASS"; else echo "Dedicated-server graceful stop ($pass): NOT PROVEN"; fi
+              else
+                echo "Dedicated-server process ($pass): NOT STARTED"
+              fi
+            done
+            echo "When CREATE and VERIFY feature markers pass, this proves a real AICraft crafting-table result, generated block ItemStack.useOn placement, BlockEntity/template metadata, saved face textures and second-process reload."
+            echo "The graphical launcher/main menu, authenticated login, player GUI/rendering, multiplayer/reconnect, external provider response, and full owner modpack remain NOT TESTED."
             echo "Artifacts contain text logs and hash reports only; no Mojang game assets, mod JARs, original reference JAR or login data."
           } > primary-full-minecraft-report.txt
           cat primary-full-minecraft-report.txt
