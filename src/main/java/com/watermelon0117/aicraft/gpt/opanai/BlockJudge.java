@@ -152,7 +152,7 @@ public final class BlockJudge {
             }
             CraftExample expected = examples.examples().get(0);
             return prompt.contains("RETRIEVED_VISUAL_EXAMPLES_JSON=")
-                    && prompt.contains("\\\"output_kind\\\":\\\""+expected.outputKind()+"\\\"")
+                    && prompt.contains("\\"output_kind\\":\\"" + expected.outputKind() + "\\"")
                     && prompt.contains(safe(expected.visualSummary()))
                     && prompt.contains("do not copy pixels, sprites, ingredient icons or collages");
         } catch (RuntimeException error) {
