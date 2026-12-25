@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.VariationContext;
 import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
@@ -88,7 +89,13 @@ public class GPTItemGenerator {
             "when the requested object's silhouette/readability genuinely needs the extra pixels; choose the smallest " +
             "size that works and provide a concrete texture_resolution_reason. Never choose a larger size merely " +
             "to add decorative noise. The visual design must still look like Minecraft pixel art and use a transparent " +
-            "background. The selected size is a visual decision only and cannot claim or alter item mechanics.";
+            "background. The selected size is a visual decision only and cannot claim or alter item mechanics. " +
+            "When a repeat_concept_variation context is supplied, create a clearly distinct variation of the SAME " +
+            "requested concept, not a different item category. Avoid repeating the prior visual summaries and names. " +
+            "Keep the same functional role and every requested mechanic; do not downgrade, remove, or invent mechanics " +
+            "to make the variation look different. Variation is primarily a new visual/design treatment harmonized " +
+            "with the same ingredient materials and Minecraft pixel-art style. Do not simply append 'v2' to an otherwise " +
+            "identical design. The variation seed is a design hint, not permission to alter mechanics.";
 
     private static final String[] SLOT_POSITIONS = {
             "Top Left", "Top Middle", "Top Right", "Middle Left", "Center",
@@ -104,10 +111,37 @@ public class GPTItemGenerator {
 
     private String buildPrompt(String name, String[] names, String[] details,
                                ItemStackArray recipe, BookModifier bookModifier,
-                               RecipeShapeMatcher.Match shape, String requiredImplementationId) {
+                               RecipeShapeMatcher.Match shape, String requiredImplementationId,
+                               VariationContext variationContext) {
         JsonObject payload = new JsonObject();
         payload.addProperty("request_type", "crafting_result");
         payload.addProperty("requested_result_concept", safe(name));
+        if (variationContext != null && variationContext.enabled()) {
+            JsonObject variation = new JsonObject();
+            variation.addProperty("concept_key", variationContext.concept());
+            variation.addProperty("variation_index", variationContext.variationIndex());
+            variation.addProperty("variation_seed", Long.toUnsignedString(variationContext.seed()));
+            variation.addProperty("is_repeat", variationContext.isRepeat());
+            variation.addProperty("same_concept_required", true);
+            variation.addProperty("preserve_functional_role_and_required_mechanics", true);
+            variation.addProperty("visual_instruction", variationContext.isRepeat()
+                    ? "Create a genuinely different visual/design variation of this same concept. Avoid all listed prior designs."
+                    : "Create the first canonical design of this concept; future repeats may use this as a reference.");
+            JsonArray previousVariants = new JsonArray();
+            variationContext.previous().forEach(previous -> {
+                JsonObject previousJson = new JsonObject();
+                previousJson.addProperty("display_name", safe(previous.displayName()));
+                previousJson.addProperty("template_id", safe(previous.templateId()));
+                previousJson.addProperty("output_item_id", safe(previous.outputItemId()));
+                previousJson.addProperty("visual_summary", safe(previous.visualSummary()));
+                previousJson.addProperty("seed", Long.toUnsignedString(previous.seed()));
+                previousVariants.add(previousJson);
+            });
+            variation.add("previous_variants", previousVariants);
+            payload.add("repeat_concept_variation", variation);
+        } else {
+            payload.addProperty("repeat_concept_variation", "unavailable");
+        }
         payload.addProperty("implementation_catalogue",
                 GeneratedItemClassRegistry.promptDescription(
                         name, recipe, shape, requiredImplementationId));
@@ -224,19 +258,26 @@ public class GPTItemGenerator {
                     + " (no ItemStack data available)";
         }
         return generateInternal(id, recipe, details,
-                buildVisualContext(recipe, details), null, user, "");
+                buildVisualContext(recipe, details), null, user, "", VariationContext.none());
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(String id, ItemStackArray recipe, String user) {
-        return generate(id, recipe, user, "");
+        return generate(id, recipe, user, "", VariationContext.none());
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(
             String id, ItemStackArray recipe, String user, String requiredImplementationId) {
+        return generate(id, recipe, user, requiredImplementationId, VariationContext.none());
+    }
+
+    public CompletableFuture<GPTItemGeneratorResult> generate(
+            String id, ItemStackArray recipe, String user, String requiredImplementationId,
+            VariationContext variationContext) {
         String[] names = recipe.getDisplayNames();
         String[] details = recipe.getDetailedDescriptions();
         return generateInternal(id, names, details, buildVisualContext(names, details),
-                recipe, user, requiredImplementationId);
+                recipe, user, requiredImplementationId,
+                variationContext == null ? VariationContext.none() : variationContext);
     }
 
     /**
@@ -261,14 +302,16 @@ public class GPTItemGenerator {
 
     private CompletableFuture<GPTItemGeneratorResult> generateInternal(
             String id, String[] names, String[] details, String visualContext,
-            ItemStackArray recipe, String user, String requiredImplementationId) {
+            ItemStackArray recipe, String user, String requiredImplementationId,
+            VariationContext variationContext) {
         BookModifier bookModifier = findConfirmedBookModifier(recipe);
         RecipeShapeMatcher.Match shape = recipe == null
                 ? RecipeShapeMatcher.match(names, id)
                 : RecipeShapeMatcher.match(recipe, id);
         String enforcedImplementationId = bookModifier == null
                 ? (requiredImplementationId == null ? "" : requiredImplementationId.trim()) : "";
-        String prompt = buildPrompt(id, names, details, recipe, bookModifier, shape, enforcedImplementationId);
+        String prompt = buildPrompt(id, names, details, recipe, bookModifier, shape,
+                enforcedImplementationId, bookModifier == null ? variationContext : VariationContext.none());
         System.out.println("[AICraft] Building structured live implementation request for: " + id);
 
         int catalogueSearchesRemaining = bookModifier == null && enforcedImplementationId.isBlank() ? 3 : 0;
