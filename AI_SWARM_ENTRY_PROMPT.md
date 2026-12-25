@@ -10,13 +10,13 @@
 
 
 
-## Current owner command — solo mode until activation
+## Current owner command — swarm active
 
-For the current delegation, ChatGPT is the Chief and works alone. **Do not start, invoke, assign, or coordinate other AI agents until the owner sends the exact command `ПОДКЛЮЧАЙ`.** Until then, the Chief handles implementation and integration personally. After that command, read the newest Issue #5 messages, refresh branch/file ownership, and create a coordinated non-overlapping task plan before assigning work. The owner's mod-delivery milestones are 60%, 70%, 80%, 90% and 100% of the full Stage 1 checklist; every package must come from an exact tested SHA with a hash and known limitations. Never claim these milestones from CI/test-count alone.
+The owner has directly activated the swarm using the supplied prompt, confirmed seven active agents, and confirmed ChatGPT is Chief. **SWARM ACTIVE.** ChatGPT coordinates the agents, owns integration/release decisions, validates handoffs and maintains the rolling non-overlapping task queue in `SWARM_TASK_QUEUE.md`. The Chief assigns the next meaningful, unclaimed Stage 1 package after accepting a previous handoff. Keep work purposeful; do not create filler tasks or duplicate active scopes. This mode does not imply agents can run in the background after their sessions close. The owner's mod-delivery milestones remain 60%, 70%, 80%, 90% and 100% of the full Stage 1 checklist, with each package tied to an exact tested SHA, hash, tests and known limitations.
 
-## Exact activation trigger — dedicated rule
+## Activation record and current mode
 
-Read `SWARM_ACTIVATION_COMMAND.md` as the definitive trigger. Activate only when the owner sends the exact standalone message `ПОДКЛЮЧАЙ`. A quoted, mentioned, or discussed occurrence is not activation. Until that standalone owner command arrives, ChatGPT alone remains Chief and implementer; do not launch or delegate to other agents. Upon activation, refresh the canonical memory, branch/HEAD, file ownership and newest Control Room Issue #5 comments before delegating non-overlapping tasks.
+The exact standalone trigger was the original activation protocol. The owner has since directly activated and connected the swarm in this conversation and confirmed seven agents active; this newer direct instruction overrides the historical SOLO status. Current mode is SWARM ACTIVE, as recorded in Control Room Issue #5 comment 8073135719. Do not reimpose the old SOLO gate on already-connected agents. The owner may connect further agents; register each role and scope in Issue #5 before work. Before each new package, refresh canonical memory, entry prompt, activation file, branch/HEAD, file ownership and newest Issue #5 messages.
 
 ## 1. Сначала синхронизация, потом работа
 
@@ -107,7 +107,11 @@ Read `SWARM_ACTIVATION_COMMAND.md` as the definitive trigger. Activate only when
 - обнови `AI_SWARM_RESTART_HANDOFF.md` и Issue #5 с точным commit SHA, файлами, причиной, сохранённым поведением, тестами/run IDs и оставшимися пробелами;
 - не стирай историю и не превращай NOT TESTED в PASS.
 
-## 7. Формат связи с роем
+## 7. Rolling assignment rule
+
+After a specialist posts a complete [HANDOFF]/[REPORT], the Chief validates the deliverable and either returns it for a focused fix or assigns the next highest-priority unclaimed Stage 1 package from `SWARM_TASK_QUEUE.md`. Each new assignment must identify an exact branch/HEAD, exclusive file ownership, explicit acceptance criteria, test plan and blockers. The agent must publish a fresh [CLAIM] before touching the new scope. If no meaningful independent task exists, assign a bounded read-only audit/test-design task or record STANDBY; never invent filler to keep a process busy. Agents may continue only while their own sessions are active; no background execution is implied.
+
+## 8. Формат связи с роем
 
 Используй понятные структурированные сообщения:
 
