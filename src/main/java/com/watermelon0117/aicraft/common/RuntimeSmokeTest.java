@@ -22,6 +22,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
@@ -195,6 +196,23 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] BLOCK_ITEM_USE_ON_CREATE_PASS block={} template={} mechanicStatus={} position={}",
                 BLOCK_ID, placedData.getString("templateRegistryId"),
                 placedData.getString("mechanicStatus"), outputPos);
+
+        BlockPos chestPos = testPosition(level, 16, 0, 8);
+        level.setBlock(chestPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The persistent generated-result chest BlockEntity was not created.");
+        }
+        chest.setItem(0, output.copy());
+        chest.setChanged();
+        ItemStack storedOutput = chest.getItem(0);
+        if (!BLOCK_ID.equals(AIBlockItem.getGeneratedId(storedOutput))
+                || !MainItem.isMainItem(storedOutput)) {
+            throw new IllegalStateException("The generated AICraft BlockItem was not stored in the persistent chest.");
+        }
+        verifyBlockData(MainItem.getAICraftData(storedOutput), "chest-stored generated block immediately after creation");
+        LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS block={} container={} slot=0",
+                BLOCK_ID, chestPos);
     }
 
     private static void verify(MinecraftServer server) throws Exception {
@@ -223,6 +241,17 @@ public final class RuntimeSmokeTest {
         verifyBlockData(placedData, "placed block after reload");
         verifyTextureFiles(FileUtil.getBlockTextureFolder());
 
+        BlockPos chestPos = testPosition(level, 16, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The generated-result chest did not survive second-process reload.");
+        }
+        ItemStack storedOutput = chest.getItem(0);
+        if (!MainItem.isMainItem(storedOutput)
+                || !BLOCK_ID.equals(AIBlockItem.getGeneratedId(storedOutput))) {
+            throw new IllegalStateException("The generated AICraft BlockItem did not survive inside the chest after reload.");
+        }
+        verifyBlockData(MainItem.getAICraftData(storedOutput), "chest-stored generated block after reload");
+
         BlockFaces restoredFaces = BlockTextureStore.load(FileUtil.getBlockTextureFolder(), BLOCK_ID);
         restoredFaces.validated();
         if (restoredFaces.byteSize() <= 0) {
@@ -233,6 +262,8 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] BLOCK_ENTITY_RELOAD_PASS block={} template={} mechanicStatus={} textureBytes={}",
                 BLOCK_ID, placedData.getString("templateRegistryId"),
                 placedData.getString("mechanicStatus"), restoredFaces.byteSize());
+        LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS block={} container={} slot=0",
+                BLOCK_ID, chestPos);
     }
 
     private static void verifyBlockData(CompoundTag data, String context) {
