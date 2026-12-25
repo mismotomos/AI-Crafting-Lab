@@ -32,9 +32,11 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse "$PRIMARY_BASE_SHA")" = "$PRIMARY_BASE_SHA"
           git merge-base --is-ancestor "$PRIMARY_BASE_SHA" HEAD
-          if ! git diff --quiet "$PRIMARY_BASE_SHA" HEAD -- src/main/java src/main/resources; then
-            echo "Production source/resource paths changed; refusing full environment test."
-            git diff --name-only "$PRIMARY_BASE_SHA" HEAD -- src/main/java src/main/resources
+          test -f src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java
+          unexpected_source_paths="$(git diff --name-only "$PRIMARY_BASE_SHA"...HEAD -- src/main/java src/main/resources | grep -Fvx 'src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java' || true)"
+          if [ -n "$unexpected_source_paths" ]; then
+            echo "Unexpected production Java/resources changes; only the explicitly approved new opt-in test helper is permitted:"
+            printf '%s\n' "$unexpected_source_paths"
             exit 1
           fi
           while IFS= read -r path; do
