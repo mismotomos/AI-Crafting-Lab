@@ -715,3 +715,29 @@ Implementation branch: chief/restart-2.0.0-from-original. PR #14 remains OPEN/DR
 **~50% of the entire owner list.** The earlier 57% estimate was too high because it underweighted the absent million-example corpus/training, variations, per-mod mechanics, broad operational transfer, original parity and live runtime acceptance.
 
 Going forward, code audit must happen together with checklist execution: compare the actual code to the owner list, implement the next safe missing requirement, add regression tests, and record each idea/change/fix in BRANCH_STATUS, canonical archive and Control Room Issue #5. Keep PR #14 Draft. No intended feature/code changes on main.
+
+
+## DEC-20261225-008 — Package N: strict staff/wand recipe families and owner gameplay checkpoint
+
+**Implementation SHA:** `1e029f5432d2318853328e085ffe468fa7da3fc8`  
+**Exact-head CI:** Push 51768360283 PASS; PR 51768367645 PASS.  
+**Owner test artifact:** 17840889824. Mod JAR SHA-256 `300b4c8e8e147f4fb9ccb3d18e5a481611284951b0ec06718d8f0b8bd6989177`.  
+**Original reference:** SHA-256 `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`.
+
+### Implementation
+1. Added separate strict 3x3 Staff and Wand recipe families. Staff uses a focus at slot 0 and shaft pieces at slots 4/8. Wand uses focus slot 1 and handle slot 4. Both pattern strings are exactly 9 characters, checked against all current pattern entries.
+2. Focus candidates are not generic material candidates. They require a registered gem/crystal/metal tag or an explicit supported vanilla/material identity. Durability-bearing tools, foods, containers, bundles, attribute-wearables, dig-action items and stick/rod handles are rejected. Ordinary oak planks are explicitly rejected in regression fixtures.
+3. Added semantic roles STAFF_FOCUS, STAFF_SHAFT, WAND_FOCUS, WAND_HANDLE on both string and real ItemStack matcher paths.
+4. Request-aware matching tries the result family first so a structurally similar shovel cannot win on declaration order. Negative fixtures prevent staff/wand/shovel cross-classification.
+5. AI prompt includes actual focus/shaft/handle positions. Full-catalogue search and relevance rank classes such as StaffItem/StaveItem/WandItem/RodItem and associated focus terms.
+6. GeneratedItem appends `staff use` / `wand casting` intent to mechanic validation when corresponding recipe shape is used. Validator treats both as unsupported custom capabilities until a TrustedItemMechanicAdapter proves them on the exact final output. No adapter -> UNKNOWN/red, not green.
+7. Added `RecipeShapeMatcher.selfTestStaffWandPatterns()` using real registered ItemStacks and exposed it in `/aicraft debug selftest`.
+8. VerificationSuite string fixtures cover positive staff/wand recipes, exact roles, Russian result names, negative regular plank focus, and non-confusion with shovel/each other.
+9. Found a genuine C-token matcher bug while reviewing the new paths: focus was validated but not returned as a successful matched material. Fixed both ItemStack and string branches to record the focus's item/id as the matched pattern material.
+
+### Build and owner test boundary
+- Push 51768360283 PASS and PR 51768367645 PASS at the exact same code SHA.
+- Built mod artifact includes the modified mod and the untouched original reference JAR. Original checksum matches the canonical baseline.
+- This is a targeted owner gameplay-test checkpoint. In a backup/throwaway world run `/aicraft debug selftest`, test brush on archaeology blocks, staff layout slots 0/4/8 and wand layout slots 1/4. Staff/wand are expected to remain RED/UNKNOWN until actual mod integrations supply output and mechanic adapters; this package intentionally does not pretend to ship spellcasting.
+- Runtime test has NOT YET been performed by the owner or developer. Exact gameplay, renderer, save/reload, network, battery/enchantment persistence and multiplayer remain open.
+- Overall estimate adjusted modestly from ~50% to **~51%**. Stage 1 NOT COMPLETE. PR #14 remains Draft.
