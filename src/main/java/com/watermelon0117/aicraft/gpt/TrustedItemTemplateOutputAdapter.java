@@ -32,6 +32,11 @@ public interface TrustedItemTemplateOutputAdapter {
      * plan and chooses texture routing, so it must be side-effect-free and
      * deterministic for the supplied template/design. Do not persist state
      * or consume ingredients here; common craft finalization handles that.
+     *
+     * The returned Item must implement AICraftGeneratedOutput. Returning an
+     * unrelated new vanilla/mod Item is rejected even when its identity differs
+     * from the source template. This ensures the adapter returns a generated
+     * AICraft output rather than merely a different item.
      */
     ItemStack createOutput(Item template, ItemResult design);
 
