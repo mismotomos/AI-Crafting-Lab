@@ -1,0 +1,272 @@
+name: Primary-source NeoForge runtime smoke
+
+on:
+  push:
+    branches: [ chief/q01-primary-runtime-acceptance ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: primary-runtime-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  primary-runtime-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PRIMARY_BASE_SHA: c8e78429f89587e11d6eec5a99f6e6b113bda2ec
+      TEST_FIXTURE_REF: c47f3f82290bd8d455c1290c2360e679fc30059b
+      NEOFORGE_VERSION: 21.1.268
+    steps:
+      - name: Check out the primary-derived validation source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prove source ancestry and test-only change boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual_head="$(git rev-parse HEAD)"
+          actual_base="$(git rev-parse "$PRIMARY_BASE_SHA")"
+          test "$actual_base" = "$PRIMARY_BASE_SHA"
+          git merge-base --is-ancestor "$PRIMARY_BASE_SHA" HEAD
+          if ! git diff --quiet "$PRIMARY_BASE_SHA" HEAD -- src/main/java src/main/resources; then
+            echo "Production Java/resources changed on the validation branch; refusing to run."
+            git diff --name-only "$PRIMARY_BASE_SHA" HEAD -- src/main/java src/main/resources
+            exit 1
+          fi
+          while IFS= read -r path; do
+            case "$path" in
+              .github/workflows/runtime-smoke.yml|.github/workflows/full-minecraft-runtime.yml|.github/workflows/mod-compatibility.yml|.github/scripts/primary-runtime/*|src/verification/java/com/watermelon0117/aicraft/common/PrimaryRuntimeVerification.java|BRANCH_STATUS.md)
+                ;;
+              *)
+                echo "Non-allowlisted validation-branch path: $path"
+                exit 1
+                ;;
+            esac
+          done < <(git diff --name-only "$PRIMARY_BASE_SHA"...HEAD)
+          {
+            echo "source_base=$actual_base"
+            echo "validation_head=$actual_head"
+            echo "fixture_ref=$TEST_FIXTURE_REF"
+            echo "source_under_test=primary-derived"
+          } | tee primary-source-proof.txt
+          echo "[PRIMARY_RUNTIME] SOURCE_ANCESTRY_AND_TEST_ONLY_BOUNDARY_PASS"
+
+      - name: Check out only the supplied world from the separate test-environment ref
+        uses: actions/checkout@v4
+        with:
+          ref: c47f3f82290bd8d455c1290c2360e679fc30059b
+          path: _test_environment
+          fetch-depth: 1
+          sparse-checkout: |
+            minecraft/saves/testing
+          sparse-checkout-cone-mode: true
+
+      - name: Verify the fixture is data-only and prepare a disposable world copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f _test_environment/minecraft/saves/testing/level.dat
+          if find _test_environment -type f \( -name '*.java' -o -name '*.gradle' -o -name '*.jar' \) | grep -q .; then
+            echo "The sparse fixture checkout unexpectedly contains source/build/binary files."
+            exit 1
+          fi
+          mkdir -p run/primary-server/testing
+          cp -a _test_environment/minecraft/saves/testing/. run/primary-server/testing/
+          rm -f run/primary-server/testing/session.lock
+          cat > run/primary-server/eula.txt <<'EOF'
+          eula=true
+          EOF
+          cat > run/primary-server/server.properties <<'EOF'
+          level-name=testing
+          online-mode=true
+          server-port=25565
+          gamemode=creative
+          force-gamemode=true
+          difficulty=peaceful
+          spawn-protection=0
+          view-distance=5
+          simulation-distance=5
+          enable-command-block=true
+          motd=AI Crafting Lab primary-source runtime validation
+          EOF
+          echo "[PRIMARY_RUNTIME] SEPARATE_DISPOSABLE_WORLD_FIXTURE_PASS"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Build the primary-derived AICraft source and run verifyModLogic
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew build -Pneo_version="$NEOFORGE_VERSION" --no-daemon --stacktrace
+          test -f build/libs/aicraft-2.0.0.jar
+          sha256sum build/libs/aicraft-2.0.0.jar | tee primary-aicraft-jar.sha256
+          echo "[PRIMARY_RUNTIME] PRIMARY_SOURCE_BUILD_AND_VERIFY_PASS"
+
+      - name: Download and verify the official NeoForge server installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          installer_url="https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE_VERSION/neoforge-$NEOFORGE_VERSION-installer.jar"
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url" -o neoforge-installer.jar
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url.sha256" -o neoforge-installer.jar.sha256
+          expected="$(awk '{print $1}' neoforge-installer.jar.sha256)"
+          actual="$(sha256sum neoforge-installer.jar | awk '{print $1}')"
+          test -n "$expected"
+          test "$actual" = "$expected"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --installServer "$GITHUB_WORKSPACE/run/primary-server"
+          test -f run/primary-server/run.sh
+          mkdir -p run/primary-server/mods run/primary-server/logs
+          install -m 0644 build/libs/aicraft-2.0.0.jar run/primary-server/mods/aicraft-2.0.0.jar
+          echo "[PRIMARY_RUNTIME] OFFICIAL_NEOFORGE_SERVER_INSTALL_PASS"
+          echo "NeoForge installer SHA-256: $actual" | tee primary-neoforge-installer-sha256.txt
+
+      - name: Boot the exact primary-derived server twice and run its real AICraft audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x run/primary-server/run.sh
+          cd "$GITHUB_WORKSPACE/run/primary-server"
+
+          run_audit_pass() {
+            local pass="$1"
+            local logfile="$GITHUB_WORKSPACE/run/primary-server/primary-$pass.log"
+            local fifo="$RUNNER_TEMP/primary-runtime-$pass"
+            rm -f "$fifo"
+            mkfifo "$fifo"
+            echo "[PRIMARY_RUNTIME] START pass=$pass source=$GITHUB_SHA"
+            set +e
+            timeout --signal=TERM --kill-after=10s 240s ./run.sh nogui < "$fifo" > "$logfile" 2>&1 &
+            local pid=$!
+            exec 3> "$fifo"
+            set -e
+
+            local ready=0
+            for attempt in $(seq 1 180); do
+              if grep -Fq 'Done (' "$logfile" 2>/dev/null; then
+                ready=1
+                break
+              fi
+              if ! kill -0 "$pid" 2>/dev/null; then
+                break
+              fi
+              sleep 1
+            done
+            if [ "$ready" -ne 1 ]; then
+              echo "[PRIMARY_RUNTIME] SERVER_BOOT_FAIL pass=$pass"
+              tail -n 260 "$logfile" || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+
+            if ! grep -Eiq 'aicraft@2\.0\.0|Found mod file.*aicraft-2\.0\.0\.jar|AI Crafting Table 2\.0\.0' "$logfile"; then
+              echo "[PRIMARY_RUNTIME] AICRAFT_MOD_DISCOVERY_FAIL pass=$pass"
+              tail -n 260 "$logfile" || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+
+            printf 'aicraft debug audit\n' >&3
+            local audit=0
+            for attempt in $(seq 1 90); do
+              if grep -Fq 'DEBUG AUDIT PASSED' "$logfile" 2>/dev/null; then
+                audit=1
+                break
+              fi
+              if grep -Fq 'DEBUG AUDIT FAILED' "$logfile" 2>/dev/null; then
+                break
+              fi
+              sleep 1
+            done
+            if [ "$audit" -ne 1 ]; then
+              echo "[PRIMARY_RUNTIME] AICRAFT_AUDIT_FAIL pass=$pass"
+              grep -E 'PASS|FAIL|Self-test result:|Block self-test:|DEBUG AUDIT' "$logfile" | tail -n 220 || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+
+            grep -Eq 'Self-test result: [0-9]+/[0-9]+ PASS' "$logfile"
+            grep -Fq 'Block self-test: 8/8 PASS' "$logfile"
+            printf 'save-all flush\n' >&3
+            local saved=0
+            for attempt in $(seq 1 30); do
+              if grep -Fq 'Saved the game' "$logfile" 2>/dev/null; then
+                saved=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$saved" -ne 1 ]; then
+              echo "[PRIMARY_RUNTIME] WORLD_SAVE_FAIL pass=$pass"
+              tail -n 180 "$logfile" || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            printf 'stop\n' >&3
+            exec 3>&-
+            set +e
+            wait "$pid"
+            local exit_code=$?
+            set -e
+            if [ "$exit_code" -ne 0 ] || ! grep -Fq 'Stopping the server' "$logfile"; then
+              echo "[PRIMARY_RUNTIME] SERVER_STOP_FAIL pass=$pass exit=$exit_code"
+              tail -n 180 "$logfile" || true
+              return 1
+            fi
+            echo "[PRIMARY_RUNTIME] SERVER_AUDIT_AND_SAVE_PASS pass=$pass"
+            grep -E 'Self-test result:|Block self-test:|DEBUG AUDIT PASSED|Done \(|Stopping the server|Saved the game' "$logfile" | tail -n 120
+          }
+
+          run_audit_pass create
+          test -f primary-create.log
+          run_audit_pass reload
+          echo "[PRIMARY_RUNTIME] PRIMARY_SOURCE_SERVER_CREATE_AND_SECOND_PROCESS_RELOAD_AUDIT_PASS"
+
+      - name: Write the exact scope and test-limit report
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "Source base: $PRIMARY_BASE_SHA"
+            echo "Validation source HEAD: $GITHUB_SHA"
+            echo "Environment fixture ref: $TEST_FIXTURE_REF (world directory only)"
+            echo "Minecraft: 1.21.1; NeoForge: $NEOFORGE_VERSION; Java: 21"
+            echo "Build and verifyModLogic: see workflow log."
+            echo "Live audit: /aicraft debug audit on two distinct dedicated-server processes."
+            echo "This workflow DOES NOT claim generated-block CREATE/placement/save-reload feature coverage, native BrushItem archaeology, player GUI, graphical client launch, player login, multiplayer, reconnect, external AI provider response, or full owner-modpack compatibility."
+            echo "It verifies the primary-derived server loads AICraft, executes its existing in-game/server-side audit, saves the disposable test world, and boots/reloads it in a second process."
+          } > primary-runtime-scope-report.txt
+
+      - name: Upload text-only runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: primary-source-runtime-evidence
+          path: |
+            primary-source-proof.txt
+            primary-aicraft-jar.sha256
+            primary-neoforge-installer-sha256.txt
+            primary-runtime-scope-report.txt
+            run/primary-server/primary-create.log
+            run/primary-server/primary-reload.log
+          if-no-files-found: warn
+          retention-days: 14
