@@ -348,3 +348,52 @@ After the successful code-bearing SHA, the branch received a documentation-only 
 - parent/code-bearing SHA: 9bcbbe2a13b078d173fe9047c1244625009a573a;
 - sole changed file: BRANCH_STATUS.md.
 Refresh CI for the new tip before making any claim that the current PR head itself has checks; source code remains the code-bearing parent above.
+
+## Stage 1 armor adapter — implementation and correction log (2026-12-25)
+
+**Implementation branch:** chief/restart-2.0.0-from-original  
+**Latest code HEAD at log time:** b9b2ebf13325b5cdd584fcf3c01367f992af79d2  
+**PR:** #14 draft.  
+**Package status:** SOURCE IMPLEMENTED; latest exact-head CI still running when this note was written. Do not mark package PASS until both exact-head workflows finish and the output JAR is inspected.
+
+### Scope and implementation
+- Added a dedicated `AICraftArmorItem extends ArmorItem` base, retaining native 1.21.1 `ArmorItem`/equipment-slot behavior and the existing dynamic AICraft inventory icon renderer.
+- Registered dedicated fresh AICraft output items for HEAD, CHEST, LEGS and FEET.
+- `GeneratedItemClassRegistry` now maps exact registered `ArmorItem` templates to the corresponding fresh AICraft output base; unsupported slots are rejected.
+- `GeneratedItem.applyArmorTemplate` validates the exact selected template, actual recipe shape and output slot on one output; copies effective attribute modifiers, max durability, exact actual-stack damage when the selected template stack is present, and compatible DYED_COLOR/TRIM. When no actual armor stack is in the recipe (normal armor-material crafting), only default template mechanics are used and provenance says TEMPLATE_DEFAULT_STACK.
+- Worn texture selection uses the registered armor template's first material texture layer. Multiple visual layers are explicitly reported as partial; they are not falsely claimed transferred.
+- Added provenance: equipment adapter ID/status/slot/template/source, copied attribute count, durability, visual layer count/status and failure reason.
+- Mechanic validation uses 1.21.1 `Equipable` plus actual attribute modifiers, not a later `DataComponents.EQUIPPABLE` assumption.
+- AICraft armor bases are excluded from external template search to prevent recursive self-selection. Existing `MainItem.isMainItem` and generated texture routing also recognize them.
+- Added four inventory models, four language entries, armor slot tags, durability enchantment tag entries, and a live server self-test wired into `/aicraft debug selftest`.
+
+### Errors and fixes recorded
+1. First adapter class used an incorrect assumption for ArmorMaterial construction. Fixed to the native 1.21.1 `Holder<ArmorMaterial>` constructor.
+2. First compile attempt at SHA `a08eee5c0025306037ae6df9aeebf399325b1139` failed at `GeneratedItem.java:436`: missing import `AICraftArmorItem`. Exact CI runs 51752441809 (push) and 51752447428 (PR) both failed. Added the import in commit `a15e279589eedce0e3e5c7d7b8a5af9c7dc8d7e6`; both subsequent exact-SHA runs 51752649650 (push) and 51752656975 (PR) passed.
+3. Review found root `data/minecraft/tags/item/**` resources were in the repository but not declared by the ordinary source resource roots. Previous successful JAR listing contained `data/minecraft/tags/block/**` but none of the root item tags. Added a narrow `processResources` source copy from root `data/` into JAR path `data/` in `build.gradle`; added a source-contract check to preserve this packaging rule. Latest exact-head CI for SHA `b9b2ebf13325b5cdd584fcf3c01367f992af79d2` was in progress when recorded.
+4. An early verification-test edit tried to instantiate DeferredHolder outputs in the dependency-free Gradle VerificationSuite. This would require fully bootstrapped Minecraft/mod registries and would misrepresent a source-only test as a runtime test. Replaced that approach with a source/resource contract test in VerificationSuite and moved real ItemStack/registry assertions into `GeneratedItem.selfTestArmorAdapters()`, wired to the permission-level-2 server debug selftest after registry startup.
+5. Review found the common finalizer could overwrite adapter provenance by writing an earlier cached CustomData snapshot. Fixed by re-reading the live ItemStack CustomData after transfer helpers, before final mechanic status is written. This fix is part of the armor implementation and protects other state adapters too.
+6. Review found armor's first transfer copied max durability but not damage from an exact matching armor ingredient stack. Added exact Damage copying when the selected template stack is genuinely present; default template probes start at zero and are not represented as player state.
+
+### Changed/added files (armor package)
+- src/main/java/com/watermelon0117/aicraft/items/AICraftArmorItem.java
+- src/main/java/com/watermelon0117/aicraft/init/ItemInit.java
+- src/main/java/com/watermelon0117/aicraft/items/MainItem.java
+- src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java
+- src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java
+- src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java
+- src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java
+- src/verification/java/com/watermelon0117/aicraft/common/VerificationSuite.java
+- build.gradle
+- src/main/resources/assets/aicraft/models/item/meta_{helmet,chestplate,leggings,boots}_item.json
+- src/main/resources/assets/aicraft/lang/en_us.json
+- data/minecraft/tags/item/{head_armor,chest_armor,leg_armor,foot_armor}.json
+- data/minecraft/tags/item/enchantable/durability.json
+
+### Verification boundary
+- Build/VerificationSuite at intermediate SHA a15e279589eedce0e3e5c7d7b8a5af9c7dc8d7e6: PASS on push run 51752649650 and PR run 51752656975. This is before the root-data packaging fix.
+- Latest SHA b9b2ebf13325b5cdd584fcf3c01367f992af79d2: CI pending at record time. Must wait for exact result and inspect the JAR for root /data/minecraft/tags/item paths.
+- Live runtime armor fixture is present in /aicraft debug selftest but has NOT BEEN EXECUTED in a launched Minecraft server.
+- Player equipping, armor layer rendering, enchanting, repair, damage, resource reload, save/reload, reconnect and multiplayer remain NOT TESTED.
+- Multi-layer custom armor visuals are PARTIAL; only the first source layer is currently selected, and provenance records extra layers as not transferred. Do not call all armor visual assets complete until this is addressed.
+- This package does not complete Stage 1; registry AI pagination, battery persistence/sync, craft-example retrieval/evaluation, same-concept variation persistence, full provenance, full debug and all original parity gates remain open.
