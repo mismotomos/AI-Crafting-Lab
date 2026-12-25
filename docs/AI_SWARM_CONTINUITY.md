@@ -225,3 +225,17 @@ See DEC-20261225-005 in the engineering notebook. Implementation status commit: 
 - Debug `adapters` separates evidence adapters from output factories.
 - Source tests and server debug fixtures added. Exact-head Build pending; old pre-Package L Build PASS is not evidence for new changes.
 - Runtime Minecraft selftests/brush interaction, persistence, sync, multiplayer, modded staff adapters, millions-example training, variations and full parity remain open. Stage 1 is NOT complete. PR #14 draft; main untouched.
+
+## 12. Package M — trusted AICraft output identity and custom adapter bridge (2026-12-25)
+
+See DEC-20261225-006 and `docs/TRUSTED_ITEM_ADAPTERS.md`. Implementation status commit: `fd68a83af24664520970de430eacf60fd959f6cf`.
+
+- AI explicitly selects the exact registered `output_adapter_id` for a template whenever matching adapters are listed; no silent default.
+- A trusted output factory must return a fresh Item implementing `AICraftGeneratedOutput`. A newly allocated ordinary Item is rejected.
+- Common generation clears stale nested AICraft metadata for trusted output prototypes, then initializes new generated ID/name, template and recipe/transfer provenance before calling `initializeAICraftOutput`.
+- MainItem/Brush/Armor share red name status for required but unverified mechanics.
+- TrustedItemMechanicAdapter can inspect the exact final output independently of source template assessment; conflicts VERIFIED/MISSING -> UNKNOWN.
+- Late item/block inspector registration refreshes the runtime catalogue snapshot.
+- Server selftest goes through `GeneratedItem.makeItem`, checks fresh output ID/name and brushing mechanic, and rejects unmarked Item / unknown adapter.
+- Exact-head push Build 51766087108 and PR Build 51766092873 pending at time of record. Runtime Minecraft not tested.
+- Real modded staff/wand integrations, large craft example data/training, repeated-item variations, energy/enchantment save sync, multiplayer and full original 2.0.0 parity remain open. Stage 1 NOT COMPLETE; PR #14 draft; main untouched.
