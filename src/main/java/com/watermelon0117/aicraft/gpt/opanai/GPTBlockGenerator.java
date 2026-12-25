@@ -40,10 +40,17 @@ public final class GPTBlockGenerator {
             if (plan == null) {
                 return CompletableFuture.completedFuture(Optional.empty());
             }
-            LOGGER.info("AI block plan for {}: model={}, kind={}, tool={}, hardness={}",
-                    name, plan.model(), plan.kind(), plan.tool(), plan.hardness());
-            return draw(name, plan).thenApply(block ->
-                    Optional.of(block.withTemplateRegistryId(templateRegistryId)));
+            // The exact registered template controls structural shape and
+            // supported native properties. The model may design the texture,
+            // but it cannot overrule source BlockState evidence.
+            plan = BlockOutputIntent.enforceTemplateShape(name, templateRegistryId, plan);
+            BlockJudge.Plan selectedPlan = plan;
+            LOGGER.info("AI block plan for {}: template={}, model={}, kind={}, tool={}, hardness={}",
+                    name, templateRegistryId, selectedPlan.model(), selectedPlan.kind(),
+                    selectedPlan.tool(), selectedPlan.hardness());
+            return draw(name, selectedPlan).thenApply(block ->
+                    Optional.of(BlockOutputIntent.applyTemplateProperties(
+                            block.withTemplateRegistryId(templateRegistryId), templateRegistryId)));
         });
     }
 
