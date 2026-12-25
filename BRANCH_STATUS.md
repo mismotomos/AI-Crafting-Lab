@@ -152,3 +152,35 @@ Implemented in source:
 Self-review fixes: removed an energy self-test call from the crafting path; corrected ambiguous-source outcomes to UNKNOWN; split capacity from charge. Live Minecraft behavior is NOT TESTED, including charged battery, normal enchanted pickaxe ingredient, durability, save/reload, reconnect, capability sync, dedicated server and multiplayer.
 
 Canonical archive records: DEC-20261225-004 in `archive/project-memory/docs/ENGINEERING_NOTEBOOK.md`; owner memory, checklist, handoff and AI swarm continuity also updated. Keep PR #14 draft and main untouched.
+
+
+## Stage 1 Package L — complete-registry AI discovery, mechanic gates and brush pattern (2026-12-25)
+
+**Code implementation before this status-only commit:** `3757fe1fa0d082a1b66c12e5e5d2cac94299e8ea`.  
+**Scope:** continued Stage 1 work; this is not Stage 1 completion.
+
+### Implemented in source
+- Full loaded registered ITEM/BLOCK index exposes bounded deterministic `searchItems/searchBlocks` pages; the debug `catalogsearch` command accepts kind, offset and query.
+- AI planner may request up to three additional pages for ordinary crafts, with repeated-page rejection, bounded offsets 0/20/40 and exact registered IDs only. Forced implementation selections and special-book operations cannot invoke page discovery.
+- Russian item terms such as посох/жезл/кисточка/кирка/лопата are expanded to registry/class search vocabulary (staff/rod/wand/brush/pickaxe/shovel, etc.).
+- Every one of the nine prompt slots now includes index, physical position, source-stack description, semantic role and role evidence. This supplements—not replaces—the persistent recipe snapshot v2.
+- Specialized unadapted Item subclasses are not silently accepted as generic verified behavior. Native DiggerItem outputs require the matching Pickaxe/Axe/Shovel/Hoe subtype and corresponding recognized recipe pattern.
+- Exact special/turquoise book concepts require a registered special-book ID and a validated special-book + existing AICraft target recipe; a name/colour alone is MISSING. The regular output path still creates fresh AICraft stacks; the existing special-book target modification remains the explicit original-flow exception.
+- Added real archaeology Brush recipe recognition using feather/bristle, core material and handle slot roles. AI prompt describes these exact roles; catalogue ranking boosts BrushItem implementations; output is a fresh MainBrushItem (a genuine BrushItem subclass) and its archaeology behavior is checked on the resulting stack.
+- `/aicraft debug adapters` separates mechanic-inspection adapters from fresh AICraft output factories. `/aicraft debug provenance` reports field-level transfer outcomes.
+
+### Validation added
+- VerificationSuite source contracts cover template pagination, AI page requests, Russian search synonyms, specialized template safety, special-book gating, brush role/prompt/adapter, and semantic role context.
+- Server `/aicraft debug selftest` now includes a live brush pattern fixture and a fresh-output check that the resulting object is a BrushItem but not vanilla `Items.BRUSH`, and that archaeology brushing is verified on that exact output.
+- The current head has not yet passed a non-cancelled exact-head Build after Package L. Previous completed exact-head push/PR builds at SHA `60d28d2262bf9317cc4c16a0e2c5734d1dd9da70` passed, but those checks predate the newest Package L changes. Do not count the newer additions as CI-verified until the next exact-head run succeeds.
+- Live Minecraft execution of the debug selftest, brush brushing interaction, modded staff adapters, battery save/reload, enchantment transfer, client/server sync and multiplayer remain NOT TESTED.
+
+### Remaining Stage 1 gaps
+- No actual dataset of millions of craft examples, similarity retrieval, model training or evaluation pipeline exists yet.
+- No persistent same-concept variation IDs/seeds or repeat-craft variation selector exists yet.
+- No complete trusted output adapter catalogue for arbitrary modded staff/wands/rods or other unique classes exists. The registry can index their classes, but unsupported subclass mechanics must remain UNKNOWN/MISSING until a real compiled adapter exists.
+- Generic arbitrary mod CustomData and attribute semantics are not universally applied; many remain provenance-only.
+- Full AI-facing pagination is bounded to three extra page requests per craft; search remains targeted and loaded-registry-only, not private helper-class discovery inside mod JARs.
+- Full debug coverage and original 2.0.0 live parity/client/dedicated-server/modpack tests remain open.
+
+**Invariant:** keep the original AICraftingTable 2.0.0 flow as the foundation; do not rewrite the mod wholesale; generate fresh custom AICraft outputs from behavior templates; Stage 1 remains base-functionality design only; PR #14 remains draft; `main` untouched.
