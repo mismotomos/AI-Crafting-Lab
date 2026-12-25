@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.google.gson.JsonParser;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData;
 import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
@@ -78,6 +79,8 @@ public final class AICraftDebugCommand {
                         inspectHeld(context.getSource().getPlayerOrException())))
                 .then(literal("provenance").executes(context ->
                         inspectHeldProvenance(context.getSource().getPlayerOrException())))
+                .then(literal("variations").executes(context ->
+                        inspectVariationHistory(context.getSource().getPlayerOrException())))
                 .then(literal("specialbook")
                         .executes(context -> inspectSpecialBook(context.getSource().getPlayerOrException()))
                         .then(literal("register").executes(context ->
@@ -160,6 +163,56 @@ public final class AICraftDebugCommand {
                         + ": " + RuntimeImplementationCatalog.itemCount() + " items; "
                         + RuntimeImplementationCatalog.blockCount() + " blocks")
                 .withStyle(ChatFormatting.AQUA), true);
+        return 1;
+    }
+
+    private static int inspectVariationHistory(ServerPlayer player) {
+        ItemStack held = player.getMainHandItem();
+        CompoundTag data = MainItem.getAICraftData(held);
+        if (held.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Hold an AICraft item to inspect its variation metadata.")
+                    .withStyle(ChatFormatting.YELLOW));
+        } else {
+            player.sendSystemMessage(Component.literal(
+                    "Held item: " + held.getHoverName().getString()
+                            + " | id=" + data.getString("id"))
+                    .withStyle(ChatFormatting.AQUA));
+            if (data.contains("variationConcept")) {
+                player.sendSystemMessage(Component.literal(
+                        "Variation: #" + data.getInt("variationIndex")
+                                + " | concept=" + data.getString("variationConcept"))
+                        .withStyle(ChatFormatting.GREEN));
+                player.sendSystemMessage(Component.literal(
+                        "Seed=" + Long.toUnsignedString(data.getLong("variationSeed"))
+                                + " | previous variants=" + data.getInt("previousVariationCount")));
+                player.sendSystemMessage(Component.literal(
+                        "Recipe fingerprint=" + data.getString("variationRecipeFingerprint"))
+                        .withStyle(ChatFormatting.GRAY));
+            } else {
+                player.sendSystemMessage(Component.literal(
+                        "This held item has no repeat-concept variation metadata.")
+                        .withStyle(ChatFormatting.YELLOW));
+            }
+        }
+
+        var history = CraftVariationHistorySavedData.get(player.getServer()).historyFor(player.getUUID());
+        player.sendSystemMessage(Component.literal(
+                "Saved accepted variations for this player: " + history.size())
+                .withStyle(ChatFormatting.AQUA));
+        for (var variant : history) {
+            player.sendSystemMessage(Component.literal(
+                    "#" + variant.variationIndex() + " | " + variant.displayName()
+                            + " | generatedId=" + variant.generatedId()
+                            + " | template=" + variant.templateId()
+                            + " | output=" + variant.outputItemId())
+                    .withStyle(ChatFormatting.GREEN));
+            if (!variant.visualSummary().isBlank()) {
+                player.sendSystemMessage(Component.literal(
+                        "  design: " + variant.visualSummary()).withStyle(ChatFormatting.GRAY));
+            }
+            player.sendSystemMessage(Component.literal(
+                    "  seed=" + Long.toUnsignedString(variant.seed())));
+        }
         return 1;
     }
 
