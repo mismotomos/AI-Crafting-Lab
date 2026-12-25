@@ -1131,13 +1131,13 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     "The selected template capability capacity was configured on the new output ItemStack.",
                     "aicraft:energy_storage");
             recordTransferOutcome(target, ingredients, "energy_charge",
-                    energyCameFromRecipeIngredient ? "APPLIED" : "PRESERVED_NOT_APPLIED",
+                    energyCameFromRecipeIngredient ? "APPLIED" : "MISSING",
                     selectedStack, stored + "/" + capacity + " FE",
                     energyCameFromRecipeIngredient ? "Stored " + stored + "/" + capacity + " FE"
-                            : "Template default capability only; no ingredient charge copied",
+                            : "No energy-bearing ingredient charge was present; template capability only",
                     energyCameFromRecipeIngredient
                             ? "Stored energy was copied from the exact selected recipe ingredient or sole unambiguous energy ingredient."
-                            : "The template's default capability was used only to configure capacity; it was not a charged ingredient in the recipe.",
+                            : "No recipe ingredient supplied charge. The template's default capability configured capacity only; there was no source charge to transfer.",
                     "aicraft:energy_storage");
         } catch (RuntimeException error) {
             AICraftEnergyStorage.markUnknown(target,
@@ -1266,14 +1266,14 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (target == null || target.isEmpty() || ingredients == null) return;
 
         if (ingredients.hasBookModifierWithTarget()) {
-            ItemStack baseTarget = ingredients.getBookModifierTarget();
+            ItemStack baseTarget = ingredients.getBookModifierTargetReference();
             if (!baseTarget.isEmpty()) {
                 ItemEnchantments incoming = baseTarget.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
                 ItemEnchantments before = target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
                 mergeCompatibleEnchantments(target, incoming);
                 recordEnchantmentOutcomes(target, ingredients, baseTarget, incoming, before, "enchantment:");
             }
-            ItemStack book = ingredients.getEnchantedBookModifier();
+            ItemStack book = ingredients.getEnchantedBookModifierReference();
             if (!book.isEmpty()) {
                 ItemEnchantments stored = book.getOrDefault(
                         DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
