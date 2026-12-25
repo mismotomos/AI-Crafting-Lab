@@ -340,3 +340,17 @@ Both ran the Gradle mod build, original-reference-JAR inclusion and artifact upl
 The branch then received a documentation-only status update; the new branch/PR tip is 9193dfce8246020cc3edd4a61e1e8ef4f4a39511, whose parent is the successful code-bearing SHA 9bcbbe2a13b078d173fe9047c1244625009a573a. Only BRANCH_STATUS.md changed. Do not confuse these two SHAs.
 
 This remains one tested compile/automated-verification slice, not a finished Stage 1. Minecraft client/server runtime, actual art quality, save/reload, reconnect, networking and modpack tests remain NOT TESTED. Continue all remaining Stage 1 acceptance work before providing a final user gameplay-test build.
+
+## Stage 1 armor adapter progress — 2026-12-25
+
+Primary implementation branch: chief/restart-2.0.0-from-original  
+Latest code HEAD when recorded: b9b2ebf13325b5cdd584fcf3c01367f992af79d2  
+PR #14 remains draft.
+
+Added dedicated fresh AICraft ArmorItem outputs for helmet/chestplate/leggings/boots, exact selected template-slot validation, effective attribute/durability transfer, actual damage transfer only from an exact selected stack, compatible dye/trim state, first-layer armor texture resolution and provenance. Native MC 1.21.1 Equipable is used for mechanic detection. A live test covering all 4 slots plus a negative mismatched-template case runs through /aicraft debug selftest after server registries load.
+
+Self-review fixes: Holder<ArmorMaterial> constructor; missing AICraftArmorItem import after first failed compile; source-vs-runtime tests separated because Gradle VerificationSuite is not a launched MC server; final metadata writes now reread live stack CustomData to avoid erasing adapter provenance; exact actual-stack damage is copied only when present.
+
+Important packaging discovery: root data/minecraft/tags/item was stored in git but was absent from the earlier successful JAR. A narrow build.gradle processResources rule now copies that root data into JAR /data/. Latest exact HEAD b9b2ebf13325b5cdd584fcf3c01367f992af79d2 workflows were in progress; inspect their results and verify the tag paths inside the new JAR before declaring this package compiled/packaged.
+
+Do not claim live runtime tested: armor item registration, equip behavior, worn textures, enchantment, repair, damage, save/reload, reconnect, resource reload and multiplayer remain NOT TESTED. Multi-layer source armor currently copies only the first worn texture layer and reports extra layers as partial. Continue the owner Stage 1 checklist; this is not Stage 1 completion.
