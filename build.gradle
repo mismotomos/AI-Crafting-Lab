@@ -66,6 +66,14 @@ dependencies {
     implementation "net.neoforged:neoforge:${neo_version}"
 }
 
+tasks.named('processResources', ProcessResources).configure {
+    // The historical data/ root contains item tags used by the original mod.
+    // Keep their resource path rooted at /data/ inside the packaged JAR.
+    from('data') {
+        into 'data'
+    }
+}
+
 tasks.withType(ProcessResources).configureEach {
     def replaceProperties = [
             minecraft_version      : minecraft_version,
