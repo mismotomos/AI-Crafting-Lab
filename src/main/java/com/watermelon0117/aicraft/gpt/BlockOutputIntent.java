@@ -67,7 +67,12 @@ public final class BlockOutputIntent {
                 && RuntimeImplementationCatalog.findBlock(requestedBlockId.trim()).isPresent()) {
             return true;
         }
-        return concept != null && BLOCK_WORD.matcher(concept).find();
+        if (concept == null) return false;
+        String normalized = concept.toLowerCase(Locale.ROOT).replace('_', ' ').replace('-', ' ');
+        if (normalized.matches("(?s).*\\bblock\\s+(notebook|notebooks|notes?|diary)\\b.*")) {
+            return false;
+        }
+        return BLOCK_WORD.matcher(concept).find();
     }
 
     /** Explicit AI output kind takes precedence over legacy name-based inference. */
@@ -81,6 +86,9 @@ public final class BlockOutputIntent {
 
     /** True when a concept explicitly names one of the block adapter's structural families. */
     public static boolean hasNativeShapeConcept(String concept) {
+        if (concept == null) return false;
+        String normalized = concept.toLowerCase(Locale.ROOT).replace('_', ' ').replace('-', ' ');
+        if (normalized.matches("(?s).*\\bwall\\s+(clock|watch|lamp|light)\\b.*")) return false;
         return namedShape(concept) != null;
     }
 
