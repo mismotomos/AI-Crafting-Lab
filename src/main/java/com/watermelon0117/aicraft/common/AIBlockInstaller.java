@@ -184,6 +184,7 @@ public final class AIBlockInstaller {
         data.putString("templateRegistryId", templateRegistryId);
         data.putString("templateJavaClass", selectedTemplate == null ? "" : selectedTemplate.javaClass());
         data.putString("outputAdapterId", "aicraft:dynamic_block");
+        data.putString("outputKind", "block");
         data.putBoolean("mechanicRequired", required);
         data.putBoolean("mechanicVerified", mechanicVerified);
         data.putString("mechanicStatus", !required ? "not_required"
