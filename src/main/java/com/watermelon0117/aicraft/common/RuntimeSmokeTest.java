@@ -332,11 +332,14 @@ public final class RuntimeSmokeTest {
         }
 
         FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+        fakePlayer.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, stack);
         if (!elytra.canElytraFly(stack, fakePlayer)) {
-            throw new IllegalStateException("The fresh AICraft Elytra did not activate native flight for a server FakePlayer.");
+            throw new IllegalStateException("The fresh AICraft Elytra did not activate native flight for a server FakePlayer wearing it in the chest slot.");
         }
         int damageBefore = stack.getDamageValue();
-        int tick = applyDurabilityTick ? 20 : 21;
+        // flightTicks is zero-based: vanilla applies the first durability point
+        // when the twentieth airborne tick arrives at index 19.
+        int tick = applyDurabilityTick ? 19 : 20;
         if (!elytra.elytraFlightTick(stack, fakePlayer, tick)) {
             throw new IllegalStateException("The fresh AICraft Elytra native flight-tick hook returned false.");
         }
