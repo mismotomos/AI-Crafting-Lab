@@ -54,19 +54,19 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
     private static final int MAX_FACE_BYTES = 16_384;
 
     public SSelectIdeaPacket(BlockPos pos, String id, String name, ItemStack[] recipe, boolean override) {
-        this(pos, id, name, "", recipe, override, null);
+        this(pos, id, name, "", "item", recipe, override, null);
     }
 
     public SSelectIdeaPacket(
             BlockPos pos, String id, String name, String candidateImplementationId,
             ItemStack[] recipe, boolean override) {
-        this(pos, id, name, candidateImplementationId, "", recipe, override, null);
+        this(pos, id, name, candidateImplementationId, "item", recipe, override, null);
     }
 
     public SSelectIdeaPacket(
             BlockPos pos, String id, String name, String candidateImplementationId,
             ItemStack[] recipe, boolean override, BlockFaces copiedFaces) {
-        this(pos, id, name, candidateImplementationId, "", recipe, override, copiedFaces);
+        this(pos, id, name, candidateImplementationId, "item", recipe, override, copiedFaces);
     }
 
     public SSelectIdeaPacket(
