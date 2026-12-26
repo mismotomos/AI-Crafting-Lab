@@ -12,7 +12,7 @@ public class ItemIdeas {
     public String[] mechanicDescriptions = new String[3];
     /** Exact registered Item or Block ID selected as the evidence-backed template for this idea. */
     public String[] candidateImplementationIds = new String[3];
-    /** Explicit output family chosen for each idea: item, block, food, brush, armor or tool. */
+    /** Explicit output family chosen for each idea: item, block, food, brush, armor, tool or elytra. */
     public String[] outputKinds = new String[3];
     private boolean typedResponse;
 
@@ -107,6 +107,7 @@ public class ItemIdeas {
             case "brush", "archaeology_brush" -> "brush";
             case "armor", "armour", "equipment" -> "armor";
             case "tool", "mining_tool" -> "tool";
+            case "elytra", "wings", "glider", "flight_item" -> "elytra";
             default -> throw new IllegalArgumentException("Unsupported AI output kind: " + value);
         };
     }
@@ -120,6 +121,7 @@ public class ItemIdeas {
         }
         if (value.matches("(?s).*(food|drink|meal|bread|soup|еда|напит|пищ|хлеб|суп).*")) return "food";
         if (value.matches("(?s).*(brush|кист|щетк).*")) return "brush";
+        if (value.matches("(?s).*(elytra|glider|wings?|крыл|элитр).*")) return "elytra";
         if (value.matches("(?s).*(helmet|chestplate|leggings|boots|armor|armour|шлем|нагрудник|понож|ботинк|брон).*")) return "armor";
         if (value.matches("(?s).*(pickaxe|axe|shovel|hoe|кирк|топор|лопат|моты).*")) return "tool";
         return "item";
