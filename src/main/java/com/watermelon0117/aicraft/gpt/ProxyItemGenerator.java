@@ -53,6 +53,7 @@ public class ProxyItemGenerator {
                 object.addProperty("implementation_id", outputKind);
                 object.addProperty("item_class", outputKind);
             }
+            if (!outputKind.isBlank()) object.addProperty("output_kind", outputKind);
             GeneratedItem generated = GeneratedItem.fromJson(
                     object.toString(), id, name, bytes, recipe);
             if ("food".equals(outputKind)
