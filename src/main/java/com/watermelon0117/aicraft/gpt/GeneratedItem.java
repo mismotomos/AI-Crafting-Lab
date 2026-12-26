@@ -19,6 +19,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -645,6 +648,123 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (value == null || value.isBlank()) return "No detailed mechanic evidence available.";
         String compact = value.replace('\n', ' ').trim();
         return compact.length() > 220 ? compact.substring(0, 217) + "..." : compact;
+    }
+
+    /**
+     * Live runtime fixture for exact-template non-combat attribute transfer.
+     * It verifies operational state on a new ItemStack, unsupported modifier
+     * provenance, exact source slot attribution and fail-closed ambiguity.
+     */
+    public static boolean selfTestExactTemplateUtilityAttributeTransfer() {
+        try {
+            ItemStack stick = new ItemStack(Items.STICK);
+            ItemAttributeModifiers stickModifiers = ItemAttributeModifiers.builder()
+                    .add(Attributes.MOVEMENT_SPEED,
+                            new AttributeModifier(ResourceLocation.fromNamespaceAndPath(
+                                    "aicraft", "debug_movement_transfer"),
+                                    0.125, AttributeModifier.Operation.ADD_VALUE),
+                            EquipmentSlotGroup.MAINHAND)
+                    .add(Attributes.MAX_HEALTH,
+                            new AttributeModifier(ResourceLocation.fromNamespaceAndPath(
+                                    "aicraft", "debug_unsupported_max_health"),
+                                    2.0, AttributeModifier.Operation.ADD_VALUE),
+                            EquipmentSlotGroup.MAINHAND)
+                    .build();
+            stick.set(DataComponents.ATTRIBUTE_MODIFIERS, stickModifiers);
+
+            // An unrelated second modifier-bearing ingredient must never be
+            // merged when the exact selected template stack is present.
+            ItemStack paper = new ItemStack(Items.PAPER);
+            ItemAttributeModifiers paperModifiers = ItemAttributeModifiers.builder()
+                    .add(Attributes.FLYING_SPEED,
+                            new AttributeModifier(ResourceLocation.fromNamespaceAndPath(
+                                    "aicraft", "debug_unrelated_flying_speed"),
+                                    0.25, AttributeModifier.Operation.ADD_VALUE),
+                            EquipmentSlotGroup.MAINHAND)
+                    .build();
+            paper.set(DataComponents.ATTRIBUTE_MODIFIERS, paperModifiers);
+
+            ItemStackArray exactRecipe = new ItemStackArray();
+            exactRecipe.items[0] = stick;
+            exactRecipe.items[1] = paper;
+            ItemResult exactDesign = new ItemResult();
+            exactDesign.implementation_type = "item";
+            exactDesign.implementation_id = "minecraft:stick";
+            exactDesign.output_kind = "item";
+            exactDesign.special_book_operation = "none";
+            ItemStack exactOutput = makeItem(
+                    exactDesign, "debug_exact_template_utility_attributes",
+                    "Debug Utility Attributes", exactRecipe);
+            ItemAttributeModifiers applied = exactOutput.getAttributeModifiers();
+            boolean freshAICraftOutput = !exactOutput.isEmpty()
+                    && exactOutput.getItem() != Items.STICK
+                    && MainItem.isMainItem(exactOutput)
+                    && "minecraft:stick".equals(MainItem.getAICraftData(exactOutput)
+                            .getString("templateRegistryId"));
+            boolean movementApplied = applied.modifiers().containsAll(stickModifiers.modifiers().stream()
+                    .filter(entry -> entry.attribute().equals(Attributes.MOVEMENT_SPEED))
+                    .toList());
+            boolean unsupportedNotApplied = applied.modifiers().stream()
+                    .noneMatch(entry -> entry.attribute().equals(Attributes.MAX_HEALTH));
+            boolean unrelatedNotApplied = applied.modifiers().stream()
+                    .noneMatch(entry -> entry.attribute().equals(Attributes.FLYING_SPEED));
+            boolean appliedOutcome = hasTransferOutcome(
+                    exactOutput, "attribute_modifiers", "APPLIED", 0, "minecraft:stick");
+            boolean unsupportedOutcome = hasTransferOutcome(
+                    exactOutput, "attribute_modifiers_unsupported", "PRESERVED_NOT_APPLIED",
+                    0, "minecraft:stick");
+
+            // No selected template is present here and two different
+            // modifier-bearing ingredients exist. Neither one may be guessed.
+            ItemStack ambiguousStick = new ItemStack(Items.STICK);
+            ambiguousStick.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
+                    .add(Attributes.MOVEMENT_SPEED,
+                            new AttributeModifier(ResourceLocation.fromNamespaceAndPath(
+                                    "aicraft", "debug_ambiguous_movement"),
+                                    0.1, AttributeModifier.Operation.ADD_VALUE),
+                            EquipmentSlotGroup.MAINHAND).build());
+            ItemStack ambiguousFeather = new ItemStack(Items.FEATHER);
+            ambiguousFeather.set(DataComponents.ATTRIBUTE_MODIFIERS, paperModifiers);
+            ItemStackArray ambiguousRecipe = new ItemStackArray();
+            ambiguousRecipe.items[0] = ambiguousStick;
+            ambiguousRecipe.items[1] = ambiguousFeather;
+            ItemResult ambiguousDesign = new ItemResult();
+            ambiguousDesign.implementation_type = "item";
+            ambiguousDesign.implementation_id = "minecraft:iron_ingot";
+            ambiguousDesign.output_kind = "item";
+            ambiguousDesign.special_book_operation = "none";
+            ItemStack ambiguousOutput = makeItem(
+                    ambiguousDesign, "debug_ambiguous_template_utility_attributes",
+                    "Debug Ambiguous Attributes", ambiguousRecipe);
+            boolean ambiguousOutcome = hasTransferOutcome(
+                    ambiguousOutput, "attribute_modifiers", "UNKNOWN", -1, "UNKNOWN");
+            boolean ambiguousNotApplied = ambiguousOutput.getAttributeModifiers().modifiers().stream()
+                    .noneMatch(entry -> entry.attribute().equals(Attributes.MOVEMENT_SPEED)
+                            || entry.attribute().equals(Attributes.FLYING_SPEED));
+
+            return freshAICraftOutput && movementApplied && unsupportedNotApplied
+                    && unrelatedNotApplied && appliedOutcome && unsupportedOutcome
+                    && ambiguousOutcome && ambiguousNotApplied;
+        } catch (RuntimeException error) {
+            return false;
+        }
+    }
+
+    private static boolean hasTransferOutcome(
+            ItemStack stack, String field, String status, int sourceSlot, String sourceRegistryId) {
+        if (stack == null || stack.isEmpty()) return false;
+        CompoundTag data = MainItem.getAICraftData(stack);
+        ListTag outcomes = data.getList("transferOutcomes", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < outcomes.size(); i++) {
+            CompoundTag outcome = outcomes.getCompound(i);
+            if (field.equals(outcome.getString("field"))
+                    && status.equals(outcome.getString("status"))
+                    && sourceSlot == outcome.getInt("sourceSlot")
+                    && sourceRegistryId.equals(outcome.getString("sourceRegistryId"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
