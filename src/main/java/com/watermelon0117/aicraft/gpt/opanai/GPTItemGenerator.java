@@ -628,6 +628,7 @@ public class GPTItemGenerator {
             String requestedOutputKind, RecipeShapeMatcher.Match recipeShape) {
         if (requestedOutputKind == null || requestedOutputKind.isBlank()) return;
         String kind = com.watermelon0117.aicraft.gpt.ItemIdeas.normalizeOutputKind(requestedOutputKind);
+        result.output_kind = kind;
         if ("block".equals(kind)) {
             throw new IllegalArgumentException("BLOCK output must use the dedicated AICraft block generator.");
         }
