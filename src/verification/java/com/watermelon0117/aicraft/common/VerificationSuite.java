@@ -481,6 +481,10 @@ public final class VerificationSuite {
                 "adapterId", "recordTransferOutcome", "findIngredientSlot",
                 "statefulSourceCount == 1", "Multiple stateful ingredients",
                 "\"durability\"", "\"custom_data\"", "\"attribute_modifiers\"",
+                "TRANSFERABLE_NON_COMBAT_ATTRIBUTE_IDS", "findUniqueTemplateIngredient",
+                "hasActiveAttributeModifiers", "attribute_modifiers_unsupported",
+                "exact selected template ingredient", "containsAll(transferable)",
+                "\"minecraft:movement_speed\"", "\"minecraft:flying_speed\"",
                 "\"energy\"", "\"enchantment:\"",
                 "\"armor_attributes\"", "\"armor_max_durability\"",
                 "\"armor_dyed_color\"", "\"armor_trim\"",
@@ -493,6 +497,17 @@ public final class VerificationSuite {
             if (!generated.contains(contract)) {
                 throw new AssertionError("Field-level transfer outcome contract is missing: " + contract);
             }
+        }
+        if (generated.contains("\"minecraft:attack_damage\"")
+                || generated.contains("\"minecraft:attack_speed\"")
+                || generated.contains("\"minecraft:armor\"")
+                || generated.contains("\"minecraft:armor_toughness\"")
+                || generated.contains("\"minecraft:knockback_resistance\"")) {
+            throw new AssertionError("Combat/weapon attribute IDs must never enter the utility transfer allowlist.");
+        }
+        if (!generated.contains("selfTestExactTemplateUtilityAttributeTransfer")
+                || !debug.contains("GeneratedItem.selfTestExactTemplateUtilityAttributeTransfer()")) {
+            throw new AssertionError("Live exact-template utility attribute transfer tests are not wired into the debug audit.");
         }
         if (!itemStackArrayContainsReadOnlyReferences()) {
             throw new AssertionError("Book modifier provenance cannot attribute source stacks to exact recipe slots.");
