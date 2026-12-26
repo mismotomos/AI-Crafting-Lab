@@ -47,6 +47,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
     private final String id;
     private final String name;
     private final String candidateImplementationId;
+    private final String outputKind;
     private final ItemStack[] recipe;
     private final boolean override;
     private final BlockFaces copiedFaces;
@@ -59,16 +60,23 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
     public SSelectIdeaPacket(
             BlockPos pos, String id, String name, String candidateImplementationId,
             ItemStack[] recipe, boolean override) {
-        this(pos, id, name, candidateImplementationId, recipe, override, null);
+        this(pos, id, name, candidateImplementationId, "", recipe, override, null);
     }
 
     public SSelectIdeaPacket(
             BlockPos pos, String id, String name, String candidateImplementationId,
             ItemStack[] recipe, boolean override, BlockFaces copiedFaces) {
+        this(pos, id, name, candidateImplementationId, "", recipe, override, copiedFaces);
+    }
+
+    public SSelectIdeaPacket(
+            BlockPos pos, String id, String name, String candidateImplementationId, String outputKind,
+            ItemStack[] recipe, boolean override, BlockFaces copiedFaces) {
         this.pos = pos;
         this.id = id == null ? "" : id;
         this.name = name == null ? "" : name;
         this.candidateImplementationId = candidateImplementationId == null ? "" : candidateImplementationId;
+        this.outputKind = outputKind == null ? "" : outputKind;
         this.recipe = new ItemStackArray(recipe).items;
         this.override = override;
         this.copiedFaces = copyAndBound(copiedFaces);
@@ -100,6 +108,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         this.id = buf.readUtf(256);
         this.name = buf.readUtf(512);
         this.candidateImplementationId = buf.readUtf(256);
+        this.outputKind = buf.readUtf(32);
         ItemStack[] recipe = new ItemStack[9];
         for (int i = 0; i < 9; i++)
             recipe[i] = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
@@ -113,6 +122,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         buf.writeUtf(id, 256);
         buf.writeUtf(name, 512);
         buf.writeUtf(candidateImplementationId, 256);
+        buf.writeUtf(outputKind, 32);
         for (int i = 0; i < 9; i++)
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, recipe[i]);
         buf.writeBoolean(override);
@@ -143,6 +153,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             String selectedID;
             String selectedName;
             String selectedCandidateImplementationId = "";
+            String selectedOutputKind = "";
             ItemStack resultBeingRegenerated = ItemStack.EMPTY;
 
             if (override) {
@@ -153,6 +164,8 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 resultBeingRegenerated = currentResult.copy();
                 selectedID = MainItem.getID(currentResult);
                 selectedName = currentResult.getHoverName().getString();
+                selectedOutputKind = currentResult.getItem() instanceof com.watermelon0117.aicraft.items.AIBlockItem
+                        ? "block" : "item";
                 menu.invalidateIdeaRequest();
             } else {
                 if (be.getProgress() != 0 || !be.getInventory().getStackInSlot(0).isEmpty()) {
@@ -160,7 +173,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                     return;
                 }
                 AICraftingTableMenu.IdeaSelection selection = menu.consumePendingIdea(
-                        id, name, candidateImplementationId);
+                        id, name, candidateImplementationId, outputKind);
                 if (selection == null || !selection.recipe().equals(serverRecipe)) {
                     sendRequestError(player, pos, serverRecipe, "The generated choices are no longer valid.");
                     return;
@@ -168,6 +181,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 selectedID = selection.id();
                 selectedName = selection.name();
                 selectedCandidateImplementationId = selection.candidateImplementationId();
+                selectedOutputKind = selection.outputKind();
                 serverRecipe = selection.recipe();
             }
 
@@ -213,7 +227,8 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             if (SpecialItemManager.get(level).hasItem(selectedID)
                     && !override && !variationContext.isRepeat()
                     && selectedCandidateImplementationId.isBlank()
-                    && !BlockOutputIntent.requestsBlockOutput(selectedName, selectedCandidateImplementationId)
+                    && !BlockOutputIntent.requestsBlockOutput(
+                            selectedName, selectedCandidateImplementationId, selectedOutputKind)
                     && !serverRecipe.hasBookModifierWithTarget()) {
                 ItemStack stack = SpecialItemManager.get(level).getItem(selectedID);
                 CraftVariationHistorySavedData.attachVariationMetadata(stack, variationContext);
@@ -252,7 +267,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             String resultName = selectedName;
             new ItemGenerator().generate(
                     resultID, resultName, recipeSnapshot, player.getStringUUID(),
-                    selectedCandidateImplementationId, variationContext)
+                    selectedCandidateImplementationId, selectedOutputKind, variationContext)
                     .whenComplete((generatedItem, error) -> server.execute(() -> {
                         if (error != null) {
                             applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, error);
