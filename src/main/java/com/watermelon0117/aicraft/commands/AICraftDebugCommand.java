@@ -927,6 +927,8 @@ public final class AICraftDebugCommand {
         ItemMechanicValidator.IdeaInspection attributeIdea =
                 ItemMechanicValidator.inspectIdeaOnStack("Movement speed attributes", attributedUtilityItem);
         boolean attributePassed = attributeIdea.mechanicRequired() && attributeIdea.mechanicVerified();
+        boolean utilityAttributeTransferPassed =
+                GeneratedItem.selfTestExactTemplateUtilityAttributeTransfer();
 
         boolean ideaPacketCandidateRoundTrip = false;
         boolean ideaOutputKindRoundTrip = false;
@@ -1153,7 +1155,7 @@ public final class AICraftDebugCommand {
                 unsupportedMechanicIsUnknown, ideaPacketCandidateRoundTrip,
                 ideaOutputKindRoundTrip, outputKindNormalizationPassed, invalidOutputKindRejected,
                 explicitOutputKindPassed, unlimitedCraftQuotaPassed, toolNameBoundaryPassed,
-                attributePassed, stackSnapshotPassed, blockEvidencePassed,
+                attributePassed, utilityAttributeTransferPassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, blockOutputPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
@@ -1183,6 +1185,7 @@ public final class AICraftDebugCommand {
                 "All in-mod AI request/craft quota checks are permanently unlimited",
                 "Pickaxe, axe, shovel and hoe names require only their own mechanics",
                 "Active movement attribute is detected from the real ItemStack component",
+                "Exact template transfers allowlisted utility attributes to a fresh AICraft output; unsupported and ambiguous sources remain inactive",
                 "ItemStack snapshot includes damage, custom data, attributes, enchantments and energy state",
                 "Placeable BlockItem implementation is detected",
                 "Live catalog separates BlockItem from BLOCK templates, preserves legacy fallback and rejects TNT",
