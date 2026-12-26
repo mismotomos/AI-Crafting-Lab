@@ -260,22 +260,30 @@ public class AICraftingTableMenu extends AbstractContainerMenu {
     }
 
     public IdeaSelection consumePendingIdea(String requestedID, String requestedName) {
-        return consumePendingIdeaInternal(requestedID, requestedName, null, false);
+        return consumePendingIdeaInternal(requestedID, requestedName, null, null, false, false);
     }
 
     /**
-     * Server-side selection validates the evidence-backed implementation ID
-     * against the exact idea response previously stored for this menu.
+     * Server-side selection validates the implementation ID and explicit
+     * output family against the exact idea response stored for this menu.
      */
     public IdeaSelection consumePendingIdea(
             String requestedID, String requestedName, String requestedCandidateImplementationId) {
         return consumePendingIdeaInternal(
-                requestedID, requestedName, requestedCandidateImplementationId, true);
+                requestedID, requestedName, requestedCandidateImplementationId, null, true, false);
+    }
+
+    public IdeaSelection consumePendingIdea(
+            String requestedID, String requestedName,
+            String requestedCandidateImplementationId, String requestedOutputKind) {
+        return consumePendingIdeaInternal(
+                requestedID, requestedName, requestedCandidateImplementationId, requestedOutputKind, true, true);
     }
 
     private IdeaSelection consumePendingIdeaInternal(
             String requestedID, String requestedName,
-            String requestedCandidateImplementationId, boolean validateCandidate) {
+            String requestedCandidateImplementationId, String requestedOutputKind,
+            boolean validateCandidate, boolean validateOutputKind) {
         ItemStackArray actualRecipe = copyInputGrid();
         if (pendingIdeas == null || pendingIdeaRecipe == null || !pendingIdeaRecipe.equals(actualRecipe)
                 || blockEntity.getProgress() != 0 || !blockEntity.getInventory().getStackInSlot(0).isEmpty()) {
@@ -284,12 +292,15 @@ public class AICraftingTableMenu extends AbstractContainerMenu {
         for (int i = 0; i < 3; i++) {
             String candidateId = pendingIdeas.candidateImplementationIds[i] == null
                     ? "" : pendingIdeas.candidateImplementationIds[i];
+            String outputKind = ItemIdeas.normalizeOutputKind(pendingIdeas.outputKinds[i]);
             if (Objects.equals(pendingIdeas.id[i], requestedID)
                     && Objects.equals(pendingIdeas.names[i], requestedName)
                     && (!validateCandidate || Objects.equals(candidateId,
-                    requestedCandidateImplementationId == null ? "" : requestedCandidateImplementationId))) {
+                    requestedCandidateImplementationId == null ? "" : requestedCandidateImplementationId))
+                    && (!validateOutputKind || Objects.equals(outputKind,
+                    ItemIdeas.normalizeOutputKind(requestedOutputKind)))) {
                 IdeaSelection selection = new IdeaSelection(
-                        pendingIdeas.id[i], pendingIdeas.names[i], candidateId,
+                        pendingIdeas.id[i], pendingIdeas.names[i], candidateId, outputKind,
                         ItemStackArray.deepCopy(pendingIdeaRecipe));
                 invalidateIdeaRequest();
                 return selection;
@@ -316,9 +327,19 @@ public class AICraftingTableMenu extends AbstractContainerMenu {
     }
 
     public record IdeaSelection(
-            String id, String name, String candidateImplementationId, ItemStackArray recipe) {
+            String id, String name, String candidateImplementationId,
+            String outputKind, ItemStackArray recipe) {
+        public IdeaSelection {
+            outputKind = ItemIdeas.normalizeOutputKind(outputKind);
+        }
+
+        public IdeaSelection(
+                String id, String name, String candidateImplementationId, ItemStackArray recipe) {
+            this(id, name, candidateImplementationId, "item", recipe);
+        }
+
         public IdeaSelection(String id, String name, ItemStackArray recipe) {
-            this(id, name, "", recipe);
+            this(id, name, "", "item", recipe);
         }
     }
     public boolean canCraft(ItemStack itemStack) {
