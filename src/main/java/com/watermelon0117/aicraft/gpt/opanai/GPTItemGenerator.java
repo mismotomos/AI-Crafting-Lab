@@ -389,7 +389,8 @@ public class GPTItemGenerator {
     private CompletableFuture<ParsedItemResponse> requestValidatedItem(
             String prompt, String user, int retriesRemaining, String requiredImplementationId,
             int catalogueSearchesRemaining, Set<String> visitedCataloguePages,
-            boolean disableTrustedTemplateOutputAdapters) {
+            boolean disableTrustedTemplateOutputAdapters,
+            String requestedOutputKind, RecipeShapeMatcher.Match recipeShape) {
         return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
             try {
                 validateResponseShape(rawJson);
