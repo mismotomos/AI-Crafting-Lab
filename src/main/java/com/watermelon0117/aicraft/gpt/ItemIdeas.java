@@ -97,7 +97,9 @@ public class ItemIdeas {
     }
 
     public static String normalizeOutputKind(String value) {
-        if (value == null) return "item";
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("AI output kind must be explicitly specified.");
+        }
         return switch (value.trim().toLowerCase(java.util.Locale.ROOT)) {
             case "item", "generic_item", "custom_item" -> "item";
             case "block", "placeable_block" -> "block";
