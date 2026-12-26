@@ -206,6 +206,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.putString("templateJavaClass", resolved.type().equals("book_modifier")
                 ? "" : resolved.javaClass());
         tag.putString("outputAdapterId", resolved.adapterId());
+        if (json != null && json.output_kind != null && !json.output_kind.isBlank()) {
+            tag.putString("outputKind", com.watermelon0117.aicraft.gpt.ItemIdeas
+                    .normalizeOutputKind(json.output_kind));
+        }
         if (json != null && json.visual_description != null && !json.visual_description.isBlank()) {
             tag.putString("visualDescription", snapshotText(json.visual_description, 384));
         }
