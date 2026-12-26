@@ -1073,11 +1073,14 @@ public final class AICraftDebugCommand {
         AICraftElytraItem verifiedElytraItem = verifiedMechanicOutput.getItem() instanceof AICraftElytraItem elytra
                 ? elytra : null;
         var elytraProbePlayer = FakePlayerFactory.getMinecraft(source.getLevel());
+        elytraProbePlayer.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, verifiedMechanicOutput);
         boolean nativeElytraCanStart = verifiedElytraItem != null
                 && verifiedElytraItem.canElytraFly(verifiedMechanicOutput, elytraProbePlayer);
         int elytraDamageBeforeFlightTick = verifiedMechanicOutput.getDamageValue();
+        // Vanilla counts the first airborne tick as flightTicks=0; the 20th
+        // tick therefore arrives as index 19.
         boolean nativeElytraCanContinue = verifiedElytraItem != null
-                && verifiedElytraItem.elytraFlightTick(verifiedMechanicOutput, elytraProbePlayer, 20);
+                && verifiedElytraItem.elytraFlightTick(verifiedMechanicOutput, elytraProbePlayer, 19);
         CompoundTag verifiedElytraData = MainItem.getAICraftData(verifiedMechanicOutput);
         boolean nativeElytraAdapterPassed = verifiedElytraItem != null
                 && verifiedElytraItem.getEquipmentSlot() == net.minecraft.world.entity.EquipmentSlot.CHEST
