@@ -1109,6 +1109,12 @@ public final class AICraftDebugCommand {
         } catch (IllegalArgumentException expected) {
             invalidOutputKindRejected = true;
         }
+        try {
+            ItemIdeas.normalizeOutputKind(null);
+            invalidOutputKindRejected = false;
+        } catch (IllegalArgumentException expected) {
+            // Missing types must be rejected, never silently replaced by ITEM.
+        }
         boolean explicitOutputKindPassed =
                 BlockOutputIntent.requestsBlockOutput("Emerald Grove", "", "block")
                         && !BlockOutputIntent.requestsBlockOutput("Block Notebook", "", "item");
