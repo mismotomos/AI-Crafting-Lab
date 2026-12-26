@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.google.gson.JsonParser;
 import com.watermelon0117.aicraft.common.ItemStackArray;
+import com.watermelon0117.aicraft.common.RateLimitManager;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData;
 import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.common.SpecialBookRegistry;
@@ -540,6 +541,9 @@ public final class AICraftDebugCommand {
                 + aicraft.getBoolean("recipeShapeless")));
         String template = aicraft.getString("templateRegistryId");
         String adapter = aicraft.getString("outputAdapterId");
+        player.sendSystemMessage(Component.literal("Output family: "
+                + (aicraft.getString("outputKind").isBlank()
+                ? "UNRECORDED (legacy output)" : aicraft.getString("outputKind"))));
         player.sendSystemMessage(Component.literal("Template: "
                 + (template.isBlank() ? "NONE" : template) + " | adapter=" + adapter));
         String mechanicStatus = aicraft.getString("mechanicStatus");
@@ -923,6 +927,7 @@ public final class AICraftDebugCommand {
         boolean attributePassed = attributeIdea.mechanicRequired() && attributeIdea.mechanicVerified();
 
         boolean ideaPacketCandidateRoundTrip = false;
+        boolean ideaOutputKindRoundTrip = false;
         FriendlyByteBuf ideaBuffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
             ItemIdeas packetIdeas = new ItemIdeas();
@@ -932,12 +937,18 @@ public final class AICraftDebugCommand {
             packetIdeas.mechanicVerified[0] = true;
             packetIdeas.mechanicDescriptions[0] = "Verified flight behavior.";
             packetIdeas.candidateImplementationIds[0] = "minecraft:elytra";
+            packetIdeas.outputKinds[0] = "block";
+            packetIdeas.outputKinds[1] = "food";
+            packetIdeas.outputKinds[2] = "armor";
             packetIdeas.write(ideaBuffer);
             ItemIdeas decodedIdeas = new ItemIdeas(ideaBuffer);
             ideaPacketCandidateRoundTrip =
                     "minecraft:elytra".equals(decodedIdeas.candidateImplementationIds[0])
                             && decodedIdeas.mechanicRequired[0]
                             && decodedIdeas.mechanicVerified[0];
+            ideaOutputKindRoundTrip = "block".equals(decodedIdeas.outputKinds[0])
+                    && "food".equals(decodedIdeas.outputKinds[1])
+                    && "armor".equals(decodedIdeas.outputKinds[2]);
         } catch (RuntimeException error) {
             ideaPacketCandidateRoundTrip = false;
         } finally {
@@ -1085,11 +1096,18 @@ public final class AICraftDebugCommand {
         boolean energyAdapterPassed = AICraftEnergyStorage.selfTest();
         boolean remainingMapPassed = ResultSlotItemHandler.selfTestRemainingItemMapping();
         boolean armorAdaptersPassed = GeneratedItem.selfTestArmorAdapters();
+        boolean outputKindNormalizationPassed = ItemIdeas.normalizeOutputKind("placeable_block").equals("block")
+                && ItemIdeas.normalizeOutputKind("drink").equals("food")
+                && ItemIdeas.normalizeOutputKind("archaeology_brush").equals("brush")
+                && ItemIdeas.normalizeOutputKind("equipment").equals("armor")
+                && ItemIdeas.normalizeOutputKind("mining_tool").equals("tool");
+        boolean unlimitedCraftQuotaPassed = RateLimitManager.selfTestUnlimited();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
                 decorativePassed, functionalPassed, candidateIdPassed, combinedMechanicsPassed,
                 unsupportedMechanicIsUnknown, ideaPacketCandidateRoundTrip,
+                ideaOutputKindRoundTrip, outputKindNormalizationPassed, unlimitedCraftQuotaPassed,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, blockOutputPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
@@ -1113,6 +1131,9 @@ public final class AICraftDebugCommand {
                 "Powered wings require flight AND energy on the same implementation",
                 "Unrecognized functional abilities remain UNKNOWN, not falsely no-mechanic/green",
                 "Exact candidate registry ID survives ItemIdeas packet serialization",
+                "Explicit block/food/armor output families survive Idea packet serialization",
+                "Output family aliases normalize to canonical result types",
+                "All in-mod AI request/craft quota checks are permanently unlimited",
                 "Active movement attribute is detected from the real ItemStack component",
                 "ItemStack snapshot includes damage, custom data, attributes, enchantments and energy state",
                 "Placeable BlockItem implementation is detected",
