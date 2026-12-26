@@ -117,6 +117,18 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     "A block template cannot be converted into an item result. The block generator must create a new AICraft block.");
         }
 
+        String requestedOutputKind = json == null || json.output_kind == null || json.output_kind.isBlank()
+                ? "" : com.watermelon0117.aicraft.gpt.ItemIdeas.normalizeOutputKind(json.output_kind);
+        boolean actualElytraOutput = itemStack.getItem() instanceof com.watermelon0117.aicraft.items.AICraftElytraItem;
+        if ("elytra".equals(requestedOutputKind) && !actualElytraOutput) {
+            throw new IllegalArgumentException(
+                    "ELYTRA output was requested, but the selected template did not create a fresh AICraftElytraItem.");
+        }
+        if (actualElytraOutput && !"elytra".equals(requestedOutputKind)) {
+            throw new IllegalArgumentException(
+                    "AICraftElytraItem requires the explicit ELYTRA output family; it cannot be downgraded to generic ITEM.");
+        }
+
         RecipeShapeMatcher.Match recipeShape = ingredients == null
                 ? null : RecipeShapeMatcher.match(ingredients, name);
         String requestedMiningShape = recipeShape == null
