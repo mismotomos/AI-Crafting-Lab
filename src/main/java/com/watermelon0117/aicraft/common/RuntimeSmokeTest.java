@@ -242,7 +242,7 @@ public final class RuntimeSmokeTest {
         chest.setChanged();
         ItemStack storedUtilityAttributes = chest.getItem(2);
         verifyUtilityAttributeOutput(storedUtilityAttributes);
-        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_CREATE_PASS id={} template={} slot=2 source=minecraft:stick modifier=minecraft:movement_speed",
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_CREATE_PASS id={} template={} slot=2 source=minecraft:stick modifier=minecraft:generic.movement_speed",
                 MainItem.getID(storedUtilityAttributes),
                 MainItem.getAICraftData(storedUtilityAttributes).getString("templateRegistryId"));
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS block={} container={} slot=0",
@@ -292,7 +292,7 @@ public final class RuntimeSmokeTest {
         }
         ItemStack storedUtilityAttributes = chest.getItem(2);
         verifyUtilityAttributeOutput(storedUtilityAttributes);
-        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_RELOAD_PASS id={} template={} slot=2 source=minecraft:stick modifier=minecraft:movement_speed",
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_RELOAD_PASS id={} template={} slot=2 source=minecraft:stick modifier=minecraft:generic.movement_speed",
                 MainItem.getID(storedUtilityAttributes),
                 MainItem.getAICraftData(storedUtilityAttributes).getString("templateRegistryId"));
 
