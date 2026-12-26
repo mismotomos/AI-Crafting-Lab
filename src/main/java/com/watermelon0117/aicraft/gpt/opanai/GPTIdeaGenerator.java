@@ -19,10 +19,10 @@ public class GPTIdeaGenerator {
             "about the ingredients. Do not infer charge, enchantments, durability, color, attributes " +
             "or mechanics from an image or display name alone.\n" +
             "Suggest useful, plausible concepts across all supported AICraft output families. For each of " +
-            "the three ideas, explicitly choose output_kind: item, block, food, brush, armor, or tool. " +
+            "the three ideas, explicitly choose output_kind: item, block, food, brush, armor, tool, or elytra. " +
             "A block is a placeable world block, not a decorative item named with the word block. Food means " +
             "an actual consumable, brush means a genuine archaeology BrushItem implementation, armor means " +
-            "equipment for a real armor slot, and tool means a functional mining/plowing tool. Other concepts " +
+            "equipment for a real armor slot, and tool means a functional mining/plowing tool, and elytra means a chest-slot result with real native flight behavior. Other concepts " +
             "use item. The final result is always a NEW AICraft output; a registered vanilla/mod item or block " +
             "is only a behavior template. Do not claim that a mechanic is verified and do not invent registry " +
             "IDs, classes, adapters or Java code. The server performs authoritative mechanic checks after selection.\n" +
@@ -37,7 +37,7 @@ public class GPTIdeaGenerator {
             "different item. The final implementation and evidence are checked by the server.\n" +
             "Return one JSON object with exactly three original names in 'items', three translations " +
             "in 'translated' using the requested target language, and three matching 'output_kinds' values " +
-            "(item, block, food, brush, armor, tool), plus 'error': false. Use short names, no descriptions, " +
+            "(item, block, food, brush, armor, tool, elytra), plus 'error': false. Use short names, no descriptions, " +
             "no numbering and no markdown. The server will classify each idea as VERIFIED, MISSING or UNKNOWN; " +
             "a name is never evidence.";
 
@@ -54,7 +54,7 @@ public class GPTIdeaGenerator {
         payload.addProperty("target_language", lang == null || lang.isBlank() ? "English" : lang);
         payload.addProperty("required_idea_count", 3);
         payload.addProperty("required_output_kind_count", 3);
-        payload.addProperty("allowed_output_kinds", "item, block, food, brush, armor, tool");
+        payload.addProperty("allowed_output_kinds", "item, block, food, brush, armor, tool, elytra");
         payload.addProperty("mechanic_validation", "server_side_only_after_idea_selection");
         payload.addProperty("implementation_catalogue_status",
                 "This request proposes idea names only. The cached evidence-backed runtime catalogue is supplied to the later item-selection stage; do not claim verification here.");
