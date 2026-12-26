@@ -37,6 +37,8 @@ import net.minecraft.world.item.component.ItemLore;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
+import java.util.List;
+
 public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless,
                             GeneratedBlock generatedBlock) implements GeneratedResult {
     public GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless) {
@@ -117,7 +119,16 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         RecipeShapeMatcher.Match recipeShape = ingredients == null
                 ? null : RecipeShapeMatcher.match(ingredients, name);
-        String requiredToolFeature = recipeShape == null ? null : switch (recipeShape.shapeName()) {
+        String requestedMiningShape = recipeShape == null
+                ? inferMiningShapeFromTemplate(resolved.templateRegistryId(), name)
+                : switch (recipeShape.shapeName()) {
+                    case "Pickaxe", "Axe", "Shovel", "Hoe" -> recipeShape.shapeName();
+                    default -> null;
+                };
+        boolean matchingMiningTemplate = requestedMiningShape != null
+                && isCompatibleMiningTemplate(resolved.templateRegistryId(), requestedMiningShape);
+        String miningShape = matchingMiningTemplate ? requestedMiningShape : null;
+        String requiredToolFeature = requestedMiningShape == null ? null : switch (requestedMiningShape) {
             case "Pickaxe" -> "Can mine with pickaxe rules";
             case "Axe" -> "Can mine with axe rules";
             case "Shovel" -> "Can mine with shovel rules";
@@ -130,10 +141,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             case "Helmet", "Chestplate", "Leggings", "Boots" -> "Can be equipped";
             default -> null;
         };
-        boolean pickaxeShape = recipeShape != null && "Pickaxe".equals(recipeShape.shapeName());
-        boolean axeShape = recipeShape != null && "Axe".equals(recipeShape.shapeName());
-        boolean shovelShape = recipeShape != null && "Shovel".equals(recipeShape.shapeName());
-        boolean hoeShape = recipeShape != null && "Hoe".equals(recipeShape.shapeName());
+        boolean pickaxeShape = "Pickaxe".equals(miningShape);
+        boolean axeShape = "Axe".equals(miningShape);
+        boolean shovelShape = "Shovel".equals(miningShape);
+        boolean hoeShape = "Hoe".equals(miningShape);
         boolean brushShape = recipeShape != null && "Brush".equals(recipeShape.shapeName());
         boolean staffShape = recipeShape != null && "Staff".equals(recipeShape.shapeName());
         boolean wandShape = recipeShape != null && "Wand".equals(recipeShape.shapeName());
@@ -249,7 +260,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         }
 
         boolean functionalTool = dynamicItem && !brush && json != null
-                && (requiredToolShape || isFunctionalTool(json, pickaxeShape));
+                && ((requiredToolShape && matchingMiningTemplate)
+                || isFunctionalTool(json, pickaxeShape));
         if (functionalTool) {
             tag.putByte("tier", getTier(json));
             if (json.tier != null && json.tier.equals("bedrock")) tag.putBoolean("invincible", true);
@@ -331,10 +343,11 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             adapterFailureReason = "MISSING — the recognized brush recipe requires a fresh output that inherits Minecraft BrushItem behavior.";
         }
         if (!armorTemplate && resolved.adapterId().startsWith("aicraft:dynamic_mining_tool")
-                && functionalTool && requiredToolShape
-                && isCompatibleMiningTemplate(resolved.templateRegistryId(), recipeShape.shapeName())) {
-            // Only a matching native DiggerItem family plus a matching 3x3
-            // intent can verify the generated MainItem mining behavior.
+                && functionalTool && requiredToolShape && matchingMiningTemplate) {
+            // A matching native DiggerItem family must back the exact generated
+            // MainItem behavior. This also covers modifier crafts without a
+            // normal 3x3 silhouette when the selected template and result name
+            // unambiguously identify the same mining-tool family.
             adapterMechanicsVerified = true;
             adapterFailureReason = "";
         } else if (!armorTemplate
@@ -1354,6 +1367,18 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             mergeCompatibleEnchantments(target, incoming);
             recordEnchantmentOutcomes(target, ingredients, source, incoming, before, "enchantment:");
         }
+    }
+
+    private static String inferMiningShapeFromTemplate(String templateRegistryId, String requestedName) {
+        if (templateRegistryId == null || templateRegistryId.isBlank()
+                || requestedName == null || requestedName.isBlank()) return null;
+        for (String shape : List.of("Pickaxe", "Axe", "Shovel", "Hoe")) {
+            if (RecipeShapeMatcher.matchesRequestedShape(shape, requestedName)
+                    && isCompatibleMiningTemplate(templateRegistryId, shape)) {
+                return shape;
+            }
+        }
+        return null;
     }
 
     private static boolean isCompatibleMiningTemplate(String templateRegistryId, String shapeName) {
