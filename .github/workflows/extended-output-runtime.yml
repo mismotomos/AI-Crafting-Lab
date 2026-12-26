@@ -1,0 +1,304 @@
+name: Extended-output Elytra NeoForge runtime smoke
+
+on:
+  push:
+    branches: [ chief/extended-output-routing-unlimited ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extended-output-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  extended-output-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PRIMARY_BASE_SHA: c8e78429f89587e11d6eec5a99f6e6b113bda2ec
+      TEST_FIXTURE_REF: c47f3f82290bd8d455c1290c2360e679fc30059b
+      NEOFORGE_VERSION: 21.1.268
+    steps:
+      - name: Check out the extended-output feature branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prove feature-branch ancestry and non-destructive change boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual_head="$(git rev-parse HEAD)"
+          actual_base="$(git rev-parse "$PRIMARY_BASE_SHA")"
+          test "$actual_base" = "$PRIMARY_BASE_SHA"
+          git merge-base --is-ancestor "$PRIMARY_BASE_SHA" HEAD
+          test -f src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java
+          deleted_paths="$(git diff --diff-filter=D --name-only "$PRIMARY_BASE_SHA"...HEAD)"
+          if [ -n "$deleted_paths" ]; then
+            echo "Feature branch unexpectedly deletes tracked source/resources:"
+            printf '%s\n' "$deleted_paths"
+            exit 1
+          fi
+          {
+            echo "source_base=$actual_base"
+            echo "feature_head=$actual_head"
+            echo "fixture_ref=$TEST_FIXTURE_REF"
+            echo "source_under_test=extended-output-routing-unlimited"
+            echo "deleted_paths=NONE"
+            echo "changed_paths:"
+            git diff --name-status "$PRIMARY_BASE_SHA"...HEAD
+          } | tee extended-output-source-proof.txt
+          echo "[EXTENDED_OUTPUT_RUNTIME] SOURCE_ANCESTRY_AND_NO_DELETIONS_PASS"
+
+      - name: Check out only the supplied world from the separate test-environment ref
+        uses: actions/checkout@v4
+        with:
+          ref: c47f3f82290bd8d455c1290c2360e679fc30059b
+          path: _test_environment
+          fetch-depth: 1
+          sparse-checkout: |
+            minecraft/saves/testing
+          sparse-checkout-cone-mode: false
+
+      - name: Verify the fixture is data-only and prepare a disposable world copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f _test_environment/minecraft/saves/testing/level.dat
+          if find _test_environment -type f \( -name '*.java' -o -name '*.gradle' -o -name '*.jar' \) | grep -q .; then
+            echo "The sparse fixture checkout unexpectedly contains source/build/binary files."
+            exit 1
+          fi
+          mkdir -p run/primary-server/testing
+          cp -a _test_environment/minecraft/saves/testing/. run/primary-server/testing/
+          rm -f run/primary-server/testing/session.lock
+          cat > run/primary-server/eula.txt <<'EOF'
+          eula=true
+          EOF
+          cat > run/primary-server/server.properties <<'EOF'
+          level-name=testing
+          online-mode=true
+          server-port=25565
+          gamemode=creative
+          force-gamemode=true
+          difficulty=peaceful
+          spawn-protection=0
+          view-distance=5
+          simulation-distance=5
+          enable-command-block=true
+          motd=AI Crafting Lab primary-source runtime validation
+          EOF
+          echo "[PRIMARY_RUNTIME] SEPARATE_DISPOSABLE_WORLD_FIXTURE_PASS"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Build the primary-derived AICraft source and run verifyModLogic
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew build -Pneo_version="$NEOFORGE_VERSION" --no-daemon --stacktrace
+          test -f build/libs/aicraft-2.0.0.jar
+          sha256sum build/libs/aicraft-2.0.0.jar | tee primary-aicraft-jar.sha256
+          echo "[PRIMARY_RUNTIME] PRIMARY_SOURCE_BUILD_AND_VERIFY_PASS"
+
+      - name: Download and verify the official NeoForge server installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          installer_url="https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE_VERSION/neoforge-$NEOFORGE_VERSION-installer.jar"
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url" -o neoforge-installer.jar
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url.sha256" -o neoforge-installer.jar.sha256
+          expected="$(awk '{print $1}' neoforge-installer.jar.sha256)"
+          actual="$(sha256sum neoforge-installer.jar | awk '{print $1}')"
+          test -n "$expected"
+          test "$actual" = "$expected"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --installServer "$GITHUB_WORKSPACE/run/primary-server"
+          test -f run/primary-server/run.sh
+          mkdir -p run/primary-server/mods run/primary-server/logs
+          install -m 0644 build/libs/aicraft-2.0.0.jar run/primary-server/mods/aicraft-2.0.0.jar
+          echo "[PRIMARY_RUNTIME] OFFICIAL_NEOFORGE_SERVER_INSTALL_PASS"
+          echo "NeoForge installer SHA-256: $actual" | tee primary-neoforge-installer-sha256.txt
+
+      - name: Run real AICraft generated-block CREATE and second-process VERIFY
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x run/primary-server/run.sh
+          cd "$GITHUB_WORKSPACE/run/primary-server"
+
+          run_feature_pass() {
+            local pass="$1"
+            local upper
+            upper="$(printf '%s' "$pass" | tr '[:lower:]' '[:upper:]')"
+            local logfile="$GITHUB_WORKSPACE/run/primary-server/primary-$pass.log"
+            local fifo="$RUNNER_TEMP/primary-runtime-$pass"
+            rm -f "$fifo"
+            mkfifo "$fifo"
+            echo "[PRIMARY_RUNTIME] START feature_mode=$pass source=$GITHUB_SHA"
+            set +e
+            export JAVA_TOOL_OPTIONS="-Daicraft.runtimeSmokeTest=true -Daicraft.runtimeSmokeTest.mode=$pass"
+            timeout --signal=TERM --kill-after=10s 300s ./run.sh nogui < "$fifo" > "$logfile" 2>&1 &
+            local pid=$!
+            exec 3> "$fifo"
+            set -e
+
+            local feature=0
+            for attempt in $(seq 1 270); do
+              if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] ${upper}_PASS" "$logfile" 2>/dev/null; then
+                feature=1
+                break
+              fi
+              if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] FAIL mode=$pass" "$logfile" 2>/dev/null; then
+                break
+              fi
+              if ! kill -0 "$pid" 2>/dev/null; then
+                break
+              fi
+              sleep 1
+            done
+
+            if [ "$feature" -ne 1 ]; then
+              echo "[PRIMARY_RUNTIME] FEATURE_PASS_MARKER_MISSING mode=$pass"
+              tail -n 280 "$logfile" || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            if ! grep -Fq 'Done (' "$logfile"; then
+              echo "[PRIMARY_RUNTIME] SERVER_READY_MARKER_MISSING mode=$pass"
+              tail -n 220 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            if ! grep -Eiq 'aicraft.*2.0.0|Found mod file.*aicraft-2.0.0.jar|AI Crafting Table 2.0.0' "$logfile"; then
+              echo "[PRIMARY_RUNTIME] AICRAFT_MOD_DISCOVERY_FAIL mode=$pass"
+              tail -n 220 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            if ! grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BASELINE_DEBUG_AUDIT_RESULT=' "$logfile"; then
+              echo "[PRIMARY_RUNTIME] BASELINE_DEBUG_AUDIT_NOT_EXECUTED mode=$pass"
+              tail -n 180 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            if ! grep -Eq 'Self-test result: [0-9]+/[0-9]+ PASS' "$logfile"; then
+              echo "[PRIMARY_RUNTIME] ITEM_AUDIT_SUMMARY_MISSING mode=$pass"
+              tail -n 220 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            if ! grep -Fq 'Block self-test: 8/8 PASS' "$logfile"; then
+              echo "[PRIMARY_RUNTIME] BLOCK_SELFTEST_FAIL mode=$pass"
+              tail -n 220 "$logfile" || true
+              exec 3>&-
+              wait "$pid" || true
+              return 1
+            fi
+            grep -Fq "[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS mode=$pass" "$logfile"
+
+            if [ "$pass" = "create" ]; then
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_CREATE_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ITEM_USE_ON_CREATE_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] ELYTRA_CREATE_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$logfile"
+            else
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_RELOAD_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ENTITY_RELOAD_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] ELYTRA_RELOAD_PASS' "$logfile"
+              grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$logfile"
+            fi
+
+            exec 3>&-
+            set +e
+            wait "$pid"
+            local exit_code=$?
+            set -e
+            if [ "$exit_code" -ne 0 ] || ! grep -Fq 'Stopping the server' "$logfile"; then
+              echo "[PRIMARY_RUNTIME] SERVER_STOP_FAIL mode=$pass exit=$exit_code"
+              tail -n 220 "$logfile" || true
+              return 1
+            fi
+            echo "[PRIMARY_RUNTIME] REAL_FEATURE_CREATE_VERIFY_PASS mode=$pass"
+            grep -E 'Self-test result:|Block self-test:|DEBUG AUDIT (PASSED|FAILED)|BASELINE_DEBUG_AUDIT_RESULT|TABLE_RESULT_|BLOCK_ITEM_USE_ON_|BLOCK_ENTITY_RELOAD_|_FEATURE_PASS|_PASS|Stopping the server|Saved the game|SAVE_PASS' "$logfile" | tail -n 180
+          }
+
+          run_feature_pass create
+          test -f primary-create.log
+          run_feature_pass verify
+          test -f primary-verify.log
+          echo "[EXTENDED_OUTPUT_RUNTIME] BLOCK_AND_NATIVE_ELYTRA_CREATE_VERIFY_PASS"
+
+      - name: Enforce the primary baseline audit as a separate hard acceptance gate
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pass in create verify; do
+            log="run/primary-server/primary-$pass.log"
+            if ! grep -Fq 'DEBUG AUDIT PASSED' "$log"; then
+              echo "[PRIMARY_RUNTIME] FINAL_ACCEPTANCE_FAIL: primary built-in debug audit did not pass in $pass."
+              grep -E 'Self-test result:|: FAIL|DEBUG AUDIT (PASSED|FAILED)' "$log" | tail -n 120 || true
+              exit 1
+            fi
+          done
+          echo "[PRIMARY_RUNTIME] FINAL_ACCEPTANCE_PASS: both feature CREATE/VERIFY and primary baseline debug audit passed."
+
+      - name: Write an evidence-derived scope and test-limit report
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "Source base: $PRIMARY_BASE_SHA"
+            echo "Validation source HEAD: $GITHUB_SHA"
+            echo "Environment fixture ref: $TEST_FIXTURE_REF (sparse world-data checkout only)"
+            echo "Minecraft: 1.21.1; NeoForge: $NEOFORGE_VERSION; Java: 21"
+            if [ -f extended-output-source-proof.txt ]; then echo "Source ancestry/test-only boundary: PASS"; else echo "Source ancestry/test-only boundary: NOT COMPLETED"; fi
+            if [ -f _test_environment/minecraft/saves/testing/level.dat ]; then echo "Separate world fixture checkout: PASS"; else echo "Separate world fixture checkout: NOT COMPLETED"; fi
+            if [ -f build/libs/aicraft-2.0.0.jar ]; then echo "Primary-derived mod build: COMPLETED (see build step/log)"; else echo "Primary-derived mod build: NOT COMPLETED"; fi
+            for pass in create verify; do
+              log="run/primary-server/primary-$pass.log"
+              if [ -f "$log" ]; then
+                if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] ${pass^^}_PASS" "$log"; then echo "AICraft feature $pass: PASS"; elif grep -Fq "[AICRAFT_PRIMARY_RUNTIME] FAIL mode=$pass" "$log"; then echo "AICraft feature $pass: FAIL"; else echo "AICraft feature $pass: NOT COMPLETED"; fi
+                if grep -Fq 'DEBUG AUDIT PASSED' "$log"; then echo "Primary baseline debug audit: PASS"; elif grep -Fq 'DEBUG AUDIT FAILED' "$log"; then echo "Primary baseline debug audit: FAIL (red checks remain visible; not masked by the feature test)"; else echo "Primary baseline debug audit: NOT COMPLETED"; fi
+                grep -E 'Self-test result:|Block self-test:' "$log" | tail -n 4 || true
+                if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$log"; then echo "Persistent chest output CREATE: PASS"; elif grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$log"; then echo "Persistent chest output reload: PASS"; else echo "Persistent chest output: NOT PROVEN in this process"; fi
+                if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS' "$log"; then echo "Server $pass save: PASS"; else echo "Server $pass save: NOT PROVEN"; fi
+                if grep -Fq 'Stopping the server' "$log"; then echo "Server $pass graceful stop: PASS"; else echo "Server $pass graceful stop: NOT PROVEN"; fi
+              else
+                echo "Server $pass process: NOT STARTED"
+              fi
+            done
+            echo "Feature coverage when markers PASS: AICraft 3x3 table result, fresh BlockItem placement, generated block metadata and texture save/reload; fresh AICraftElytraItem created from exact vanilla template; FakePlayer native flight activation; native elytraFlightTick durability damage; chest persistence and second-process Elytra reload."
+            echo "Still NOT TESTED: client Elytra wing texture rendering (output uses the vanilla worn Elytra texture), native BrushItem archaeology use-tick, graphical client launch, player login/GUI/rendering, multiplayer/reconnect, external AI provider response, and full owner-modpack compatibility."
+          } > primary-runtime-scope-report.txt
+          cat primary-runtime-scope-report.txt
+
+      - name: Upload text-only runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: extended-output-elytra-runtime-evidence
+          path: |
+            extended-output-source-proof.txt
+            primary-aicraft-jar.sha256
+            primary-neoforge-installer-sha256.txt
+            primary-runtime-scope-report.txt
+            run/primary-server/primary-create.log
+            run/primary-server/primary-verify.log
+          if-no-files-found: warn
+          retention-days: 14
