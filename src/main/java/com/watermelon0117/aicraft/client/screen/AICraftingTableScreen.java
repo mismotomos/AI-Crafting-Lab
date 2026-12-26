@@ -165,6 +165,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
             String name = itemIdeas.names[i];
             String candidateImplementationId = itemIdeas.candidateImplementationIds[i] == null
                     ? "" : itemIdeas.candidateImplementationIds[i];
+            String outputKind = ItemIdeas.normalizeOutputKind(itemIdeas.outputKinds[i]);
             // A shaped block recipe copies the actual model faces of the selected
             // full block. Only the client has the baked model/resource view.
             BlockFaces copiedFaces = null;
@@ -179,7 +180,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
                 }
             }
             PacketHandler.sendToServer(new SSelectIdeaPacket(
-                    menu.blockEntity.getBlockPos(), id, name, candidateImplementationId,
+                    menu.blockEntity.getBlockPos(), id, name, candidateImplementationId, outputKind,
                     currentRecipe.items, false, copiedFaces));
             awaitItemGeneration();
         }
