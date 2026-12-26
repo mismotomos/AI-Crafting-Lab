@@ -249,6 +249,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
 
             if (SpecialItemManager.get(level).hasItem(selectedID)
                     && !override && !variationContext.isRepeat()
+                    && "item".equals(selectedOutputKind)
                     && selectedCandidateImplementationId.isBlank()
                     && !BlockOutputIntent.requestsBlockOutput(
                             selectedName, selectedCandidateImplementationId, selectedOutputKind)
