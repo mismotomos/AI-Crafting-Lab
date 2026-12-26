@@ -214,11 +214,13 @@ jobs:
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_CREATE_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ITEM_USE_ON_CREATE_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] ELYTRA_CREATE_PASS' "$logfile"
+              grep -Fq '[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_CREATE_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$logfile"
             else
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_RELOAD_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ENTITY_RELOAD_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] ELYTRA_RELOAD_PASS' "$logfile"
+              grep -Fq '[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_RELOAD_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$logfile"
             fi
 
@@ -283,7 +285,7 @@ jobs:
                 echo "Server $pass process: NOT STARTED"
               fi
             done
-            echo "Feature coverage when markers PASS: AICraft 3x3 table result, fresh BlockItem placement, generated block metadata and texture save/reload; fresh AICraftElytraItem created from exact vanilla template; FakePlayer native flight activation; native elytraFlightTick durability damage; chest persistence and second-process Elytra reload."
+            echo "Feature coverage when markers PASS: AICraft 3x3 table result and placed BlockItem persistence; fresh native AICraftElytraItem flight activation/durability; fresh generic AICraft output with movement-speed modifier applied only from exact minecraft:stick template slot 0, ledger APPLIED, chest persistence and second-process reload."
             echo "Still NOT TESTED: client Elytra wing texture rendering (output uses the vanilla worn Elytra texture), native BrushItem archaeology use-tick, graphical client launch, player login/GUI/rendering, multiplayer/reconnect, external AI provider response, and full owner-modpack compatibility."
           } > primary-runtime-scope-report.txt
           cat primary-runtime-scope-report.txt
