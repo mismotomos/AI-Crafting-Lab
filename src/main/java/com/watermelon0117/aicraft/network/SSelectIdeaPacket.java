@@ -271,7 +271,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             // Restore the original direct full-block -> slab/stairs/wall/fence
             // path. The server independently re-matches the authoritative grid;
             // it never trusts the client's claimed recipe shape.
-            if (!override && selectedCandidateImplementationId.isBlank()) {
+            if (!override && "block".equals(selectedOutputKind)) {
                 var shaped = ShapedBlockRecipe.match(serverRecipe.items, selectedID)
                         .filter(found -> found.copiedBlock() == null || copiedFaces != null);
                 if (shaped.isPresent()) {
