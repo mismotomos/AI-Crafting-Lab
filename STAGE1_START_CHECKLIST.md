@@ -615,3 +615,19 @@ Exact-head runs:
 **Not a feature-completion increment:** the primary debug audit is 34/40 in both server processes and DEBUG AUDIT FAILED. The six red requirements remain open: untagged material acceptance; BlockItem/BLOCK/legacy/TNT catalog handling; enchanted-book Efficiency transfer; Elytra flight capability Lore; staff/wand focus+shaft/handle roles; trusted template-output adapter/fresh-stack/unknown-ID rejection. Both workflows correctly keep final acceptance red. This validation adds evidence only and does not change whole Stage 1 estimate (~53%); 60% target remains OPEN.
 
 Still NOT TESTED: authenticated graphical client/main menu, player GUI/rendering, player login, multiplayer/reconnect, external AI provider response and owner's exact modpack. Await independent Q-09 review before marking the Q-01 handoff accepted.
+
+
+## DEC-20261226-002 — native AICraft Elytra adapter accepted
+
+- [x] **PASS — native Elytra output family:** fresh registered `AICraftElytraItem` inherits vanilla ElytraItem and implements both native flight hooks. Exact `minecraft:elytra` template mapping; generic item downgrade rejected.
+- [x] **PASS — real server behavior:** FakePlayer equipped in CHEST; native flight activation and twentieth airborne tick verified with one durability damage. Runtime CREATE/VERIFY on distinct NeoForge 21.1.268 server processes preserves AICraft ID, exact template, Lore/mechanic evidence and damage 1/432 in chest slot.
+- [x] **PASS — exact-head regression audit:** Build + `verifyModLogic` PASS; runtime debug audit 46/46; block self-test 8/8; existing block create/place/save/reload passes.
+- [ ] **NOT TESTED — unique worn-wing render texture**, authenticated graphical client/player UI, multiplayer/reconnect, external provider and exact owner modpack.
+- Build run [51940409214](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51940409214); runtime run [51940409249](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51940409249); runtime artifact 17908089926; build artifact 17909181425; exact tested HEAD `11f1c828b68a993129b4ce3d32bfa48f10c892a7`.
+- **Whole-list estimate: ~54%** (previous accepted ~53%); this uplift reflects the newly implemented and server-runtime-verified native Elytra feature, not the debug test ratio. The owner target **>=60% remains OPEN**, Stage 1 NOT COMPLETE.
+
+## Q-05 — current next implementation target
+
+- [ ] Transfer approved non-combat utility modifiers only from the exact unique selected template ingredient to a fresh output; read back the applied component before recording APPLIED.
+- [ ] Preserve arbitrary/unsupported attributes as provenance only; unknown/ambiguous source stays UNKNOWN. No generic CustomData transfer.
+- [ ] Add debug/VerificationSuite regression and real dedicated-server CREATE/second-process VERIFY for a movement-speed attribute fixture.
