@@ -12,6 +12,9 @@ public class ItemIdeas {
     public String[] mechanicDescriptions = new String[3];
     /** Exact registered Item or Block ID selected as the evidence-backed template for this idea. */
     public String[] candidateImplementationIds = new String[3];
+    /** Explicit output family chosen for each idea: item, block, food, brush, armor or tool. */
+    public String[] outputKinds = new String[3];
+    private boolean typedResponse;
 
     public ItemIdeas() {
         for (int i = 0; i < 3; i++) {
@@ -21,6 +24,7 @@ public class ItemIdeas {
             mechanicVerified[i] = true;
             mechanicDescriptions[i] = "No explicit mechanic requested.";
             candidateImplementationIds[i] = "";
+            outputKinds[i] = "item";
         }
     }
 
@@ -29,7 +33,9 @@ public class ItemIdeas {
         for (int i = 0; i < 3; i++) {
             id[i] = itemResult.items.get(i);
             names[i] = itemResult.translated.get(i);
+            outputKinds[i] = normalizeOutputKind(itemResult.outputKinds.get(i));
         }
+        typedResponse = true;
     }
 
     public ItemIdeas(FriendlyByteBuf buf) {
@@ -40,6 +46,8 @@ public class ItemIdeas {
         for (int i = 0; i < 3; i++) mechanicVerified[i] = buf.readBoolean();
         for (int i = 0; i < 3; i++) mechanicDescriptions[i] = buf.readUtf(1024);
         for (int i = 0; i < 3; i++) candidateImplementationIds[i] = buf.readUtf(256);
+        for (int i = 0; i < 3; i++) outputKinds[i] = normalizeOutputKind(buf.readUtf(32));
+        typedResponse = true;
     }
 
     public void analyzeMechanics() {
@@ -60,16 +68,52 @@ public class ItemIdeas {
             // A BLOCK idea must resolve against the BLOCK registry. The item
             // mechanic scanner is intentionally ITEM-only; using it here left
             // block candidates empty or pointed at unrelated Item templates.
+            String outputKind = normalizeOutputKind(outputKinds[i]);
+            boolean blockOutput = "block".equals(outputKind)
+                    || (!typedResponse && BlockOutputIntent.requestsBlockOutput(concept, ""));
             ItemMechanicValidator.IdeaInspection inspection = !bookTarget.isEmpty()
                     ? ItemMechanicValidator.inspectIdeaOnStack(concept, bookTarget)
-                    : BlockOutputIntent.requestsBlockOutput(concept, "")
-                        ? BlockOutputIntent.inspectIdea(concept, recipe)
+                    : blockOutput
+                        ? BlockOutputIntent.inspectIdea(concept, recipe, true)
                         : ItemMechanicValidator.inspectIdea(concept, recipe);
             mechanicRequired[i] = inspection.mechanicRequired();
             mechanicVerified[i] = inspection.mechanicVerified();
             mechanicDescriptions[i] = inspection.description();
             candidateImplementationIds[i] = inspection.supportingImplementationId();
+            outputKinds[i] = outputKind;
         }
+    }
+
+    /** Legacy proxy responses omit output kinds; infer only the old obvious cases. */
+    public void inferLegacyOutputKinds() {
+        for (int i = 0; i < 3; i++) {
+            String concept = (id[i] == null ? "" : id[i]) + " " + (names[i] == null ? "" : names[i]);
+            outputKinds[i] = inferOutputKindFromName(concept);
+        }
+        typedResponse = false;
+    }
+
+    public static String normalizeOutputKind(String value) {
+        if (value == null) return "item";
+        return switch (value.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "item", "generic_item", "custom_item" -> "item";
+            case "block", "placeable_block" -> "block";
+            case "food", "drink", "food_drink" -> "food";
+            case "brush", "archaeology_brush" -> "brush";
+            case "armor", "armour", "equipment" -> "armor";
+            case "tool", "mining_tool" -> "tool";
+            default -> throw new IllegalArgumentException("Unsupported AI output kind: " + value);
+        };
+    }
+
+    private static String inferOutputKindFromName(String concept) {
+        String value = concept == null ? "" : concept.toLowerCase(java.util.Locale.ROOT).replace('ё', 'е');
+        if (BlockOutputIntent.requestsBlockOutput(value, "")) return "block";
+        if (value.matches("(?s).*(food|drink|meal|bread|soup|еда|напит|пищ|хлеб|суп).*")) return "food";
+        if (value.matches("(?s).*(brush|кист|щетк).*")) return "brush";
+        if (value.matches("(?s).*(helmet|chestplate|leggings|boots|armor|armour|шлем|нагрудник|понож|ботинк|брон).*")) return "armor";
+        if (value.matches("(?s).*(pickaxe|axe|shovel|hoe|кирк|топор|лопат|моты).*")) return "tool";
+        return "item";
     }
 
     public void write(FriendlyByteBuf buf) {
@@ -81,5 +125,7 @@ public class ItemIdeas {
                 mechanicDescriptions[i] == null ? "" : mechanicDescriptions[i], 1024);
         for (int i = 0; i < 3; i++) buf.writeUtf(
                 candidateImplementationIds[i] == null ? "" : candidateImplementationIds[i], 256);
+        for (int i = 0; i < 3; i++) buf.writeUtf(
+                normalizeOutputKind(outputKinds[i]), 32);
     }
 }
