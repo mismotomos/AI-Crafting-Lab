@@ -889,3 +889,32 @@ The in-game message “The AI-item crafting limit has been reached. Try again in
 ### Owner test artifact
 
 The isolated test JAR is available in this conversation as `/mnt/data/aicraft-extended-output-routing/aicraft-2.0.0.jar` (SHA-256 above). It is an experimental test build, not a release or Stage 1 acceptance package. Test only in a backup/throwaway world. Retain the current primary/PR branch separately.
+
+
+## DEC-20261226-002 — native AICraft Elytra adapter, server acceptance (2026-12-26)
+
+**Status: ACCEPTED for the tested native-flight scope.** This is a real feature increment, not a CI-only progress claim.
+
+- Implementation branch: `chief/extended-output-routing-unlimited`, exact verified HEAD `11f1c828b68a993129b4ce3d32bfa48f10c892a7`, based on primary c8 `c8e78429f89587e11d6eec5a99f6e6b113bda2ec`.
+- Added a registered fresh `AICraftElytraItem` that inherits vanilla `ElytraItem`, implements `AICraftGeneratedOutput`, and delegates both native `canElytraFly` and `elytraFlightTick` hooks. Exact vanilla `minecraft:elytra` template selection is required; modded subclasses are not silently generalized.
+- Added explicit `elytra` output kind and aliases through the AI idea parser, DTO, pending-selection validation and generator. Final output class is checked so a generic item cannot spoof/downgrade Elytra.
+- Flight is reported VERIFIED only when both activation and flight-tick hooks exist on the exact generated output. The debug test equips the AICraft output in FakePlayer CHEST and verifies native durability damage on the twentieth airborne tick.
+- Build run [51940409214](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51940409214) PASS; same-HEAD two-process NeoForge 21.1.268 runtime [51940409249](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51940409249) PASS. Both server processes report debug audit **46/46 PASS** and block self-test **8/8 PASS**.
+- CREATE log confirms new output `primary_runtime_smoke_elytra`, template `minecraft:elytra`, damage `1/432` after the native durability tick, chest slot 1 and world save. A distinct second server process restores the same identity/template/damage and verifies both hooks/Lore. Existing table/block creation, real block placement and chest persistence also pass.
+- Runtime evidence artifact ID `17908089926`, digest `sha256:c8dc841f191d12238af2fb88dcf9ff66801284c1286d81738de81db034d8fff9`. Build artifact ID `17909181425`, digest `sha256:8148b087846ee7653dd19da4e9cc8a81393288416c71d4b66b18238b42a8f0a0`.
+- Source ancestry and no-deletion proof PASS. `main`, primary c8, start-testing, Q-01/Q-02 and PR #14 metadata/base unchanged; PR #14 remains OPEN/DRAFT.
+
+**Limitations:** custom per-output worn-wing texture/render-layer, authenticated graphical client, player GUI, multiplayer/reconnect, external AI provider and complete owner modpack remain NOT TESTED. The adapter uses the vanilla worn Elytra texture. This package closes native server-side Elytra behavior and its persistent AICraft identity, not all rendering/parity gates.
+
+**Whole Stage 1 estimate: approximately 54%** against the full canonical owner checklist, updated from the previous accepted ~53% because one real feature requirement (native Elytra adapter + actual server CREATE/VERIFY) is now closed. This is not derived from 46/46; the debug ratio is only a focused subset. The >=60% target remains OPEN. Stage 1 remains NOT COMPLETE.
+
+**Next coding priority (Q-05):** allow operational transfer only for an allow-listed set of non-combat utility attributes from the exact selected template ingredient; keep unknown, ambiguous, unmatched and unsupported attribute entries provenance-only/fail-closed. Add debug and second-process persistence tests. Do not copy arbitrary CustomData or combat modifiers.
+
+
+## Q-05 — exact-template non-combat attribute transfer (Chief task claim, 2026-12-26)
+
+**Owner:** ChatGPT Chief. **Branch:** `chief/extended-output-routing-unlimited`. **Starting HEAD:** `11f1c828b68a993129b4ce3d32bfa48f10c892a7`. **Mode:** exclusive, scoped implementation and exact-head test.
+
+Objective: improve the existing field-level transfer ledger so active utility attribute modifiers can be applied to a fresh AICraft result only when the exact selected registered template is present as a unique, actual recipe ingredient. Keep combat/damage/armor/attack modifiers, arbitrary CustomData, unknown reads, ambiguous sources and non-template sources out of operational transfer; record these explicitly as `PRESERVED_NOT_APPLIED` or `UNKNOWN`.
+
+Acceptance: exact source-template identity and unique source-slot proof; conservative active-modifier detection (empty component != active state); allowlist of movement/jump/fall/interaction/mining utility attributes only; merged modifiers survive on the new output stack; field ledger says APPLIED only after reading them back from the output; unsupported fields remain provenance-only; ambiguous unmatched sources stay UNKNOWN; debug self-test and VerificationSuite contract; dedicated-server CREATE/second-process VERIFY persistence of a movement-speed fixture. No overall percentage uplift until exact Build and runtime evidence passes.
