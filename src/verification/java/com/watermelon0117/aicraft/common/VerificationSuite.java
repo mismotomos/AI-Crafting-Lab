@@ -46,6 +46,7 @@ public final class VerificationSuite {
         verifyGeneratedOutputContract();
         verifyTrustedOutputMechanicAdapterBridge();
         verifyAICraftArmorAdapterSourceContract();
+        verifyAICraftElytraAdapterSourceContract();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
         verifyOriginalBaselineArchive();
@@ -1053,6 +1054,69 @@ public final class VerificationSuite {
             }
         }
         System.out.println("[AICraft verification] AICraft armor source/resource contract: PASS");
+    }
+
+    private static void verifyAICraftElytraAdapterSourceContract() throws Exception {
+        String itemInit = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/init/ItemInit.java"));
+        String elytra = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/AICraftElytraItem.java"));
+        String registry = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
+        String ideas = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/ItemIdeas.java"));
+        String ideaParser = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/BaseGPTIdeaGeneratorwParser.java"));
+        String ideaPlanner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTIdeaGenerator.java"));
+        String itemPlanner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
+        String validator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+
+        if (!itemInit.contains("meta_elytra_item")
+                || !itemInit.contains("ItemInit") && !itemInit.contains("MAIN_ELYTRA")) {
+            throw new AssertionError("The AICraft Elytra output is not registered.");
+        }
+        if (!Files.isRegularFile(Path.of(
+                "src/main/resources/assets/aicraft/models/item/meta_elytra_item.json"))) {
+            throw new AssertionError("The AICraft Elytra inventory model is missing.");
+        }
+        if (!elytra.contains("extends ElytraItem")
+                || !elytra.contains("implements AICraftGeneratedOutput")
+                || !elytra.contains("return super.canElytraFly(stack, entity)")
+                || !elytra.contains("return super.elytraFlightTick(stack, entity, flightTicks)")
+                || !elytra.contains("VANILLA_MAX_DURABILITY = 432")) {
+            throw new AssertionError("AICraft Elytra must retain both native flight hooks and vanilla durability.");
+        }
+        if (!registry.contains("item.getClass() == net.minecraft.world.item.ElytraItem.class")
+                || !registry.contains("ItemInit.MAIN_ELYTRA.get()")
+                || !registry.contains("aicraft:elytra")
+                || !registry.contains("item instanceof AICraftElytraItem")) {
+            throw new AssertionError("Only the exact vanilla Elytra template may map to the fresh AICraft Elytra adapter.");
+        }
+        if (!ideas.contains("case \"elytra\", \"wings\", \"glider\", \"flight_item\" -> \"elytra\"")
+                || !ideaParser.contains("tool, or elytra")
+                || !ideaPlanner.contains("elytra")
+                || !itemPlanner.contains("case \"elytra\"")
+                || !itemPlanner.contains("AICraftElytraItem")) {
+            throw new AssertionError("The explicit Elytra output family is not preserved through idea and item planning.");
+        }
+        if (!validator.contains("Can activate elytra flight (canElytraFly hook override)")
+                || !validator.contains("Can continue elytra flight and apply native durability ticks")
+                || !validator.contains("&& features.contains(")) {
+            throw new AssertionError("FLIGHT must require both native activation and flight-tick hooks.");
+        }
+        if (!debug.contains("FakePlayerFactory.getMinecraft(source.getLevel())")
+                || !debug.contains("nativeElytraCanStart")
+                || !debug.contains("nativeElytraCanContinue")
+                || !debug.contains("elytraDamageBeforeFlightTick + 1")
+                || !debug.contains("nativeElytraAdapterPassed")) {
+            throw new AssertionError("The server debug self-test does not exercise fresh Elytra activation and durability ticks.");
+        }
+        System.out.println("[AICraft verification] Fresh native AICraft Elytra flight adapter contract: PASS");
     }
 
     private static void verifyOriginalBaselineArchive() throws Exception {
