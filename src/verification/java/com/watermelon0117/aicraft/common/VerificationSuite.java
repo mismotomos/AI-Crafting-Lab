@@ -607,7 +607,7 @@ public final class VerificationSuite {
         String debug = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
 
-        if (!ideas.contains("BlockOutputIntent.inspectIdea(concept, recipe)")
+        if (!ideas.contains("BlockOutputIntent.inspectIdea(concept, recipe, true)")
                 || !ideas.contains("candidateImplementationIds[i] = inspection.supportingImplementationId()")) {
             throw new AssertionError("Block ideas still use the ITEM-only implementation scanner.");
         }
