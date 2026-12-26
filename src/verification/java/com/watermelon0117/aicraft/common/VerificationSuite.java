@@ -1065,6 +1065,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
         String ideas = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/ItemIdeas.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
         String ideaParser = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/opanai/BaseGPTIdeaGeneratorwParser.java"));
         String ideaPlanner = Files.readString(Path.of(
@@ -1077,7 +1079,7 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
 
         if (!itemInit.contains("meta_elytra_item")
-                || !itemInit.contains("ItemInit") && !itemInit.contains("MAIN_ELYTRA")) {
+                || !itemInit.contains("MAIN_ELYTRA")) {
             throw new AssertionError("The AICraft Elytra output is not registered.");
         }
         if (!Files.isRegularFile(Path.of(
@@ -1098,6 +1100,8 @@ public final class VerificationSuite {
             throw new AssertionError("Only the exact vanilla Elytra template may map to the fresh AICraft Elytra adapter.");
         }
         if (!ideas.contains("case \"elytra\", \"wings\", \"glider\", \"flight_item\" -> \"elytra\"")
+                || !generated.contains("ELYTRA output was requested")
+                || !generated.contains("AICraftElytraItem requires the explicit ELYTRA output family")
                 || !ideaParser.contains("tool, or elytra")
                 || !ideaPlanner.contains("elytra")
                 || !itemPlanner.contains("case \"elytra\"")
