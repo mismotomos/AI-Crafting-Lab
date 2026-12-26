@@ -116,7 +116,9 @@ public class GPTIdeaGenerator {
 
     private static ItemIdeas ensureRequiredToolIdea(ItemIdeas ideas, RecipeShapeMatcher.Match match, String lang) {
         if (ideas == null) ideas = new ItemIdeas();
-        if (match == null || !"Pickaxe".equals(match.shapeName())) return ideas;
+        if (match == null) return ideas;
+        String shape = match.shapeName();
+        if (!java.util.Set.of("Pickaxe", "Axe", "Shovel", "Hoe").contains(shape)) return ideas;
 
         ideas.id = ensureThree(ideas.id);
         ideas.names = ensureThree(ideas.names);
@@ -124,25 +126,48 @@ public class GPTIdeaGenerator {
             ideas.outputKinds = new String[]{"item", "item", "item"};
         }
         for (int i = 0; i < 3; i++) {
-            if (containsPickaxe(new String[]{ideas.id[i], ideas.names[i]})) {
+            if (containsToolIdea(new String[]{ideas.id[i], ideas.names[i]}, shape)) {
                 ideas.outputKinds[i] = "tool";
                 return ideas;
             }
         }
-        ideas.id[2] = "Mixed-Material Pickaxe";
+
+        String english = switch (shape) {
+            case "Pickaxe" -> "Mixed-Material Pickaxe";
+            case "Axe" -> "Crafted Axe";
+            case "Shovel" -> "Crafted Shovel";
+            case "Hoe" -> "Crafted Hoe";
+            default -> "Crafted Tool";
+        };
+        String russian = switch (shape) {
+            case "Pickaxe" -> "Кирка из разных материалов";
+            case "Axe" -> "Топор";
+            case "Shovel" -> "Лопата";
+            case "Hoe" -> "Мотыга";
+            default -> "Инструмент";
+        };
+        ideas.id[2] = english;
         ideas.names[2] = lang != null && lang.toLowerCase(Locale.ROOT).startsWith("ru")
-                ? "Кирка из разных материалов"
-                : "Mixed-Material Pickaxe";
+                ? russian : english;
         ideas.outputKinds[2] = "tool";
         return ideas;
     }
 
-    private static boolean containsPickaxe(String[] values) {
+    private static boolean containsToolIdea(String[] values, String shapeName) {
+        String[] terms = switch (shapeName) {
+            case "Pickaxe" -> new String[]{"pickaxe", "кирк"};
+            case "Axe" -> new String[]{"axe", "топор"};
+            case "Shovel" -> new String[]{"shovel", "лопат"};
+            case "Hoe" -> new String[]{"hoe", "моты", "тяп"};
+            default -> new String[0];
+        };
         if (values == null) return false;
         for (String value : values) {
             if (value == null) continue;
             String normalized = value.toLowerCase(Locale.ROOT);
-            if (normalized.contains("pickaxe") || normalized.contains("кирк")) return true;
+            for (String term : terms) {
+                if (normalized.contains(term)) return true;
+            }
         }
         return false;
     }
