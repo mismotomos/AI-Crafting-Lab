@@ -986,6 +986,7 @@ public final class AICraftDebugCommand {
                 && GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility();
         boolean blockOutputPassed = BlockOutputIntent.selfTest()
                 && ItemMechanicValidator.selfTestPlaceableIntentTokenization();
+        boolean toolNameBoundaryPassed = ItemMechanicValidator.selfTestToolMechanicNameBoundaries();
 
         ItemStack emptyEnchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
         ItemStack bookTarget = new ItemStack(Items.DIAMOND_PICKAXE);
@@ -1118,7 +1119,7 @@ public final class AICraftDebugCommand {
                 decorativePassed, functionalPassed, candidateIdPassed, combinedMechanicsPassed,
                 unsupportedMechanicIsUnknown, ideaPacketCandidateRoundTrip,
                 ideaOutputKindRoundTrip, outputKindNormalizationPassed, invalidOutputKindRejected,
-                explicitOutputKindPassed, unlimitedCraftQuotaPassed,
+                explicitOutputKindPassed, unlimitedCraftQuotaPassed, toolNameBoundaryPassed,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, blockOutputPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
@@ -1147,6 +1148,7 @@ public final class AICraftDebugCommand {
                 "Unknown output families are rejected instead of silently downgraded",
                 "Explicit block/item output kinds override misleading result names",
                 "All in-mod AI request/craft quota checks are permanently unlimited",
+                "Pickaxe, axe, shovel and hoe names require only their own mechanics",
                 "Active movement attribute is detected from the real ItemStack component",
                 "ItemStack snapshot includes damage, custom data, attributes, enchantments and energy state",
                 "Placeable BlockItem implementation is detected",
