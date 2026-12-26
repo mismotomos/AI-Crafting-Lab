@@ -37,7 +37,9 @@ import net.minecraft.world.item.component.ItemLore;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless,
                             GeneratedBlock generatedBlock) implements GeneratedResult {
@@ -53,6 +55,28 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
     private static final Gson gson = new GsonBuilder()
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
             .create();
+
+    /**
+     * Only non-combat utility attributes may cross from an exact selected
+     * template into a fresh generic AICraft output. Attack, armor, knockback
+     * and other unsupported modifiers remain provenance-only.
+     */
+    private static final Set<String> TRANSFERABLE_NON_COMBAT_ATTRIBUTE_IDS = Set.of(
+            "minecraft:movement_speed",
+            "minecraft:flying_speed",
+            "minecraft:jump_strength",
+            "minecraft:gravity",
+            "minecraft:safe_fall_distance",
+            "minecraft:fall_damage_multiplier",
+            "minecraft:step_height",
+            "minecraft:movement_efficiency",
+            "minecraft:water_movement_efficiency",
+            "minecraft:submerged_mining_speed",
+            "minecraft:block_break_speed",
+            "minecraft:block_interaction_range",
+            "minecraft:entity_interaction_range",
+            "minecraft:oxygen_bonus",
+            "minecraft:luck");
 
     public static GeneratedItem fromJson(ItemResult json, String id, String name, byte[] rawTexture) {
         return fromJson(json, id, name, rawTexture, null);
@@ -923,7 +947,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             boolean allowUnmatchedStateFallback) {
         if (target == null || target.isEmpty() || ingredients == null) return;
 
-        ItemStack source = findTemplateIngredient(ingredients, templateRegistryId);
+        ItemStack source = findUniqueTemplateIngredient(ingredients, templateRegistryId);
         boolean ambiguousStateSource = false;
         if (source.isEmpty() && allowUnmatchedStateFallback) {
             ItemStack onlyStatefulSource = ItemStack.EMPTY;
@@ -933,7 +957,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 boolean hasState = candidate.getDamageValue() > 0
                         || !candidate.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty()
                         || candidate.has(DataComponents.CUSTOM_DATA)
-                        || candidate.has(DataComponents.ATTRIBUTE_MODIFIERS);
+                        || hasActiveAttributeModifiers(candidate);
                 if (hasState) {
                     statefulSourceCount++;
                     onlyStatefulSource = candidate;
@@ -997,23 +1021,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             }
 
             if (!(target.getItem() instanceof ArmorItem)) {
-                if (source.has(DataComponents.ATTRIBUTE_MODIFIERS)) {
-                    CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-                    CompoundTag targetAicraft = root.getCompound("aicraft").copy();
-                    String attributes = String.valueOf(source.get(DataComponents.ATTRIBUTE_MODIFIERS));
-                    targetAicraft.putString("sourceAttributeModifiers", attributes);
-                    root.put("aicraft", targetAicraft);
-                    target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
-                    recordTransferOutcome(target, ingredients, "attribute_modifiers", "PRESERVED_NOT_APPLIED", source,
-                            snapshotText(attributes, 512), "Stored as sourceAttributeModifiers",
-                            "The source modifiers are retained for inspection but are not installed without a compatible, validated attribute adapter.",
-                            "aicraft:state_transfer");
-                } else {
-                    recordTransferOutcome(target, ingredients, "attribute_modifiers", "MISSING", source,
-                            "No source ATTRIBUTE_MODIFIERS component", "not_applicable",
-                            "The selected source ingredient has no explicit attribute modifier component.",
-                            "aicraft:state_transfer");
-                }
+                transferExactTemplateUtilityAttributeModifiers(
+                        target, ingredients, source, templateRegistryId);
             }
         } else {
             String sourceStatus = ambiguousStateSource ? "UNKNOWN" : "MISSING";
@@ -1034,6 +1043,148 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         }
 
         transferEnergyState(target, ingredients, templateRegistryId);
+    }
+
+    /**
+     * Empty/default ATTRIBUTE_MODIFIERS components are not state. Inspection
+     * failures remain stateful/UNKNOWN so the fallback never selects another
+     * ingredient by guessing.
+     */
+    private static boolean hasActiveAttributeModifiers(ItemStack stack) {
+        try {
+            ItemAttributeModifiers modifiers = stack.getAttributeModifiers();
+            return modifiers != null && !modifiers.modifiers().isEmpty();
+        } catch (RuntimeException error) {
+            return true;
+        }
+    }
+
+    /**
+     * Select only one exact template stack. If multiple identical templates
+     * exist, return EMPTY so the normal unique-state fallback can resolve a
+     * single stateful stack or fail closed as ambiguous.
+     */
+    private static ItemStack findUniqueTemplateIngredient(
+            ItemStackArray ingredients, String templateRegistryId) {
+        if (ingredients == null || templateRegistryId == null || templateRegistryId.isBlank()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack match = ItemStack.EMPTY;
+        for (ItemStack candidate : ingredients.items) {
+            if (candidate == null || candidate.isEmpty()) continue;
+            var key = BuiltInRegistries.ITEM.getKey(candidate.getItem());
+            if (key == null || !templateRegistryId.equals(key.toString())) continue;
+            if (!match.isEmpty()) return ItemStack.EMPTY;
+            match = candidate;
+        }
+        return match;
+    }
+
+    /**
+     * Transfers only the approved non-combat utility subset of active
+     * modifiers, and only from the actual exact template ingredient. The new
+     * output's own modifiers are merged rather than erased. Full source data is
+     * retained for inspection, while unsupported entries remain inactive.
+     */
+    private static void transferExactTemplateUtilityAttributeModifiers(
+            ItemStack target, ItemStackArray ingredients, ItemStack source, String templateRegistryId) {
+        ItemAttributeModifiers sourceModifiers;
+        try {
+            sourceModifiers = source.getAttributeModifiers();
+        } catch (RuntimeException error) {
+            recordTransferOutcome(target, ingredients, "attribute_modifiers", "UNKNOWN", source,
+                    "ATTRIBUTE_MODIFIERS inspection failed",
+                    "No source attribute modifiers applied",
+                    "The selected source attribute component could not be inspected: "
+                            + error.getClass().getSimpleName(),
+                    "aicraft:state_transfer");
+            return;
+        }
+
+        if (sourceModifiers == null || sourceModifiers.modifiers().isEmpty()) {
+            recordTransferOutcome(target, ingredients, "attribute_modifiers", "MISSING", source,
+                    "No active source attribute modifiers", "not_applicable",
+                    "The selected source has no active attribute modifiers; an empty default component is not state.",
+                    "aicraft:state_transfer");
+            return;
+        }
+
+        String sourceSnapshot = snapshotText(sourceModifiers.toString(), 768);
+        CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag targetAicraft = root.getCompound("aicraft").copy();
+        targetAicraft.putString("sourceAttributeModifiers", sourceSnapshot);
+        root.put("aicraft", targetAicraft);
+        target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+
+        List<ItemAttributeModifiers.Entry> transferable = new ArrayList<>();
+        List<ItemAttributeModifiers.Entry> unsupported = new ArrayList<>();
+        for (ItemAttributeModifiers.Entry entry : sourceModifiers.modifiers()) {
+            ResourceLocation attributeId = BuiltInRegistries.ATTRIBUTE.getKey(entry.attribute().value());
+            if (attributeId != null
+                    && TRANSFERABLE_NON_COMBAT_ATTRIBUTE_IDS.contains(attributeId.toString())) {
+                transferable.add(entry);
+            } else {
+                unsupported.add(entry);
+            }
+        }
+
+        boolean exactTemplateSource = !templateRegistryId.isBlank()
+                && BuiltInRegistries.ITEM.getKey(source.getItem()) != null
+                && templateRegistryId.equals(BuiltInRegistries.ITEM.getKey(source.getItem()).toString())
+                && findIngredientSlot(ingredients, source) >= 0;
+        if (!exactTemplateSource) {
+            recordTransferOutcome(target, ingredients, "attribute_modifiers", "PRESERVED_NOT_APPLIED", source,
+                    sourceSnapshot, "Stored as sourceAttributeModifiers",
+                    "Active modifiers are operationally transferable only from the exact selected template ingredient; this source was not that template.",
+                    "aicraft:state_transfer");
+        } else if (transferable.isEmpty()) {
+            recordTransferOutcome(target, ingredients, "attribute_modifiers", "PRESERVED_NOT_APPLIED", source,
+                    sourceSnapshot, "No approved utility modifier applied",
+                    "The source modifiers are active but none belongs to the non-combat utility allowlist.",
+                    "aicraft:state_transfer");
+        } else {
+            try {
+                ItemAttributeModifiers outputModifiers = target.getAttributeModifiers();
+                List<ItemAttributeModifiers.Entry> mergedEntries =
+                        new ArrayList<>(outputModifiers.modifiers());
+                for (ItemAttributeModifiers.Entry incoming : transferable) {
+                    if (!mergedEntries.contains(incoming)) {
+                        mergedEntries.add(incoming);
+                    }
+                }
+                ItemAttributeModifiers merged = new ItemAttributeModifiers(
+                        List.copyOf(mergedEntries),
+                        outputModifiers.showInTooltip() || sourceModifiers.showInTooltip());
+                target.set(DataComponents.ATTRIBUTE_MODIFIERS, merged);
+
+                ItemAttributeModifiers applied = target.getAttributeModifiers();
+                if (applied == null || !applied.modifiers().containsAll(transferable)) {
+                    throw new IllegalStateException(
+                            "The target ItemStack did not retain every approved utility modifier after application.");
+                }
+                recordTransferOutcome(target, ingredients, "attribute_modifiers", "APPLIED", source,
+                        snapshotText(transferable.toString(), 512),
+                        snapshotText(transferable.toString(), 512),
+                        "Approved non-combat utility modifiers from the exact selected template were merged onto the fresh AICraft output and read back successfully.",
+                        "aicraft:exact_template_utility_attributes");
+            } catch (RuntimeException error) {
+                recordTransferOutcome(target, ingredients, "attribute_modifiers", "UNKNOWN", source,
+                        snapshotText(transferable.toString(), 512),
+                        "No verified modifier application",
+                        "The approved modifiers could not be read back from the target ItemStack: "
+                                + error.getClass().getSimpleName(),
+                        "aicraft:exact_template_utility_attributes");
+            }
+        }
+
+        if (!unsupported.isEmpty()) {
+            recordTransferOutcome(target, ingredients, "attribute_modifiers_unsupported",
+                    "PRESERVED_NOT_APPLIED", source,
+                    snapshotText(unsupported.toString(), 512),
+                    "Stored as sourceAttributeModifiers only",
+                    "Non-allowlisted modifiers are retained for inspection but are not operationally transferred.",
+                    "aicraft:state_transfer");
+        }
     }
 
     /**
