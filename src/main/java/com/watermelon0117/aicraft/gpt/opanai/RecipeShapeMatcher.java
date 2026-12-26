@@ -414,7 +414,7 @@ public final class RecipeShapeMatcher {
                 || stack.has(DataComponents.FOOD)
                 || stack.has(DataComponents.CONTAINER)
                 || stack.has(DataComponents.BUNDLE_CONTENTS)
-                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
+                || hasActiveAttributeModifiers(stack)
                 || stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
                 || stack.canPerformAction(ItemAbilities.AXE_DIG)
                 || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)
@@ -506,6 +506,20 @@ public final class RecipeShapeMatcher {
         return ' ';
     }
 
+    /**
+     * Empty default attribute components are not active behavior and must not
+     * disqualify an otherwise valid material or magical focus. Unknown reads
+     * remain rejected conservatively.
+     */
+    private static boolean hasActiveAttributeModifiers(ItemStack stack) {
+        try {
+            var modifiers = stack.getAttributeModifiers();
+            return modifiers != null && !modifiers.modifiers().isEmpty();
+        } catch (RuntimeException error) {
+            return true;
+        }
+    }
+
     private static boolean isMaterialCandidate(ItemStack stack) {
         if (stack == null || stack.isEmpty() || isStickLike(stack)) return false;
         if (hasAnyItemTag(stack, MATERIAL_TAGS)) return true;
@@ -528,7 +542,7 @@ public final class RecipeShapeMatcher {
         if (stack.getMaxDamage() > 0 || stack.has(DataComponents.TOOL)
                 || stack.has(DataComponents.FOOD)
                 || stack.has(DataComponents.CONTAINER) || stack.has(DataComponents.BUNDLE_CONTENTS)
-                || stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
+                || hasActiveAttributeModifiers(stack)
                 || stack.canPerformAction(ItemAbilities.PICKAXE_DIG)
                 || stack.canPerformAction(ItemAbilities.AXE_DIG)
                 || stack.canPerformAction(ItemAbilities.SHOVEL_DIG)
