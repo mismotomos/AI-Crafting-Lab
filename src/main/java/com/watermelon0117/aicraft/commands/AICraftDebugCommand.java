@@ -1101,13 +1101,24 @@ public final class AICraftDebugCommand {
                 && ItemIdeas.normalizeOutputKind("archaeology_brush").equals("brush")
                 && ItemIdeas.normalizeOutputKind("equipment").equals("armor")
                 && ItemIdeas.normalizeOutputKind("mining_tool").equals("tool");
+        boolean invalidOutputKindRejected;
+        try {
+            ItemIdeas.normalizeOutputKind("invented_output_family");
+            invalidOutputKindRejected = false;
+        } catch (IllegalArgumentException expected) {
+            invalidOutputKindRejected = true;
+        }
+        boolean explicitOutputKindPassed =
+                BlockOutputIntent.requestsBlockOutput("Emerald Grove", "", "block")
+                        && !BlockOutputIntent.requestsBlockOutput("Block Notebook", "", "item");
         boolean unlimitedCraftQuotaPassed = RateLimitManager.selfTestUnlimited();
 
         boolean[] checks = {
                 mixedPassed, wrongPassed, distinctPassed, arbitraryMaterialsPassed,
                 decorativePassed, functionalPassed, candidateIdPassed, combinedMechanicsPassed,
                 unsupportedMechanicIsUnknown, ideaPacketCandidateRoundTrip,
-                ideaOutputKindRoundTrip, outputKindNormalizationPassed, unlimitedCraftQuotaPassed,
+                ideaOutputKindRoundTrip, outputKindNormalizationPassed, invalidOutputKindRejected,
+                explicitOutputKindPassed, unlimitedCraftQuotaPassed,
                 attributePassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, blockOutputPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
@@ -1133,6 +1144,8 @@ public final class AICraftDebugCommand {
                 "Exact candidate registry ID survives ItemIdeas packet serialization",
                 "Explicit block/food/armor output families survive Idea packet serialization",
                 "Output family aliases normalize to canonical result types",
+                "Unknown output families are rejected instead of silently downgraded",
+                "Explicit block/item output kinds override misleading result names",
                 "All in-mod AI request/craft quota checks are permanently unlimited",
                 "Active movement attribute is detected from the real ItemStack component",
                 "ItemStack snapshot includes damage, custom data, attributes, enchantments and energy state",
