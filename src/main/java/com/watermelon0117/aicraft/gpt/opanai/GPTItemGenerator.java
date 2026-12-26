@@ -671,7 +671,13 @@ public class GPTItemGenerator {
                 }
             }
             case "item" -> {
-                // Any safe fresh AICraft item adapter is valid for this family.
+                if (outputItem instanceof com.watermelon0117.aicraft.items.MainFoodItem
+                        || outputItem instanceof com.watermelon0117.aicraft.items.MainBrushItem
+                        || outputItem instanceof com.watermelon0117.aicraft.items.AICraftArmorItem
+                        || resolved.adapterId().startsWith("aicraft:dynamic_mining_tool")) {
+                    throw new IllegalArgumentException(
+                            "The selected implementation is a specialized food/brush/armor/tool output, not the requested generic ITEM family.");
+                }
             }
             default -> throw new IllegalArgumentException("Unsupported requested output kind: " + kind);
         }
