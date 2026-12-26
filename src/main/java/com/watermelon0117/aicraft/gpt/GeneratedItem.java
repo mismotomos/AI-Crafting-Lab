@@ -65,21 +65,21 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
      * and other unsupported modifiers remain provenance-only.
      */
     private static final Set<String> TRANSFERABLE_NON_COMBAT_ATTRIBUTE_IDS = Set.of(
-            "minecraft:movement_speed",
-            "minecraft:flying_speed",
-            "minecraft:jump_strength",
-            "minecraft:gravity",
-            "minecraft:safe_fall_distance",
-            "minecraft:fall_damage_multiplier",
-            "minecraft:step_height",
-            "minecraft:movement_efficiency",
-            "minecraft:water_movement_efficiency",
-            "minecraft:submerged_mining_speed",
-            "minecraft:block_break_speed",
-            "minecraft:block_interaction_range",
-            "minecraft:entity_interaction_range",
-            "minecraft:oxygen_bonus",
-            "minecraft:luck");
+            "minecraft:generic.movement_speed",
+            "minecraft:generic.flying_speed",
+            "minecraft:generic.jump_strength",
+            "minecraft:generic.gravity",
+            "minecraft:generic.safe_fall_distance",
+            "minecraft:generic.fall_damage_multiplier",
+            "minecraft:generic.step_height",
+            "minecraft:generic.movement_efficiency",
+            "minecraft:generic.water_movement_efficiency",
+            "minecraft:player.submerged_mining_speed",
+            "minecraft:player.block_break_speed",
+            "minecraft:player.block_interaction_range",
+            "minecraft:player.entity_interaction_range",
+            "minecraft:generic.oxygen_bonus",
+            "minecraft:generic.luck");
 
     public static GeneratedItem fromJson(ItemResult json, String id, String name, byte[] rawTexture) {
         return fromJson(json, id, name, rawTexture, null);
