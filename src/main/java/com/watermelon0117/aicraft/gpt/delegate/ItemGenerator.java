@@ -72,7 +72,8 @@ public class ItemGenerator {
         // Preserve the original 2.0.0 provider fallback for non-block concepts.
         // Its ItemStack and PNG still use the original table/result flow.
         if (!localOpenAIConfigured) {
-            return proxyItemGenerator.generate(id, name, recipe, user, requiredImplementationId)
+            return proxyItemGenerator.generate(
+                    id, name, recipe, user, requiredImplementationId, outputKind)
                     .thenApply(generated -> {
                         if (generated == null) {
                             throw new IllegalStateException("The legacy item provider returned no generated result.");
