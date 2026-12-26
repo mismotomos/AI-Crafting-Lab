@@ -700,6 +700,7 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/network/SSelectIdeaPacket.java"));
 
         if (!blockIntent.contains("requestsBlockOutput(String concept, String requestedBlockId)")
+                || !blockIntent.contains("String concept, String requestedBlockId, String outputKind")
                 || !blockIntent.contains("BLOCK_WORD.matcher(concept).find()")
                 || !blockIntent.contains("AIBlockShape.CROSS")
                 || !blockIntent.contains("CrossTexture.process(imageBytes, false, false)")
@@ -709,7 +710,8 @@ public final class VerificationSuite {
                 || !blockIntent.contains("selfTest()")) {
             throw new AssertionError("Explicit block classification or fresh AICraft block-image conversion is incomplete.");
         }
-        if (!delegate.contains("BlockOutputIntent.requestsBlockOutput(name, requiredImplementationId)")
+        if (!delegate.contains("BlockOutputIntent.requestsBlockOutput(")
+                || !delegate.contains("requiredImplementationId, outputKind)")
                 || !delegate.contains("proxyItemGenerator.generateBlock(")
                 || !delegate.contains("gptBlockGenerator.generate(name, recipe, user, blockTemplateId)")
                 || !delegate.contains("No ordinary item was created.")
@@ -731,9 +733,11 @@ public final class VerificationSuite {
                 || !debug.contains("ItemMechanicValidator.selfTestPlaceableIntentTokenization()")) {
             throw new AssertionError("The operator /aicraft debug selftest does not execute the block-output fixtures.");
         }
-        if (!selectionPacket.contains("BlockOutputIntent.requestsBlockOutput(selectedName, selectedCandidateImplementationId)")
-                || !selectionPacket.contains("!BlockOutputIntent.requestsBlockOutput(selectedName, selectedCandidateImplementationId)")) {
-            throw new AssertionError("A cached ordinary item can still bypass an explicit block generation request.");
+        if (!selectionPacket.contains("selectedName, selectedCandidateImplementationId, selectedOutputKind")
+                || !selectionPacket.contains("\"item\".equals(selectedOutputKind)")
+                || !selectionPacket.contains("consumePendingIdea(")
+                || !selectionPacket.contains("candidateImplementationId, outputKind")) {
+            throw new AssertionError("The chosen output family is not validated end-to-end or a cached item can override it.");
         }
         System.out.println("[AICraft verification] Explicit BLOCK output routing and legacy-provider image adapter: PASS");
     }
