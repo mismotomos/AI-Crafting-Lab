@@ -3,7 +3,8 @@ package com.watermelon0117.aicraft.config;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * Server-authoritative rate-limit settings shared by dedicated and integrated servers.
+ * Legacy server settings retained for config-file compatibility.
+ * AI idea and craft quotas are disabled by RateLimitManager.
  */
 public final class AICraftingTableServerConfigs {
     public static final ModConfigSpec SPEC;
@@ -15,17 +16,15 @@ public final class AICraftingTableServerConfigs {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
         IDEA_REQUESTS_PER_COOLDOWN = builder
-                .comment("Maximum accepted AI idea-generation requests per player during one cooldown window.",
-                        "An accepted request is counted even if the AI service later returns an error.")
-                .defineInRange("ideaRequestsPerCooldown", 50, 1, Integer.MAX_VALUE);
+                .comment("Legacy compatibility setting; mod-local AI idea request quotas are disabled.")
+                .defineInRange("ideaRequestsPerCooldown", -1, -1, Integer.MAX_VALUE);
 
         CRAFTS_PER_COOLDOWN = builder
-                .comment("Maximum AI-item crafts per player during one cooldown window.",
-                        "This quota is shared by all AI-generated items crafted by that player.")
-                .defineInRange("craftsPerCooldown", 5, 1, Integer.MAX_VALUE);
+                .comment("Legacy compatibility setting; mod-local AI craft quotas are disabled.")
+                .defineInRange("craftsPerCooldown", -1, -1, Integer.MAX_VALUE);
 
         COOLDOWN = builder
-                .comment("Cooldown window. Use a positive integer followed by s, m, h, or d, for example 30m or 24h.")
+                .comment("Legacy compatibility setting; no mod-local AI cooldown is enforced.")
                 .define("cooldown", "24h", CooldownDuration::isValid);
 
         SPEC = builder.build();
