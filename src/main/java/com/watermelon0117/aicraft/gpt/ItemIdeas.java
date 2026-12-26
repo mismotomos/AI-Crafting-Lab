@@ -86,6 +86,9 @@ public class ItemIdeas {
 
     /** Legacy proxy responses omit output kinds; infer only the old obvious cases. */
     public void inferLegacyOutputKinds() {
+        if (outputKinds == null || outputKinds.length != 3) {
+            outputKinds = new String[]{"item", "item", "item"};
+        }
         for (int i = 0; i < 3; i++) {
             String concept = (id[i] == null ? "" : id[i]) + " " + (names[i] == null ? "" : names[i]);
             outputKinds[i] = inferOutputKindFromName(concept);
