@@ -82,6 +82,29 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         this.copiedFaces = copyAndBound(copiedFaces);
     }
 
+    private static String storedOutputKind(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return "item";
+        CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft");
+        String stored = aicraft.getString("outputKind");
+        if (!stored.isBlank()) {
+            try {
+                return ItemIdeas.normalizeOutputKind(stored);
+            } catch (IllegalArgumentException ignored) {
+                // Older or malformed provenance must not prevent regeneration.
+            }
+        }
+        if (stack.getItem() instanceof com.watermelon0117.aicraft.items.MainFoodItem) return "food";
+        if (stack.getItem() instanceof com.watermelon0117.aicraft.items.MainBrushItem) return "brush";
+        if (stack.getItem() instanceof com.watermelon0117.aicraft.items.AICraftArmorItem) return "armor";
+        CompoundTag itemData = MainItem.getAICraftData(stack);
+        if (itemData.getBoolean("isPickaxe") || itemData.getBoolean("isAxe")
+                || itemData.getBoolean("isShovel") || itemData.getBoolean("isHoe")) {
+            return "tool";
+        }
+        return "item";
+    }
+
     private static BlockFaces copyAndBound(BlockFaces faces) {
         if (faces == null) {
             return null;
@@ -165,7 +188,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 selectedID = MainItem.getID(currentResult);
                 selectedName = currentResult.getHoverName().getString();
                 selectedOutputKind = currentResult.getItem() instanceof com.watermelon0117.aicraft.items.AIBlockItem
-                        ? "block" : "item";
+                        ? "block" : storedOutputKind(currentResult);
                 menu.invalidateIdeaRequest();
             } else {
                 if (be.getProgress() != 0 || !be.getInventory().getStackInSlot(0).isEmpty()) {
