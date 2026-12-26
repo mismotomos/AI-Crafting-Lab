@@ -70,6 +70,15 @@ public final class BlockOutputIntent {
         return concept != null && BLOCK_WORD.matcher(concept).find();
     }
 
+    /** Explicit AI output kind takes precedence over legacy name-based inference. */
+    public static boolean requestsBlockOutput(
+            String concept, String requestedBlockId, String outputKind) {
+        if (outputKind != null && !outputKind.isBlank()) {
+            return "block".equalsIgnoreCase(outputKind.trim());
+        }
+        return requestsBlockOutput(concept, requestedBlockId);
+    }
+
     public static AIBlockShape shapeFor(String concept) {
         AIBlockShape named = namedShape(concept);
         return named == null ? AIBlockShape.CUBE : named;
@@ -149,7 +158,12 @@ public final class BlockOutputIntent {
     /** Resolves whether this block idea has a real, usable registered block template. */
     public static ItemMechanicValidator.IdeaInspection inspectIdea(
             String concept, ItemStackArray recipe) {
-        if (!requestsBlockOutput(concept, "")) return null;
+        return inspectIdea(concept, recipe, false);
+    }
+
+    public static ItemMechanicValidator.IdeaInspection inspectIdea(
+            String concept, ItemStackArray recipe, boolean explicitBlockOutput) {
+        if (!explicitBlockOutput && !requestsBlockOutput(concept, "")) return null;
         String templateId = selectTemplateRegistryId(concept, "", recipe);
         if (templateId.isBlank()) {
             return new ItemMechanicValidator.IdeaInspection(true, false,
