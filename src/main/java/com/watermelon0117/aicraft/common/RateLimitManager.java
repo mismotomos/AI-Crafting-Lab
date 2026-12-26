@@ -3,13 +3,10 @@ package com.watermelon0117.aicraft.common;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 
-/**
- * Server-only facade for the configurable, per-player AI request limits.
- */
+/** Server-only compatibility facade; mod-local AI quotas are disabled. */
 public final class RateLimitManager {
     private RateLimitManager() {
     }
