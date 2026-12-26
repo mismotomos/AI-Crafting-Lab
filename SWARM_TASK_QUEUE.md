@@ -226,3 +226,11 @@ The in-game message “The AI-item crafting limit has been reached. Try again in
 ### Owner test artifact
 
 The isolated test JAR is available in this conversation as `/mnt/data/aicraft-extended-output-routing/aicraft-2.0.0.jar` (SHA-256 above). It is an experimental test build, not a release or Stage 1 acceptance package. Test only in a backup/throwaway world. Retain the current primary/PR branch separately.
+
+
+## Chief rotation — Q-04 accepted / Q-05 claimed (2026-12-26)
+
+- Q-04 native AICraft Elytra adapter is ACCEPTED at `chief/extended-output-routing-unlimited@11f1c828b68a993129b4ce3d32bfa48f10c892a7`; see DEC-20261226-002 in Owner Memory, checklist, handoff and Engineering Notebook. Exact Build 51940409214 and two-process server smoke 51940409249 PASS; runtime debug 46/46, block test 8/8, Elytra durability and second-process reload PASS.
+- Chief reassigns the old Q-05 READ_ONLY item-state matrix lane to the next implementation package on the same isolated feature branch. Q-05 objective: safe exact-template non-combat attribute transfer with ledger status, debug/VerificationSuite and runtime persistence test. Chief is the implementer; current file scope is GeneratedItem.java, AICraftDebugCommand.java, VerificationSuite.java, RuntimeSmokeTest.java, extended-output-runtime.yml and branch-local status. No other branch writes.
+- Q-05 may only apply a strict allowlist of movement/jump/fall/interaction/mining utility attribute IDs. Attack, armor, knockback, damage and other unsupported modifiers remain PRESERVED_NOT_APPLIED; unknown/ambiguous source remains UNKNOWN. Never copy arbitrary CustomData.
+- Recalculate whole Stage 1 only after exact Build and server runtime evidence; current estimate ~54%, 60% target remains OPEN. Preserve main, primary c8, start-testing, Q-01/Q-02, and PR #14 OPEN/DRAFT.
