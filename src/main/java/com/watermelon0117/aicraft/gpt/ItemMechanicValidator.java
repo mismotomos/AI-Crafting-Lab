@@ -830,6 +830,14 @@ public final class ItemMechanicValidator {
     }
 
     private static String evidenceFor(Mechanic mechanic, Inspection inspection) {
+        if (mechanic == Mechanic.FLIGHT) {
+            List<String> nativeFlightHooks = inspection.features().stream()
+                    .filter(feature -> feature.contains("elytra flight"))
+                    .toList();
+            if (!nativeFlightHooks.isEmpty()) {
+                return String.join(" · ", nativeFlightHooks);
+            }
+        }
         return inspection.features().stream()
                 .filter(feature -> switch (mechanic) {
                     case FLIGHT -> feature.contains("elytra flight");
