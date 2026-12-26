@@ -33,6 +33,20 @@ public final class RateLimitManager {
         return new RateLimitSavedData.ConsumeResult(true, Integer.MAX_VALUE, 0L);
     }
 
+    /** Deterministic check used by /aicraft debug selftest. */
+    public static boolean selfTestUnlimited() {
+        RateLimitSavedData.ConsumeResult idea = unlimited();
+        RateLimitSavedData.ConsumeResult craft = unlimited();
+        RateLimitSavedData.ConsumeResult check = unlimited();
+        return idea.allowed() && craft.allowed() && check.allowed()
+                && idea.remaining() == Integer.MAX_VALUE
+                && craft.remaining() == Integer.MAX_VALUE
+                && check.remaining() == Integer.MAX_VALUE
+                && idea.retryAfterMillis() == 0L
+                && craft.retryAfterMillis() == 0L
+                && check.retryAfterMillis() == 0L;
+    }
+
     public static Component ideaLimitMessage(long retryAfterMillis) {
         return Component.translatable(
                 "message.aicraft.rate_limit.idea", formatDuration(retryAfterMillis))
