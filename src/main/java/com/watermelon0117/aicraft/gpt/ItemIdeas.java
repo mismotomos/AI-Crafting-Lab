@@ -111,7 +111,11 @@ public class ItemIdeas {
 
     private static String inferOutputKindFromName(String concept) {
         String value = concept == null ? "" : concept.toLowerCase(java.util.Locale.ROOT).replace('ё', 'е');
-        if (BlockOutputIntent.requestsBlockOutput(value, "")) return "block";
+        if (BlockOutputIntent.requestsBlockOutput(value, "")
+                || BlockOutputIntent.hasNativeShapeConcept(value)
+                || com.watermelon0117.aicraft.common.ShapedBlockRecipe.isShapedBlockOutputName(value)) {
+            return "block";
+        }
         if (value.matches("(?s).*(food|drink|meal|bread|soup|еда|напит|пищ|хлеб|суп).*")) return "food";
         if (value.matches("(?s).*(brush|кист|щетк).*")) return "brush";
         if (value.matches("(?s).*(helmet|chestplate|leggings|boots|armor|armour|шлем|нагрудник|понож|ботинк|брон).*")) return "armor";
