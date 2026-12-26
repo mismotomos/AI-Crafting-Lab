@@ -16,6 +16,10 @@ import com.watermelon0117.aicraft.items.AICraftElytraItem;
 import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -25,6 +29,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.Block;
@@ -60,6 +65,8 @@ public final class RuntimeSmokeTest {
     private static final String BLOCK_NAME = "Primary Runtime Smoke Stone";
     private static final String ELYTRA_ID = "primary_runtime_smoke_elytra";
     private static final String ELYTRA_NAME = "Primary Runtime Smoke Elytra";
+    private static final String UTILITY_ATTRIBUTE_ID = "primary_runtime_smoke_utility_attributes";
+    private static final String UTILITY_ATTRIBUTE_NAME = "Primary Runtime Smoke Utility Attributes";
 
     private RuntimeSmokeTest() {
     }
@@ -227,6 +234,16 @@ public final class RuntimeSmokeTest {
                 MainItem.getID(storedElytra),
                 MainItem.getAICraftData(storedElytra).getString("templateRegistryId"),
                 storedElytra.getDamageValue(), storedElytra.getMaxDamage());
+
+        ItemStack utilityAttributeOutput = createUtilityAttributeOutput();
+        verifyUtilityAttributeOutput(utilityAttributeOutput);
+        chest.setItem(2, utilityAttributeOutput.copy());
+        chest.setChanged();
+        ItemStack storedUtilityAttributes = chest.getItem(2);
+        verifyUtilityAttributeOutput(storedUtilityAttributes);
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_CREATE_PASS id={} template={} slot=2 source=minecraft:stick modifier=minecraft:movement_speed",
+                MainItem.getID(storedUtilityAttributes),
+                MainItem.getAICraftData(storedUtilityAttributes).getString("templateRegistryId"));
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS block={} container={} slot=0",
                 BLOCK_ID, chestPos);
     }
@@ -272,6 +289,11 @@ public final class RuntimeSmokeTest {
         if (!ELYTRA_ID.equals(MainItem.getID(storedElytra)) || storedElytra.getDamageValue() != 1) {
             throw new IllegalStateException("The generated AICraft Elytra identity/durability did not survive second-process reload.");
         }
+        ItemStack storedUtilityAttributes = chest.getItem(2);
+        verifyUtilityAttributeOutput(storedUtilityAttributes);
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_RELOAD_PASS id={} template={} slot=2 source=minecraft:stick modifier=minecraft:movement_speed",
+                MainItem.getID(storedUtilityAttributes),
+                MainItem.getAICraftData(storedUtilityAttributes).getString("templateRegistryId"));
 
         BlockFaces restoredFaces = BlockTextureStore.load(FileUtil.getBlockTextureFolder(), BLOCK_ID);
         restoredFaces.validated();
@@ -289,6 +311,66 @@ public final class RuntimeSmokeTest {
                 storedElytra.getDamageValue(), storedElytra.getMaxDamage());
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS block={} container={} slot=0",
                 BLOCK_ID, chestPos);
+    }
+
+    private static ItemStack createUtilityAttributeOutput() {
+        ItemStack stick = new ItemStack(Items.STICK);
+        stick.set(DataComponents.ATTRIBUTE_MODIFIERS, runtimeUtilityAttributeModifiers());
+        ItemStackArray ingredients = new ItemStackArray();
+        ingredients.items[0] = stick;
+
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:stick";
+        design.output_kind = "item";
+        design.special_book_operation = "none";
+        return GeneratedItem.makeItem(
+                design, UTILITY_ATTRIBUTE_ID, UTILITY_ATTRIBUTE_NAME, ingredients);
+    }
+
+    private static ItemAttributeModifiers runtimeUtilityAttributeModifiers() {
+        return ItemAttributeModifiers.builder()
+                .add(Attributes.MOVEMENT_SPEED,
+                        new AttributeModifier(ResourceLocation.fromNamespaceAndPath(
+                                "aicraft", "runtime_smoke_movement_speed"),
+                                0.125, AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND)
+                .build();
+    }
+
+    private static void verifyUtilityAttributeOutput(ItemStack stack) {
+        if (stack == null || stack.isEmpty()
+                || !MainItem.isMainItem(stack)
+                || !UTILITY_ATTRIBUTE_ID.equals(MainItem.getID(stack))
+                || stack.getItem() == Items.STICK) {
+            throw new IllegalStateException("The utility attribute test result is not a fresh AICraft output.");
+        }
+        CompoundTag data = MainItem.getAICraftData(stack);
+        if (!"minecraft:stick".equals(data.getString("templateRegistryId"))
+                || !"item".equals(data.getString("outputKind"))) {
+            throw new IllegalStateException("The utility attribute output lost its exact selected template or output family: " + data);
+        }
+        ItemAttributeModifiers expected = runtimeUtilityAttributeModifiers();
+        ItemAttributeModifiers actual = stack.getAttributeModifiers();
+        if (actual == null || !actual.modifiers().containsAll(expected.modifiers())) {
+            throw new IllegalStateException("The exact-template movement modifier is absent from the fresh AICraft output.");
+        }
+
+        ListTag outcomes = data.getList("transferOutcomes", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        boolean applied = false;
+        for (int i = 0; i < outcomes.size(); i++) {
+            CompoundTag outcome = outcomes.getCompound(i);
+            if ("attribute_modifiers".equals(outcome.getString("field"))
+                    && "APPLIED".equals(outcome.getString("status"))
+                    && outcome.getInt("sourceSlot") == 0
+                    && "minecraft:stick".equals(outcome.getString("sourceRegistryId"))) {
+                applied = true;
+                break;
+            }
+        }
+        if (!applied) {
+            throw new IllegalStateException("The transfer ledger does not prove APPLIED from exact minecraft:stick slot 0: " + outcomes);
+        }
     }
 
     private static ItemStack createElytraOutput() {
