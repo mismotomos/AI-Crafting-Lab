@@ -118,16 +118,20 @@ public class GPTIdeaGenerator {
         if (ideas == null) ideas = new ItemIdeas();
         if (match == null) return ideas;
         String shape = match.shapeName();
-        if (!java.util.Set.of("Pickaxe", "Axe", "Shovel", "Hoe").contains(shape)) return ideas;
+        boolean toolShape = java.util.Set.of("Pickaxe", "Axe", "Shovel", "Hoe").contains(shape);
+        boolean armorShape = java.util.Set.of("Helmet", "Chestplate", "Leggings", "Boots").contains(shape);
+        boolean brushShape = "Brush".equals(shape);
+        if (!toolShape && !armorShape && !brushShape) return ideas;
 
         ideas.id = ensureThree(ideas.id);
         ideas.names = ensureThree(ideas.names);
         if (ideas.outputKinds == null || ideas.outputKinds.length != 3) {
             ideas.outputKinds = new String[]{"item", "item", "item"};
         }
+        String expectedKind = toolShape ? "tool" : armorShape ? "armor" : "brush";
         for (int i = 0; i < 3; i++) {
-            if (containsToolIdea(new String[]{ideas.id[i], ideas.names[i]}, shape)) {
-                ideas.outputKinds[i] = "tool";
+            if (containsShapeIdea(new String[]{ideas.id[i], ideas.names[i]}, shape)) {
+                ideas.outputKinds[i] = expectedKind;
                 return ideas;
             }
         }
@@ -137,6 +141,11 @@ public class GPTIdeaGenerator {
             case "Axe" -> "Crafted Axe";
             case "Shovel" -> "Crafted Shovel";
             case "Hoe" -> "Crafted Hoe";
+            case "Helmet" -> "Crafted Helmet";
+            case "Chestplate" -> "Crafted Chestplate";
+            case "Leggings" -> "Crafted Leggings";
+            case "Boots" -> "Crafted Boots";
+            case "Brush" -> "Crafted Brush";
             default -> "Crafted Tool";
         };
         String russian = switch (shape) {
@@ -144,13 +153,42 @@ public class GPTIdeaGenerator {
             case "Axe" -> "Топор";
             case "Shovel" -> "Лопата";
             case "Hoe" -> "Мотыга";
+            case "Helmet" -> "Шлем";
+            case "Chestplate" -> "Нагрудник";
+            case "Leggings" -> "Поножи";
+            case "Boots" -> "Ботинки";
+            case "Brush" -> "Кисть";
             default -> "Инструмент";
         };
         ideas.id[2] = english;
         ideas.names[2] = lang != null && lang.toLowerCase(Locale.ROOT).startsWith("ru")
                 ? russian : english;
-        ideas.outputKinds[2] = "tool";
+        ideas.outputKinds[2] = expectedKind;
         return ideas;
+    }
+
+    private static boolean containsShapeIdea(String[] values, String shapeName) {
+        String[] terms = switch (shapeName) {
+            case "Pickaxe" -> new String[]{"pickaxe", "кирк"};
+            case "Axe" -> new String[]{"axe", "топор"};
+            case "Shovel" -> new String[]{"shovel", "лопат"};
+            case "Hoe" -> new String[]{"hoe", "моты", "тяп"};
+            case "Helmet" -> new String[]{"helmet", "шлем"};
+            case "Chestplate" -> new String[]{"chestplate", "chest armor", "нагрудник"};
+            case "Leggings" -> new String[]{"leggings", "понож"};
+            case "Boots" -> new String[]{"boots", "ботин", "сапог"};
+            case "Brush" -> new String[]{"brush", "кист", "щетк"};
+            default -> new String[0];
+        };
+        if (values == null) return false;
+        for (String value : values) {
+            if (value == null) continue;
+            String normalized = value.toLowerCase(Locale.ROOT);
+            for (String term : terms) {
+                if (normalized.contains(term)) return true;
+            }
+        }
+        return false;
     }
 
     private static boolean containsToolIdea(String[] values, String shapeName) {
