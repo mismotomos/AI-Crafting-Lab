@@ -78,6 +78,15 @@ public record ShapedBlockRecipe(AIBlockShape shape, ItemStack material) {
         return Optional.ofNullable(LAYOUTS.get(rows));
     }
 
+    /** Detects legacy direct-shaped block result names without matching unrelated compounds such as "wall clock". */
+    public static boolean isShapedBlockOutputName(String id) {
+        if (id == null) return false;
+        String normalized = id.toLowerCase(java.util.Locale.ROOT).replace('_', ' ').replace('-', ' ');
+        if (normalized.matches("(?s).*\\bwall\\s+(clock|watch|lamp|light)\\b.*")) return false;
+        return names(AIBlockShape.SLAB, id) || names(AIBlockShape.STAIRS, id)
+                || names(AIBlockShape.FENCE, id) || names(AIBlockShape.WALL, id);
+    }
+
     public static boolean names(AIBlockShape shape, String id) {
         Pattern word = WORDS.get(shape);
         if (word == null || id == null) {
@@ -156,6 +165,8 @@ public record ShapedBlockRecipe(AIBlockShape shape, ItemStack material) {
                 && names(AIBlockShape.STAIRS, "dark_oak_stairs")
                 && names(AIBlockShape.FENCE, "iron_fence")
                 && names(AIBlockShape.WALL, "stone_wall")
+                && isShapedBlockOutputName("Stone Slab")
+                && !isShapedBlockOutputName("Wall Clock")
                 && names(AIBlockShape.SLAB, "гранитная_плита")
                 && names(AIBlockShape.STAIRS, "каменные_ступеньки")
                 && !names(AIBlockShape.WALL, "wallpaper");
