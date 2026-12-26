@@ -164,11 +164,17 @@ public final class ItemMechanicValidator {
                     net.minecraft.core.BlockPos.class, net.minecraft.world.entity.LivingEntity.class)) {
                 features.add("Has custom block-mining behavior");
             }
-            if (overrides(type, "canElytraFly", ItemStack.class,
-                    net.minecraft.world.entity.LivingEntity.class)) {
+            boolean activatesElytraFlight = overrides(type, "canElytraFly", ItemStack.class,
+                    net.minecraft.world.entity.LivingEntity.class);
+            boolean continuesElytraFlight = overrides(type, "elytraFlightTick", ItemStack.class,
+                    net.minecraft.world.entity.LivingEntity.class, int.class);
+            if (activatesElytraFlight) {
                 features.add("Can activate elytra flight (canElytraFly hook override)");
-            } else if (overrides(type, "elytraFlightTick", ItemStack.class,
-                    net.minecraft.world.entity.LivingEntity.class, int.class)) {
+            }
+            if (continuesElytraFlight) {
+                features.add("Can continue elytra flight and apply native durability ticks (elytraFlightTick hook override)");
+            }
+            if (continuesElytraFlight && !activatesElytraFlight) {
                 features.add("Has an elytra flight tick hook; activation is UNKNOWN");
             }
         }
@@ -791,7 +797,9 @@ public final class ItemMechanicValidator {
         List<String> features = inspection.features();
         return switch (mechanic) {
             case FLIGHT -> features.contains(
-                    "Can activate elytra flight (canElytraFly hook override)");
+                    "Can activate elytra flight (canElytraFly hook override)")
+                    && features.contains(
+                    "Can continue elytra flight and apply native durability ticks (elytraFlightTick hook override)");
             case ENERGY_STORAGE -> features.stream()
                     .anyMatch(feature -> feature.startsWith("Has real energy storage ("));
             case ENERGY_CHARGED -> features.contains("Has stored energy (>0)");
