@@ -39,8 +39,8 @@ public class GPTItemGenerator {
             "enforced or when processing a special book modifier. A catalogue_search response is discovery-only, " +
             "not a crafting result. " +
             "A selected Item or Block is NEVER the crafting output and must never be copied into the output slot. " +
-            "The server creates a fresh AICraft output. Built-in adapters cover dynamic basic items, mining tools, food, brush and armor; additional mod integrations may register trusted compiled template-output adapters. " +
-            "The payload may include requested_output_kind. When present, it is binding: item means a generic AICraft item; food means a real AICraft consumable; brush means a genuine BrushItem; armor means the matching AICraft equipment slot; tool means a supported tool behavior backed by the recipe pattern/template. Never return a block for a non-block output kind. If the requested family cannot be supported, do not substitute another family; leave the mechanic required for server rejection. " +
+            "The server creates a fresh AICraft output. Built-in adapters cover dynamic basic items, mining tools, food, brush, armor and native Elytra flight; additional mod integrations may register trusted compiled template-output adapters. " +
+            "The payload may include requested_output_kind. When present, it is binding: item means a generic AICraft item; food means a real AICraft consumable; brush means a genuine BrushItem; armor means the matching AICraft equipment slot; tool means a supported tool behavior backed by the recipe pattern/template; elytra means a fresh AICraft ElytraItem with native flight activation and flight-tick behavior. Never return a block for a non-block output kind. If the requested family cannot be supported, do not substitute another family; leave the mechanic required for server rejection. " +
             "Choose template IDs by actual class behavior and evidence, not by name or image. If an item candidate lists one or more trusted_output_adapters, select the exact output_adapter_id that matches the requested base behavior. Never invent an adapter ID. A selected adapter only creates the fresh output; requested mechanics must still be proven on that exact output by a trusted mechanic inspector or native runtime evidence. " +
             "The only selectable legacy IDs are trusted AICraft output adapters: standard, food, brush. " +
             "For a block, select an exact placeable BLOCK registry ID as a template; the server generates a NEW AICraft block through its block generator. " +
@@ -657,6 +657,13 @@ public class GPTItemGenerator {
                             "The selected ARMOR idea did not resolve to a supported AICraft armor slot adapter.");
                 }
             }
+            case "elytra" -> {
+                if (!(outputItem instanceof com.watermelon0117.aicraft.items.AICraftElytraItem)
+                        || !"aicraft:elytra".equals(resolved.adapterId())) {
+                    throw new IllegalArgumentException(
+                            "The selected ELYTRA idea did not resolve to the fresh native AICraft Elytra adapter.");
+                }
+            }
             case "tool" -> {
                 boolean toolDeclared = result.is_tool || result.is_suitable_for_breaking_stone
                         || result.is_suitable_for_breaking_woods || result.is_suitable_for_breaking_dirt
@@ -674,6 +681,7 @@ public class GPTItemGenerator {
                 if (outputItem instanceof com.watermelon0117.aicraft.items.MainFoodItem
                         || outputItem instanceof com.watermelon0117.aicraft.items.MainBrushItem
                         || outputItem instanceof com.watermelon0117.aicraft.items.AICraftArmorItem
+                        || outputItem instanceof com.watermelon0117.aicraft.items.AICraftElytraItem
                         || resolved.adapterId().startsWith("aicraft:dynamic_mining_tool")) {
                     throw new IllegalArgumentException(
                             "The selected implementation is a specialized food/brush/armor/tool output, not the requested generic ITEM family.");
