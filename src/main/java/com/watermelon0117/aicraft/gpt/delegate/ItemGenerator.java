@@ -35,10 +35,20 @@ public class ItemGenerator {
     public CompletableFuture<GeneratedItem> generate(
             String id, String name, ItemStackArray recipe, String user,
             String requiredImplementationId, VariationContext variationContext) {
+        return generate(id, name, recipe, user, requiredImplementationId, "", variationContext);
+    }
+
+    public CompletableFuture<GeneratedItem> generate(
+            String id, String name, ItemStackArray recipe, String user,
+            String requiredImplementationId, String requestedOutputKind,
+            VariationContext variationContext) {
         VariationContext safeVariationContext = variationContext == null
                 ? VariationContext.none() : variationContext;
+        String outputKind = requestedOutputKind == null || requestedOutputKind.isBlank()
+                ? "" : com.watermelon0117.aicraft.gpt.ItemIdeas.normalizeOutputKind(requestedOutputKind);
         boolean localOpenAIConfigured = AICraftingTableCommonConfigs.isOpenAIConfigured();
-        boolean blockRequested = BlockOutputIntent.requestsBlockOutput(name, requiredImplementationId);
+        boolean blockRequested = BlockOutputIntent.requestsBlockOutput(
+                name, requiredImplementationId, outputKind);
         String blockTemplateId = blockRequested
                 ? BlockOutputIntent.selectTemplateRegistryId(name, requiredImplementationId) : "";
 
@@ -73,7 +83,7 @@ public class ItemGenerator {
         }
 
         return gptItemGenerator.generate(
-                id, recipe, user, requiredImplementationId, safeVariationContext).thenCompose(response -> {
+                id, recipe, user, requiredImplementationId, safeVariationContext, outputKind).thenCompose(response -> {
             if (GeneratedItemClassRegistry.isGeneratedBlockAdapter(response.json())) {
                 // Keep planning and image generation separate from world mutation.
                 // SSelectIdeaPacket installs the resulting block on the server thread.
