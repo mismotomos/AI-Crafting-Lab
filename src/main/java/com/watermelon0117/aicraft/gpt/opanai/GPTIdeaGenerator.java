@@ -18,10 +18,14 @@ public class GPTIdeaGenerator {
             "Use the supplied item registry IDs, implementation classes and stack snapshots as facts " +
             "about the ingredients. Do not infer charge, enchantments, durability, color, attributes " +
             "or mechanics from an image or display name alone.\n" +
-            "Suggest useful, plausible concepts that can be represented by Minecraft items, blocks, " +
-            "or the mod's explicitly supported legacy item behaviors. Do not claim that a mechanic is " +
-            "verified and do not invent registry IDs, classes, adapters or Java code. The server performs " +
-            "the authoritative mechanic check after a player selects an idea.\n" +
+            "Suggest useful, plausible concepts across all supported AICraft output families. For each of " +
+            "the three ideas, explicitly choose output_kind: item, block, food, brush, armor, or tool. " +
+            "A block is a placeable world block, not a decorative item named with the word block. Food means " +
+            "an actual consumable, brush means a genuine archaeology BrushItem implementation, armor means " +
+            "equipment for a real armor slot, and tool means a functional mining/plowing tool. Other concepts " +
+            "use item. The final result is always a NEW AICraft output; a registered vanilla/mod item or block " +
+            "is only a behavior template. Do not claim that a mechanic is verified and do not invent registry " +
+            "IDs, classes, adapters or Java code. The server performs authoritative mechanic checks after selection.\n" +
             "When the detected pattern is a tool pattern, at least one idea must match that tool type. " +
             "For a detected mixed-material pickaxe pattern, at least one idea must be a pickaxe. The " +
             "geometry is exact: top-left/top-middle/top-right are three distinct material items; " +
@@ -32,9 +36,10 @@ public class GPTIdeaGenerator {
             "implementation. Do not combine flight from one registry item with energy storage from a " +
             "different item. The final implementation and evidence are checked by the server.\n" +
             "Return one JSON object with exactly three original names in 'items', three translations " +
-            "in 'translated' using the requested target language, and 'error': false. Use short names, " +
-            "no descriptions, no numbering and no markdown. The server will classify each idea as " +
-            "VERIFIED, MISSING or UNKNOWN; a name is never evidence.";
+            "in 'translated' using the requested target language, and three matching 'output_kinds' values " +
+            "(item, block, food, brush, armor, tool), plus 'error': false. Use short names, no descriptions, " +
+            "no numbering and no markdown. The server will classify each idea as VERIFIED, MISSING or UNKNOWN; " +
+            "a name is never evidence.";
 
     private final Gson gson = new Gson();
     private final BaseGPTIdeaGeneratorwParser generator =
@@ -48,6 +53,8 @@ public class GPTIdeaGenerator {
         payload.addProperty("request_type", "crafting_idea_names");
         payload.addProperty("target_language", lang == null || lang.isBlank() ? "English" : lang);
         payload.addProperty("required_idea_count", 3);
+        payload.addProperty("required_output_kind_count", 3);
+        payload.addProperty("allowed_output_kinds", "item, block, food, brush, armor, tool");
         payload.addProperty("mechanic_validation", "server_side_only_after_idea_selection");
         payload.addProperty("implementation_catalogue_status",
                 "This request proposes idea names only. The cached evidence-backed runtime catalogue is supplied to the later item-selection stage; do not claim verification here.");
@@ -111,14 +118,22 @@ public class GPTIdeaGenerator {
         if (ideas == null) ideas = new ItemIdeas();
         if (match == null || !"Pickaxe".equals(match.shapeName())) return ideas;
 
-        if (containsPickaxe(ideas.id) || containsPickaxe(ideas.names)) return ideas;
-
         ideas.id = ensureThree(ideas.id);
         ideas.names = ensureThree(ideas.names);
+        if (ideas.outputKinds == null || ideas.outputKinds.length != 3) {
+            ideas.outputKinds = new String[]{"item", "item", "item"};
+        }
+        for (int i = 0; i < 3; i++) {
+            if (containsPickaxe(new String[]{ideas.id[i], ideas.names[i]})) {
+                ideas.outputKinds[i] = "tool";
+                return ideas;
+            }
+        }
         ideas.id[2] = "Mixed-Material Pickaxe";
         ideas.names[2] = lang != null && lang.toLowerCase(Locale.ROOT).startsWith("ru")
                 ? "Кирка из разных материалов"
                 : "Mixed-Material Pickaxe";
+        ideas.outputKinds[2] = "tool";
         return ideas;
     }
 
