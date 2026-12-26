@@ -655,16 +655,18 @@ public final class ItemMechanicValidator {
             requirements.add(Mechanic.ENERGY_CHARGED);
         }
 
-        if (containsAny(concept, "pickaxe", "кирк")) {
+        // Match tool families as complete words. "pickaxe" contains the
+        // substring "axe", but it must not request the separate axe mechanic.
+        if (containsToolIntentWord(originalConcept, "pickaxe", "кирк")) {
             requirements.add(Mechanic.PICKAXE_MINING);
         }
-        if (containsAny(concept, "shovel", "лопат")) {
+        if (containsToolIntentWord(originalConcept, "shovel", "spade", "лопат")) {
             requirements.add(Mechanic.SHOVEL_MINING);
         }
-        if (containsAny(concept, "axe", "топор")) {
+        if (containsToolIntentWord(originalConcept, "axe", "hatchet", "топор")) {
             requirements.add(Mechanic.AXE_MINING);
         }
-        if (containsAny(concept, "hoe", "мотыг")) {
+        if (containsToolIntentWord(originalConcept, "hoe", "мотыг")) {
             requirements.add(Mechanic.HOE_TILLING);
         }
         if (containsAny(concept,
@@ -713,6 +715,52 @@ public final class ItemMechanicValidator {
                 .contains(Mechanic.PLACEABLE)
                 && !detectRequirements(normalizeConcept("обычный предмет"), "обычный предмет")
                 .contains(Mechanic.PLACEABLE);
+    }
+
+    /** Regression checks for tool names that overlap as substrings. */
+    public static boolean selfTestToolMechanicNameBoundaries() {
+        Set<Mechanic> pickaxe = detectRequirements(
+                normalizeConcept("Runtime Diamond Pickaxe"), "Runtime Diamond Pickaxe");
+        Set<Mechanic> axe = detectRequirements(
+                normalizeConcept("Heavy Iron Axe"), "Heavy Iron Axe");
+        Set<Mechanic> both = detectRequirements(
+                normalizeConcept("Pickaxe and Axe"), "Pickaxe and Axe");
+        Set<Mechanic> russianPickaxe = detectRequirements(
+                normalizeConcept("Алмазная кирка"), "Алмазная кирка");
+        Set<Mechanic> russianAxe = detectRequirements(
+                normalizeConcept("Железный топор"), "Железный топор");
+        Set<Mechanic> shovel = detectRequirements(
+                normalizeConcept("Stone Shovel"), "Stone Shovel");
+        Set<Mechanic> hoe = detectRequirements(
+                normalizeConcept("Oak Hoe"), "Oak Hoe");
+
+        return pickaxe.contains(Mechanic.PICKAXE_MINING)
+                && !pickaxe.contains(Mechanic.AXE_MINING)
+                && axe.contains(Mechanic.AXE_MINING)
+                && !axe.contains(Mechanic.PICKAXE_MINING)
+                && both.contains(Mechanic.PICKAXE_MINING)
+                && both.contains(Mechanic.AXE_MINING)
+                && russianPickaxe.contains(Mechanic.PICKAXE_MINING)
+                && !russianPickaxe.contains(Mechanic.AXE_MINING)
+                && russianAxe.contains(Mechanic.AXE_MINING)
+                && !russianAxe.contains(Mechanic.PICKAXE_MINING)
+                && shovel.contains(Mechanic.SHOVEL_MINING)
+                && !shovel.contains(Mechanic.AXE_MINING)
+                && hoe.contains(Mechanic.HOE_TILLING)
+                && !hoe.contains(Mechanic.AXE_MINING);
+    }
+
+    private static boolean containsToolIntentWord(String originalConcept, String... words) {
+        if (originalConcept == null || originalConcept.isBlank()) return false;
+        String tokenized = Normalizer.normalize(originalConcept, Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT).replace('ё', 'е');
+        for (String token : tokenized.split("[^\\p{L}\\p{N}]+")) {
+            if (token.isBlank()) continue;
+            for (String word : words) {
+                if (token.startsWith(word)) return true;
+            }
+        }
+        return false;
     }
 
     private static String removeNegatedMechanicPhrases(String concept) {
