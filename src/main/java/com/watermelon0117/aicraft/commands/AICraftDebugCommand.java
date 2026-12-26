@@ -1081,7 +1081,7 @@ public final class AICraftDebugCommand {
         CompoundTag verifiedElytraData = MainItem.getAICraftData(verifiedMechanicOutput);
         boolean nativeElytraAdapterPassed = verifiedElytraItem != null
                 && verifiedElytraItem.getEquipmentSlot() == net.minecraft.world.entity.EquipmentSlot.CHEST
-                && verifiedMechanicOutput.getMaxDamage() == Items.ELYTRA.getMaxDamage()
+                && verifiedMechanicOutput.getMaxDamage() == new ItemStack(Items.ELYTRA).getMaxDamage()
                 && "minecraft:elytra".equals(verifiedElytraData.getString("templateRegistryId"))
                 && "elytra".equals(verifiedElytraData.getString("outputKind"))
                 && verifiedElytraData.getBoolean("mechanicVerified")
