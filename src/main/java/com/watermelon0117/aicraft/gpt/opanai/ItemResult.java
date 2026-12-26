@@ -43,6 +43,9 @@ public class ItemResult {
     /** "item", "block", or "legacy". */
     public String implementation_type;
 
+    /** Server-validated requested output family, persisted in AICraft provenance. */
+    public String output_kind;
+
     /** Exact namespaced ID from the live ITEM or BLOCK registry (or legacy factory ID). */
     public String implementation_id;
 
