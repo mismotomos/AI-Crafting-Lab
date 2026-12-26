@@ -8,6 +8,7 @@ import com.watermelon0117.aicraft.items.AICraftGeneratedOutput;
 import com.watermelon0117.aicraft.items.MainBrushItem;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.AICraftArmorItem;
+import com.watermelon0117.aicraft.items.AICraftElytraItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
@@ -161,7 +162,8 @@ public final class GeneratedItemClassRegistry {
         // Excluding them prevents the model from selecting an adapter as its
         // own implementation template on later crafts.
         if (item instanceof MainItem || item instanceof MainFoodItem
-                || item instanceof MainBrushItem || item instanceof AICraftArmorItem) return false;
+                || item instanceof MainBrushItem || item instanceof AICraftArmorItem
+                || item instanceof AICraftElytraItem) return false;
         // BlockItem entries belong exclusively to the BLOCK template catalogue.
         // Their separate registered Block identity is the source of truth.
         if (item instanceof BlockItem) return false;
@@ -480,6 +482,13 @@ public final class GeneratedItemClassRegistry {
                 // Adapter registration proves a trusted fresh-output route,
                 // not that every requested mechanic exists. Exact output
                 // mechanics are checked by ItemMechanicValidator below.
+                adapterVerified = true;
+                adapterFailureReason = "";
+            } else if (item.getClass() == net.minecraft.world.item.ElytraItem.class) {
+                // Only the exact vanilla Elytra class is adapted. Modded subclasses
+                // may carry additional behavior that this adapter cannot reproduce.
+                output = new ItemStack(ItemInit.MAIN_ELYTRA.get());
+                adapterId = "aicraft:elytra";
                 adapterVerified = true;
                 adapterFailureReason = "";
             } else if (item instanceof ArmorItem armorTemplate) {
