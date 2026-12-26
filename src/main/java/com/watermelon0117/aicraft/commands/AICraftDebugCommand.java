@@ -26,6 +26,7 @@ import com.watermelon0117.aicraft.common.FileUtil;
 import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
+import com.watermelon0117.aicraft.items.AICraftElytraItem;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
@@ -48,6 +49,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.ItemStack;
@@ -1062,13 +1064,34 @@ public final class AICraftDebugCommand {
         ItemResult verifiedMechanicResult = new ItemResult();
         verifiedMechanicResult.implementation_type = "item";
         verifiedMechanicResult.implementation_id = "minecraft:elytra";
+        verifiedMechanicResult.output_kind = "elytra";
         verifiedMechanicResult.requires_mechanic = true;
         verifiedMechanicResult.mechanic_description = "flight";
         ItemStack verifiedMechanicOutput = GeneratedItem.makeItem(
                 verifiedMechanicResult, "debug_verified_mechanic", "Debug Verified Glider", null);
         ItemLore verifiedLore = verifiedMechanicOutput.getOrDefault(DataComponents.LORE, ItemLore.EMPTY);
-        boolean verifiedMechanicDescriptionVisible = verifiedLore.lines().stream()
-                .anyMatch(line -> line.getString().startsWith("AICraft: Verified -"));
+        AICraftElytraItem verifiedElytraItem = verifiedMechanicOutput.getItem() instanceof AICraftElytraItem elytra
+                ? elytra : null;
+        var elytraProbePlayer = FakePlayerFactory.getMinecraft(source.getLevel());
+        boolean nativeElytraCanStart = verifiedElytraItem != null
+                && verifiedElytraItem.canElytraFly(verifiedMechanicOutput, elytraProbePlayer);
+        int elytraDamageBeforeFlightTick = verifiedMechanicOutput.getDamageValue();
+        boolean nativeElytraCanContinue = verifiedElytraItem != null
+                && verifiedElytraItem.elytraFlightTick(verifiedMechanicOutput, elytraProbePlayer, 20);
+        CompoundTag verifiedElytraData = MainItem.getAICraftData(verifiedMechanicOutput);
+        boolean nativeElytraAdapterPassed = verifiedElytraItem != null
+                && verifiedElytraItem.getEquipmentSlot() == net.minecraft.world.entity.EquipmentSlot.CHEST
+                && verifiedMechanicOutput.getMaxDamage() == Items.ELYTRA.getMaxDamage()
+                && "minecraft:elytra".equals(verifiedElytraData.getString("templateRegistryId"))
+                && "elytra".equals(verifiedElytraData.getString("outputKind"))
+                && verifiedElytraData.getBoolean("mechanicVerified")
+                && nativeElytraCanStart && nativeElytraCanContinue
+                && verifiedMechanicOutput.getDamageValue() == elytraDamageBeforeFlightTick + 1;
+        boolean verifiedMechanicDescriptionVisible = nativeElytraAdapterPassed
+                && verifiedLore.lines().stream().anyMatch(line ->
+                line.getString().startsWith("AICraft: Verified -")
+                        && line.getString().contains("Can activate elytra flight")
+                        && line.getString().contains("Can continue elytra flight"));
         boolean bookStateVisualPassed = TextureManager.selfTestBookStateMarks();
 
         BufferedImage spriteFixture = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
@@ -1101,7 +1124,8 @@ public final class AICraftDebugCommand {
                 && ItemIdeas.normalizeOutputKind("drink").equals("food")
                 && ItemIdeas.normalizeOutputKind("archaeology_brush").equals("brush")
                 && ItemIdeas.normalizeOutputKind("equipment").equals("armor")
-                && ItemIdeas.normalizeOutputKind("mining_tool").equals("tool");
+                && ItemIdeas.normalizeOutputKind("mining_tool").equals("tool")
+                && ItemIdeas.normalizeOutputKind("wings").equals("elytra");
         boolean invalidOutputKindRejected;
         try {
             ItemIdeas.normalizeOutputKind("invented_output_family");
@@ -1257,6 +1281,7 @@ public final class AICraftDebugCommand {
                 "/assets/aicraft/models/item/meta_chestplate_item.json",
                 "/assets/aicraft/models/item/meta_leggings_item.json",
                 "/assets/aicraft/models/item/meta_boots_item.json",
+                "/assets/aicraft/models/item/meta_elytra_item.json",
                 "/data/minecraft/tags/item/head_armor.json",
                 "/data/minecraft/tags/item/chest_armor.json",
                 "/data/minecraft/tags/item/leg_armor.json",
