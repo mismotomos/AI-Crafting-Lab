@@ -21,6 +21,9 @@ public class IdeaGenerator {
                 if (ideas == null) {
                     throw new IllegalArgumentException("The configured AICraft provider returned no ideas.");
                 }
+                // The original proxy response predates typed output kinds.
+                // Keep its contract intact and infer only obvious legacy types.
+                ideas.inferLegacyOutputKinds();
                 ideas.analyzeMechanics(recipe);
                 return ideas;
             });
