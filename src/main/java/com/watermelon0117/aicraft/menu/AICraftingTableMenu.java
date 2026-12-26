@@ -289,16 +289,29 @@ public class AICraftingTableMenu extends AbstractContainerMenu {
                 || blockEntity.getProgress() != 0 || !blockEntity.getInventory().getStackInSlot(0).isEmpty()) {
             return null;
         }
+        String normalizedRequestedOutputKind = "";
+        if (validateOutputKind) {
+            try {
+                normalizedRequestedOutputKind = ItemIdeas.normalizeOutputKind(requestedOutputKind);
+            } catch (IllegalArgumentException invalidOutputKind) {
+                return null;
+            }
+        }
         for (int i = 0; i < 3; i++) {
             String candidateId = pendingIdeas.candidateImplementationIds[i] == null
                     ? "" : pendingIdeas.candidateImplementationIds[i];
-            String outputKind = ItemIdeas.normalizeOutputKind(pendingIdeas.outputKinds[i]);
+            String outputKind;
+            try {
+                outputKind = ItemIdeas.normalizeOutputKind(pendingIdeas.outputKinds[i]);
+            } catch (IllegalArgumentException invalidOutputKind) {
+                continue;
+            }
             if (Objects.equals(pendingIdeas.id[i], requestedID)
                     && Objects.equals(pendingIdeas.names[i], requestedName)
                     && (!validateCandidate || Objects.equals(candidateId,
                     requestedCandidateImplementationId == null ? "" : requestedCandidateImplementationId))
                     && (!validateOutputKind || Objects.equals(outputKind,
-                    ItemIdeas.normalizeOutputKind(requestedOutputKind)))) {
+                    normalizedRequestedOutputKind))) {
                 IdeaSelection selection = new IdeaSelection(
                         pendingIdeas.id[i], pendingIdeas.names[i], candidateId, outputKind,
                         ItemStackArray.deepCopy(pendingIdeaRecipe));
