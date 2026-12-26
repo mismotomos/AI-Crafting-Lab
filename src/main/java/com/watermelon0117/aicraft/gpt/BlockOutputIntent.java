@@ -79,6 +79,11 @@ public final class BlockOutputIntent {
         return requestsBlockOutput(concept, requestedBlockId);
     }
 
+    /** True when a concept explicitly names one of the block adapter's structural families. */
+    public static boolean hasNativeShapeConcept(String concept) {
+        return namedShape(concept) != null;
+    }
+
     public static AIBlockShape shapeFor(String concept) {
         AIBlockShape named = namedShape(concept);
         return named == null ? AIBlockShape.CUBE : named;
