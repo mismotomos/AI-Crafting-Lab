@@ -40,6 +40,7 @@ public class GPTItemGenerator {
             "not a crafting result. " +
             "A selected Item or Block is NEVER the crafting output and must never be copied into the output slot. " +
             "The server creates a fresh AICraft output. Built-in adapters cover dynamic basic items, mining tools, food, brush and armor; additional mod integrations may register trusted compiled template-output adapters. " +
+            "The payload may include requested_output_kind. When present, it is binding: item means a generic AICraft item; food means a real AICraft consumable; brush means a genuine BrushItem; armor means the matching AICraft equipment slot; tool means a supported tool behavior backed by the recipe pattern/template. Never return a block for a non-block output kind. If the requested family cannot be supported, do not substitute another family; leave the mechanic required for server rejection. " +
             "Choose template IDs by actual class behavior and evidence, not by name or image. If an item candidate lists one or more trusted_output_adapters, select the exact output_adapter_id that matches the requested base behavior. Never invent an adapter ID. A selected adapter only creates the fresh output; requested mechanics must still be proven on that exact output by a trusted mechanic inspector or native runtime evidence. " +
             "The only selectable legacy IDs are trusted AICraft output adapters: standard, food, brush. " +
             "For a block, select an exact placeable BLOCK registry ID as a template; the server generates a NEW AICraft block through its block generator. " +
@@ -112,12 +113,17 @@ public class GPTItemGenerator {
     private String buildPrompt(String name, String[] names, String[] details,
                                ItemStackArray recipe, BookModifier bookModifier,
                                RecipeShapeMatcher.Match shape, String requiredImplementationId,
-                               VariationContext variationContext) {
+                               VariationContext variationContext, String requestedOutputKind) {
         JsonObject payload = new JsonObject();
         payload.addProperty("request_type", "crafting_result");
         String requestedConcept = variationContext != null && variationContext.enabled()
                 ? variationContext.concept() : safe(name);
         payload.addProperty("requested_result_concept", requestedConcept);
+        if (requestedOutputKind != null && !requestedOutputKind.isBlank()) {
+            payload.addProperty("requested_output_kind",
+                    com.watermelon0117.aicraft.gpt.ItemIdeas.normalizeOutputKind(requestedOutputKind));
+            payload.addProperty("requested_output_kind_is_binding", true);
+        }
         if (variationContext != null && variationContext.enabled()) {
             JsonObject variation = new JsonObject();
             variation.addProperty("concept_key", variationContext.concept());
@@ -262,7 +268,7 @@ public class GPTItemGenerator {
                     + " (no ItemStack data available)";
         }
         return generateInternal(id, recipe, details,
-                buildVisualContext(recipe, details), null, user, "", VariationContext.none());
+                buildVisualContext(recipe, details), null, user, "", VariationContext.none(), "");
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(String id, ItemStackArray recipe, String user) {
@@ -271,17 +277,24 @@ public class GPTItemGenerator {
 
     public CompletableFuture<GPTItemGeneratorResult> generate(
             String id, ItemStackArray recipe, String user, String requiredImplementationId) {
-        return generate(id, recipe, user, requiredImplementationId, VariationContext.none());
+        return generate(id, recipe, user, requiredImplementationId, VariationContext.none(), "");
     }
 
     public CompletableFuture<GPTItemGeneratorResult> generate(
             String id, ItemStackArray recipe, String user, String requiredImplementationId,
             VariationContext variationContext) {
+        return generate(id, recipe, user, requiredImplementationId, variationContext, "");
+    }
+
+    public CompletableFuture<GPTItemGeneratorResult> generate(
+            String id, ItemStackArray recipe, String user, String requiredImplementationId,
+            VariationContext variationContext, String requestedOutputKind) {
         String[] names = recipe.getDisplayNames();
         String[] details = recipe.getDetailedDescriptions();
         return generateInternal(id, names, details, buildVisualContext(names, details),
                 recipe, user, requiredImplementationId,
-                variationContext == null ? VariationContext.none() : variationContext);
+                variationContext == null ? VariationContext.none() : variationContext,
+                requestedOutputKind == null ? "" : requestedOutputKind);
     }
 
     /**
@@ -307,7 +320,7 @@ public class GPTItemGenerator {
     private CompletableFuture<GPTItemGeneratorResult> generateInternal(
             String id, String[] names, String[] details, String visualContext,
             ItemStackArray recipe, String user, String requiredImplementationId,
-            VariationContext variationContext) {
+            VariationContext variationContext, String requestedOutputKind) {
         BookModifier bookModifier = findConfirmedBookModifier(recipe);
         RecipeShapeMatcher.Match shape = recipe == null
                 ? RecipeShapeMatcher.match(names, id)
@@ -315,12 +328,14 @@ public class GPTItemGenerator {
         String enforcedImplementationId = bookModifier == null
                 ? (requiredImplementationId == null ? "" : requiredImplementationId.trim()) : "";
         String prompt = buildPrompt(id, names, details, recipe, bookModifier, shape,
-                enforcedImplementationId, bookModifier == null ? variationContext : VariationContext.none());
+                enforcedImplementationId, bookModifier == null ? variationContext : VariationContext.none(),
+                requestedOutputKind);
         System.out.println("[AICraft] Building structured live implementation request for: " + id);
 
         int catalogueSearchesRemaining = bookModifier == null && enforcedImplementationId.isBlank() ? 3 : 0;
         return requestValidatedItem(prompt, user, 1, enforcedImplementationId,
-                catalogueSearchesRemaining, Set.of(), bookModifier != null).thenCompose(response -> {
+                catalogueSearchesRemaining, Set.of(), bookModifier != null,
+                requestedOutputKind, shape).thenCompose(response -> {
             ItemResult json = response.itemResult();
 
             String bookOperation = json.special_book_operation == null
@@ -410,9 +425,11 @@ public class GPTItemGenerator {
                             + "Return a final crafting-result JSON object, not a discovery request.";
                     return requestValidatedItem(expandedPrompt, user, retriesRemaining,
                             requiredImplementationId, catalogueSearchesRemaining - 1,
-                            Set.copyOf(nextVisitedPages), disableTrustedTemplateOutputAdapters);
+                            Set.copyOf(nextVisitedPages), disableTrustedTemplateOutputAdapters,
+                            requestedOutputKind, recipeShape);
                 }
-                normalizeAndValidateSelection(result, disableTrustedTemplateOutputAdapters);
+                normalizeAndValidateSelection(
+                        result, disableTrustedTemplateOutputAdapters, requestedOutputKind, recipeShape);
                 if (requiredImplementationId != null && !requiredImplementationId.isBlank()
                         && (!"item".equalsIgnoreCase(result.implementation_type)
                         || !requiredImplementationId.equals(result.implementation_id))) {
@@ -445,11 +462,14 @@ public class GPTItemGenerator {
                         + (requiredImplementationId == null || requiredImplementationId.isBlank()
                         ? "" : "The exact required implementation_id is " + requiredImplementationId
                         + " and implementation_type must be item. ")
+                        + (requestedOutputKind == null || requestedOutputKind.isBlank() ? ""
+                        : "The requested output kind is exactly " + requestedOutputKind
+                        + "; do not substitute another output family. ")
                         + "Do not repeat or explain the previous response.";
                 return requestValidatedItem(
                         correctionPrompt, user, retriesRemaining - 1,
                         requiredImplementationId, catalogueSearchesRemaining, visitedCataloguePages,
-                        disableTrustedTemplateOutputAdapters);
+                        disableTrustedTemplateOutputAdapters, requestedOutputKind, recipeShape);
             }
         });
     }
@@ -556,7 +576,8 @@ public class GPTItemGenerator {
     }
 
     private static void normalizeAndValidateSelection(
-            ItemResult result, boolean disableTrustedTemplateOutputAdapters) {
+            ItemResult result, boolean disableTrustedTemplateOutputAdapters,
+            String requestedOutputKind, RecipeShapeMatcher.Match recipeShape) {
         if (result == null) {
             throw new IllegalArgumentException("AI returned an empty item result.");
         }
@@ -596,7 +617,62 @@ public class GPTItemGenerator {
         result.texture_resolution_reason = resolvedTextureReason;
 
         // This is a server-side registry lookup, not a trust in the model's claim.
-        GeneratedItemClassRegistry.resolve(result, !disableTrustedTemplateOutputAdapters);
+        GeneratedItemClassRegistry.ResolvedImplementation resolved =
+                GeneratedItemClassRegistry.resolve(result, !disableTrustedTemplateOutputAdapters);
+        validateRequestedOutputKind(result, resolved, requestedOutputKind, recipeShape);
+    }
+
+    private static void validateRequestedOutputKind(
+            ItemResult result, GeneratedItemClassRegistry.ResolvedImplementation resolved,
+            String requestedOutputKind, RecipeShapeMatcher.Match recipeShape) {
+        if (requestedOutputKind == null || requestedOutputKind.isBlank()) return;
+        String kind = com.watermelon0117.aicraft.gpt.ItemIdeas.normalizeOutputKind(requestedOutputKind);
+        if ("block".equals(kind)) {
+            throw new IllegalArgumentException("BLOCK output must use the dedicated AICraft block generator.");
+        }
+        if ("block".equalsIgnoreCase(result.implementation_type)) {
+            throw new IllegalArgumentException(
+                    "The selected idea requires output kind " + kind + ", but the model returned a BLOCK.");
+        }
+
+        net.minecraft.world.item.Item outputItem = resolved.stack().getItem();
+        switch (kind) {
+            case "food" -> {
+                if (!(outputItem instanceof com.watermelon0117.aicraft.items.MainFoodItem)) {
+                    throw new IllegalArgumentException(
+                            "The selected FOOD idea did not resolve to a real AICraft consumable output.");
+                }
+            }
+            case "brush" -> {
+                if (!(outputItem instanceof com.watermelon0117.aicraft.items.MainBrushItem)) {
+                    throw new IllegalArgumentException(
+                            "The selected BRUSH idea did not resolve to a real AICraft BrushItem output.");
+                }
+            }
+            case "armor" -> {
+                if (!resolved.adapterId().startsWith("aicraft:armor:")) {
+                    throw new IllegalArgumentException(
+                            "The selected ARMOR idea did not resolve to a supported AICraft armor slot adapter.");
+                }
+            }
+            case "tool" -> {
+                boolean toolDeclared = result.is_tool || result.is_suitable_for_breaking_stone
+                        || result.is_suitable_for_breaking_woods || result.is_suitable_for_breaking_dirt
+                        || result.is_suitable_to_plow;
+                String shapeName = recipeShape == null ? "" : recipeShape.shapeName();
+                boolean toolPattern = shapeName.equals("Pickaxe") || shapeName.equals("Axe")
+                        || shapeName.equals("Shovel") || shapeName.equals("Hoe");
+                if (!toolDeclared && !toolPattern
+                        && !resolved.adapterId().startsWith("aicraft:dynamic_mining_tool")) {
+                    throw new IllegalArgumentException(
+                            "The selected TOOL idea has no supported tool declaration or matching 3x3 tool pattern.");
+                }
+            }
+            case "item" -> {
+                // Any safe fresh AICraft item adapter is valid for this family.
+            }
+            default -> throw new IllegalArgumentException("Unsupported requested output kind: " + kind);
+        }
     }
 
     private static BookModifier findConfirmedBookModifier(ItemStackArray recipe) {
