@@ -455,6 +455,8 @@ public final class BlockOutputIntent {
             if (!requestsBlockOutput("Блок высокой травы", "")
                     || !requestsBlockOutput("Tall Grass Block", "")
                     || requestsBlockOutput("Блокнот", "")
+                    || requestsBlockOutput("Block Notebook", "")
+                    || hasNativeShapeConcept("Wall Clock")
                     || shapeFor("Блок высокой травы") != AIBlockShape.CROSS
                     || shapeFor("Tall Grass Block") != AIBlockShape.CROSS
                     || shapeFor("обычный предмет") != AIBlockShape.CUBE) {
