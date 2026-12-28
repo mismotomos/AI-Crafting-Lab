@@ -172,7 +172,7 @@ public final class RecipeBatchSampler {
             if (!recipe.matches(input, level)) continue;
 
             ItemStack expected = recipe.assemble(input, level.registryAccess());
-            if (expected == null || expected.isEmpty()) return Optional.empty();
+            if (expected == null || expected.isEmpty() || !isAllowedBatchOutput(expected)) return Optional.empty();
 
             String expectedId = BuiltInRegistries.ITEM.getKey(expected.getItem()).toString();
             String expectedName = expected.getHoverName().getString();
