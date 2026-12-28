@@ -36,6 +36,7 @@ public final class CraftIntentAnalyzer {
         BLOCK_FENCE_GATE,
         BLOCK_BUTTON,
         BLOCK_PRESSURE_PLATE,
+        BLOCK_CUSTOM,
         ANVIL_BLOCK,
         TOOL_PICKAXE,
         TOOL_SHOVEL,
@@ -390,8 +391,85 @@ public final class CraftIntentAnalyzer {
                     && isBlockMaterial(grid.at(4)) && isHandle(grid.at(5));
             case BLOCK_PRESSURE_PLATE -> isTwoAdjacentBlockItems(grid, occupied);
             case BLOCK_BUTTON -> occupied.size() == 1 && allBlockMaterials(grid, occupied);
+            case BLOCK_CUSTOM -> matchesCustomBlockPattern(grid, occupied);
             default -> false;
         };
+    }
+
+    private static boolean matchesCustomBlockPattern(Grid grid, Set<Integer> occupied) {
+        if (occupied.size() < 2 || !allBlockMaterials(grid, occupied)) return false;
+        String name = normalize(grid.requestedName());
+
+        if (containsNameToken(name, "pillar") || containsNameToken(name, "column")
+                || containsNameToken(name, "obelisk") || containsNameToken(name, "столб")
+                || containsNameToken(name, "колонн") || containsNameToken(name, "обелиск")
+                || containsNameToken(name, "pipe") || containsNameToken(name, "труб")) {
+            return occupied.equals(Set.of(1, 4, 7))
+                    || occupied.equals(Set.of(0, 3, 6))
+                    || occupied.equals(Set.of(2, 5, 8));
+        }
+        if (containsNameToken(name, "arch") || containsNameToken(name, "ар")) {
+            return occupied.equals(Set.of(0, 1, 2, 3, 5, 6, 7, 8));
+        }
+        if (containsNameToken(name, "beam") || containsNameToken(name, "балк")) {
+            return occupied.equals(Set.of(0, 1, 2))
+                    || occupied.equals(Set.of(3, 4, 5))
+                    || occupied.equals(Set.of(6, 7, 8))
+                    || occupied.equals(Set.of(0, 3, 6))
+                    || occupied.equals(Set.of(1, 4, 7))
+                    || occupied.equals(Set.of(2, 5, 8));
+        }
+        if (containsNameToken(name, "panel") || containsNameToken(name, "панел")) {
+            return occupied.equals(Set.of(0, 1, 3, 4))
+                    || occupied.equals(Set.of(1, 2, 4, 5))
+                    || occupied.equals(Set.of(3, 4, 6, 7))
+                    || occupied.equals(Set.of(4, 5, 7, 8));
+        }
+        // Unknown custom shapes are accepted as design intents only when their
+        // ingredient blocks form one connected structural group. The adapter
+        // must still prove the exact requested geometry on the fresh output.
+        return isConnectedBlockLayout(occupied);
+    }
+
+    private static boolean isConnectedBlockLayout(Set<Integer> occupied) {
+        if (occupied.isEmpty()) return false;
+        Set<Integer> reached = new LinkedHashSet<>();
+        List<Integer> queue = new ArrayList<>();
+        int first = occupied.stream().mapToInt(Integer::intValue).min().orElseThrow();
+        queue.add(first);
+        reached.add(first);
+        for (int cursor = 0; cursor < queue.size(); cursor++) {
+            int slot = queue.get(cursor);
+            int x = slot % 3;
+            int y = slot / 3;
+            int[] neighbors = {
+                    x > 0 ? slot - 1 : -1,
+                    x < 2 ? slot + 1 : -1,
+                    y > 0 ? slot - 3 : -1,
+                    y < 2 ? slot + 3 : -1
+            };
+            for (int neighbor : neighbors) {
+                if (neighbor >= 0 && occupied.contains(neighbor) && reached.add(neighbor)) {
+                    queue.add(neighbor);
+                }
+            }
+        }
+        return reached.size() == occupied.size();
+    }
+
+    private static boolean isCustomBlockConcept(String value) {
+        return containsNameToken(value, "pillar") || containsNameToken(value, "column")
+                || containsNameToken(value, "obelisk") || containsNameToken(value, "arch")
+                || containsNameToken(value, "beam") || containsNameToken(value, "panel")
+                || containsNameToken(value, "ramp") || containsNameToken(value, "slope")
+                || containsNameToken(value, "corner") || containsNameToken(value, "frame")
+                || containsNameToken(value, "pipe") || containsNameToken(value, "столб")
+                || containsNameToken(value, "колонн") || containsNameToken(value, "обелиск")
+                || containsNameToken(value, "ар") || containsNameToken(value, "балк")
+                || containsNameToken(value, "панел") || containsNameToken(value, "рамп")
+                || containsNameToken(value, "скат") || containsNameToken(value, "угол")
+                || containsNameToken(value, "рамк") || containsNameToken(value, "труб")
+                || containsNameToken(value, "опор");
     }
 
     private static boolean isTwoAdjacentBlockItems(Grid grid, Set<Integer> occupied) {
@@ -436,6 +514,7 @@ public final class CraftIntentAnalyzer {
             return Intent.BLOCK_PRESSURE_PLATE;
         }
         if (containsNameToken(name, "button") || containsNameToken(name, "кноп")) return Intent.BLOCK_BUTTON;
+        if (isCustomBlockConcept(name)) return Intent.BLOCK_CUSTOM;
         if (containsNameToken(name, "block") || containsNameToken(name, "блок")) return Intent.BLOCK;
         return null;
     }
@@ -510,6 +589,7 @@ public final class CraftIntentAnalyzer {
             case BLOCK_BUTTON -> containsNameToken(value, "button") || containsNameToken(value, "кноп");
             case BLOCK_PRESSURE_PLATE -> (containsNameToken(value, "pressure") && containsNameToken(value, "plate"))
                     || containsNameToken(value, "нажимн");
+            case BLOCK_CUSTOM -> isCustomBlockConcept(value);
             case TOOL_PICKAXE -> containsNameToken(value, "pickaxe") || containsNameToken(value, "кирк");
             case TOOL_SHOVEL -> containsNameToken(value, "shovel") || containsNameToken(value, "лопат");
             case TOOL_HOE -> containsNameToken(value, "hoe") || containsNameToken(value, "мотыг");
