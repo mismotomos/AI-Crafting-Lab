@@ -245,11 +245,13 @@ public final class CraftIntentAnalyzer {
                             + ". This is intent evidence only; the chosen output adapter must still verify the real behavior.");
         }
 
-        if (hasExplicitBlockName(grid.requestedName()) && hasBlockMaterial(grid)) {
-            return new Decision(Intent.BLOCK, Confidence.MEDIUM, "material-block",
+        Intent requestedBlockIntent = blockIntentForName(grid.requestedName());
+        if (requestedBlockIntent != null && requestedBlockIntent != Intent.ANVIL_BLOCK
+                && hasBlockMaterial(grid)) {
+            return new Decision(requestedBlockIntent, Confidence.MEDIUM, "material-" + requestedBlockIntent.name().toLowerCase(Locale.ROOT),
                     rolesForAll(grid, Role.BLOCK_MATERIAL), requiredTransfers(grid),
-                    "The requested result is a block and the ingredients contain block-capable material. "
-                            + "A placeable fresh AICraft block adapter is still required.");
+                    "The requested result is a distinct block family and the ingredients contain block-capable material. "
+                            + "A fresh placeable AICraft block adapter for this exact shape is still required.");
         }
 
         if (hasExplicitFoodEvidence(grid)) {
@@ -384,13 +386,15 @@ public final class CraftIntentAnalyzer {
             return Intent.BLOCK_STAIRS;
         }
         if (containsNameToken(name, "slab") || containsNameToken(name, "плит")) return Intent.BLOCK_SLAB;
-        if (containsNameToken(name, "fence_gate") || containsNameToken(name, "ворот")) return Intent.BLOCK_FENCE_GATE;
+        if ((containsNameToken(name, "fence") && containsNameToken(name, "gate"))
+                || containsNameToken(name, "ворот")) return Intent.BLOCK_FENCE_GATE;
         if (containsNameToken(name, "fence") || containsNameToken(name, "забор")
                 || containsNameToken(name, "огражден")) return Intent.BLOCK_FENCE;
         if (containsNameToken(name, "wall") || containsNameToken(name, "стен")) return Intent.BLOCK_WALL;
         if (containsNameToken(name, "trapdoor") || containsNameToken(name, "люк")) return Intent.BLOCK_TRAPDOOR;
         if (containsNameToken(name, "door") || containsNameToken(name, "двер")) return Intent.BLOCK_DOOR;
-        if (containsNameToken(name, "pressure_plate") || containsNameToken(name, "нажимн")) {
+        if ((containsNameToken(name, "pressure") && containsNameToken(name, "plate"))
+                || containsNameToken(name, "нажимн")) {
             return Intent.BLOCK_PRESSURE_PLATE;
         }
         if (containsNameToken(name, "button") || containsNameToken(name, "кноп")) return Intent.BLOCK_BUTTON;
@@ -464,9 +468,11 @@ public final class CraftIntentAnalyzer {
             case BLOCK_WALL -> containsNameToken(value, "wall") || containsNameToken(value, "стен");
             case BLOCK_DOOR -> containsNameToken(value, "door") || containsNameToken(value, "двер");
             case BLOCK_TRAPDOOR -> containsNameToken(value, "trapdoor") || containsNameToken(value, "люк");
-            case BLOCK_FENCE_GATE -> containsNameToken(value, "fence_gate") || containsNameToken(value, "ворот");
+            case BLOCK_FENCE_GATE -> (containsNameToken(value, "fence") && containsNameToken(value, "gate"))
+                    || containsNameToken(value, "ворот");
             case BLOCK_BUTTON -> containsNameToken(value, "button") || containsNameToken(value, "кноп");
-            case BLOCK_PRESSURE_PLATE -> containsNameToken(value, "pressure_plate") || containsNameToken(value, "нажимн");
+            case BLOCK_PRESSURE_PLATE -> (containsNameToken(value, "pressure") && containsNameToken(value, "plate"))
+                    || containsNameToken(value, "нажимн");
             case TOOL_PICKAXE -> containsNameToken(value, "pickaxe") || containsNameToken(value, "кирк");
             case TOOL_SHOVEL -> containsNameToken(value, "shovel") || containsNameToken(value, "лопат");
             case TOOL_HOE -> containsNameToken(value, "hoe") || containsNameToken(value, "мотыг");
@@ -583,6 +589,29 @@ public final class CraftIntentAnalyzer {
                         Set.of("minecraft:enchantments"), false, false, true, "iron", 3)));
         if (!powered.requiredStateTransfers().contains("energy_storage_state")
                 || !powered.requiredStateTransfers().contains("enchantments")) return false;
+
+        Decision mace = analyze(grid("Netherite Mace",
+                slot(1, "minecraft:heavy_core", false, Set.of("minecraft:heavy_cores"), Set.of(), Set.of(), false, false, false, "heavy_core", 5),
+                slot(4, "minecraft:breeze_rod", false, Set.of(), Set.of(), Set.of(), false, false, false, "breeze_rod", 2)));
+        if (mace.intent() != Intent.TOOL_MACE
+                || mace.ingredientRoles().get(1) != Role.MACE_HEAD_MATERIAL
+                || mace.ingredientRoles().get(4) != Role.MACE_HANDLE) return false;
+
+        Decision stairs = analyze(grid("Netherite Stairs",
+                slot(0, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(1, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(2, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(3, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(4, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(5, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5)));
+        if (stairs.intent() != Intent.BLOCK_STAIRS
+                || stairs.ingredientRoles().get(0) != Role.BLOCK_MATERIAL) return false;
+
+        Decision slab = analyze(grid("Turquoise Slab",
+                slot(0, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
+                slot(1, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
+                slot(2, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2)));
+        if (slab.intent() != Intent.BLOCK_SLAB) return false;
 
         return true;
     }
