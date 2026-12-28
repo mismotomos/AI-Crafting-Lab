@@ -37,8 +37,6 @@ public final class CraftIntentAnalyzer {
         ARMOR_LEGGINGS,
         ARMOR_BOOTS,
         BRUSH,
-        STAFF,
-        WAND,
         BOOK,
         FOOD,
         ELYTRA,
@@ -61,10 +59,6 @@ public final class CraftIntentAnalyzer {
         ANVIL_METAL_INGOT,
         BRUSH_BRISTLE,
         BRUSH_CORE,
-        STAFF_FOCUS,
-        STAFF_SHAFT,
-        WAND_FOCUS,
-        WAND_HANDLE,
         BOOK_BASE,
         ENCHANTMENT_SOURCE,
         ENERGY_SOURCE,
@@ -205,16 +199,12 @@ public final class CraftIntentAnalyzer {
     private static final Set<Integer> BOOTS = Set.of(0, 2, 3, 5);
     private static final Set<Integer> ANVIL = Set.of(0, 1, 2, 4, 6, 7, 8);
     private static final Set<Integer> BRUSH = Set.of(1, 4, 7);
-    private static final Set<Integer> STAFF = Set.of(0, 4, 8);
-    private static final Set<Integer> WAND = Set.of(1, 4);
 
     public static Decision analyze(Grid grid) {
         Objects.requireNonNull(grid, "grid");
         List<PatternMatch> matches = new ArrayList<>();
         addAnvilMatch(grid, matches);
         addBrushMatch(grid, matches);
-        addStaffMatch(grid, matches);
-        addWandMatch(grid, matches);
         addToolMatches(grid, matches);
         addArmorMatches(grid, matches);
         addBookMatch(grid, matches);
@@ -282,20 +272,6 @@ public final class CraftIntentAnalyzer {
         if (!bristleEvidence || !isMaterial(core) || !isHandle(handle)) return;
         matches.add(new PatternMatch(Intent.BRUSH, "brush-bristle-core-handle",
                 Map.of(1, Role.BRUSH_BRISTLE, 4, Role.BRUSH_CORE, 7, Role.HANDLE), 6));
-    }
-
-    private static void addStaffMatch(Grid grid, List<PatternMatch> matches) {
-        if (!grid.occupiedSlots().equals(STAFF)) return;
-        if (!isFocus(grid.at(0)) || !isHandle(grid.at(4)) || !isHandle(grid.at(8))) return;
-        matches.add(new PatternMatch(Intent.STAFF, "staff-focus-and-shaft",
-                Map.of(0, Role.STAFF_FOCUS, 4, Role.STAFF_SHAFT, 8, Role.STAFF_SHAFT), 5));
-    }
-
-    private static void addWandMatch(Grid grid, List<PatternMatch> matches) {
-        if (!grid.occupiedSlots().equals(WAND)) return;
-        if (!isFocus(grid.at(1)) || !isHandle(grid.at(4))) return;
-        matches.add(new PatternMatch(Intent.WAND, "wand-focus-and-handle",
-                Map.of(1, Role.WAND_FOCUS, 4, Role.WAND_HANDLE), 5));
     }
 
     private static void addToolMatches(Grid grid, List<PatternMatch> matches) {
@@ -438,8 +414,6 @@ public final class CraftIntentAnalyzer {
             case ARMOR_LEGGINGS -> containsNameToken(value, "leggings") || containsNameToken(value, "понож");
             case ARMOR_BOOTS -> containsNameToken(value, "boots") || containsNameToken(value, "сапог");
             case BRUSH -> containsNameToken(value, "brush") || containsNameToken(value, "кист");
-            case STAFF -> containsNameToken(value, "staff") || containsNameToken(value, "посох");
-            case WAND -> containsNameToken(value, "wand") || containsNameToken(value, "жезл");
             case BOOK -> containsNameToken(value, "book") || containsNameToken(value, "книг");
             case BLOCK -> containsNameToken(value, "block") || containsNameToken(value, "блок");
             case ANVIL_BLOCK -> containsNameToken(value, "anvil") || containsNameToken(value, "наковальн");
@@ -519,9 +493,9 @@ public final class CraftIntentAnalyzer {
         if (helmet.intent() != Intent.ARMOR_HELMET) return false;
 
         Decision netheriteAnvil = analyze(grid("Netherite Anvil",
-                slot(0, "minecraft:iron_block", false, Set.of("minecraft:storage_blocks/iron"), Set.of(), Set.of(), true, false, false, "iron_block", 4),
-                slot(1, "minecraft:iron_block", false, Set.of("minecraft:storage_blocks/iron"), Set.of(), Set.of(), true, false, false, "iron_block", 4),
-                slot(2, "minecraft:iron_block", false, Set.of("minecraft:storage_blocks/iron"), Set.of(), Set.of(), true, false, false, "iron_block", 4),
+                slot(0, "minecraft:netherite_block", false, Set.of("minecraft:storage_blocks"), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(1, "minecraft:netherite_block", false, Set.of("minecraft:storage_blocks"), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(2, "minecraft:netherite_block", false, Set.of("minecraft:storage_blocks"), Set.of(), Set.of(), true, false, false, "netherite", 5),
                 slot(4, "minecraft:netherite_ingot", false, Set.of("forge:ingots/netherite"), Set.of(), Set.of(), false, false, false, "netherite", 5),
                 slot(6, "minecraft:netherite_ingot", false, Set.of("forge:ingots/netherite"), Set.of(), Set.of(), false, false, false, "netherite", 5),
                 slot(7, "minecraft:netherite_ingot", false, Set.of("forge:ingots/netherite"), Set.of(), Set.of(), false, false, false, "netherite", 5),
