@@ -79,8 +79,9 @@ public final class DegCraftingCommand {
 
             for (int i = 0; i < batch.cases().size(); i++) {
                 RecipeBatchSampler.RecipeCase sample = batch.cases().get(i);
+                final int displayIndex = i + 1;
                 source.sendSuccess(() -> Component.literal(
-                        "[" + (i + 1) + "/" + batch.selectedCount() + "] "
+                        "[" + displayIndex + "/" + batch.selectedCount() + "] "
                                 + sample.recipeId()
                                 + " | expected=" + sample.expectedFamily()
                                 + " | oracle=" + sample.expectedItemRegistryId()
