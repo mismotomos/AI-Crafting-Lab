@@ -1442,3 +1442,46 @@ Current branch status update: `69ddf83b83be673ee18b5a81237cdbde8c3a9a59`. Exact-
 ## DEC-20261228-004 — owner-source archive is canonical
 
 The owner's literal requirement messages are preserved at `archive/project-memory/Original owner pastes`. This is the source of truth for what the owner actually requested. Do not rewrite, correct, shorten, translate, reorder or annotate messages inside that file. Only append complete owner messages verbatim. Keep engineering interpretation, architecture proposals, progress reporting and implementation decisions in separate documents and reference the original archive. Do not describe a proposed engineering detail as an owner instruction unless it exists in the source messages.
+
+
+## DEC-20261228-BOOTSTRAP — supplied NeoForge instance and dedicated-server validation
+
+**Implementation branch:** \`chief/neoforge-instance-bootstrap\`  
+**Exact tested code HEAD:** \`d90fe32fd8d28d22f0d446e692fd83f08f69f9fa\`  
+**Follow-up evidence/documentation HEAD:** \`eb2622e88fc1070641f6aabdb5d48fd4d9642c8b\`  
+**Target baseline:** \`start-testing\` at \`e0b6331b9724de3d0df9ba6355db0330505850be\`  
+**Instance manifest:** \`1.21.1 NeoForge/mmc-pack.json\` → Minecraft 1.21.1 / NeoForge 21.1.268. Java 21.
+
+### Small-step integration
+Added an isolated instance-stage script plus six Python tests. The script validates launcher versions, the fresh built JAR mod ID, the supplied test world, and SHA-256 integrity of the source/copy world level file. It copies only to a disposable server world and never starts the owner's original world as a writable save. It replaces the source test AICraft JAR with the fresh build, copies configs, and reports any additional JARs rather than silently loading them.
+
+Build CI runs the six Python tests before Gradle. The full runtime workflow installs the exact official NeoForge version for a standalone server and for the client profile, builds against the exact target, stages the supplied world/config, launches the server, sends console commands, flushes save, stops gracefully and launches a second server process for reload verification.
+
+### Config correction
+The supplied config claimed the legacy idea/craft quotas were disabled, but its values were 50 and 5 while production defaults also enforced 50 and 5. Updated:
+- \`ideaRequestsPerCooldown=-1\`
+- \`craftsPerCooldown=-1\`
+- \`RateLimitManager\` returns the unlimited result before consulting SavedData when the value is negative.
+- Positive quota values remain an explicit admin opt-in; no daily craft cap is enabled by default.
+- Gradle default NeoForge version is now 21.1.268.
+- Added a VerificationSuite contract tying together disabled defaults, handler facade calls, instance TOML and mmc-pack version.
+
+NeoForge performed a one-time schema correction on the first server boot after the range/default change. The workflow accepts that first migration only if the resulting server config contains both values as -1; the second process must not emit the correction warning. Exact-head test confirms this behavior.
+
+### Exact-head evidence
+- Build [52351833570](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52351833570): SUCCESS. Six Python staging tests and Gradle build passed.
+- Full installed Minecraft/NeoForge runtime [52351833535](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52351833535): SUCCESS.
+- Installed vanilla Minecraft 1.21.1 client metadata/JAR and 3,890 asset objects.
+- Installed the official NeoForge 21.1.268 client profile and standalone server using the SHA-256 verified official installer.
+- Built AICraft against exactly NeoForge 21.1.268, placed the resulting JAR in the standalone server and client mods folders.
+- Source instance contained exactly one JAR (\`aicraft-clean-room-test.jar\`); it was replaced with the fresh build. Zero non-AICraft JARs were present. This does not certify third-party modpack compatibility.
+- First and second server logs each show AICraft loaded, \`Done\`, and \`Resource audit: 47/47 FOUND\`.
+- First server process performed the expected one-time config schema correction; generated config persisted both limits as -1. Second server process had no repeated config-correction warning.
+- Both server sessions accepted \`list\`, \`aicraft debug resourceaudit\`, \`save-all flush\`, and \`stop\`; both logged graceful stop and world save. Second process successfully loaded the saved disposable world.
+- Staging JSON confirms \`source_world_unchanged=true\` and \`disposable_world_matches_source=true\`; source level.dat SHA-256 is \`2811cd35d2f66460617f94a998c6ec0ae37b1b64ddf5be3a680d4545aa2813b4\`.
+- Full runtime evidence artifact is attached to run 52351833535 as \`full-minecraft-runtime-evidence\`.
+
+### Explicit limitations
+Graphical Minecraft client launch, authenticated player login, player GUI/table interaction, external AI provider response/image, multiplayer/reconnect, and the complete owner/third-party modpack remain NOT TESTED. The server-side resource audit is not a crafting gameplay acceptance test. This environment bootstrap does not count as a Stage 1 feature increment and does not increase the canonical whole-list percentage.
+
+Detailed branch record: \`BRANCH_STATUS.md\` on \`chief/neoforge-instance-bootstrap\`. \`main\` and \`start-testing\` remain untouched; work awaits owner review.
