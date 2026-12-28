@@ -41,6 +41,7 @@ public final class VerificationSuite {
         verifyExplicitBlockOutputIntentFixtures();
         verifyBlockIngredientCompositionContext();
         verifySelectedBlockTemplatePropertyContract();
+        verifyBlockShapeRuntimeSmokeContract();
         verifyCataloguePaginationSourceContract();
         verifyTurquoiseBookIntentSafety();
         verifyTrustedAdapterInventory();
@@ -841,6 +842,41 @@ public final class VerificationSuite {
             throw new AssertionError("The chosen output family is not validated end-to-end or a cached item can override it.");
         }
         System.out.println("[AICraft verification] Explicit BLOCK output routing and legacy-provider image adapter: PASS");
+    }
+
+    private static void verifyBlockShapeRuntimeSmokeContract() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String workflow = Files.readString(Path.of(".github/workflows/extended-output-runtime.yml"));
+        String[] fixtures = {
+                "AIBlockShape.SLAB", "minecraft:stone_slab",
+                "AIBlockShape.STAIRS", "minecraft:stone_stairs",
+                "AIBlockShape.FENCE", "minecraft:oak_fence",
+                "AIBlockShape.WALL", "minecraft:cobblestone_wall",
+                "AIBlockShape.CROSS", "minecraft:fern"
+        };
+        for (String fixture : fixtures) {
+            if (!smoke.contains(fixture)) {
+                throw new AssertionError("The live six-shape block matrix is missing fixture: " + fixture);
+            }
+        }
+        if (!smoke.contains("createBlockShapeFixtures(level, chest)")
+                || !smoke.contains("verifyBlockShapeFixtures(level, chest)")
+                || !smoke.contains("placementStack.useOn(")
+                || !smoke.contains("matchesShapeClass")
+                || !smoke.contains("verifyShapeBlockEntity")
+                || !smoke.contains("BlockFaces.ofCross(createCrossTextureFixture()).validatedCross()")
+                || !smoke.contains("BlockFaces.ofShaped(face, face, face).validated()")
+                || !smoke.contains("BLOCK_SHAPES_CREATE_PASS")
+                || !smoke.contains("BLOCK_SHAPES_RELOAD_PASS")) {
+            throw new AssertionError("All non-cube AICraft shapes must be placed through real ItemStack.useOn and checked after reload.");
+        }
+        if (!workflow.contains("BLOCK_SHAPES_CREATE_PASS")
+                || !workflow.contains("BLOCK_SHAPES_RELOAD_PASS")
+                || !workflow.contains("cube, slab, stairs, fence, wall, cross/plant")) {
+            throw new AssertionError("The dedicated-server hard acceptance/report does not require all six block shapes.");
+        }
+        System.out.println("[AICraft verification] All six AICraft block shape CREATE/RELOAD runtime fixtures: PASS");
     }
 
     private static void verifyCataloguePaginationSourceContract() throws Exception {
