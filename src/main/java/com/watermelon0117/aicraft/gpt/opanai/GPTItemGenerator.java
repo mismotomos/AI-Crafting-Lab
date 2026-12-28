@@ -68,8 +68,9 @@ public class GPTItemGenerator {
             "returning implementation_type=catalogue_search, catalogue_search_kind=item or block, a concise " +
             "catalogue_search_query and a zero-based catalogue_search_offset. The server retrieves only real " +
             "generation-allowed registry entries and sends the page back for a final selection. You may request " +
-            "at most three extra pages; use offsets 0, 20, then 40 for successive pages. Never request the same " +
-            "kind/query/offset page twice. Never invent an ID or " +
+            "up to sixteen extra 20-entry pages for this craft, using offsets 0, 20, 40, ... 300. " +
+            "Use the page hasMore value and the server's remaining-page instruction; stop when no more pages remain. " +
+            "Never request the same kind/query/offset page twice. Never invent an ID or " +
             "select an unlisted candidate. Do not request catalogue pages when a required implementation ID is " +
             "enforced or when processing a special book modifier. A catalogue_search response is discovery-only, " +
             "not a crafting result. " +
@@ -132,6 +133,16 @@ public class GPTItemGenerator {
             "to make the variation look different. Variation is primarily a new visual/design treatment harmonized " +
             "with the same ingredient materials and Minecraft pixel-art style. Do not simply append 'v2' to an otherwise " +
             "identical design. The variation seed is a design hint, not permission to alter mechanics.";
+
+    /**
+     * The AI may inspect up to sixteen additional 20-entry pages per craft.
+     * Search is still server-bounded and query-ranked; exact IDs must come
+     * from the live registry and repeated page keys are rejected.
+     */
+    private static final int MAX_ADDITIONAL_CATALOGUE_PAGES = 16;
+    private static final int CATALOGUE_PAGE_SIZE = 20;
+    private static final int MAX_CATALOGUE_OFFSET =
+            (MAX_ADDITIONAL_CATALOGUE_PAGES - 1) * CATALOGUE_PAGE_SIZE;
 
     private static final String[] SLOT_POSITIONS = {
             "Top Left", "Top Middle", "Top Right", "Middle Left", "Center",
@@ -397,7 +408,8 @@ public class GPTItemGenerator {
                 requestedOutputKind);
         System.out.println("[AICraft] Building structured live implementation request for: " + id);
 
-        int catalogueSearchesRemaining = bookModifier == null && enforcedImplementationId.isBlank() ? 3 : 0;
+        int catalogueSearchesRemaining = bookModifier == null && enforcedImplementationId.isBlank()
+                ? MAX_ADDITIONAL_CATALOGUE_PAGES : 0;
         return requestValidatedItem(prompt, user, 1, enforcedImplementationId,
                 catalogueSearchesRemaining, Set.of(), bookModifier != null,
                 requestedOutputKind, shape, recipe).thenCompose(response -> {
@@ -481,19 +493,23 @@ public class GPTItemGenerator {
                             result.catalogue_search_kind,
                             result.catalogue_search_query,
                             result.catalogue_search_offset,
-                            20,
+                            CATALOGUE_PAGE_SIZE,
                             requestedOutputKind,
                             recipeShape == null ? "" : recipeShape.shapeName());
+                    String nextPageInstruction = catalogueSearchesRemaining > 1
+                            ? "If more suitable candidates may exist, you may request the next page using offset "
+                                    + (result.catalogue_search_offset + CATALOGUE_PAGE_SIZE)
+                                    + " while the server reports more results. "
+                            : "This was the last permitted catalogue page for this craft. Do not request another page; "
+                                    + "select the best supported exact ID shown or keep unsupported mechanics MISSING/UNKNOWN. ";
                     String expandedPrompt = prompt
                             + "\n\n" + page
                             + "\nFINAL SELECTION REQUIRED:\n"
-                            + "Select one exact ITEM/BLOCK ID from the initial catalogue or the additional page above. "
+                            + "Select one exact ITEM/BLOCK ID from the initial catalogue or an additional page above. "
                             + "Do not return another result based on a class or ID that was not supplied. "
-                            + "If the page has more results and no suitable candidate appears, you may request "
-                            + "the next page using offset " + (result.catalogue_search_offset + 20)
-                            + " while search pages remain. Otherwise select the best supported template or "
-                            + "leave unsupported mechanics explicitly required for server validation. "
-                            + "Return a final crafting-result JSON object, not a discovery request.";
+                            + nextPageInstruction
+                            + "Otherwise select the best supported template or leave unsupported mechanics explicitly "
+                            + "required for server validation. Return a final crafting-result JSON object, not a discovery request.";
                     return requestValidatedItem(expandedPrompt, user, retriesRemaining,
                             requiredImplementationId, catalogueSearchesRemaining - 1,
                             Set.copyOf(nextVisitedPages), disableTrustedTemplateOutputAdapters,
@@ -639,10 +655,12 @@ public class GPTItemGenerator {
                 || result.catalogue_search_query.length() > 96) {
             throw new IllegalArgumentException("catalogue_search_query must contain 1 to 96 characters.");
         }
-        if (result.catalogue_search_offset < 0 || result.catalogue_search_offset > 40
-                || result.catalogue_search_offset % 20 != 0) {
+        if (result.catalogue_search_offset < 0
+                || result.catalogue_search_offset > MAX_CATALOGUE_OFFSET
+                || result.catalogue_search_offset % CATALOGUE_PAGE_SIZE != 0) {
             throw new IllegalArgumentException(
-                    "catalogue_search_offset must be one of the bounded page offsets 0, 20, or 40.");
+                    "catalogue_search_offset must be a 20-entry page offset from 0 through "
+                            + MAX_CATALOGUE_OFFSET + ".");
         }
     }
 
