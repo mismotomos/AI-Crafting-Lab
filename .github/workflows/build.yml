@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original, start-testing ]
+    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original, start-testing, chief/neoforge-instance-bootstrap ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -26,6 +26,12 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Set up Python 3.12 for isolated instance-staging tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run small NeoForge instance-staging unit tests
+        run: python -m unittest discover -s scripts/testing -p 'test_*.py' -v
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
       - name: Build mod
