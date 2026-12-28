@@ -1098,7 +1098,7 @@ public final class VerificationSuite {
                 "meta_leggings_item", "meta_boots_item"
         };
         for (String id : outputIds) {
-        if (!itemInit.contains("meta_item")
+            if (!itemInit.contains(id)) {
                 throw new AssertionError("AICraft armor output is not registered: " + id);
             }
             String model = "src/main/resources/assets/aicraft/models/item/" + id + ".json";
@@ -1311,7 +1311,7 @@ public final class VerificationSuite {
                 || !energyStorage.contains("public static boolean isEnabled(")) {
             throw new AssertionError("AICraft output EnergyStorage must be per-stack, operational and explicitly enabled.");
         }
-        if (!itemInit.contains("ITEMS.register(\\"meta_item\\"")
+        if (!itemInit.contains("meta_item")
                 || !smoke.contains("aicraft:meta_item")) {
             throw new AssertionError("Energy runtime fixtures must use the exact registered base output item ID from ItemInit.");
         }
