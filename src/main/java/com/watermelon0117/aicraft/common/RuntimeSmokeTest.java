@@ -473,9 +473,15 @@ public final class RuntimeSmokeTest {
             throw new IllegalStateException("The fresh AICraft output does not expose the expected working energy storage: "
                     + (storage == null ? "NO_CAPABILITY" : storage.getEnergyStored() + "/" + storage.getMaxEnergyStored()));
         }
-        if (!hasEnergyOutcome(stack, "energy_capacity", "APPLIED", 1, "aicraft:main_item")
-                || !hasEnergyOutcome(stack, "energy_charge", "APPLIED", 1, "aicraft:main_item")) {
-            throw new IllegalStateException("The energy transfer ledger does not prove capacity and charge from the exact source slot.");
+        boolean capacityOutcome = hasEnergyOutcome(
+                stack, "energy_capacity", "APPLIED", 1, "aicraft:main_item");
+        boolean chargeOutcome = hasEnergyOutcome(
+                stack, "energy_charge", "APPLIED", 1, "aicraft:main_item");
+        if (!capacityOutcome || !chargeOutcome) {
+            throw new IllegalStateException("Energy ledger mismatch: capacityOutcome=" + capacityOutcome
+                    + ", chargeOutcome=" + chargeOutcome + ", sourceEnergyState="
+                    + data.getString("sourceEnergyState") + ", outcomes="
+                    + data.getList("transferOutcomes", net.minecraft.nbt.Tag.TAG_COMPOUND));
         }
     }
 
