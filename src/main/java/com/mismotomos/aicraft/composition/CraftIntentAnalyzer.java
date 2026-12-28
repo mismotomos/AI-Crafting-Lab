@@ -27,7 +27,17 @@ public final class CraftIntentAnalyzer {
     public enum Intent {
         GENERAL_ITEM,
         BLOCK,
+        BLOCK_SLAB,
+        BLOCK_STAIRS,
+        BLOCK_FENCE,
+        BLOCK_WALL,
+        BLOCK_DOOR,
+        BLOCK_TRAPDOOR,
+        BLOCK_FENCE_GATE,
+        BLOCK_BUTTON,
+        BLOCK_PRESSURE_PLATE,
         ANVIL_BLOCK,
+        TOOL_MACE,
         TOOL_PICKAXE,
         TOOL_SHOVEL,
         TOOL_HOE,
@@ -56,6 +66,8 @@ public final class CraftIntentAnalyzer {
         BLOCK_MATERIAL,
         ANVIL_BASE_BLOCK,
         ANVIL_METAL_INGOT,
+        MACE_HEAD_MATERIAL,
+        MACE_HANDLE,
         BRUSH_BRISTLE,
         BRUSH_CORE,
         BOOK_BASE,
@@ -195,12 +207,15 @@ public final class CraftIntentAnalyzer {
     private static final Set<Integer> LEGGINGS = Set.of(0, 1, 2, 3, 5, 6, 8);
     private static final Set<Integer> BOOTS = Set.of(0, 2, 3, 5);
     private static final Set<Integer> ANVIL = Set.of(0, 1, 2, 4, 6, 7, 8);
+    // Vanilla mace recipe: heavy core above the breeze-rod/handle.
+    private static final Set<Integer> MACE = Set.of(1, 4);
     private static final Set<Integer> BRUSH = Set.of(1, 4, 7);
 
     public static Decision analyze(Grid grid) {
         Objects.requireNonNull(grid, "grid");
         List<PatternMatch> matches = new ArrayList<>();
         addAnvilMatch(grid, matches);
+        addMaceMatch(grid, matches);
         addBrushMatch(grid, matches);
         addToolMatches(grid, matches);
         addArmorMatches(grid, matches);
@@ -258,6 +273,18 @@ public final class CraftIntentAnalyzer {
         for (int slot : List.of(0, 1, 2)) roles.put(slot, Role.ANVIL_BASE_BLOCK);
         for (int slot : List.of(4, 6, 7, 8)) roles.put(slot, Role.ANVIL_METAL_INGOT);
         matches.add(new PatternMatch(Intent.ANVIL_BLOCK, "anvil-workstation", roles, 6));
+    }
+
+    private static void addMaceMatch(Grid grid, List<PatternMatch> matches) {
+        if (!grid.occupiedSlots().equals(MACE)) return;
+        SlotFact head = grid.at(1);
+        SlotFact handle = grid.at(4);
+        boolean heavyCore = head.hasAnyToken("heavy_core", "heavycore");
+        boolean breezeHandle = handle.hasAnyToken("breeze_rod", "breezerod")
+                || isHandle(handle);
+        if (!heavyCore || !breezeHandle) return;
+        matches.add(new PatternMatch(Intent.TOOL_MACE, "mace-heavy-core-breeze-rod",
+                Map.of(1, Role.MACE_HEAD_MATERIAL, 4, Role.MACE_HANDLE), 6));
     }
 
     private static void addBrushMatch(Grid grid, List<PatternMatch> matches) {
@@ -331,12 +358,44 @@ public final class CraftIntentAnalyzer {
     }
 
     private static void addBlockMatch(Grid grid, List<PatternMatch> matches) {
-        if (!hasExplicitBlockName(grid.requestedName())) return;
+        Intent blockIntent = blockIntentForName(grid.requestedName());
+        if (blockIntent == null || blockIntent == Intent.ANVIL_BLOCK) return;
         Set<Integer> occupied = grid.occupiedSlots();
-        boolean recognizedLayout = occupied.size() == 4 || occupied.size() == 6 || occupied.size() == 9;
-        if (!recognizedLayout || !hasBlockMaterial(grid)) return;
-        matches.add(new PatternMatch(Intent.BLOCK, "placeable-block-material-layout",
-                rolesFor(grid, occupied, Role.BLOCK_MATERIAL), 3));
+        // Keep the catalogue open to new shapes and modded block layouts.
+        // The requested shape selects the output family; actual placeable
+        // block ingredients provide the structural evidence.
+        if (occupied.isEmpty() || !hasBlockMaterial(grid)) return;
+        int evidence = switch (blockIntent) {
+            case BLOCK_STAIRS, BLOCK_SLAB, BLOCK_FENCE, BLOCK_WALL,
+                    BLOCK_DOOR, BLOCK_TRAPDOOR, BLOCK_FENCE_GATE,
+                    BLOCK_BUTTON, BLOCK_PRESSURE_PLATE -> 4;
+            default -> 3;
+        };
+        matches.add(new PatternMatch(blockIntent, "placeable-" + blockIntent.name().toLowerCase(Locale.ROOT),
+                rolesFor(grid, occupied, Role.BLOCK_MATERIAL), evidence));
+    }
+
+    private static Intent blockIntentForName(String value) {
+        String name = normalize(value);
+        if (name.isBlank()) return null;
+        if (name.contains("anvil") || name.contains("наковальн")) return Intent.ANVIL_BLOCK;
+        if (containsNameToken(name, "stairs") || containsNameToken(name, "stair")
+                || containsNameToken(name, "ступень") || containsNameToken(name, "лестниц")) {
+            return Intent.BLOCK_STAIRS;
+        }
+        if (containsNameToken(name, "slab") || containsNameToken(name, "плит")) return Intent.BLOCK_SLAB;
+        if (containsNameToken(name, "fence_gate") || containsNameToken(name, "ворот")) return Intent.BLOCK_FENCE_GATE;
+        if (containsNameToken(name, "fence") || containsNameToken(name, "забор")
+                || containsNameToken(name, "огражден")) return Intent.BLOCK_FENCE;
+        if (containsNameToken(name, "wall") || containsNameToken(name, "стен")) return Intent.BLOCK_WALL;
+        if (containsNameToken(name, "trapdoor") || containsNameToken(name, "люк")) return Intent.BLOCK_TRAPDOOR;
+        if (containsNameToken(name, "door") || containsNameToken(name, "двер")) return Intent.BLOCK_DOOR;
+        if (containsNameToken(name, "pressure_plate") || containsNameToken(name, "нажимн")) {
+            return Intent.BLOCK_PRESSURE_PLATE;
+        }
+        if (containsNameToken(name, "button") || containsNameToken(name, "кноп")) return Intent.BLOCK_BUTTON;
+        if (containsNameToken(name, "block") || containsNameToken(name, "блок")) return Intent.BLOCK;
+        return null;
     }
 
     private static boolean isToolHead(Grid grid, List<Integer> slots) {
@@ -383,8 +442,8 @@ public final class CraftIntentAnalyzer {
     }
 
     private static boolean hasExplicitBlockName(String value) {
-        String name = normalize(value);
-        return name.contains("block") || name.contains("блок");
+        Intent intent = blockIntentForName(value);
+        return intent != null;
     }
 
     private static boolean hasExplicitBookName(String value) {
@@ -396,6 +455,18 @@ public final class CraftIntentAnalyzer {
         if (name == null || name.isBlank()) return true;
         String value = normalize(name);
         return switch (intent) {
+            case TOOL_MACE -> containsNameToken(value, "mace") || containsNameToken(value, "булав");
+            case BLOCK_SLAB -> containsNameToken(value, "slab") || containsNameToken(value, "плит");
+            case BLOCK_STAIRS -> containsNameToken(value, "stair") || containsNameToken(value, "ступень")
+                    || containsNameToken(value, "лестниц");
+            case BLOCK_FENCE -> containsNameToken(value, "fence") || containsNameToken(value, "забор")
+                    || containsNameToken(value, "огражден");
+            case BLOCK_WALL -> containsNameToken(value, "wall") || containsNameToken(value, "стен");
+            case BLOCK_DOOR -> containsNameToken(value, "door") || containsNameToken(value, "двер");
+            case BLOCK_TRAPDOOR -> containsNameToken(value, "trapdoor") || containsNameToken(value, "люк");
+            case BLOCK_FENCE_GATE -> containsNameToken(value, "fence_gate") || containsNameToken(value, "ворот");
+            case BLOCK_BUTTON -> containsNameToken(value, "button") || containsNameToken(value, "кноп");
+            case BLOCK_PRESSURE_PLATE -> containsNameToken(value, "pressure_plate") || containsNameToken(value, "нажимн");
             case TOOL_PICKAXE -> containsNameToken(value, "pickaxe") || containsNameToken(value, "кирк");
             case TOOL_SHOVEL -> containsNameToken(value, "shovel") || containsNameToken(value, "лопат");
             case TOOL_HOE -> containsNameToken(value, "hoe") || containsNameToken(value, "мотыг");
