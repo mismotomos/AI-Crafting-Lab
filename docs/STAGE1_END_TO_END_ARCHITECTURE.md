@@ -52,7 +52,7 @@ The resolver returns:
 
 ### Pattern families to implement and test independently
 
-- Tool patterns: pickaxe, shovel, axe and hoe are different silhouettes with different material/head/handle slot roles. A metal + two sticks is not automatically a pickaxe; the shape, slots, actual material evidence and intended object must agree.
+- Tool patterns: pickaxe, shovel and hoe are different silhouettes with different material/head/handle slot roles. A metal + two sticks is not automatically a pickaxe; the shape, slots, actual material evidence and intended object must agree.
 - Armor patterns: helmet, chestplate, leggings and boots each have their own occupied-slot pattern and material roles. Never classify every protective-looking recipe as the same armor type.
 - Brush pattern: bristles + core + handle; the resulting AICraft output must actually perform brush behavior.
 - Block patterns: block-capable materials + intended geometry; output needs a new placeable AICraft block and its registered item representation.
