@@ -227,7 +227,7 @@ jobs:
               wait "$server_pid" || true
               return 1
             fi
-            if grep -Fq 'aicraft-server.toml is not correct' "$server_log"; then
+            if [ "$pass" = "reload" ] && grep -Fq 'aicraft-server.toml is not correct' "$server_log"; then
               echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_SERVER_CONFIG_REJECTED pass=$pass"
               tail -n 260 "$server_log" || true
               printf 'stop\n' >&3
@@ -255,6 +255,13 @@ jobs:
           }
 
           boot_server_pass first
+          generated_config="run/installed-server/config/aicraft-server.toml"
+          test -f "$generated_config"
+          grep -Eq '^ideaRequestsPerCooldown[[:space:]]*=[[:space:]]*-1([[:space:]]*(#.*)?)?$' "$generated_config"
+          grep -Eq '^craftsPerCooldown[[:space:]]*=[[:space:]]*-1([[:space:]]*(#.*)?)?$' "$generated_config"
+          if grep -Fq 'aicraft-server.toml is not correct' run/installed-server/aicraft-server-first.log; then
+            echo "[FULL_MINECRAFT_RUNTIME] SERVER_CONFIG_SCHEMA_MIGRATION_ON_FIRST_BOOT=EXPECTED"
+          fi
           test -f run/installed-server/testing/level.dat
           boot_server_pass reload
           test -f run/installed-server/testing/level.dat
