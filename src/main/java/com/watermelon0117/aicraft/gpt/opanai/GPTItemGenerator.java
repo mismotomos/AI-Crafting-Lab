@@ -665,8 +665,8 @@ public class GPTItemGenerator {
                 || result.catalogue_search_query.isBlank()
                 || result.catalogue_search_query.length() > 96
                 || result.catalogue_search_query.contains("|")
-                || result.catalogue_search_query.contains("\\n")
-                || result.catalogue_search_query.contains("\\r")) {
+                || result.catalogue_search_query.contains("\n")
+                || result.catalogue_search_query.contains("\r")) {
             throw new IllegalArgumentException(
                     "catalogue_search_query must contain 1 to 96 single-line characters and no page-key delimiters.");
         }
