@@ -240,7 +240,7 @@ public class GPTItemGenerator {
         payload.add("ingredient_composition_context", RecipeCompositionContext.create(
                 requestedConcept, requestedOutputKind, recipe, shape));
         JsonObject ingredientPlanContract = new JsonObject();
-        ingredientPlanContract.addProperty("required_when_real_grid_available", true);
+        ingredientPlanContract.addProperty("required_when_real_grid_available", recipe != null);
         ingredientPlanContract.addProperty("entry_count", 9);
         ingredientPlanContract.addProperty("slot_indices", "0..8, row-major, unique");
         ingredientPlanContract.addProperty("source_item_id_rule",
@@ -692,7 +692,15 @@ public class GPTItemGenerator {
         GeneratedItemClassRegistry.ResolvedImplementation resolved =
                 GeneratedItemClassRegistry.resolve(result, !disableTrustedTemplateOutputAdapters);
         validateRequestedOutputKind(result, resolved, requestedOutputKind, recipeShape);
-        IngredientCompositionPlanValidator.validate(result.ingredient_plan, recipe, recipeShape);
+        boolean legacyProviderResponse = "legacy".equalsIgnoreCase(result.implementation_type);
+        if (result.ingredient_plan == null || result.ingredient_plan.isEmpty()) {
+            if (recipe != null && !legacyProviderResponse) {
+                throw new IllegalArgumentException(
+                        "A typed planner response with a real crafting grid must include all nine ingredient_plan entries.");
+            }
+        } else {
+            IngredientCompositionPlanValidator.validate(result.ingredient_plan, recipe, recipeShape);
+        }
     }
 
     private static void validateRequestedOutputKind(
