@@ -1,5 +1,7 @@
 package com.watermelon0117.aicraft.gpt.opanai;
 
+import java.util.List;
+
 public class ItemResult {
     public String visual_description;
     public boolean is_shapeless_crafting;
@@ -80,4 +82,20 @@ public class ItemResult {
     public boolean is_edible;
     public int nutrition_value;
     public String food_is_solid_or_liquid;
+
+    /**
+     * A non-executable explanation of how each real recipe ingredient is
+     * understood by the planner. The server validates slot identity and
+     * supported contribution facts before persisting this as provenance.
+     * This plan cannot create behavior or authorize a state transfer.
+     */
+    public List<IngredientPlanEntry> ingredient_plan;
+
+    public static final class IngredientPlanEntry {
+        public Integer slot;
+        public String source_item_id;
+        public String role;
+        public String contribution;
+        public String rationale;
+    }
 }
