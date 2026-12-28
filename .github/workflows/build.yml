@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original, chief/extended-output-routing-unlimited ]
+    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original, chief/extended-output-routing-unlimited, chief/original-clean-room-rewrite ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -31,11 +31,21 @@ jobs:
       - name: Build mod
         run: ./gradlew build --no-daemon --stacktrace
       - name: Include untouched original 2.0.0 reference JAR in parity artifact
+        if: github.ref != 'refs/heads/chief/original-clean-room-rewrite'
         run: cp 'reference/AICraftingTable-1.21.1-2.0.0 (1).jar' build/libs/aicraft-2.0.0-original-reference.jar
-      - name: Upload mod JAR and original reference
+      - name: Upload preservation-branch mod JAR and original reference
+        if: github.ref != 'refs/heads/chief/original-clean-room-rewrite'
         uses: actions/upload-artifact@v4
         with:
           name: AI-Crafting-Lab-Minecraft-1.21.1
           path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload clean-room mod JAR without legacy reference binary
+        if: github.ref == 'refs/heads/chief/original-clean-room-rewrite'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Crafting-Lab-Clean-Room-Minecraft-1.21.1
+          path: build/libs/aicraft-*.jar
           if-no-files-found: error
           retention-days: 14
