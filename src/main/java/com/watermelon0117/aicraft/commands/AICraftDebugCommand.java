@@ -1074,6 +1074,8 @@ public final class AICraftDebugCommand {
         boolean templateCompatibilityPassed = TemplateCompatibilityScorer.selfTest();
         boolean compositionContextPassed = RecipeCompositionContext.selfTest();
         boolean compositionPlanPassed = IngredientCompositionPlanValidator.selfTest();
+        boolean cataloguePaginationPassed =
+                com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.selfTestCatalogueSearchBounds();
         boolean blockOutputPassed = BlockOutputIntent.selfTest()
                 && ItemMechanicValidator.selfTestPlaceableIntentTokenization();
         boolean toolNameBoundaryPassed = ItemMechanicValidator.selfTestToolMechanicNameBoundaries();
@@ -1243,7 +1245,8 @@ public final class AICraftDebugCommand {
                 explicitOutputKindPassed, unlimitedCraftQuotaPassed, toolNameBoundaryPassed,
                 attributePassed, utilityAttributeTransferPassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, templateCompatibilityPassed, compositionContextPassed,
-                compositionPlanPassed, blockOutputPassed, emptyBookRejected, enchantTransferPassed,
+                compositionPlanPassed, cataloguePaginationPassed,
+                blockOutputPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
                 brushPatternPassed, brushOutputPassed, staffWandPatternsPassed,
@@ -1279,6 +1282,7 @@ public final class AICraftDebugCommand {
                 "Template compatibility ranking prefers existing BrushItem, ArmorItem, tool, Elytra and food behavior without inventing features",
                 "Structured composition context preserves exact ingredient slots, semantic roles, live facts and no-new-mechanics boundaries",
                 "Ingredient composition plan validates all nine exact source IDs, authoritative roles and real contribution facts; invalid claims fail closed",
+                "AI template pagination accepts offsets 0-300 in 20-entry steps and rejects negative, misaligned and out-of-budget pages",
                 "Explicit Russian/English block concepts route to generated blocks; block notebook is not a placeable block",
                 "Empty enchanted book is not accepted as an enchantment modifier",
                 "Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe",
