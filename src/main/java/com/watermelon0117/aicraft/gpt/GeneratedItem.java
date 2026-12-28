@@ -7,6 +7,7 @@ import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
+import com.watermelon0117.aicraft.gpt.IngredientCompositionPlanValidator;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.AICraftGeneratedOutput;
 import com.watermelon0117.aicraft.items.AICraftArmorItem;
@@ -158,6 +159,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         RecipeShapeMatcher.Match recipeShape = ingredients == null
                 ? null : RecipeShapeMatcher.match(ingredients, name);
+        if (json != null && json.ingredient_plan != null) {
+            IngredientCompositionPlanValidator.validate(json.ingredient_plan, ingredients, recipeShape);
+        }
         String requestedMiningShape = recipeShape == null
                 ? inferMiningShapeFromTemplate(resolved.templateRegistryId(), name)
                 : switch (recipeShape.shapeName()) {
@@ -319,7 +323,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
         if (ingredients != null && !specialBookModifier) {
             writeRecipeSnapshot(itemStack, ingredients, recipeShape, name,
-                    json != null && json.is_shapeless_crafting);
+                    json != null && json.is_shapeless_crafting,
+                    json == null ? null : json.ingredient_plan);
         }
 
         ArmorAdapterResult armorAdapter = armorTemplate
@@ -498,7 +503,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
      */
     private static void writeRecipeSnapshot(
             ItemStack output, ItemStackArray ingredients,
-            RecipeShapeMatcher.Match recipeShape, String requestedName, boolean shapeless) {
+            RecipeShapeMatcher.Match recipeShape, String requestedName, boolean shapeless,
+            List<ItemResult.IngredientPlanEntry> ingredientPlan) {
         if (output == null || output.isEmpty() || ingredients == null) return;
 
         CompoundTag root = output.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
@@ -511,6 +517,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 recipeShape == null ? "" : snapshotText(recipeShape.material(), 512));
         aicraft.putBoolean("recipeShapeless", shapeless);
         aicraft.putLong("recipeCapturedAtEpochMs", System.currentTimeMillis());
+        boolean hasValidatedPlannerPlan = ingredientPlan != null && ingredientPlan.size() == 9;
+        aicraft.putInt("ingredientPlanSchemaVersion", hasValidatedPlannerPlan ? 1 : 0);
+        aicraft.putString("ingredientPlanStatus", hasValidatedPlannerPlan ? "VALIDATED" : "UNAVAILABLE");
 
         ListTag slots = new ListTag();
         int occupiedSlots = 0;
@@ -518,6 +527,15 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         for (int index = 0; index < 9; index++) {
             CompoundTag slotData = new CompoundTag();
             slotData.putInt("slot", index);
+            ItemResult.IngredientPlanEntry plannerEntry = findIngredientPlanEntry(ingredientPlan, index);
+            if (plannerEntry != null) {
+                slotData.putString("plannerRole", snapshotText(plannerEntry.role, 48));
+                slotData.putString("plannerContribution", snapshotText(plannerEntry.contribution, 48));
+                slotData.putString("plannerRationale", snapshotText(plannerEntry.rationale, 180));
+            } else {
+                slotData.putString("plannerRole", "UNAVAILABLE");
+                slotData.putString("plannerContribution", "UNAVAILABLE");
+            }
             ItemStack source = ingredients.items[index];
             if (source == null || source.isEmpty()) {
                 slotData.putString("status", "EMPTY");
@@ -620,6 +638,14 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         aicraft.putString("recipeSnapshotStatus", snapshotPartial ? "PARTIAL" : "CAPTURED");
         root.put("aicraft", aicraft);
         output.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
+    private static ItemResult.IngredientPlanEntry findIngredientPlanEntry(
+            List<ItemResult.IngredientPlanEntry> ingredientPlan, int slot) {
+        if (ingredientPlan == null) return null;
+        return ingredientPlan.stream()
+                .filter(entry -> entry != null && entry.slot != null && entry.slot == slot)
+                .findFirst().orElse(null);
     }
 
     private static ListTag snapshotEnchantments(ItemEnchantments enchantments) {
