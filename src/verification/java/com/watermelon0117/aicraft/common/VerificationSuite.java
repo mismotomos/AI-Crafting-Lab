@@ -1285,6 +1285,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/common/AICraftEnergyStorage.java"));
         String generated = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String itemInit = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/init/ItemInit.java"));
         String workflow = Files.readString(Path.of(".github/workflows/extended-output-runtime.yml"));
 
         if (!smoke.contains("createEnergyTransferOutput")
@@ -1308,6 +1310,10 @@ public final class VerificationSuite {
                 || !energyStorage.contains("public int extractEnergy(")
                 || !energyStorage.contains("public static boolean isEnabled(")) {
             throw new AssertionError("AICraft output EnergyStorage must be per-stack, operational and explicitly enabled.");
+        }
+        if (!itemInit.contains('ITEMS.register("meta_item"')
+                || !smoke.contains("aicraft:meta_item")) {
+            throw new AssertionError("Energy runtime fixtures must use the exact registered base output item ID from ItemInit.");
         }
         if (!workflow.contains("735/1200 FE")
                 || !workflow.contains("760/1200 FE")
