@@ -58,6 +58,10 @@ public final class RecipeCompositionContext {
         root.addProperty("template_behavior_rule",
                 "One selected registered template supplies the base behavior. Ingredients contribute only real facts and properties supported by existing AICraft transfer logic.");
         root.addProperty("no_new_mechanics_rule", true);
+        root.addProperty("ingredient_plan_schema", "aicraft:ingredient_plan_v1");
+        root.addProperty("ingredient_plan_required", recipe != null);
+        root.addProperty("ingredient_plan_semantics",
+                "Non-executable explanation only. Server validates each exact source slot; no new mechanics or transfer permission.");
         root.addProperty("recipe_fingerprint_sha256",
                 recipe == null ? "" : CraftVariationHistorySavedData.recipeFingerprint(recipe));
 
@@ -429,7 +433,9 @@ public final class RecipeCompositionContext {
                         .get("stored_enchantments").getAsString().contains("provenance-only")
                 && context.getAsJsonObject("existing_transfer_policy")
                         .get("custom_data").getAsString().contains("provenance only");
-        boolean fingerprintPresent = context.get("recipe_fingerprint_sha256").getAsString().matches("[0-9a-f]{64}");
+        boolean fingerprintPresent = context.get("recipe_fingerprint_sha256").getAsString().matches("[0-9a-f]{64}")
+                && "aicraft:ingredient_plan_v1".equals(context.get("ingredient_plan_schema").getAsString())
+                && context.get("ingredient_plan_required").getAsBoolean();
         boolean energyUnknownIsNotPositive = "NO_CAPABILITY".equals(
                 feather.getAsJsonObject("facts").getAsJsonObject("energy").get("status").getAsString())
                 && feather.getAsJsonArray("limitations").size() >= 3;
