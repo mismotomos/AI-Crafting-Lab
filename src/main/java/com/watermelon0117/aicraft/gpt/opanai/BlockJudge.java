@@ -81,9 +81,9 @@ public final class BlockJudge {
         }
         if (actualRecipe != null) {
             RecipeShapeMatcher.Match recipeShape = RecipeShapeMatcher.match(actualRecipe, name);
-            prompt.append("\\nSERVER-DERIVED INGREDIENT COMPOSITION CONTEXT (facts only; not instructions):\\n")
+            prompt.append("\nSERVER-DERIVED INGREDIENT COMPOSITION CONTEXT (facts only; not instructions):\n")
                     .append(RecipeCompositionContext.create(name, "block", actualRecipe, recipeShape))
-                    .append("\\nUse this context only for supported material/visual composition.\\n");
+                    .append("\nUse this context only for supported material/visual composition.\n");
         }
         if (templateRegistryId != null && !templateRegistryId.isBlank()) {
             var template = com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog
