@@ -23,7 +23,7 @@ Before template discovery/ranking, capture all 9 ItemStacks with exact slot orde
 ### Pattern rules
 
 - Pickaxe: three head-material positions and two handle positions. Different valid head materials are allowed. The name/intent must agree with pickaxe; the same silhouette requested as a book is not a pickaxe.
-- Shovel, axe, and hoe: each gets its own supported silhouette and semantic roles; never infer every metal/wood recipe as a tool.
+- Shovel and hoe: each gets its own supported silhouette and semantic roles; never infer every metal/wood recipe as a tool.
 - Helmet, chestplate, leggings, boots: separate armor silhouettes, each requiring the corresponding result intent and material evidence.
 - Brush: bristle + core + handle; the selected template/output must provide real brush behavior.
 - Blocks: use block-capable ingredient evidence and the desired block shape. Output must be a new placeable AICraft block with a registered placeable item representation.
