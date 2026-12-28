@@ -380,3 +380,12 @@ Overall owner-list estimate remains **~51%**; Stage 1 NOT COMPLETE. PR #14 OPEN/
 - The original remote proxy provides a single generated image, not the local block planner's three-face block plan. Its fallback reuses that image for the block texture and infers basic block shape/properties; the local OpenAI mode still uses the richer `GPTBlockGenerator`.
 - No client placement, save/reload, multiplayer, dedicated-server or owner gameplay acceptance is claimed by CI.
 - This closes a block-routing defect, not every original feature. Overall owner-list estimate remains **~52%**; Stage 1 NOT COMPLETE. PR #14 remains OPEN/DRAFT; `main` untouched.
+
+## Independent BORON capability review (2026-12-28)
+
+- Owner's differentiator: **easy installation + flexibility**.
+- Independently authored review: [docs/INDEPENDENT_METHODS_ADAPTATION.md](docs/INDEPENDENT_METHODS_ADAPTATION.md), commit `ba245d754256cf6361199dac21f1c1f66c3e9ab7`.
+- Reviewed public BORON main revision: `4db8a7f8fad05221fe7fb8e24e6be1c07b156135`.
+- Capability decisions: provider-neutral profiles, structured pixel-art option, declarative mechanic blueprints, trusted compiled adapters, isolated evidence-based testing, bounded async queue/progress/backpressure, and one-JAR installability.
+- Explicitly excluded: arbitrary AI-generated Java execution, remote client code, mandatory Linux/systemd/Python/server pools, mandatory multiple workstations, and daily quotas.
+- This is a review/backlog decision only. No new runtime feature or Stage 1 percentage is claimed complete by the review. See archive memory DEC-20261228-001 and Control Room comment #8151375861.
