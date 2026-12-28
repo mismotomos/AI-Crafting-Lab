@@ -68,9 +68,11 @@ public class GPTItemGenerator {
             "returning implementation_type=catalogue_search, catalogue_search_kind=item or block, a concise " +
             "catalogue_search_query and a zero-based catalogue_search_offset. The server retrieves only real " +
             "generation-allowed registry entries and sends the page back for a final selection. You may request " +
-            "up to sixteen extra 20-entry pages for this craft, using offsets 0, 20, 40, ... 300. " +
-            "Use the page hasMore value and the server's remaining-page instruction; stop when no more pages remain. " +
-            "Never request the same kind/query/offset page twice. Never invent an ID or " +
+            "as many additional 20-entry pages as the loaded registry actually contains; there is no arbitrary " +
+            "per-craft page-count ceiling. Start at offset 0 and advance by exactly 20, keeping the same kind and " +
+            "query throughout a search. Continue only while the server-provided hasMore value is true; stop as soon " +
+            "as hasMore is false. Never request a page beyond the real registry results or repeat a page. " +
+            "Never invent an ID or " +
             "select an unlisted candidate. Do not request catalogue pages when a required implementation ID is " +
             "enforced or when processing a special book modifier. A catalogue_search response is discovery-only, " +
             "not a crafting result. " +
@@ -135,14 +137,10 @@ public class GPTItemGenerator {
             "identical design. The variation seed is a design hint, not permission to alter mechanics.";
 
     /**
-     * The AI may inspect up to sixteen additional 20-entry pages per craft.
-     * Search is still server-bounded and query-ranked; exact IDs must come
-     * from the live registry and repeated page keys are rejected.
+     * Page size bounds each model context, not the catalogue itself. Search
+     * may continue until the complete loaded registry has been exhausted.
      */
-    private static final int MAX_ADDITIONAL_CATALOGUE_PAGES = 16;
     private static final int CATALOGUE_PAGE_SIZE = 20;
-    private static final int MAX_CATALOGUE_OFFSET =
-            (MAX_ADDITIONAL_CATALOGUE_PAGES - 1) * CATALOGUE_PAGE_SIZE;
 
     private static final String[] SLOT_POSITIONS = {
             "Top Left", "Top Middle", "Top Right", "Middle Left", "Center",
@@ -408,10 +406,9 @@ public class GPTItemGenerator {
                 requestedOutputKind);
         System.out.println("[AICraft] Building structured live implementation request for: " + id);
 
-        int catalogueSearchesRemaining = bookModifier == null && enforcedImplementationId.isBlank()
-                ? MAX_ADDITIONAL_CATALOGUE_PAGES : 0;
+        boolean catalogueSearchAllowed = bookModifier == null && enforcedImplementationId.isBlank();
         return requestValidatedItem(prompt, user, 1, enforcedImplementationId,
-                catalogueSearchesRemaining, Set.of(), bookModifier != null,
+                catalogueSearchAllowed, Set.of(), bookModifier != null,
                 requestedOutputKind, shape, recipe).thenCompose(response -> {
             ItemResult json = response.itemResult();
             String plannedVisualContext = IngredientCompositionPlanValidator.appendVisualSummary(
@@ -467,7 +464,7 @@ public class GPTItemGenerator {
      */
     private CompletableFuture<ParsedItemResponse> requestValidatedItem(
             String prompt, String user, int retriesRemaining, String requiredImplementationId,
-            int catalogueSearchesRemaining, Set<String> visitedCataloguePages,
+            boolean catalogueSearchAllowed, Set<String> visitedCataloguePages,
             boolean disableTrustedTemplateOutputAdapters,
             String requestedOutputKind, RecipeShapeMatcher.Match recipeShape,
             ItemStackArray recipe) {
@@ -477,10 +474,12 @@ public class GPTItemGenerator {
                 ItemResult result = gson.fromJson(rawJson, ItemResult.class);
                 if (result != null && "catalogue_search".equalsIgnoreCase(result.implementation_type)) {
                     validateCatalogueSearch(result);
-                    if (catalogueSearchesRemaining <= 0
+                    if (!catalogueSearchAllowed
                             || (requiredImplementationId != null && !requiredImplementationId.isBlank())) {
-                        throw new IllegalArgumentException("Additional catalogue search is not allowed for this request.");
+                        throw new IllegalArgumentException(
+                                "No more catalogue pages are available or catalogue search is disabled for this request.");
                     }
+                    validateNextCataloguePage(result, visitedCataloguePages, requestedOutputKind);
                     String pageKey = result.catalogue_search_kind.toLowerCase(Locale.ROOT)
                             + "|" + result.catalogue_search_query.trim().toLowerCase(Locale.ROOT)
                             + "|" + result.catalogue_search_offset;
@@ -489,19 +488,28 @@ public class GPTItemGenerator {
                     }
                     Set<String> nextVisitedPages = new HashSet<>(visitedCataloguePages);
                     nextVisitedPages.add(pageKey);
+                    String requestedShape = recipeShape == null ? "" : recipeShape.shapeName();
                     String page = RuntimeImplementationCatalog.promptSearchPage(
                             result.catalogue_search_kind,
                             result.catalogue_search_query,
                             result.catalogue_search_offset,
                             CATALOGUE_PAGE_SIZE,
                             requestedOutputKind,
-                            recipeShape == null ? "" : recipeShape.shapeName());
-                    String nextPageInstruction = catalogueSearchesRemaining > 1
-                            ? "If more suitable candidates may exist, you may request the next page using offset "
-                                    + (result.catalogue_search_offset + CATALOGUE_PAGE_SIZE)
-                                    + " while the server reports more results. "
-                            : "This was the last permitted catalogue page for this craft. Do not request another page; "
-                                    + "select the best supported exact ID shown or keep unsupported mechanics MISSING/UNKNOWN. ";
+                            requestedShape);
+                    boolean hasMore = RuntimeImplementationCatalog.hasMoreSearchResults(
+                            result.catalogue_search_kind,
+                            result.catalogue_search_query,
+                            result.catalogue_search_offset,
+                            CATALOGUE_PAGE_SIZE,
+                            requestedOutputKind,
+                            requestedShape);
+                    String nextPageInstruction = hasMore
+                            ? "The real registry reports hasMore=true. If no suitable candidate appears, you may request "
+                                    + "the next page only, using the same kind/query and offset "
+                                    + ((long) result.catalogue_search_offset + CATALOGUE_PAGE_SIZE) + ". "
+                            : "The real registry reports hasMore=false. This was the final page. Do not request another "
+                                    + "page; choose the best exact supported template shown or leave unsupported mechanics "
+                                    + "MISSING/UNKNOWN. ";
                     String expandedPrompt = prompt
                             + "\n\n" + page
                             + "\nFINAL SELECTION REQUIRED:\n"
@@ -511,7 +519,7 @@ public class GPTItemGenerator {
                             + "Otherwise select the best supported template or leave unsupported mechanics explicitly "
                             + "required for server validation. Return a final crafting-result JSON object, not a discovery request.";
                     return requestValidatedItem(expandedPrompt, user, retriesRemaining,
-                            requiredImplementationId, catalogueSearchesRemaining - 1,
+                            requiredImplementationId, hasMore,
                             Set.copyOf(nextVisitedPages), disableTrustedTemplateOutputAdapters,
                             requestedOutputKind, recipeShape, recipe);
                 }
@@ -552,10 +560,13 @@ public class GPTItemGenerator {
                         + (requestedOutputKind == null || requestedOutputKind.isBlank() ? ""
                         : "The requested output kind is exactly " + requestedOutputKind
                         + "; do not substitute another output family. ")
+                        + (catalogueSearchAllowed ? "" :
+                                "No more registry pages remain. Do not return catalogue_search; return a final "
+                                        + "selection from already supplied candidates, or mark unsupported mechanics MISSING/UNKNOWN. ")
                         + "Do not repeat or explain the previous response.";
                 return requestValidatedItem(
                         correctionPrompt, user, retriesRemaining - 1,
-                        requiredImplementationId, catalogueSearchesRemaining, visitedCataloguePages,
+                        requiredImplementationId, catalogueSearchAllowed, visitedCataloguePages,
                         disableTrustedTemplateOutputAdapters, requestedOutputKind, recipeShape, recipe);
             }
         });
@@ -652,31 +663,104 @@ public class GPTItemGenerator {
         }
         if (result.catalogue_search_query == null
                 || result.catalogue_search_query.isBlank()
-                || result.catalogue_search_query.length() > 96) {
-            throw new IllegalArgumentException("catalogue_search_query must contain 1 to 96 characters.");
+                || result.catalogue_search_query.length() > 96
+                || result.catalogue_search_query.contains("|")
+                || result.catalogue_search_query.contains("\\n")
+                || result.catalogue_search_query.contains("\\r")) {
+            throw new IllegalArgumentException(
+                    "catalogue_search_query must contain 1 to 96 single-line characters and no page-key delimiters.");
         }
         if (!isAllowedCatalogueSearchOffset(result.catalogue_search_offset)) {
             throw new IllegalArgumentException(
-                    "catalogue_search_offset must be a 20-entry page offset from 0 through "
-                            + MAX_CATALOGUE_OFFSET + ".");
+                    "catalogue_search_offset must be a non-negative multiple of the 20-entry page size.");
         }
     }
 
     private static boolean isAllowedCatalogueSearchOffset(int offset) {
-        return offset >= 0
-                && offset <= MAX_CATALOGUE_OFFSET
-                && offset % CATALOGUE_PAGE_SIZE == 0;
+        return offset >= 0 && offset % CATALOGUE_PAGE_SIZE == 0;
     }
 
-    /** Deterministic bound checks for the 16-page, 20-entry search contract. */
-    public static boolean selfTestCatalogueSearchBounds() {
-        for (int page = 0; page < MAX_ADDITIONAL_CATALOGUE_PAGES; page++) {
-            if (!isAllowedCatalogueSearchOffset(page * CATALOGUE_PAGE_SIZE)) return false;
+    /**
+     * Enforces a monotonic, complete page sequence for one stable query. This
+     * makes the number of possible calls finite without an arbitrary page cap:
+     * offsets must be 0, 20, 40, ... until the real registry says hasMore=false.
+     */
+    private static void validateNextCataloguePage(
+            ItemResult result, Set<String> visitedPages, String requestedOutputKind) {
+        String kind = result.catalogue_search_kind.toLowerCase(Locale.ROOT);
+        String expectedKind = "block".equalsIgnoreCase(requestedOutputKind) ? "block" : "item";
+        if (!expectedKind.equals(kind)) {
+            throw new IllegalArgumentException("Catalogue search kind must match requested output family "
+                    + expectedKind + ".");
         }
-        return !isAllowedCatalogueSearchOffset(-20)
-                && !isAllowedCatalogueSearchOffset(1)
-                && !isAllowedCatalogueSearchOffset(MAX_CATALOGUE_OFFSET + CATALOGUE_PAGE_SIZE)
-                && isAllowedCatalogueSearchOffset(MAX_CATALOGUE_OFFSET);
+        String query = result.catalogue_search_query.trim().toLowerCase(Locale.ROOT);
+        long expectedOffset = 0;
+        String fixedQuery = null;
+        java.util.TreeSet<Integer> offsets = new java.util.TreeSet<>();
+        for (String pageKey : visitedPages) {
+            String[] parts = pageKey.split("\\|", 3);
+            if (parts.length != 3 || !kind.equals(parts[0])) {
+                throw new IllegalArgumentException("Catalogue page history contains an invalid or mixed search key.");
+            }
+            if (fixedQuery != null && !fixedQuery.equals(parts[1])) {
+                throw new IllegalArgumentException("Keep the same catalogue query while moving through its pages.");
+            }
+            fixedQuery = parts[1];
+            try {
+                offsets.add(Integer.parseInt(parts[2]));
+            } catch (NumberFormatException error) {
+                throw new IllegalArgumentException("Catalogue page history contains an invalid offset.");
+            }
+        }
+        for (int offset : offsets) {
+            if (offset != expectedOffset) {
+                throw new IllegalArgumentException("Catalogue pages must be requested sequentially without gaps.");
+            }
+            expectedOffset += CATALOGUE_PAGE_SIZE;
+        }
+        if (fixedQuery != null && !fixedQuery.equals(query)) {
+            throw new IllegalArgumentException("Keep the same catalogue query throughout a single registry search.");
+        }
+        if (result.catalogue_search_offset != expectedOffset) {
+            throw new IllegalArgumentException("The next catalogue offset must be exactly " + expectedOffset + ".");
+        }
+    }
+
+    /** Large offsets remain valid; the loaded registry's hasMore ends the search. */
+    public static boolean selfTestCatalogueSearchContinuity() {
+        int largestAlignedOffset = Integer.MAX_VALUE - (Integer.MAX_VALUE % CATALOGUE_PAGE_SIZE);
+        if (!isAllowedCatalogueSearchOffset(0)
+                || !isAllowedCatalogueSearchOffset(20)
+                || !isAllowedCatalogueSearchOffset(300)
+                || !isAllowedCatalogueSearchOffset(1_000_000)
+                || !isAllowedCatalogueSearchOffset(largestAlignedOffset)
+                || isAllowedCatalogueSearchOffset(-20)
+                || isAllowedCatalogueSearchOffset(1)) {
+            return false;
+        }
+        ItemResult page0 = new ItemResult();
+        page0.catalogue_search_kind = "item";
+        page0.catalogue_search_query = "iron sword";
+        page0.catalogue_search_offset = 0;
+        validateNextCataloguePage(page0, Set.of(), "item");
+        ItemResult page20 = new ItemResult();
+        page20.catalogue_search_kind = "item";
+        page20.catalogue_search_query = "iron sword";
+        page20.catalogue_search_offset = 20;
+        validateNextCataloguePage(page20, Set.of("item|iron sword|0"), "item");
+        return rejectsCatalogueSequence(page0, Set.of("item|iron sword|0"), "item")
+                && rejectsCatalogueSequence(page20, Set.of("item|iron sword|0", "item|iron sword|40"), "item")
+                && rejectsCatalogueSequence(page20, Set.of("item|diamond sword|0"), "item")
+                && rejectsCatalogueSequence(page20, Set.of("block|iron sword|0"), "item");
+    }
+
+    private static boolean rejectsCatalogueSequence(ItemResult result, Set<String> visited, String outputKind) {
+        try {
+            validateNextCataloguePage(result, visited, outputKind);
+            return false;
+        } catch (IllegalArgumentException expected) {
+            return true;
+        }
     }
 
     private static void normalizeAndValidateSelection(
