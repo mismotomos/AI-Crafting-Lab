@@ -663,6 +663,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/gpt/opanai/BlockJudge.java"));
         String composition = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/RecipeCompositionContext.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
 
         if (!blockPlanner.contains("BlockJudge.buildPrompt(name, names, details, templateRegistryId, recipe)")) {
             throw new AssertionError("Block generation must forward the exact ItemStackArray into its planner.");
@@ -678,12 +680,16 @@ public final class VerificationSuite {
                 || !blockJudge.contains("Only the selected registered BLOCK template controls supported native block properties")) {
             throw new AssertionError("Block planning must keep ingredient facts non-executable and preserve selected-template authority.");
         }
-        if (!composition.contains("slot_positions")
-                && !composition.contains("SLOT_POSITIONS")
+        if ((!composition.contains("slot_positions")
+                && !composition.contains("SLOT_POSITIONS"))
                 || !composition.contains("recipe_fingerprint_sha256")
                 || !composition.contains("combination_constraints")
-                || !composition.contains("existing_transfer_policy")) {
-            throw new AssertionError("The shared recipe composition context is missing slot identity or safe transfer policy.");
+                || !composition.contains("existing_transfer_policy")
+                || !composition.contains("new ItemStack(Items.CHEST)")
+                || !composition.contains("block_entity")
+                || !composition.contains("blockFactsAndPolicy")
+                || !debug.contains("RecipeCompositionContext.selfTest()")) {
+            throw new AssertionError("The shared composition context lacks block ingredient evidence, safe transfer policy, or live self-test wiring.");
         }
         System.out.println("[AICraft verification] Block planner receives trusted nine-slot composition context: PASS");
     }
