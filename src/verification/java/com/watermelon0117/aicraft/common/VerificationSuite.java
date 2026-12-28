@@ -926,6 +926,7 @@ public final class VerificationSuite {
                 || !catalogue.contains("searchItems(query, offset, pageSize, outputKind, shape).hasMore()")
                 || !catalogue.contains("searchBlocks(query, offset, pageSize, outputKind, shape).hasMore()")
                 || catalogue.contains("Math.min(offset, 1_000_000)")
+                || !debug.contains("selfTestRealCatalogueExhaustion()")
                 || !response.contains("catalogue_search_kind")
                 || !response.contains("catalogue_search_query")
                 || !response.contains("catalogue_search_offset")
