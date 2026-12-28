@@ -751,7 +751,26 @@ public class GPTItemGenerator {
         return rejectsCatalogueSequence(page0, Set.of("item|iron sword|0"), "item")
                 && rejectsCatalogueSequence(page20, Set.of("item|iron sword|0", "item|iron sword|40"), "item")
                 && rejectsCatalogueSequence(page20, Set.of("item|diamond sword|0"), "item")
-                && rejectsCatalogueSequence(page20, Set.of("block|iron sword|0"), "item");
+                && rejectsCatalogueSequence(page20, Set.of("block|iron sword|0"), "item")
+                && selfTestRealCatalogueExhaustion();
+    }
+
+    private static boolean selfTestRealCatalogueExhaustion() {
+        RuntimeImplementationCatalog.CataloguePage<RuntimeImplementationCatalog.ItemDescriptor> itemPage =
+                RuntimeImplementationCatalog.searchItems("", 0, CATALOGUE_PAGE_SIZE);
+        RuntimeImplementationCatalog.CataloguePage<RuntimeImplementationCatalog.BlockDescriptor> blockPage =
+                RuntimeImplementationCatalog.searchBlocks("", 0, CATALOGUE_PAGE_SIZE);
+        boolean itemHasMore = RuntimeImplementationCatalog.hasMoreSearchResults(
+                "item", "", 0, CATALOGUE_PAGE_SIZE, "item", "");
+        boolean blockHasMore = RuntimeImplementationCatalog.hasMoreSearchResults(
+                "block", "", 0, CATALOGUE_PAGE_SIZE, "block", "");
+        boolean itemExhausted = !RuntimeImplementationCatalog.hasMoreSearchResults(
+                "item", "", itemPage.total(), CATALOGUE_PAGE_SIZE, "item", "");
+        boolean blockExhausted = !RuntimeImplementationCatalog.hasMoreSearchResults(
+                "block", "", blockPage.total(), CATALOGUE_PAGE_SIZE, "block", "");
+        return itemHasMore == itemPage.hasMore()
+                && blockHasMore == blockPage.hasMore()
+                && itemExhausted && blockExhausted;
     }
 
     private static boolean rejectsCatalogueSequence(ItemResult result, Set<String> visited, String outputKind) {
