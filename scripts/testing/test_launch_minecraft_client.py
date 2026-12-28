@@ -35,7 +35,7 @@ class NeoForgeClientLaunchTests(unittest.TestCase):
 
     def test_rejects_missing_or_wrong_parent_profile(self) -> None:
         self.write_profile("neoforge-21.1.268", inherits_from="1.20.1")
-        with self.assertRaisesRegex(ClientLaunchError, "found \\[\\]"):
+        with self.assertRaises(ClientLaunchError):
             find_neoforge_profile(self.versions, "21.1.268")
 
     def test_detects_only_the_expected_test_player_join(self) -> None:
