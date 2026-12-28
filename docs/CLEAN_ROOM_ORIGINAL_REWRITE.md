@@ -169,3 +169,8 @@ The independent verification suite now runs this core's self-test. A dedicated b
 The starting commit still contains inherited AICraftingTable/NeoForge-port implementation and associated assets. It is **not** a fully original mod at branch creation. Existing CI success on the preservation branch proves only the tested behavior described in its report; it does not prove clean-room originality.
 
 The current working branch can continue to serve as a behavioral reference and integration safety net. Do not merge it into this rewrite branch as source. Transfer requirements and black-box acceptance cases, not implementation code.
+
+
+## Canonical owner requirement provenance
+
+The literal, authoritative owner requirement archive is `archive/project-memory/Original owner pastes` on the project-memory branch. Read it before every scope/architecture/code change. The archive is immutable except for appending new complete owner-authored messages verbatim, in chronological order. Do not edit or summarize existing owner text. All design documents in this branch are assistant-authored engineering proposals or implementation records; they must not be presented as direct owner wording unless traceable to that archive.
