@@ -234,3 +234,19 @@ The isolated test JAR is available in this conversation as `/mnt/data/aicraft-ex
 - Chief reassigns the old Q-05 READ_ONLY item-state matrix lane to the next implementation package on the same isolated feature branch. Q-05 objective: safe exact-template non-combat attribute transfer with ledger status, debug/VerificationSuite and runtime persistence test. Chief is the implementer; current file scope is GeneratedItem.java, AICraftDebugCommand.java, VerificationSuite.java, RuntimeSmokeTest.java, extended-output-runtime.yml and branch-local status. No other branch writes.
 - Q-05 may only apply a strict allowlist of movement/jump/fall/interaction/mining utility attribute IDs. Attack, armor, knockback, damage and other unsupported modifiers remain PRESERVED_NOT_APPLIED; unknown/ambiguous source remains UNKNOWN. Never copy arbitrary CustomData.
 - Recalculate whole Stage 1 only after exact Build and server runtime evidence; current estimate ~54%, 60% target remains OPEN. Preserve main, primary c8, start-testing, Q-01/Q-02, and PR #14 OPEN/DRAFT.
+
+
+## DEC-20261228-001 — independent flexibility backlog
+
+Source assessment: `docs/INDEPENDENT_METHODS_ADAPTATION.md` (implementation branch commit `ba245d754256cf6361199dac21f1c1f66c3e9ab7`); Control Room #8151375861. Owner priority: **easy installation + flexibility**.
+
+Queue these as sequential, non-overlapping implementation packages; each requires code + tests + exact-head evidence before the next package is accepted:
+1. Provider-neutral profiles and secure credential boundary; retain existing single-table player flow.
+2. Versioned declarative mechanic blueprint and server validation; trusted compiled adapters only.
+3. Structured text-to-pixel visual generation integrated with existing texture pipeline.
+4. Bounded async queue, concurrency/admission control, progress and safe queued cancellation; do not restore daily quotas.
+5. Real adapter expansion and state-transfer tests.
+6. Persistence and client/server synchronization.
+7. Single-JAR install acceptance and original 2.0.0 parity.
+
+Rejected for Stage 1: arbitrary model-generated Java compilation/execution; downloaded client code; mandatory Linux/systemd/Python or permanent server pools; multiple mandatory workstations; daily crafting quotas; BORON source/prompts/assets/UI/tests/API text. These are not implementation tasks. Do not claim any of the backlog items complete based on this queue entry.
