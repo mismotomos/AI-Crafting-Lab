@@ -130,6 +130,7 @@ def stage_instance(
             f"Built JAR does not declare the required mod ID '{AICRAFT_MOD_ID}'."
         )
 
+    server_root.mkdir(parents=True, exist_ok=True)
     source_level_hash_before = sha256_file(level_dat)
     world_destination = server_root / "testing"
     if world_destination.exists():
