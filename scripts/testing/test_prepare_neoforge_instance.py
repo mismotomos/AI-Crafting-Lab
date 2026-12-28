@@ -39,7 +39,6 @@ def make_instance(root: Path, *, minecraft: str = "1.21.1", neoforge: str = "21.
     config.mkdir(parents=True)
     (config / "neoforge-server.toml").write_text("test-config=true\n", encoding="utf-8")
     (config / "aicraft-server.toml").write_text(
-        "#Legacy requests are opt-in only.\n"
         "ideaRequestsPerCooldown = -1\n"
         "craftsPerCooldown = -1\n"
         'cooldown = "24h"\n',
@@ -98,15 +97,7 @@ class NeoForgeInstanceStagingTests(unittest.TestCase):
         self.assertTrue(report["aicraft_server_config_regenerated_from_mod_spec"])
         self.assertTrue(report["source_aicraft_server_config_unchanged"])
         self.assertTrue(report["source_default_aicraft_server_config_unchanged"])
-        self.assertEqual(
-            "ideaRequestsPerCooldown = -1\ncraftsPerCooldown = -1\ncooldown = \"24h\"\n",
-            "\n".join(
-                line for line in
-                (self.instance / "minecraft" / "config" / "aicraft-server.toml")
-                .read_text(encoding="utf-8").splitlines()
-                if not line.startswith("#")
-            ) + "\n",
-        )
+        self.assertTrue(report["source_world_aicraft_server_config_unchanged"])
         self.assertIn("online-mode=true", (self.server / "server.properties").read_text())
         self.assertTrue((self.server / "aicraft-instance-stage-report.json").is_file())
 

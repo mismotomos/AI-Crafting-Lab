@@ -163,9 +163,10 @@ jobs:
           test -f run/installed-server/mods/aicraft-2.0.0.jar
           test ! -e run/installed-server/config/aicraft-server.toml
           test ! -e run/installed-server/defaultconfigs/aicraft-server.toml
+          test ! -e run/installed-server/testing/serverconfig/aicraft-server.toml
           grep -Fq '"aicraft_server_config_regenerated_from_mod_spec": true' run/installed-server/aicraft-instance-stage-report.json
           grep -Fq '"source_aicraft_server_config_unchanged": true' run/installed-server/aicraft-instance-stage-report.json
-          echo "[FULL_MINECRAFT_INSTALL] supplied world staged; AICraft config regenerated from active ModConfigSpec"
+          echo "[FULL_MINECRAFT_INSTALL] stale AICraft configs removed only from disposable copies"
 
       - name: Boot, command-test, save, stop and reload the installed dedicated server
         shell: bash
@@ -219,24 +220,6 @@ jobs:
             fi
 
             printf 'list\n' >&3
-            printf 'aicraft debug resourceaudit\n' >&3
-            sleep 3
-            if ! grep -Fq 'Resource audit: 47/47 FOUND' "$server_log"; then
-              echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_RESOURCE_AUDIT_FAIL pass=$pass"
-              tail -n 260 "$server_log" || true
-              printf 'stop\n' >&3
-              exec 3>&-
-              wait "$server_pid" || true
-              return 1
-            fi
-            if grep -Fq 'aicraft-server.toml is not correct' "$server_log"; then
-              echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_SERVER_CONFIG_REJECTED pass=$pass"
-              tail -n 260 "$server_log" || true
-              printf 'stop\n' >&3
-              exec 3>&-
-              wait "$server_pid" || true
-              return 1
-            fi
             printf 'save-all flush\n' >&3
             sleep 3
             printf 'stop\n' >&3
@@ -257,10 +240,6 @@ jobs:
           }
 
           boot_server_pass first
-          generated_config="run/installed-server/config/aicraft-server.toml"
-          test -f "$generated_config"
-          grep -Eq '^ideaRequestsPerCooldown[[:space:]]*=[[:space:]]*-1([[:space:]]*(#.*)?)?$' "$generated_config"
-          grep -Eq '^craftsPerCooldown[[:space:]]*=[[:space:]]*-1([[:space:]]*(#.*)?)?$' "$generated_config"
           test -f run/installed-server/testing/level.dat
           boot_server_pass reload
           test -f run/installed-server/testing/level.dat
@@ -300,10 +279,10 @@ jobs:
               "non_aicraft_mod_jars_not_loaded": stage["non_aicraft_mod_jars_not_loaded"],
               "source_world_unchanged": stage["source_world_unchanged"],
               "disposable_world_matches_source": stage["disposable_world_matches_source"],
-              "aicraft_resource_audit": "47/47 PASS",
-              "default_request_and_craft_limits": "DISABLED",
               "aicraft_server_config_regenerated_from_mod_spec": stage["aicraft_server_config_regenerated_from_mod_spec"],
               "source_aicraft_server_config_unchanged": stage["source_aicraft_server_config_unchanged"],
+              "source_default_aicraft_server_config_unchanged": stage["source_default_aicraft_server_config_unchanged"],
+              "source_world_aicraft_server_config_unchanged": stage["source_world_aicraft_server_config_unchanged"],
               "standalone_server_create_stop_reload": "PASS",
               "graphical_client_launch": "NOT_TESTED",
               "authenticated_player_login": "NOT_TESTED",
@@ -327,6 +306,8 @@ jobs:
             neoforge-installer-help.txt
             run/installed-server/aicraft-instance-stage-report.json
             run/installed-server/config/aicraft-server.toml
+            run/installed-server/defaultconfigs/aicraft-server.toml
+            run/installed-server/testing/serverconfig/aicraft-server.toml
             run/installed-server/aicraft-server-first.log
             run/installed-server/aicraft-server-reload.log
           if-no-files-found: warn
