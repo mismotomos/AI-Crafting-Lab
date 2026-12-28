@@ -88,7 +88,27 @@ public final class AICraftEnergyStorage implements IEnergyStorage {
     }
 
     public static boolean selfTest() {
-        ItemStack stack = new ItemStack(com.watermelon0117.aicraft.init.ItemInit.MAIN_ITEM.get());
+        // Every native AICraft item output family must expose the same real,
+        // per-stack EnergyStorage contract. In particular, armor and Elytra
+        // must not retain energy metadata without a live capability.
+        net.minecraft.world.item.Item[] outputTypes = {
+                com.watermelon0117.aicraft.init.ItemInit.MAIN_ITEM.get(),
+                com.watermelon0117.aicraft.init.ItemInit.MAIN_FOOD_ITEM.get(),
+                com.watermelon0117.aicraft.init.ItemInit.MAIN_BRUSH_ITEM.get(),
+                com.watermelon0117.aicraft.init.ItemInit.MAIN_ELYTRA.get(),
+                com.watermelon0117.aicraft.init.ItemInit.MAIN_HELMET.get(),
+                com.watermelon0117.aicraft.init.ItemInit.MAIN_CHESTPLATE.get(),
+                com.watermelon0117.aicraft.init.ItemInit.MAIN_LEGGINGS.get(),
+                com.watermelon0117.aicraft.init.ItemInit.MAIN_BOOTS.get()
+        };
+        for (net.minecraft.world.item.Item outputType : outputTypes) {
+            if (!selfTestOutputType(outputType)) return false;
+        }
+        return true;
+    }
+
+    private static boolean selfTestOutputType(net.minecraft.world.item.Item outputType) {
+        ItemStack stack = new ItemStack(outputType);
         configure(stack, 1_000, 250, true, true);
         if (!isEnabled(stack)) return false;
 
