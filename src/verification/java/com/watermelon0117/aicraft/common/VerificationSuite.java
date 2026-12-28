@@ -910,23 +910,27 @@ public final class VerificationSuite {
             throw new AssertionError("The permission-gated paginated template search command is not wired.");
         }
         if (!planner.contains("implementation_type=catalogue_search")
-                || !planner.contains("catalogueSearchesRemaining")
-                || !planner.contains("? MAX_ADDITIONAL_CATALOGUE_PAGES : 0")
-                || !planner.contains("MAX_ADDITIONAL_CATALOGUE_PAGES = 16")
+                || !planner.contains("boolean catalogueSearchAllowed")
                 || !planner.contains("CATALOGUE_PAGE_SIZE = 20")
-                || !planner.contains("MAX_CATALOGUE_OFFSET")
-                || !planner.contains("catalogueSearchesRemaining > 1")
+                || planner.contains("MAX_ADDITIONAL_CATALOGUE_PAGES")
+                || planner.contains("MAX_CATALOGUE_OFFSET")
+                || planner.contains("catalogueSearchesRemaining")
                 || !planner.contains("RuntimeImplementationCatalog.promptSearchPage")
+                || !planner.contains("RuntimeImplementationCatalog.hasMoreSearchResults")
                 || !planner.contains("validateCatalogueSearch")
+                || !planner.contains("validateNextCataloguePage")
                 || !planner.contains("visitedCataloguePages.contains(pageKey)")
-                || !planner.contains("isAllowedCatalogueSearchOffset(result.catalogue_search_offset)")
-                || !planner.contains("offset <= MAX_CATALOGUE_OFFSET")
+                || !planner.contains("hasMore=false")
                 || !planner.contains("offset % CATALOGUE_PAGE_SIZE == 0")
+                || !catalogue.contains("public static boolean hasMoreSearchResults(")
+                || !catalogue.contains("searchItems(query, offset, pageSize, outputKind, shape).hasMore()")
+                || !catalogue.contains("searchBlocks(query, offset, pageSize, outputKind, shape).hasMore()")
+                || catalogue.contains("Math.min(offset, 1_000_000)")
                 || !response.contains("catalogue_search_kind")
                 || !response.contains("catalogue_search_query")
                 || !response.contains("catalogue_search_offset")
-                || !com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.selfTestCatalogueSearchBounds()) {
-            throw new AssertionError("The AI planner cannot request 16 bounded, non-repeating additional registry pages.");
+                || !com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.selfTestCatalogueSearchContinuity()) {
+            throw new AssertionError("The AI planner must page through the full loaded registry sequentially until the real hasMore=false boundary, without an artificial page ceiling.");
         }
         if (!catalogue.contains("Map.entry(\"посох\"")
                 || !catalogue.contains("Map.entry(\"жезл\"")
