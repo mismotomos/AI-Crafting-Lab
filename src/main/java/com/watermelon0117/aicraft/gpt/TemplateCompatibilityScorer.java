@@ -254,6 +254,8 @@ public final class TemplateCompatibilityScorer {
                 "", "", "No verifiable gameplay behavior was found", "aicraft:registered_adapter");
         Fit noAdapterRoute = itemFit("item", "", "net.minecraft.world.item.Item",
                 "", "", "No verifiable gameplay behavior was found", "none");
+        Fit brushWithGenericRoute = itemFit("brush", "Brush", "net.minecraft.world.item.Item",
+                "", "", "No verifiable gameplay behavior was found", "aicraft:generic_item_route");
         Fit placeableBlock = blockFit("block", true, false, "mineable/pickaxe",
                 "net.minecraft.world.level.block.Block");
         Fit nonPlaceableBlock = blockFit("block", false, false, "unknown",
@@ -266,6 +268,8 @@ public final class TemplateCompatibilityScorer {
                 && food.score() > genericFood.score()
                 && adapterRoute.score() > noAdapterRoute.score()
                 && adapterRoute.summary().contains("routing only, not mechanic proof")
+                && brush.score() > brushWithGenericRoute.score()
+                && brushWithGenericRoute.summary().contains("no native brush behavior evidence")
                 && placeableBlock.score() > nonPlaceableBlock.score();
     }
 }
