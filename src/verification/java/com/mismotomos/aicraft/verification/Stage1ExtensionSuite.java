@@ -14,7 +14,7 @@ public final class Stage1ExtensionSuite {
     public static void main(String[] args) {
         if (!ExtensibleTemplateCatalog.selfTest()) {
             throw new AssertionError(
-                    "Extensible template catalogue failed: mace, custom families, block shapes, paging or evidence boundaries.");
+                    "Extensible template catalogue failed: brush, custom item families, block shapes, paging or evidence boundaries.");
         }
         System.out.println("[AICraft clean-room verification] Extensible template/output capability catalogue: PASS");
 
@@ -22,7 +22,7 @@ public final class Stage1ExtensionSuite {
             throw new AssertionError(
                     "Craft intent analyzer failed: recipe patterns, mace roles, block shape families or ingredient state facts.");
         }
-        System.out.println("[AICraft clean-room verification] Mace and expanded block-shape craft intent: PASS");
+        System.out.println("[AICraft clean-room verification] Tool, armor and expanded block-shape craft intent: PASS");
 
         System.out.println("[AICraft clean-room verification] Stage 1 extension suite: ALL PASS");
     }
