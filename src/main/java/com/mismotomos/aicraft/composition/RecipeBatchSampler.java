@@ -128,7 +128,7 @@ public final class RecipeBatchSampler {
             throw new IllegalArgumentException("Batch size must be between 1 and 100.");
         }
 
-        List<RecipeHolder<?>> loaded = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING);
+        List<? extends RecipeHolder<?>> loaded = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING);
         List<RecipeCase> candidates = new ArrayList<>();
         int rejected = 0;
         Random random = new Random(seed);
