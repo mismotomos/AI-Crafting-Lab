@@ -123,3 +123,8 @@ The final package can be called parity-complete only when:
 - all known differences are disclosed and accepted.
 
 No Stage 1 completion percentage is awarded for this document, a branch setup, or a domain-only implementation.
+
+
+## Canonical requirement source
+
+Feature IDs and acceptance contracts in this document must remain traceable to the literal owner-authored messages in `archive/project-memory/Original owner pastes`. This document is an engineering index, not a replacement for the owner's words. If an interpretation conflicts with the exact source message, the source message controls and this specification must be corrected separately. Never edit owner messages in the source archive.
