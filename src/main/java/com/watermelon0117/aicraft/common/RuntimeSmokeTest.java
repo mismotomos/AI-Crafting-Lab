@@ -386,10 +386,11 @@ public final class RuntimeSmokeTest {
             level.setBlock(supportPos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
             level.setBlock(outputPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 
-            if (BlockOutputIntent.selectTemplateRegistryId(
-                    fixture.name(), fixture.templateRegistryId(), null).isBlank()) {
-                throw new IllegalStateException("The selected block shape template was not found: "
-                        + fixture.templateRegistryId());
+            String selectedTemplate = BlockOutputIntent.selectTemplateRegistryId(
+                    fixture.name(), fixture.templateRegistryId(), null);
+            if (!fixture.templateRegistryId().equals(selectedTemplate)) {
+                throw new IllegalStateException("The exact registered BLOCK template is not selectable: expected "
+                        + fixture.templateRegistryId() + ", got " + selectedTemplate);
             }
             GeneratedBlock generated = createShapeFixtureBlock(fixture);
             ItemStack output = AIBlockInstaller.install(fixture.id(), fixture.name(), generated);
