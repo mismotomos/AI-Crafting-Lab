@@ -29,7 +29,7 @@ public final class FreshOutputProof {
 
     private static final int MAX_MECHANIC_EVIDENCE = 16;
     private static final int MAX_STATE_TRANSFER_EVIDENCE = 48;
-    private static final int MAX_ID_LENGTH = 192;
+    private static final int MAX_ID_LENGTH = 193;
     private static final Pattern RESOURCE_LOCATION =
             Pattern.compile("[a-z0-9_.-]{1,64}:[a-z0-9/._-]{1,128}");
     private static final Pattern CANONICAL_UUID =
@@ -830,6 +830,19 @@ public final class FreshOutputProof {
         // IDs, families, implementation namespaces and fingerprints are canonical.
         if (!rejects(() -> new OutputIdentity("not-a-uuid", uuid(2), "aicraft:generated_item"))) return false;
         if (!rejects(() -> new OutputIdentity(uuid(1), uuid(2), "minecraft:paper"))) return false;
+        if (!rejects(() -> new FreshOutputProof(
+                item, "Minecraft:Crafting_Table", "minecraft:paper", oracleToken,
+                "minecraft:stick", templateToken, "aicraft:adapter/basic_item", "1.0.0",
+                OutputKind.ITEM, OutputFamily.ORDINARY_ITEM, null, slots,
+                List.of(MechanicKey.BASIC_USE),
+                List.of(mechanicEvidence(item, MechanicKey.BASIC_USE,
+                        EvidenceStatus.PASS, fingerprint(102))),
+                List.of(), List.of()))) return false;
+        if (!rejects(() -> new FreshOutputProof(
+                item, "minecraft:crafting_table", "minecraft:paper", oracleToken,
+                "minecraft:stick", templateToken, "minecraft:adapter/basic_item", "1.0.0",
+                OutputKind.ITEM, OutputFamily.ORDINARY_ITEM, null, slots,
+                List.of(), List.of(), List.of(), List.of()))) return false;
         if (!rejects(() -> sampleItemProof(item, templateToken, oracleToken, slots,
                 OutputFamily.BUILDING_BLOCK, OutputKind.ITEM, null,
                 List.of(mechanicEvidence(item, MechanicKey.BASIC_USE,
