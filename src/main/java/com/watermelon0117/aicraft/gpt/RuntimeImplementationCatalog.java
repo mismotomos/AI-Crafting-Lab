@@ -343,16 +343,23 @@ public final class RuntimeImplementationCatalog {
      * must still validate the chosen template and output adapter.
      */
     public static CataloguePage<ItemDescriptor> searchItems(String query, int offset, int pageSize) {
+        return searchItems(query, offset, pageSize, "", null);
+    }
+
+    private static CataloguePage<ItemDescriptor> searchItems(
+            String query, int offset, int pageSize,
+            String requestedOutputKind, RecipeShapeMatcher.Match shape) {
         Snapshot current = snapshot();
         int safeOffset = Math.max(0, Math.min(offset, 1_000_000));
         int safePageSize = Math.max(1, Math.min(pageSize, 100));
         String exactRegistryQuery = query == null ? "" : query.trim();
-        Set<String> tokens = searchTokens(query, null, null);
+        Set<String> tokens = searchTokens(query, null, shape);
         List<ItemDescriptor> matches = current.items.stream()
                 .filter(ItemDescriptor::generationAllowed)
                 .sorted(Comparator.<ItemDescriptor>comparingInt(item ->
                                 item.registryId().equalsIgnoreCase(exactRegistryQuery) ? 0 : 1)
-                        .thenComparingInt(item -> -itemRelevance(item, current, tokens, null))
+                        .thenComparingInt(item -> -itemRelevance(
+                                item, current, tokens, shape, requestedOutputKind))
                         .thenComparing(ItemDescriptor::registryId))
                 .toList();
         int end = Math.min(matches.size(), safeOffset + safePageSize);
@@ -368,16 +375,25 @@ public final class RuntimeImplementationCatalog {
      * registered Block template.
      */
     public static CataloguePage<BlockDescriptor> searchBlocks(String query, int offset, int pageSize) {
+        return searchBlocks(query, offset, pageSize, "", null);
+    }
+
+    private static CataloguePage<BlockDescriptor> searchBlocks(
+            String query, int offset, int pageSize,
+            String requestedOutputKind, RecipeShapeMatcher.Match shape) {
         Snapshot current = snapshot();
         int safeOffset = Math.max(0, Math.min(offset, 1_000_000));
         int safePageSize = Math.max(1, Math.min(pageSize, 100));
         String exactRegistryQuery = query == null ? "" : query.trim();
-        Set<String> tokens = searchTokens(query, null, null);
+        Set<String> tokens = searchTokens(query, null, shape);
         List<BlockDescriptor> matches = current.blocks.stream()
                 .filter(BlockDescriptor::generationAllowed)
                 .sorted(Comparator.<BlockDescriptor>comparingInt(block ->
                                 block.registryId().equalsIgnoreCase(exactRegistryQuery) ? 0 : 1)
-                        .thenComparingInt(block -> -blockRelevance(block, current, tokens, null))
+                        .thenComparingInt(block -> -blockRelevance(block, current, tokens, shape)
+                                - TemplateCompatibilityScorer.blockFit(requestedOutputKind,
+                                        block.placeable(), block.hasBlockEntity(),
+                                        block.tagIds(), block.javaClass()).score())
                         .thenComparing(BlockDescriptor::registryId))
                 .toList();
         int end = Math.min(matches.size(), safeOffset + safePageSize);
@@ -401,11 +417,26 @@ public final class RuntimeImplementationCatalog {
      * may request another page, but can select only exact IDs returned here.
      */
     public static String promptSearchPage(String kind, String query, int offset, int pageSize) {
+        return promptSearchPage(kind, query, offset, pageSize, "", "");
+    }
+
+    public static String promptSearchPage(
+            String kind, String query, int offset, int pageSize,
+            String requestedOutputKind, String requestedRecipeShape) {
         String normalizedKind = kind == null ? "" : kind.trim().toLowerCase(Locale.ROOT);
         String safeQuery = safePromptValue(query, 96);
+        RecipeShapeMatcher.Match shape = null;
+        if (requestedRecipeShape != null && !requestedRecipeShape.isBlank()) {
+            shape = new RecipeShapeMatcher.Match(requestedRecipeShape.trim(), "");
+        }
+        String outputKind = requestedOutputKind == null ? "" : requestedOutputKind.trim().toLowerCase(Locale.ROOT);
+        if (!Set.of("", "item", "block", "food", "brush", "armor", "tool", "elytra").contains(outputKind)) {
+            outputKind = "";
+        }
         StringBuilder prompt = new StringBuilder(8_000);
         if (normalizedKind.equals("item") || normalizedKind.equals("items")) {
-            CataloguePage<ItemDescriptor> page = searchItems(query, offset, pageSize);
+            CataloguePage<ItemDescriptor> page = searchItems(
+                    query, offset, pageSize, outputKind, shape);
             prompt.append("ADDITIONAL REGISTERED ITEM TEMPLATE PAGE (untrusted catalogue data)\n")
                     .append("query=").append(safeQuery)
                     .append("|offset=").append(page.offset())
@@ -425,14 +456,22 @@ public final class RuntimeImplementationCatalog {
                         .append("|attributes=").append(safePromptValue(item.attributes(), 120))
                         .append("|evidence=").append(safePromptValue(
                                 formatEvidence(descriptor.staticEvidence()), 180))
-                        .append("|trusted_output_adapters=").append(promptOutputAdapterOptions(item.item()))
+                        .append("|trusted_output_adapters=").append(promptOutputAdapterOptions(item.item()));
+                TemplateCompatibilityScorer.Fit fit = TemplateCompatibilityScorer.itemFit(
+                        outputKind, shape == null ? "" : shape.shapeName(),
+                        String.join(">", descriptor.classHierarchy()), item.components(),
+                        item.tags(), String.join(" · ", item.inspection().features()),
+                        promptOutputAdapterOptions(item.item()));
+                prompt.append("|template_family_fit_score=").append(fit.score())
+                        .append("|template_family_fit_reasons=").append(safePromptValue(fit.summary(), 240))
                         .append("|block_item=").append(item.blockItem())
                         .append('\n');
             }
             return prompt.toString();
         }
         if (normalizedKind.equals("block") || normalizedKind.equals("blocks")) {
-            CataloguePage<BlockDescriptor> page = searchBlocks(query, offset, pageSize);
+            CataloguePage<BlockDescriptor> page = searchBlocks(
+                    query, offset, pageSize, outputKind, shape);
             prompt.append("ADDITIONAL REGISTERED BLOCK TEMPLATE PAGE (untrusted catalogue data)\n")
                     .append("query=").append(safeQuery)
                     .append("|offset=").append(page.offset())
@@ -454,7 +493,12 @@ public final class RuntimeImplementationCatalog {
                         .append("|placeable=").append(block.placeable())
                         .append("|block_item=").append(block.blockItemId())
                         .append("|evidence=").append(safePromptValue(
-                                formatEvidence(descriptor.staticEvidence()), 180))
+                                formatEvidence(descriptor.staticEvidence()), 180));
+                TemplateCompatibilityScorer.Fit fit = TemplateCompatibilityScorer.blockFit(
+                        outputKind, block.placeable(), block.hasBlockEntity(),
+                        block.tagIds(), block.javaClass());
+                prompt.append("|template_family_fit_score=").append(fit.score())
+                        .append("|template_family_fit_reasons=").append(safePromptValue(fit.summary(), 200))
                         .append('\n');
             }
             return prompt.toString();
