@@ -432,7 +432,7 @@ public final class RecipeCompositionContext {
         boolean fingerprintPresent = context.get("recipe_fingerprint_sha256").getAsString().matches("[0-9a-f]{64}");
         boolean energyUnknownIsNotPositive = "NO_CAPABILITY".equals(
                 feather.getAsJsonObject("facts").getAsJsonObject("energy").get("status").getAsString())
-                && feather.getAsJsonObject("limitations").size() >= 3;
+                && feather.getAsJsonArray("limitations").size() >= 3;
         return slotsPreserved && noMechanicGeneration && fingerprintPresent && energyUnknownIsNotPositive;
     }
 }
