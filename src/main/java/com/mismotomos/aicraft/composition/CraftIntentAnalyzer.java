@@ -1,0 +1,514 @@
+package com.mismotomos.aicraft.composition;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Independent recipe-intent analysis for the first AICraft design stage.
+ *
+ * It reads only immutable facts extracted from the real nine ItemStacks.
+ * It does not create items, execute behavior, inspect artwork, or infer a
+ * mechanic from a display name. Pattern matches are evidence for choosing a
+ * template; a live registry adapter must still prove that the selected fresh
+ * AICraft output implements the requested behavior.
+ */
+public final class CraftIntentAnalyzer {
+    private CraftIntentAnalyzer() {
+    }
+
+    public enum Intent {
+        GENERAL_ITEM,
+        BLOCK,
+        ANVIL_BLOCK,
+        TOOL_PICKAXE,
+        TOOL_SHOVEL,
+        TOOL_AXE,
+        TOOL_HOE,
+        ARMOR_HELMET,
+        ARMOR_CHESTPLATE,
+        ARMOR_LEGGINGS,
+        ARMOR_BOOTS,
+        BRUSH,
+        STAFF,
+        WAND,
+        BOOK,
+        FOOD,
+        ELYTRA,
+        AMBIGUOUS
+    }
+
+    public enum Confidence {
+        HIGH,
+        MEDIUM,
+        LOW,
+        AMBIGUOUS
+    }
+
+    public enum Role {
+        TOOL_HEAD_MATERIAL,
+        HANDLE,
+        ARMOR_MATERIAL,
+        BLOCK_MATERIAL,
+        ANVIL_BASE_BLOCK,
+        ANVIL_METAL_INGOT,
+        BRUSH_BRISTLE,
+        BRUSH_CORE,
+        STAFF_FOCUS,
+        STAFF_SHAFT,
+        WAND_FOCUS,
+        WAND_HANDLE,
+        BOOK_BASE,
+        ENCHANTMENT_SOURCE,
+        ENERGY_SOURCE,
+        GENERAL_MATERIAL
+    }
+
+    /**
+     * Normalized, server-extracted facts for one slot. Empty slots are explicit
+     * facts with count=0. classNames must contain the actual superclass and
+     * interface names discovered from the loaded registry object; tags and
+     * componentKeys are exact namespaced IDs/keys where available.
+     */
+    public record SlotFact(
+            int slot,
+            String registryId,
+            int count,
+            Set<String> tags,
+            Set<String> classNames,
+            Set<String> componentKeys,
+            boolean placeableBlockItem,
+            boolean hasEnergyStorage,
+            boolean hasEnchantments,
+            String materialKey,
+            int materialTier
+    ) {
+        public SlotFact {
+            if (slot < 0 || slot > 8) throw new IllegalArgumentException("Slot index must be 0..8.");
+            if (count < 0) throw new IllegalArgumentException("Stack count cannot be negative.");
+            registryId = normalize(registryId);
+            tags = normalized(tags);
+            classNames = normalized(classNames);
+            componentKeys = normalized(componentKeys);
+            materialKey = normalize(materialKey);
+            if (materialTier < 0) throw new IllegalArgumentException("Material tier cannot be negative.");
+            if (count == 0) {
+                registryId = "";
+                placeableBlockItem = false;
+                hasEnergyStorage = false;
+                hasEnchantments = false;
+                materialKey = "";
+                materialTier = 0;
+            } else if (registryId.isBlank()) {
+                throw new IllegalArgumentException("A non-empty slot requires an exact registry ID.");
+            }
+        }
+
+        public boolean empty() {
+            return count == 0;
+        }
+
+        public boolean hasToken(String token) {
+            String wanted = normalize(token);
+            return registryId.contains(wanted)
+                    || tags.stream().anyMatch(value -> value.contains(wanted))
+                    || classNames.stream().anyMatch(value -> value.contains(wanted))
+                    || componentKeys.stream().anyMatch(value -> value.contains(wanted));
+        }
+
+        public boolean hasAnyToken(String... tokens) {
+            for (String token : tokens) if (hasToken(token)) return true;
+            return false;
+        }
+    }
+
+    public record Grid(List<SlotFact> slots, String requestedName) {
+        public Grid {
+            if (slots == null || slots.size() != 9) {
+                throw new IllegalArgumentException("A crafting grid must contain exactly nine slot facts.");
+            }
+            SlotFact[] byIndex = new SlotFact[9];
+            for (SlotFact fact : slots) {
+                Objects.requireNonNull(fact, "slot fact");
+                if (byIndex[fact.slot()] != null) {
+                    throw new IllegalArgumentException("Duplicate crafting slot " + fact.slot());
+                }
+                byIndex[fact.slot()] = fact;
+            }
+            for (int i = 0; i < 9; i++) {
+                if (byIndex[i] == null) throw new IllegalArgumentException("Missing crafting slot " + i);
+            }
+            slots = List.of(byIndex);
+            requestedName = requestedName == null ? "" : requestedName.trim();
+        }
+
+        public SlotFact at(int index) {
+            return slots.get(index);
+        }
+
+        public Set<Integer> occupiedSlots() {
+            LinkedHashSet<Integer> result = new LinkedHashSet<>();
+            for (SlotFact fact : slots) if (!fact.empty()) result.add(fact.slot());
+            return Set.copyOf(result);
+        }
+
+        public boolean containsEnergySource() {
+            return slots.stream().anyMatch(value -> !value.empty() && value.hasEnergyStorage());
+        }
+
+        public boolean containsEnchantedSource() {
+            return slots.stream().anyMatch(value -> !value.empty() && value.hasEnchantments());
+        }
+    }
+
+    public record Decision(
+            Intent intent,
+            Confidence confidence,
+            String matchedPattern,
+            Map<Integer, Role> ingredientRoles,
+            Set<String> requiredStateTransfers,
+            String explanation
+    ) {
+        public Decision {
+            Objects.requireNonNull(intent, "intent");
+            Objects.requireNonNull(confidence, "confidence");
+            matchedPattern = matchedPattern == null ? "" : matchedPattern;
+            ingredientRoles = Map.copyOf(ingredientRoles == null ? Map.of() : ingredientRoles);
+            requiredStateTransfers = normalized(requiredStateTransfers);
+            explanation = explanation == null ? "" : explanation;
+        }
+
+        public boolean isSpecificIntent() {
+            return intent != Intent.GENERAL_ITEM && intent != Intent.AMBIGUOUS;
+        }
+    }
+
+    private record PatternMatch(Intent intent, String name, Map<Integer, Role> roles, int evidence) {
+    }
+
+    private static final Set<Integer> PICKAXE = Set.of(0, 1, 2, 4, 7);
+    private static final Set<Integer> SHOVEL = Set.of(1, 4, 7);
+    private static final Set<Integer> AXE_LEFT = Set.of(0, 1, 3, 4, 7);
+    private static final Set<Integer> AXE_RIGHT = Set.of(1, 2, 4, 5, 7);
+    private static final Set<Integer> HOE_LEFT = Set.of(0, 1, 4, 7);
+    private static final Set<Integer> HOE_RIGHT = Set.of(1, 2, 4, 7);
+    private static final Set<Integer> HELMET = Set.of(0, 1, 2, 3, 5);
+    private static final Set<Integer> CHESTPLATE = Set.of(0, 2, 3, 4, 5, 6, 7, 8);
+    private static final Set<Integer> LEGGINGS = Set.of(0, 1, 2, 3, 5, 6, 8);
+    private static final Set<Integer> BOOTS = Set.of(0, 2, 3, 5);
+    private static final Set<Integer> ANVIL = Set.of(0, 1, 2, 4, 6, 7, 8);
+    private static final Set<Integer> BRUSH = Set.of(1, 4, 7);
+    private static final Set<Integer> STAFF = Set.of(0, 4, 8);
+    private static final Set<Integer> WAND = Set.of(1, 4);
+
+    public static Decision analyze(Grid grid) {
+        Objects.requireNonNull(grid, "grid");
+        List<PatternMatch> matches = new ArrayList<>();
+        addAnvilMatch(grid, matches);
+        addBrushMatch(grid, matches);
+        addStaffMatch(grid, matches);
+        addWandMatch(grid, matches);
+        addToolMatches(grid, matches);
+        addArmorMatches(grid, matches);
+        addBookMatch(grid, matches);
+        addBlockMatch(grid, matches);
+
+        if (!matches.isEmpty()) {
+            int bestEvidence = matches.stream().mapToInt(PatternMatch::evidence).max().orElse(0);
+            List<PatternMatch> best = matches.stream()
+                    .filter(value -> value.evidence() == bestEvidence)
+                    .sorted(Comparator.comparing(value -> value.intent().name()))
+                    .toList();
+
+            if (best.size() > 1 || requestedNameConflicts(grid.requestedName(), best.get(0).intent())) {
+                Map<Integer, Role> roles = best.size() == 1 ? best.get(0).roles() : Map.of();
+                return new Decision(Intent.AMBIGUOUS, Confidence.AMBIGUOUS, "conflicting-patterns",
+                        roles, requiredTransfers(grid),
+                        "The grid matches multiple intents or conflicts with the requested name. "
+                                + "Do not force a tool/armor/block classification; ask the planner to resolve the intent.");
+            }
+
+            PatternMatch selected = best.get(0);
+            Confidence confidence = selected.evidence() >= 4 ? Confidence.HIGH : Confidence.MEDIUM;
+            return new Decision(selected.intent(), confidence, selected.name(), selected.roles(),
+                    requiredTransfers(grid),
+                    "The nine-slot arrangement and ingredient facts match " + selected.name()
+                            + ". This is intent evidence only; the chosen output adapter must still verify the real behavior.");
+        }
+
+        if (hasExplicitBlockName(grid.requestedName()) && hasBlockMaterial(grid)) {
+            return new Decision(Intent.BLOCK, Confidence.MEDIUM, "material-block",
+                    rolesForAll(grid, Role.BLOCK_MATERIAL), requiredTransfers(grid),
+                    "The requested result is a block and the ingredients contain block-capable material. "
+                            + "A placeable fresh AICraft block adapter is still required.");
+        }
+
+        if (hasExplicitFoodEvidence(grid)) {
+            return new Decision(Intent.FOOD, Confidence.LOW, "food-components",
+                    rolesForAll(grid, Role.GENERAL_MATERIAL), requiredTransfers(grid),
+                    "Food-like components were found, but no unambiguous recipe pattern matched.");
+        }
+
+        return new Decision(Intent.GENERAL_ITEM, Confidence.LOW, "general-material-composition",
+                rolesForAll(grid, Role.GENERAL_MATERIAL), requiredTransfers(grid),
+                "No specialized pattern was proven. Keep a general item intent; do not silently relabel it as a tool or armor.");
+    }
+
+    private static void addAnvilMatch(Grid grid, List<PatternMatch> matches) {
+        if (!grid.occupiedSlots().equals(ANVIL) || !hasExplicitAnvilName(grid.requestedName())) return;
+        boolean topBlocks = isBlockMaterial(grid.at(0)) && isBlockMaterial(grid.at(1)) && isBlockMaterial(grid.at(2));
+        boolean lowerMetal = isMetalMaterial(grid.at(4)) && isMetalMaterial(grid.at(6))
+                && isMetalMaterial(grid.at(7)) && isMetalMaterial(grid.at(8));
+        if (!topBlocks || !lowerMetal) return;
+        Map<Integer, Role> roles = new LinkedHashMap<>();
+        for (int slot : List.of(0, 1, 2)) roles.put(slot, Role.ANVIL_BASE_BLOCK);
+        for (int slot : List.of(4, 6, 7, 8)) roles.put(slot, Role.ANVIL_METAL_INGOT);
+        matches.add(new PatternMatch(Intent.ANVIL_BLOCK, "anvil-workstation", roles, 6));
+    }
+
+    private static void addBrushMatch(Grid grid, List<PatternMatch> matches) {
+        if (!grid.occupiedSlots().equals(BRUSH)) return;
+        SlotFact bristle = grid.at(1);
+        SlotFact core = grid.at(4);
+        SlotFact handle = grid.at(7);
+        boolean bristleEvidence = bristle.hasAnyToken("feather", "brush_bristle", "bristle", "brushfiber");
+        if (!bristleEvidence || !isMaterial(core) || !isHandle(handle)) return;
+        if (!nameMatches(grid.requestedName(), Intent.BRUSH) && !grid.requestedName().isBlank()) return;
+        matches.add(new PatternMatch(Intent.BRUSH, "brush-bristle-core-handle",
+                Map.of(1, Role.BRUSH_BRISTLE, 4, Role.BRUSH_CORE, 7, Role.HANDLE), 6));
+    }
+
+    private static void addStaffMatch(Grid grid, List<PatternMatch> matches) {
+        if (!grid.occupiedSlots().equals(STAFF)) return;
+        if (!isFocus(grid.at(0)) || !isHandle(grid.at(4)) || !isHandle(grid.at(8))) return;
+        if (!nameMatches(grid.requestedName(), Intent.STAFF) && !grid.requestedName().isBlank()) return;
+        matches.add(new PatternMatch(Intent.STAFF, "staff-focus-and-shaft",
+                Map.of(0, Role.STAFF_FOCUS, 4, Role.STAFF_SHAFT, 8, Role.STAFF_SHAFT), 5));
+    }
+
+    private static void addWandMatch(Grid grid, List<PatternMatch> matches) {
+        if (!grid.occupiedSlots().equals(WAND)) return;
+        if (!isFocus(grid.at(1)) || !isHandle(grid.at(4))) return;
+        if (!nameMatches(grid.requestedName(), Intent.WAND) && !grid.requestedName().isBlank()) return;
+        matches.add(new PatternMatch(Intent.WAND, "wand-focus-and-handle",
+                Map.of(1, Role.WAND_FOCUS, 4, Role.WAND_HANDLE), 5));
+    }
+
+    private static void addToolMatches(Grid grid, List<PatternMatch> matches) {
+        Set<Integer> occupied = grid.occupiedSlots();
+        if (occupied.equals(PICKAXE) && isToolHead(grid, List.of(0, 1, 2))
+                && hasHandles(grid, 4, 7) && nameMatches(grid.requestedName(), Intent.TOOL_PICKAXE)) {
+            matches.add(tool(Intent.TOOL_PICKAXE, "pickaxe-three-head-two-handle",
+                    List.of(0, 1, 2), 5));
+        }
+        if (occupied.equals(SHOVEL) && isToolHead(grid, List.of(1))
+                && hasHandles(grid, 4, 7) && nameMatches(grid.requestedName(), Intent.TOOL_SHOVEL)) {
+            matches.add(tool(Intent.TOOL_SHOVEL, "shovel-head-two-handle", List.of(1), 5));
+        }
+        if ((occupied.equals(AXE_LEFT) || occupied.equals(AXE_RIGHT))
+                && isToolHead(grid, occupied.equals(AXE_LEFT) ? List.of(0, 1, 3) : List.of(1, 2, 5))
+                && hasHandles(grid, 4, 7) && nameMatches(grid.requestedName(), Intent.TOOL_AXE)) {
+            matches.add(tool(Intent.TOOL_AXE, "axe-head-two-handle",
+                    occupied.equals(AXE_LEFT) ? List.of(0, 1, 3) : List.of(1, 2, 5), 5));
+        }
+        if ((occupied.equals(HOE_LEFT) || occupied.equals(HOE_RIGHT))
+                && isToolHead(grid, occupied.equals(HOE_LEFT) ? List.of(0, 1) : List.of(1, 2))
+                && hasHandles(grid, 4, 7) && nameMatches(grid.requestedName(), Intent.TOOL_HOE)) {
+            matches.add(tool(Intent.TOOL_HOE, "hoe-head-two-handle",
+                    occupied.equals(HOE_LEFT) ? List.of(0, 1) : List.of(1, 2), 5));
+        }
+    }
+
+    private static PatternMatch tool(Intent intent, String pattern, List<Integer> heads, int evidence) {
+        Map<Integer, Role> roles = new LinkedHashMap<>();
+        heads.forEach(slot -> roles.put(slot, Role.TOOL_HEAD_MATERIAL));
+        roles.put(4, Role.HANDLE);
+        roles.put(7, Role.HANDLE);
+        return new PatternMatch(intent, pattern, roles, evidence);
+    }
+
+    private static void addArmorMatches(Grid grid, List<PatternMatch> matches) {
+        Set<Integer> occupied = grid.occupiedSlots();
+        Intent intent = null;
+        String pattern = "";
+        if (occupied.equals(HELMET)) { intent = Intent.ARMOR_HELMET; pattern = "helmet-shell"; }
+        else if (occupied.equals(CHESTPLATE)) { intent = Intent.ARMOR_CHESTPLATE; pattern = "chestplate-shell"; }
+        else if (occupied.equals(LEGGINGS)) { intent = Intent.ARMOR_LEGGINGS; pattern = "leggings-shell"; }
+        else if (occupied.equals(BOOTS)) { intent = Intent.ARMOR_BOOTS; pattern = "boots-shell"; }
+        if (intent == null || !nameMatches(grid.requestedName(), intent)) return;
+        boolean allArmorMaterials = occupied.stream().allMatch(slot -> isArmorMaterial(grid.at(slot)));
+        if (!allArmorMaterials) return;
+        matches.add(new PatternMatch(intent, pattern,
+                rolesFor(grid, occupied, Role.ARMOR_MATERIAL), 5));
+    }
+
+    private static void addBookMatch(Grid grid, List<PatternMatch> matches) {
+        Set<Integer> occupied = grid.occupiedSlots();
+        if (occupied.isEmpty() || !hasExplicitBookName(grid.requestedName())) return;
+        boolean bookLike = grid.slots().stream().anyMatch(value -> !value.empty()
+                && value.hasAnyToken("book", "paper", "parchment", "leather"));
+        boolean enchantments = grid.containsEnchantedSource()
+                || grid.slots().stream().anyMatch(value -> !value.empty() && value.hasAnyToken("enchanted_book"));
+        if (!bookLike && !enchantments) return;
+        Map<Integer, Role> roles = new LinkedHashMap<>();
+        for (SlotFact slot : grid.slots()) {
+            if (slot.empty()) continue;
+            roles.put(slot.slot(), slot.hasEnchantments() || slot.hasAnyToken("enchanted_book")
+                    ? Role.ENCHANTMENT_SOURCE : Role.BOOK_BASE);
+        }
+        matches.add(new PatternMatch(Intent.BOOK, "book-material-or-enchantment-source", roles, 4));
+    }
+
+    private static void addBlockMatch(Grid grid, List<PatternMatch> matches) {
+        if (!hasExplicitBlockName(grid.requestedName())) return;
+        Set<Integer> occupied = grid.occupiedSlots();
+        boolean recognizedLayout = occupied.size() == 4 || occupied.size() == 6 || occupied.size() == 9;
+        if (!recognizedLayout || !hasBlockMaterial(grid)) return;
+        matches.add(new PatternMatch(Intent.BLOCK, "placeable-block-material-layout",
+                rolesFor(grid, occupied, Role.BLOCK_MATERIAL), 3));
+    }
+
+    private static boolean isToolHead(Grid grid, List<Integer> slots) {
+        return slots.stream().allMatch(slot -> isMaterial(grid.at(slot)) && !isHandle(grid.at(slot)));
+    }
+
+    private static boolean hasHandles(Grid grid, int first, int second) {
+        return isHandle(grid.at(first)) && isHandle(grid.at(second));
+    }
+
+    private static boolean isHandle(SlotFact fact) {
+        return !fact.empty() && fact.hasAnyToken("stick", "rod", "tool_handle", "handle", "shaft");
+    }
+
+    private static boolean isFocus(SlotFact fact) {
+        return !fact.empty() && fact.hasAnyToken("crystal", "gem", "focus", "pearl", "core", "amethyst");
+    }
+
+    private static boolean isMetalMaterial(SlotFact fact) {
+        return !fact.empty() && fact.hasAnyToken("ingot", "metal", "alloy", "nugget");
+    }
+
+    private static boolean isBlockMaterial(SlotFact fact) {
+        return !fact.empty() && (fact.placeableBlockItem || fact.hasAnyToken("block", "storage_block"));
+    }
+
+    private static boolean isArmorMaterial(SlotFact fact) {
+        return isMaterial(fact) || fact.hasAnyToken("leather", "wool", "cloth", "fabric", "scale");
+    }
+
+    private static boolean isMaterial(SlotFact fact) {
+        return !fact.empty() && (fact.materialTier() > 0
+                || fact.hasAnyToken("ingot", "gem", "crystal", "metal", "alloy", "leather",
+                        "feather", "wool", "stone", "wood", "plank", "material", "fiber", "fabric"));
+    }
+
+    private static boolean hasBlockMaterial(Grid grid) {
+        return grid.slots().stream().anyMatch(value -> !value.empty() && isBlockMaterial(value));
+    }
+
+    private static boolean hasExplicitAnvilName(String value) {
+        String name = normalize(value);
+        return name.contains("anvil") || name.contains("наковальн");
+    }
+
+    private static boolean hasExplicitBlockName(String value) {
+        String name = normalize(value);
+        return name.contains("block") || name.contains("блок");
+    }
+
+    private static boolean hasExplicitBookName(String value) {
+        String name = normalize(value);
+        return name.contains("book") || name.contains("книг");
+    }
+
+    private static boolean nameMatches(String name, Intent intent) {
+        if (name == null || name.isBlank()) return true;
+        String value = normalize(name);
+        return switch (intent) {
+            case TOOL_PICKAXE -> containsAny(value, "pickaxe", "кирк");
+            case TOOL_SHOVEL -> containsAny(value, "shovel", "лопат");
+            case TOOL_AXE -> containsAny(value, "axe", "топор");
+            case TOOL_HOE -> containsAny(value, "hoe", "мотыг");
+            case ARMOR_HELMET -> containsAny(value, "helmet", "шлем", "шлем");
+            case ARMOR_CHESTPLATE -> containsAny(value, "chestplate", "нагруд");
+            case ARMOR_LEGGINGS -> containsAny(value, "leggings", "понож");
+            case ARMOR_BOOTS -> containsAny(value, "boots", "сапог");
+            case BRUSH -> containsAny(value, "brush", "кист");
+            case STAFF -> containsAny(value, "staff", "посох");
+            case WAND -> containsAny(value, "wand", "жезл");
+            case BOOK -> containsAny(value, "book", "книг");
+            case BLOCK -> containsAny(value, "block", "блок");
+            case ANVIL_BLOCK -> containsAny(value, "anvil", "наковальн");
+            case FOOD -> containsAny(value, "food", "еда", "пищ");
+            case ELYTRA -> containsAny(value, "elytra", "элитр", "крыл");
+            case GENERAL_ITEM, AMBIGUOUS -> true;
+        };
+    }
+
+    private static boolean requestedNameConflicts(String requestedName, Intent intent) {
+        if (requestedName == null || requestedName.isBlank()) return false;
+        return !nameMatches(requestedName, intent);
+    }
+
+    private static boolean hasExplicitFoodEvidence(Grid grid) {
+        return grid.slots().stream().anyMatch(value -> !value.empty()
+                && value.hasAnyToken("food", "edible", "food_component", "meat", "fruit", "vegetable"));
+    }
+
+    private static Map<Integer, Role> rolesForAll(Grid grid, Role role) {
+        return rolesFor(grid, grid.occupiedSlots(), role);
+    }
+
+    private static Map<Integer, Role> rolesFor(Grid grid, Set<Integer> occupied, Role role) {
+        Map<Integer, Role> result = new LinkedHashMap<>();
+        occupied.stream().sorted().forEach(slot -> result.put(slot, role));
+        return result;
+    }
+
+    private static Set<String> requiredTransfers(Grid grid) {
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+        if (grid.containsEnergySource()) result.add("energy_storage_state");
+        if (grid.containsEnchantedSource()) result.add("enchantments");
+        for (SlotFact slot : grid.slots()) {
+            if (slot.empty()) continue;
+            if (slot.hasAnyToken("damage", "durability") || slot.componentKeys().stream()
+                    .anyMatch(key -> key.contains("damage"))) result.add("durability_state");
+            for (String component : slot.componentKeys()) {
+                if (component.contains("container") || component.contains("bundle_contents")) {
+                    result.add("contained_item_state");
+                }
+            }
+        }
+        return Set.copyOf(result);
+    }
+
+    private static boolean containsAny(String value, String... tokens) {
+        for (String token : tokens) if (value.contains(token)) return true;
+        return false;
+    }
+
+    private static Set<String> normalized(Set<String> values) {
+        if (values == null || values.isEmpty()) return Set.of();
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+        for (String value : values) {
+            String normalized = normalize(value);
+            if (!normalized.isBlank()) result.add(normalized);
+        }
+        return Set.copyOf(result);
+    }
+
+    private static String normalize(String value) {
+        if (value == null) return "";
+        return Normalizer.normalize(value, Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT)
+                .replace('ё', 'е')
+                .trim();
+    }
+}
