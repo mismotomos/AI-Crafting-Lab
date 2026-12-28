@@ -652,3 +652,17 @@ The differentiator is ease of installation and flexibility. Preserve one familia
 **Explicitly rejected for Stage 1:** BORON source/prompts/assets/UI/tests/API wording; arbitrary AI Java compilation/execution; remote client code execution; mandatory Linux/systemd/Python/server pools; mandatory multiple workstations; post-craft mechanic editing that expands Stage 1 scope.
 
 No percentage increase from this review or documentation commit. Every feature must be implemented independently, tested at an exact commit, and documented with runtime evidence. Preserve all existing license/attribution notices; no clean-room process guarantees immunity from legal claims.
+
+
+## DEC-20261228-002 — clean-room originality gate (owner requirement)
+
+The owner now requires the final AICraft mod to be fully original. This is an additional release/implementation gate, not a percentage uplift. The clean-room rewrite stream is `chief/original-clean-room-rewrite`; see `docs/CLEAN_ROOM_ORIGINAL_REWRITE.md`.
+
+- [ ] Complete source/resource/prompt/test/dependency/license provenance inventory.
+- [ ] Replace inherited AICraftingTable/NeoForge implementation with independently authored code; no copied, decompiled, reconstructed, lightly adapted, or renamed implementation.
+- [ ] Replace inherited UI/resources/textures/prompts/tests as needed with independently authored equivalents. Original 2.0.0 is a black-box behavior specification only.
+- [ ] Use BORON only for general engineering-method inspiration; no source, prompts, tests, assets, UI, config or API text copied.
+- [ ] Keep inherited attribution/license notices until the exact covered source/assets are verified absent from source and packaged outputs.
+- [ ] Verify the final mod JAR includes the new implementation and excludes retired inherited implementation/assets/reference binary.
+- [ ] Pass full client + dedicated-server + save/reload + networking/reconnect + original 2.0.0 observable behavior parity.
+- [ ] Only after every item above passes may the final mod be called fully original. This gate does not replace Stage 1 feature acceptance; no percentage is awarded for documentation or a domain-only component.
