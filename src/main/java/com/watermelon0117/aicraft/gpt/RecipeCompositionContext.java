@@ -77,6 +77,7 @@ public final class RecipeCompositionContext {
         root.addProperty("populated_slot_count", populatedSlots);
         root.add("ingredients", slots);
         root.add("combination_constraints", constraints());
+        root.add("existing_transfer_policy", transferPolicy());
         return root;
     }
 
@@ -305,7 +306,21 @@ public final class RecipeCompositionContext {
         }
         if (facts.has("effective_attribute_modifier_count")
                 && facts.get("effective_attribute_modifier_count").getAsInt() > 0) {
-            result.add("attribute_candidate_requires_allowlisted_existing_transfer");
+            result.add("utility_attributes_candidate_allowlist_only_from_selected_source");
+        }
+        if (facts.has("has_dyed_color") && facts.get("has_dyed_color").getAsBoolean()
+                || facts.has("has_trim") && facts.get("has_trim").getAsBoolean()) {
+            result.add("armor_cosmetic_state_candidate_only_for_matching_armor_output");
+        }
+        if (facts.has("has_container_component") && facts.get("has_container_component").getAsBoolean()
+                || facts.has("has_bundle_contents") && facts.get("has_bundle_contents").getAsBoolean()) {
+            result.add("container_contents_are_observed_but_not_generically_transferred");
+        }
+        if (facts.has("has_potion_contents") && facts.get("has_potion_contents").getAsBoolean()) {
+            result.add("potion_contents_are_observed_but_no_generic_effect_transfer_is_claimed");
+        }
+        if (facts.has("has_custom_data") && facts.get("has_custom_data").getAsBoolean()) {
+            result.add("custom_data_is_provenance_only_not_applied_to_an_unrelated_output");
         }
         return result;
     }
@@ -333,6 +348,33 @@ public final class RecipeCompositionContext {
         result.addProperty("ingredient_role_is_behavior_proof", false);
         result.addProperty("unknown_facts_may_be_assumed", false);
         result.addProperty("unsupported_transfers_are_executable", false);
+        return result;
+    }
+
+    /**
+     * Describes only transfers already implemented in AICraft. This is a
+     * boundary contract for planning, not an instruction to invent adapters.
+     */
+    private static JsonObject transferPolicy() {
+        JsonObject result = new JsonObject();
+        result.addProperty("active_enchantments",
+                "Compatible active enchantments may be merged from recipe ingredients through existing enchantment logic.");
+        result.addProperty("stored_enchantments",
+                "Stored enchantments remain provenance-only in ordinary crafts. The separate validated enchanted-book modifier flow is the exception.");
+        result.addProperty("durability",
+                "Durability ratio can be mapped only from the exact selected template ingredient or a unique stateful fallback, and only if the fresh output is damageable. Armor uses its exact armor transfer route.");
+        result.addProperty("utility_attributes",
+                "Only allow-listed non-combat attributes may transfer from the exact selected template source. Unsupported entries remain provenance-only; ambiguous sources are UNKNOWN.");
+        result.addProperty("energy",
+                "Energy capacity comes from the exact selected template capability or a sole unambiguous energy source. Charge is copied only from an actual recipe ingredient; a default template probe never creates charge.");
+        result.addProperty("armor_cosmetics",
+                "Dye color and trim transfer only through the exact matching armor output path.");
+        result.addProperty("custom_data",
+                "Arbitrary source CustomData is retained as provenance only; it is never applied to an unrelated output.");
+        result.addProperty("containers_and_potions",
+                "Container contents, bundle contents and potion effects are reported as facts but are not claimed as generically transferable.");
+        result.addProperty("unknown_or_unsupported",
+                "Preserve bounded provenance and report UNKNOWN/MISSING/PRESERVED_NOT_APPLIED. Never silently copy or assume.");
         return result;
     }
 
@@ -379,7 +421,11 @@ public final class RecipeCompositionContext {
                 .get("ingredient_role_is_behavior_proof").getAsBoolean()
                 && !context.getAsJsonObject("combination_constraints")
                 .get("unknown_facts_may_be_assumed").getAsBoolean()
-                && context.get("no_new_mechanics_rule").getAsBoolean();
+                && context.get("no_new_mechanics_rule").getAsBoolean()
+                && context.getAsJsonObject("existing_transfer_policy")
+                        .get("stored_enchantments").getAsString().contains("provenance-only")
+                && context.getAsJsonObject("existing_transfer_policy")
+                        .get("custom_data").getAsString().contains("provenance only");
         boolean fingerprintPresent = context.get("recipe_fingerprint_sha256").getAsString().matches("[0-9a-f]{64}");
         boolean energyUnknownIsNotPositive = "NO_CAPABILITY".equals(
                 feather.getAsJsonObject("facts").getAsJsonObject("energy").get("status").getAsString())
