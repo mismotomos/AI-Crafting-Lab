@@ -268,3 +268,10 @@ Rejected for Stage 1: arbitrary model-generated Java compilation/execution; down
 Already opened: first independent composition domain component `TemplateCompositionEngine` in `com.mismotomos.aicraft.composition`, with deterministic tests wired into `verifyModLogic`; exact-head Build pending/recheck. Its code commit: `6e623a91daf275103d57ab9b5b586d3002426b52`; verification wiring: `3fd5bb656276695952ce48fdf70e7516d5d19509`.
 
 Rules: no BORON source/prompt/tests/assets/UI/config/API text; no inherited AICraftingTable code or decompiled/reconstructed implementation; no rename-only rewrite. Use only APIs/documentation and observable behavioral requirements. Preserve all applicable license/attribution notices until provenance and artifact scans verify removal. The Stage 1 percentage does not rise for this documentation/branch/domain-only package or until the corresponding owner checklist behavior has exact passing test/runtime evidence.
+
+
+## DEC-20261228-004 — authoritative owner wording for every agent
+
+Before claiming or implementing any requirement, every swarm agent and Chief must read `archive/project-memory/Original owner pastes`. This file is the canonical literal archive of what the owner actually said. Do not edit or paraphrase any existing message. Only complete owner-authored messages may be appended, verbatim and in order. Never put assistant summaries or plans into this file. Engineering plans and task descriptions must cite/reference the source archive and must not silently expand or change the owner's requirements.
+
+Latest archive update commit: `29d9869802ebf845c399b93f85c0fb9ea3f16323`.
