@@ -213,12 +213,14 @@ jobs:
             if [ "$pass" = "create" ]; then
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_CREATE_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ITEM_USE_ON_CREATE_PASS' "$logfile"
+              grep -Fq '[AICRAFT_EXTENDED_OUTPUT] BLOCK_SHAPES_CREATE_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] ELYTRA_CREATE_PASS' "$logfile"
               grep -Fq '[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_CREATE_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$logfile"
             else
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_RELOAD_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_ENTITY_RELOAD_PASS' "$logfile"
+              grep -Fq '[AICRAFT_EXTENDED_OUTPUT] BLOCK_SHAPES_RELOAD_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] ELYTRA_RELOAD_PASS' "$logfile"
               grep -Fq '[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_RELOAD_PASS' "$logfile"
               grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$logfile"
@@ -285,7 +287,7 @@ jobs:
                 echo "Server $pass process: NOT STARTED"
               fi
             done
-            echo "Feature coverage when markers PASS: AICraft 3x3 table result and placed BlockItem persistence; fresh native AICraftElytraItem flight activation/durability; exact-template movement-speed modifier transfer; and fresh AICraft energy output receiving 735/1200 FE from one unambiguous charged recipe ingredient, operational receive/extract, simulated transfers, persistent 760/1200 FE after second-process reload, plus duplicate energy-source UNKNOWN/no-capability behavior (AMBIGUOUS_ENERGY_UNKNOWN_CREATE_PASS and AMBIGUOUS_ENERGY_UNKNOWN_RELOAD_PASS)."
+            echo "Feature coverage when markers PASS: AICraft 3x3 table result; actual ItemStack.useOn placement and second-process persistence for all six dynamic block shapes (cube, slab, stairs, fence, wall, cross/plant); fresh native AICraftElytraItem flight activation/durability; exact-template movement-speed modifier transfer; and fresh AICraft energy output receiving 735/1200 FE from one unambiguous charged recipe ingredient, operational receive/extract, simulated transfers, persistent 760/1200 FE after second-process reload, plus duplicate energy-source UNKNOWN/no-capability behavior (AMBIGUOUS_ENERGY_UNKNOWN_CREATE_PASS and AMBIGUOUS_ENERGY_UNKNOWN_RELOAD_PASS)."
             echo "Still NOT TESTED: client Elytra wing texture rendering (output uses the vanilla worn Elytra texture), native BrushItem archaeology use-tick, graphical client launch, player login/GUI/rendering, multiplayer/reconnect, external AI provider response, third-party energy API adapters, and full owner-modpack compatibility."
           } > primary-runtime-scope-report.txt
           cat primary-runtime-scope-report.txt
