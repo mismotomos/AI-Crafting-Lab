@@ -1572,10 +1572,13 @@ public final class RuntimeImplementationCatalog {
                 + item.attributes + " " + formatEvidence(implementation.staticEvidence()) + " "
                 + item.inspection.features()).toLowerCase(Locale.ROOT);
         int score = tokenScore(corpus, tokens);
+        // Include only adapters actually registered for this exact template.
+        // The scorer treats this as a routing hint, never as mechanic proof.
         TemplateCompatibilityScorer.Fit fit = TemplateCompatibilityScorer.itemFit(
                 requestedOutputKind, shape == null ? "" : shape.shapeName(),
                 String.join(">", implementation.classHierarchy()), item.components(), item.tags(),
-                String.join(" · ", item.inspection().features()), "");
+                String.join(" · ", item.inspection().features()),
+                promptOutputAdapterOptions(item.item()));
         score += fit.score();
         if (shape != null) {
             String type = shape.shapeName().toLowerCase(Locale.ROOT);
