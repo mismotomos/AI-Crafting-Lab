@@ -631,3 +631,24 @@ Still NOT TESTED: authenticated graphical client/main menu, player GUI/rendering
 - [ ] Transfer approved non-combat utility modifiers only from the exact unique selected template ingredient to a fresh output; read back the applied component before recording APPLIED.
 - [ ] Preserve arbitrary/unsupported attributes as provenance only; unknown/ambiguous source stays UNKNOWN. No generic CustomData transfer.
 - [ ] Add debug/VerificationSuite regression and real dedicated-server CREATE/second-process VERIFY for a movement-speed attribute fixture.
+
+
+## DEC-20261228-001 — owner differentiator: easy installation + flexibility
+
+**Review record:** `docs/INDEPENDENT_METHODS_ADAPTATION.md` on `chief/extended-output-routing-unlimited`, review commit `ba245d754256cf6361199dac21f1c1f66c3e9ab7`; Control Room comment #8151375861. Public BORON revision reviewed: `4db8a7f8fad05221fe7fb8e24e6be1c07b156135`.
+
+The differentiator is ease of installation and flexibility. Preserve one familiar crafting table and avoid mandatory daemon/server-pool/Python/compiler setup. Keep daily crafting quotas disabled. Do not execute arbitrary model-generated Java or downloaded client code.
+
+### Independent Stage 1 backlog (not yet implemented by this review)
+- [ ] Provider-neutral interface, profiles, model capability discovery and normalized errors; credentials stay on the process making requests.
+- [ ] Versioned, bounded declarative mechanic blueprint; server validates it and only trusted compiled adapters can execute behavior.
+- [ ] Structured text-to-pixel output route through our own deterministic texture pipeline; retain current image route as optional fallback.
+- [ ] Bounded async work queue, concurrency/admission control, progress and safe queued-work cancellation; no daily quota.
+- [ ] Add actual mechanic adapters one family at a time with deterministic tests and real server CREATE/VERIFY.
+- [ ] Prove state persistence and client/server synchronization for new mechanics and textures.
+- [ ] Prove one-JAR client and dedicated-server installation without mandatory external services.
+- [ ] Complete original AICraftingTable 2.0.0 parity checklist.
+
+**Explicitly rejected for Stage 1:** BORON source/prompts/assets/UI/tests/API wording; arbitrary AI Java compilation/execution; remote client code execution; mandatory Linux/systemd/Python/server pools; mandatory multiple workstations; post-craft mechanic editing that expands Stage 1 scope.
+
+No percentage increase from this review or documentation commit. Every feature must be implemented independently, tested at an exact commit, and documented with runtime evidence. Preserve all existing license/attribution notices; no clean-room process guarantees immunity from legal claims.
