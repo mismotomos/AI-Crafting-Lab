@@ -441,7 +441,9 @@ public class GPTItemGenerator {
                             result.catalogue_search_kind,
                             result.catalogue_search_query,
                             result.catalogue_search_offset,
-                            20);
+                            20,
+                            requestedOutputKind,
+                            recipeShape == null ? "" : recipeShape.shapeName());
                     String expandedPrompt = prompt
                             + "\n\n" + page
                             + "\nFINAL SELECTION REQUIRED:\n"
