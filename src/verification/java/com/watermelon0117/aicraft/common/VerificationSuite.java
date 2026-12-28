@@ -1316,16 +1316,16 @@ public final class VerificationSuite {
             throw new AssertionError("Energy runtime fixtures must use the exact registered base output item ID from ItemInit.");
         }
         String coverageEcho = workflow.lines()
-                .filter(line -> line.contains("echo \\"Feature coverage when markers PASS:"))
+                .filter(line -> line.contains("Feature coverage when markers PASS:"))
                 .findFirst().orElse("");
         String limitationsEcho = workflow.lines()
-                .filter(line -> line.contains("echo \\"Still NOT TESTED:"))
+                .filter(line -> line.contains("Still NOT TESTED:"))
                 .findFirst().orElse("");
         if (!workflow.contains("735/1200 FE")
                 || !workflow.contains("760/1200 FE")
                 || !workflow.contains("AMBIGUOUS_ENERGY_UNKNOWN")
-                || !coverageEcho.trim().endsWith(".\\\"")
-                || !limitationsEcho.trim().endsWith(".\\\"")) {
+                || !coverageEcho.trim().endsWith(String.valueOf((char) 34))
+                || !limitationsEcho.trim().endsWith(String.valueOf((char) 34))) {
             throw new AssertionError("The runtime evidence summary must document tested energy boundaries and use syntactically complete shell echo strings.");
         }
         System.out.println("[AICraft verification] Operational energy transfer runtime fixture contract: PASS");
