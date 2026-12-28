@@ -34,7 +34,7 @@ public final class GPTBlockGenerator {
         }
         String[] names = recipe == null ? new String[9] : recipe.getDisplayNames();
         String[] details = recipe == null ? new String[9] : recipe.getDetailedDescriptions();
-        String prompt = BlockJudge.buildPrompt(name, names, details, templateRegistryId);
+        String prompt = BlockJudge.buildPrompt(name, names, details, templateRegistryId, recipe);
 
         return judge.chat(prompt, "block", user).thenCompose(raw -> {
             BlockJudge.Plan plan = BlockJudge.parse(raw);
