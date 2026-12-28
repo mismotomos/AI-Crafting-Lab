@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original, start-testing, chief/neoforge-instance-bootstrap ]
+    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original, start-testing, chief/neoforge-instance-bootstrap, chief/neoforge-client-runtime ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -30,7 +30,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run small NeoForge instance-staging unit tests
+      - name: Compile Python test and launcher scripts
+        run: python -m py_compile scripts/testing/*.py
+      - name: Run small NeoForge instance-staging and client tests
         run: python -m unittest discover -s scripts/testing -p 'test_*.py' -v
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
