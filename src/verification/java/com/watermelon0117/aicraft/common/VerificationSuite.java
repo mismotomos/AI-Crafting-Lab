@@ -48,6 +48,7 @@ public final class VerificationSuite {
         verifyTrustedOutputMechanicAdapterBridge();
         verifyAICraftArmorAdapterSourceContract();
         verifyAICraftElytraAdapterSourceContract();
+        verifyEnergyRuntimeSmokeSourceContract();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
         verifyOriginalBaselineArchive();
@@ -1236,6 +1237,45 @@ public final class VerificationSuite {
         expectIllegalArgument(() -> RepairDurability.calculateResultDamage(0, 0, 0));
         expectIllegalArgument(() -> RepairDurability.calculateResultDamage(250, -1, 0));
         expectIllegalArgument(() -> RepairDurability.calculateResultDamage(250, 0, 251));
+    }
+
+    private static void verifyEnergyRuntimeSmokeSourceContract() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String energyStorage = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/AICraftEnergyStorage.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String workflow = Files.readString(Path.of(".github/workflows/extended-output-runtime.yml"));
+
+        if (!smoke.contains("createEnergyTransferOutput")
+                || !smoke.contains("verifyEnergyTransferOutput")
+                || !smoke.contains("ENERGY_TRANSFER_CREATE_PASS")
+                || !smoke.contains("ENERGY_TRANSFER_RELOAD_PASS")
+                || !smoke.contains("receiveEnergy(50, true)")
+                || !smoke.contains("extractEnergy(25, true)")
+                || !smoke.contains("createAmbiguousEnergyOutput")
+                || !smoke.contains("AMBIGUOUS_ENERGY_UNKNOWN_RELOAD_PASS")) {
+            throw new AssertionError("The dedicated-server smoke test must cover charged energy, receive/extract, reload and ambiguity.");
+        }
+        if (!generated.contains("findUniqueTemplateIngredient(ingredients, templateRegistryId)")
+                || !generated.contains("More than one energy-bearing ingredient")
+                || !generated.contains("energy_charge")
+                || !generated.contains("energy_capacity")) {
+            throw new AssertionError("Energy transfer must use a unique template match and keep charge/capacity outcomes separate.");
+        }
+        if (!energyStorage.contains("public static void configure(")
+                || !energyStorage.contains("public int receiveEnergy(")
+                || !energyStorage.contains("public int extractEnergy(")
+                || !energyStorage.contains("public static boolean isEnabled(")) {
+            throw new AssertionError("AICraft output EnergyStorage must be per-stack, operational and explicitly enabled.");
+        }
+        if (!workflow.contains("735/1200 FE")
+                || !workflow.contains("760/1200 FE")
+                || !workflow.contains("AMBIGUOUS_ENERGY_UNKNOWN")) {
+            throw new AssertionError("The runtime evidence summary must document the tested energy transfer boundaries.");
+        }
+        System.out.println("[AICraft verification] Operational energy transfer runtime fixture contract: PASS");
     }
 
     private static void verifyLegacyStackDetection() {
