@@ -389,3 +389,18 @@ Overall owner-list estimate remains **~51%**; Stage 1 NOT COMPLETE. PR #14 OPEN/
 - Capability decisions: provider-neutral profiles, structured pixel-art option, declarative mechanic blueprints, trusted compiled adapters, isolated evidence-based testing, bounded async queue/progress/backpressure, and one-JAR installability.
 - Explicitly excluded: arbitrary AI-generated Java execution, remote client code, mandatory Linux/systemd/Python/server pools, mandatory multiple workstations, and daily quotas.
 - This is a review/backlog decision only. No new runtime feature or Stage 1 percentage is claimed complete by the review. See archive memory DEC-20261228-001 and Control Room comment #8151375861.
+
+
+## Stage 1 scope correction — template composition, not mechanic generation (2026-12-28)
+
+Owner clarified that Stage 1 does **not** create new mechanics, ability programs, Java code or scripts. It creates a new AICraft output by combining one existing registered behavior template with supported properties/state from the actual nine recipe stacks, similar in spirit to composing existing components in a visual modding tool. The existing template supplies the base behavior; the other ingredients may contribute only supported material/state properties through existing AICraft transfer paths. Do not combine unrelated executable behavior across multiple candidates or claim unsupported behavior.
+
+The earlier BORON review text about a “bounded mechanic blueprint” is superseded. Corrected independent design: `docs/INDEPENDENT_METHODS_ADAPTATION.md` at `011f61cae0fa0007dd441d374c84fef6ffd37039`.
+
+### Code package — template compatibility ranking
+- Added `TemplateCompatibilityScorer` with deterministic family-fit scoring for generic item, food, brush, armor, tools, Elytra and blocks. Registered trusted output routes improve routing fit but do not count as mechanic evidence.
+- Integrated family fit into the initial ITEM/BLOCK catalogue rankings and additional paged catalogue search. Planner receives fit score/reasons and a strict Stage 1 existing-template composition policy.
+- Added the scorer to `/aicraft debug selftest` regression fixtures.
+- All changes are on this feature branch only. Stage 1 percentage is unchanged pending exact-head build and server evidence.
+
+Latest implementation range in this package: `7764d2a408445cc514c3cd5aa43cb8aa85dc3728` through current branch HEAD (verify current HEAD before citing). Build/runtime CI currently being rerun after final changes. Graphical client and live provider tests remain separate gates.
