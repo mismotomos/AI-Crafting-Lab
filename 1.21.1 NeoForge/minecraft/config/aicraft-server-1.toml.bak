@@ -1,0 +1,12 @@
+#Maximum accepted AI idea-generation requests per player during one cooldown window.
+#An accepted request is counted even if the AI service later returns an error.
+# Default: 50
+# Range: > 1
+ideaRequestsPerCooldown = 50
+#Maximum AI-item crafts per player during one cooldown window.
+#This quota is shared by all AI-generated items crafted by that player.
+# Default: 5
+# Range: > 1
+craftsPerCooldown = 5
+#Cooldown window. Use a positive integer followed by s, m, h, or d, for example 30m or 24h.
+cooldown = "24h"

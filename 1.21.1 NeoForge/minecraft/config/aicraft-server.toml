@@ -1,0 +1,10 @@
+#Legacy compatibility setting; mod-local AI idea request quotas are disabled.
+# Default: -1
+# Range: > -1
+ideaRequestsPerCooldown = 50
+#Legacy compatibility setting; mod-local AI craft quotas are disabled.
+# Default: -1
+# Range: > -1
+craftsPerCooldown = 5
+#Legacy compatibility setting; no mod-local AI cooldown is enforced.
+cooldown = "24h"
