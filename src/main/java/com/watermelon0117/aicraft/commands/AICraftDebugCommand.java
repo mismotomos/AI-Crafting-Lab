@@ -1075,7 +1075,8 @@ public final class AICraftDebugCommand {
         boolean compositionContextPassed = RecipeCompositionContext.selfTest();
         boolean compositionPlanPassed = IngredientCompositionPlanValidator.selfTest();
         boolean cataloguePaginationPassed =
-                com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.selfTestCatalogueSearchContinuity();
+                com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.selfTestCatalogueSearchContinuity()
+                && com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.selfTestRealCatalogueExhaustion();
         boolean blockOutputPassed = BlockOutputIntent.selfTest()
                 && ItemMechanicValidator.selfTestPlaceableIntentTokenization();
         boolean toolNameBoundaryPassed = ItemMechanicValidator.selfTestToolMechanicNameBoundaries();
