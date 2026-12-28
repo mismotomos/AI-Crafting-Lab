@@ -5,7 +5,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from launch_minecraft_client import ClientLaunchError, find_neoforge_profile, server_has_player_joined
+from launch_minecraft_client import (
+    ClientLaunchError,
+    configure_quick_play_options,
+    find_neoforge_profile,
+    server_has_player_joined,
+)
 
 
 class NeoForgeClientLaunchTests(unittest.TestCase):
@@ -37,6 +42,21 @@ class NeoForgeClientLaunchTests(unittest.TestCase):
         self.write_profile("neoforge-21.1.268", inherits_from="1.20.1")
         with self.assertRaises(ClientLaunchError):
             find_neoforge_profile(self.versions, "21.1.268")
+
+    def test_configures_quick_play_target_for_minecraft_121(self) -> None:
+        options = configure_quick_play_options(
+            {"username": "AICraftTest", "uuid": "00000000-0000-0000-0000-000000000001", "token": ""},
+            "127.0.0.1",
+            25565,
+        )
+        self.assertEqual("127.0.0.1:25565", options["quickPlayMultiplayer"])
+        self.assertEqual("quickPlay/aicraft-ci-login.json", options["quickPlayPath"])
+        self.assertEqual("127.0.0.1", options["server"])
+        self.assertEqual("25565", options["port"])
+
+    def test_rejects_invalid_quick_play_target(self) -> None:
+        with self.assertRaises(ClientLaunchError):
+            configure_quick_play_options({}, "127.0.0.1", 70000)
 
     def test_detects_only_the_expected_test_player_join(self) -> None:
         server_log = Path(self.temp.name) / "server.log"
