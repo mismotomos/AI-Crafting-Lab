@@ -150,6 +150,7 @@ public final class FreshOutputProof {
             String blockItemRegistryId,
             String linkedGeneratedOutputId,
             String linkedOutputInstanceToken,
+            boolean inverseLinkVerified,
             String relationshipFingerprint
     ) {
         public BlockItemLinkage {
@@ -160,6 +161,10 @@ public final class FreshOutputProof {
                     linkedGeneratedOutputId, "linked generated output ID");
             linkedOutputInstanceToken = requireUuid(
                     linkedOutputInstanceToken, "linked output instance token");
+            if (!inverseLinkVerified) {
+                throw new IllegalArgumentException(
+                        "The registered BlockItem must map back to the exact AICraft Block.");
+            }
             relationshipFingerprint = requireSha256(
                     relationshipFingerprint, "Block/BlockItem relationship fingerprint");
         }
@@ -319,6 +324,14 @@ public final class FreshOutputProof {
 
     public String selectedTemplateId() {
         return selectedTemplateId;
+    }
+
+    public String selectedTemplateInstanceToken() {
+        return selectedTemplateInstanceToken;
+    }
+
+    public String sourceOracleInstanceToken() {
+        return sourceOracleInstanceToken;
     }
 
     public String trustedAdapterId() {
@@ -694,7 +707,7 @@ public final class FreshOutputProof {
 
     private static BlockItemLinkage blockLinkage(OutputIdentity identity) {
         return new BlockItemLinkage("aicraft:generated_block", "aicraft:generated_block",
-                identity.generatedOutputId(), identity.instanceToken(), fingerprint(70));
+                identity.generatedOutputId(), identity.instanceToken(), true, fingerprint(70));
     }
 
     private static FreshOutputProof sampleItemProof(
@@ -829,9 +842,12 @@ public final class FreshOutputProof {
                 "minecraft:stone", uuid(13), "aicraft:adapter/building_block", "1.0.0",
                 OutputKind.BLOCK, OutputFamily.BUILDING_BLOCK, null,
                 slots, List.of(), List.of(), List.of(), List.of()))) return false;
+        if (!rejects(() -> new BlockItemLinkage(
+                "aicraft:generated_block", "aicraft:generated_block",
+                block.generatedOutputId(), block.instanceToken(), false, fingerprint(88)))) return false;
         BlockItemLinkage wrongBlockLink = new BlockItemLinkage(
                 "aicraft:other_block", "aicraft:generated_block",
-                block.generatedOutputId(), block.instanceToken(), fingerprint(88));
+                block.generatedOutputId(), block.instanceToken(), true, fingerprint(89));
         if (!rejects(() -> new FreshOutputProof(
                 block, "minecraft:crafting_table", "minecraft:stone", uuid(14),
                 "minecraft:stone", uuid(13), "aicraft:adapter/building_block", "1.0.0",
@@ -855,6 +871,42 @@ public final class FreshOutputProof {
                 OutputFamily.ORDINARY_ITEM, OutputKind.ITEM, null,
                 List.of(), List.of(), List.of());
         if (missingMechanic.status() != ProofStatus.UNKNOWN || missingMechanic.isVerified()) return false;
+
+        FreshOutputProof unsupportedFamily = sampleItemProof(item, templateToken, oracleToken, slots,
+                OutputFamily.UNSUPPORTED, OutputKind.ITEM, null,
+                List.of(mechanicEvidence(item, MechanicKey.BASIC_USE,
+                        EvidenceStatus.PASS, fingerprint(97))), List.of(), List.of());
+        if (unsupportedFamily.status() != ProofStatus.UNKNOWN || unsupportedFamily.isVerified()) return false;
+
+        FreshOutputProof missingTransfer = sampleItemProof(item, templateToken, oracleToken, slots,
+                OutputFamily.ORDINARY_ITEM, OutputKind.ITEM, null,
+                List.of(mechanicEvidence(item, MechanicKey.BASIC_USE,
+                        EvidenceStatus.PASS, fingerprint(98))), List.of(energy), List.of());
+        if (missingTransfer.status() != ProofStatus.UNKNOWN || missingTransfer.isVerified()) return false;
+
+        FreshOutputProof unknownTransfer = sampleItemProof(item, templateToken, oracleToken, slots,
+                OutputFamily.ORDINARY_ITEM, OutputKind.ITEM, null,
+                List.of(mechanicEvidence(item, MechanicKey.BASIC_USE,
+                        EvidenceStatus.PASS, fingerprint(99))),
+                List.of(energy),
+                List.of(transferEvidence(item, StateKey.ENERGY_CHARGE, 0,
+                        slots.get(0).fingerprint(), EvidenceStatus.UNKNOWN, null)));
+        if (unknownTransfer.status() != ProofStatus.UNKNOWN || unknownTransfer.isVerified()) return false;
+
+        if (!rejects(() -> sampleItemProof(item, templateToken, oracleToken, slots,
+                OutputFamily.ORDINARY_ITEM, OutputKind.ITEM, null,
+                List.of(mechanicEvidence(item, MechanicKey.BASIC_USE,
+                        EvidenceStatus.PASS, fingerprint(100))),
+                List.of(energy, energy), List.of()))) return false;
+
+        StateTransferEvidence failedTransfer = transferEvidence(item, StateKey.ENERGY_CHARGE, 0,
+                slots.get(0).fingerprint(), EvidenceStatus.FAIL, null);
+        FreshOutputProof failedState = sampleItemProof(item, templateToken, oracleToken, slots,
+                OutputFamily.ORDINARY_ITEM, OutputKind.ITEM, null,
+                List.of(mechanicEvidence(item, MechanicKey.BASIC_USE,
+                        EvidenceStatus.PASS, fingerprint(101))),
+                List.of(energy), List.of(failedTransfer));
+        if (failedState.status() != ProofStatus.FAIL || failedState.isVerified()) return false;
 
         StateTransferEvidence wrongReadBack = new StateTransferEvidence(
                 StateKey.ENERGY_CHARGE, 0, EvidenceStatus.PASS, slots.get(0).fingerprint(),
