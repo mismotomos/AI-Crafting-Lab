@@ -666,3 +666,8 @@ The owner now requires the final AICraft mod to be fully original. This is an ad
 - [ ] Verify the final mod JAR includes the new implementation and excludes retired inherited implementation/assets/reference binary.
 - [ ] Pass full client + dedicated-server + save/reload + networking/reconnect + original 2.0.0 observable behavior parity.
 - [ ] Only after every item above passes may the final mod be called fully original. This gate does not replace Stage 1 feature acceptance; no percentage is awarded for documentation or a domain-only component.
+
+
+## DEC-20261228-004 — requirement provenance gate
+
+All Stage 1 scope and acceptance criteria must be traceable to the literal owner-authored messages in `archive/project-memory/Original owner pastes`. Read that file before changing feature scope. Do not rewrite or summarize its messages; only append further complete owner messages verbatim. Keep assistant-authored design documents separate and link them back to the source archive. When implementation details are not explicitly stated, label them as engineering proposals rather than owner requirements.
