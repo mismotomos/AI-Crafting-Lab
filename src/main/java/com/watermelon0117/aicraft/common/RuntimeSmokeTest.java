@@ -11,6 +11,7 @@ import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.BlockInit;
+import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.items.AICraftElytraItem;
 import com.watermelon0117.aicraft.items.MainItem;
@@ -41,6 +42,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import org.slf4j.Logger;
 
@@ -68,6 +71,8 @@ public final class RuntimeSmokeTest {
     private static final String ELYTRA_NAME = "Primary Runtime Smoke Elytra";
     private static final String UTILITY_ATTRIBUTE_ID = "primary_runtime_smoke_utility_attributes";
     private static final String UTILITY_ATTRIBUTE_NAME = "Primary Runtime Smoke Utility Attributes";
+    private static final String ENERGY_TRANSFER_ID = "primary_runtime_smoke_energy_transfer";
+    private static final String AMBIGUOUS_ENERGY_ID = "primary_runtime_smoke_ambiguous_energy";
 
     private RuntimeSmokeTest() {
     }
@@ -245,6 +250,31 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_CREATE_PASS id={} template={} slot=2 source=minecraft:stick modifier=minecraft:generic.movement_speed",
                 MainItem.getID(storedUtilityAttributes),
                 MainItem.getAICraftData(storedUtilityAttributes).getString("templateRegistryId"));
+
+        ItemStack energyOutput = createEnergyTransferOutput();
+        verifyEnergyTransferOutput(energyOutput, 735);
+        IEnergyStorage energy = energyOutput.getCapability(Capabilities.EnergyStorage.ITEM);
+        if (energy == null
+                || energy.receiveEnergy(50, true) != 50 || energy.getEnergyStored() != 735
+                || energy.receiveEnergy(50, false) != 50 || energy.getEnergyStored() != 785
+                || energy.extractEnergy(25, true) != 25 || energy.getEnergyStored() != 785
+                || energy.extractEnergy(25, false) != 25 || energy.getEnergyStored() != 760) {
+            throw new IllegalStateException("The generated AICraft energy output failed simulation/receive/extract semantics.");
+        }
+        chest.setItem(3, energyOutput.copy());
+        chest.setChanged();
+        verifyEnergyTransferOutput(chest.getItem(3), 760);
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] ENERGY_TRANSFER_CREATE_PASS id={} capacity=1200 stored=760 sourceSlot=1 source=aicraft:main_item template=minecraft:stick",
+                MainItem.getID(chest.getItem(3)));
+
+        ItemStack ambiguousEnergy = createAmbiguousEnergyOutput();
+        verifyAmbiguousEnergyOutput(ambiguousEnergy);
+        chest.setItem(4, ambiguousEnergy.copy());
+        chest.setChanged();
+        verifyAmbiguousEnergyOutput(chest.getItem(4));
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] AMBIGUOUS_ENERGY_UNKNOWN_CREATE_PASS id={} sources=2 outcome=UNKNOWN",
+                MainItem.getID(chest.getItem(4)));
+
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS block={} container={} slot=0",
                 BLOCK_ID, chestPos);
     }
@@ -295,6 +325,14 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] UTILITY_ATTRIBUTE_TRANSFER_RELOAD_PASS id={} template={} slot=2 source=minecraft:stick modifier=minecraft:generic.movement_speed",
                 MainItem.getID(storedUtilityAttributes),
                 MainItem.getAICraftData(storedUtilityAttributes).getString("templateRegistryId"));
+        ItemStack storedEnergy = chest.getItem(3);
+        verifyEnergyTransferOutput(storedEnergy, 760);
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] ENERGY_TRANSFER_RELOAD_PASS id={} stored=760 capacity=1200 sourceSlot=1 source=aicraft:main_item template=minecraft:stick",
+                MainItem.getID(storedEnergy));
+        ItemStack storedAmbiguousEnergy = chest.getItem(4);
+        verifyAmbiguousEnergyOutput(storedAmbiguousEnergy);
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] AMBIGUOUS_ENERGY_UNKNOWN_RELOAD_PASS id={} sources=2 outcome=UNKNOWN",
+                MainItem.getID(storedAmbiguousEnergy));
 
         BlockFaces restoredFaces = BlockTextureStore.load(FileUtil.getBlockTextureFolder(), BLOCK_ID);
         restoredFaces.validated();
@@ -372,6 +410,107 @@ public final class RuntimeSmokeTest {
         if (!applied) {
             throw new IllegalStateException("The transfer ledger does not prove APPLIED from exact minecraft:stick slot 0: " + outcomes);
         }
+    }
+
+    /**
+     * A charged AICraft stack is used as the actual energy-bearing recipe
+     * ingredient. The selected stick template supplies the output's base
+     * identity; the sole energy-capable ingredient supplies charge/capacity.
+     */
+    private static ItemStack createEnergyTransferOutput() {
+        ItemStack stick = new ItemStack(Items.STICK);
+        ItemStack chargedSource = new ItemStack(ItemInit.MAIN_ITEM.get());
+        AICraftEnergyStorage.configure(chargedSource, 1_200, 735, true, true);
+        ItemStackArray ingredients = new ItemStackArray();
+        ingredients.items[0] = stick;
+        ingredients.items[1] = chargedSource;
+
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:stick";
+        design.output_kind = "item";
+        design.special_book_operation = "none";
+        return GeneratedItem.makeItem(
+                design, ENERGY_TRANSFER_ID, "AICraft Energy Transfer Test", ingredients);
+    }
+
+    private static ItemStack createAmbiguousEnergyOutput() {
+        ItemStack stick = new ItemStack(Items.STICK);
+        ItemStack firstSource = new ItemStack(ItemInit.MAIN_ITEM.get());
+        ItemStack secondSource = new ItemStack(ItemInit.MAIN_ITEM.get());
+        AICraftEnergyStorage.configure(firstSource, 1_200, 300, true, true);
+        AICraftEnergyStorage.configure(secondSource, 2_400, 900, true, true);
+        ItemStackArray ingredients = new ItemStackArray();
+        ingredients.items[0] = stick;
+        ingredients.items[1] = firstSource;
+        ingredients.items[2] = secondSource;
+
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:stick";
+        design.output_kind = "item";
+        design.special_book_operation = "none";
+        return GeneratedItem.makeItem(
+                design, AMBIGUOUS_ENERGY_ID, "AICraft Ambiguous Energy Test", ingredients);
+    }
+
+    private static void verifyEnergyTransferOutput(ItemStack stack, int expectedStored) {
+        if (stack == null || stack.isEmpty() || !MainItem.isMainItem(stack)
+                || !ENERGY_TRANSFER_ID.equals(MainItem.getID(stack))) {
+            throw new IllegalStateException("The energy result is not the exact fresh AICraft output.");
+        }
+        CompoundTag data = MainItem.getAICraftData(stack);
+        if (!"minecraft:stick".equals(data.getString("templateRegistryId"))
+                || !"TRANSFERRED".equals(data.getString("sourceEnergyState"))
+                || !data.getBoolean("sourceEnergyOperationallyTransferred")) {
+            throw new IllegalStateException("The energy output lost exact template or operational transfer provenance: " + data);
+        }
+        IEnergyStorage storage = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        if (storage == null || !AICraftEnergyStorage.isEnabled(stack)
+                || storage.getMaxEnergyStored() != 1_200
+                || storage.getEnergyStored() != expectedStored
+                || !storage.canReceive() || !storage.canExtract()) {
+            throw new IllegalStateException("The fresh AICraft output does not expose the expected working energy storage: "
+                    + (storage == null ? "NO_CAPABILITY" : storage.getEnergyStored() + "/" + storage.getMaxEnergyStored()));
+        }
+        if (!hasEnergyOutcome(stack, "energy_capacity", "APPLIED", 1, "aicraft:main_item")
+                || !hasEnergyOutcome(stack, "energy_charge", "APPLIED", 1, "aicraft:main_item")) {
+            throw new IllegalStateException("The energy transfer ledger does not prove capacity and charge from the exact source slot.");
+        }
+    }
+
+    private static void verifyAmbiguousEnergyOutput(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !MainItem.isMainItem(stack)
+                || !AMBIGUOUS_ENERGY_ID.equals(MainItem.getID(stack))) {
+            throw new IllegalStateException("The ambiguous-energy result is not a fresh AICraft output.");
+        }
+        CompoundTag data = MainItem.getAICraftData(stack);
+        IEnergyStorage storage = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        if (!"UNKNOWN".equals(data.getString("sourceEnergyState"))
+                || data.getBoolean("sourceEnergyOperationallyTransferred")
+                || AICraftEnergyStorage.isEnabled(stack)
+                || storage != null) {
+            throw new IllegalStateException("Ambiguous energy sources must not activate or merge into the new output.");
+        }
+        if (!hasEnergyOutcome(stack, "energy", "UNKNOWN", -1, "")) {
+            throw new IllegalStateException("The ambiguous energy outcome was not recorded as UNKNOWN.");
+        }
+    }
+
+    private static boolean hasEnergyOutcome(
+            ItemStack stack, String field, String status, int sourceSlot, String sourceRegistryId) {
+        ListTag outcomes = MainItem.getAICraftData(stack)
+                .getList("transferOutcomes", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < outcomes.size(); i++) {
+            CompoundTag outcome = outcomes.getCompound(i);
+            if (field.equals(outcome.getString("field"))
+                    && status.equals(outcome.getString("status"))
+                    && sourceSlot == outcome.getInt("sourceSlot")
+                    && sourceRegistryId.equals(outcome.getString("sourceRegistryId"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ItemStack createElytraOutput() {
