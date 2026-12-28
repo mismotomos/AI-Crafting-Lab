@@ -1413,3 +1413,16 @@ The isolated test JAR is available in this conversation as `/mnt/data/aicraft-ex
 Objective: improve the existing field-level transfer ledger so active utility attribute modifiers can be applied to a fresh AICraft result only when the exact selected registered template is present as a unique, actual recipe ingredient. Keep combat/damage/armor/attack modifiers, arbitrary CustomData, unknown reads, ambiguous sources and non-template sources out of operational transfer; record these explicitly as `PRESERVED_NOT_APPLIED` or `UNKNOWN`.
 
 Acceptance: exact source-template identity and unique source-slot proof; conservative active-modifier detection (empty component != active state); allowlist of movement/jump/fall/interaction/mining utility attributes only; merged modifiers survive on the new output stack; field ledger says APPLIED only after reading them back from the output; unsupported fields remain provenance-only; ambiguous unmatched sources stay UNKNOWN; debug self-test and VerificationSuite contract; dedicated-server CREATE/second-process VERIFY persistence of a movement-speed fixture. No overall percentage uplift until exact Build and runtime evidence passes.
+
+
+## 2026-12-28 — independent capability review: BORON / owner installability constraint
+
+Reviewed BORON public repository at main `4db8a7f8fad05221fe7fb8e24e6be1c07b156135`. Independently authored analysis lives in the implementation branch at `docs/INDEPENDENT_METHODS_ADAPTATION.md`, commit `ba245d754256cf6361199dac21f1c1f66c3e9ab7`. Control Room decision comment #8151375861.
+
+Owner clarified the product must differentiate on **easy installation and flexibility**. Architectural consequence: keep the current table and one required mod JAR; no mandatory external daemons, Python runtime, Linux service units, multiple permanent Minecraft servers, or external compiler. The original owner-disabled daily crafting quota stays disabled.
+
+Useful capabilities to independently design: provider profiles; separate intent/template/mechanic/visual planning; validated structured pixel-art output; declarative mechanic plans; trusted compiled adapters; deterministic test fixtures; asynchronous bounded queue/concurrency/backpressure; progress/cancellation; state provenance and server-side validation.
+
+Safety/scope boundary: no arbitrary model-generated Java compilation/execution or downloaded client code execution. A mechanic blueprint is data only and cannot create executable behavior without a trusted registered adapter. Tests must distinguish source-level checks, deterministic logic tests, dedicated-server CREATE/VERIFY, and actual graphical client/player tests.
+
+Provenance boundary: no BORON code, prompts, resource assets, UI, tests, module API text, or config text copied. This record captures broad capability ideas and our own architecture decisions. Existing upstream and contributor licenses/notices remain applicable; a clean-room approach is risk reduction, not a legal guarantee. No Stage 1 completion percentage is awarded for this review.
