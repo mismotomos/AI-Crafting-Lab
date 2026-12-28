@@ -223,6 +223,7 @@ def stage_instance(
         "server-ip=127.0.0.1\n"
         f"server-port={port}\n"
         "online-mode=false\n"
+        "enforce-secure-profile=false\n"
         "gamemode=creative\n"
         "force-gamemode=true\n"
         "difficulty=peaceful\n"
