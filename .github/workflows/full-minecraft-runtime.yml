@@ -227,7 +227,7 @@ jobs:
               wait "$server_pid" || true
               return 1
             fi
-            if [ "$pass" = "reload" ] && grep -Fq 'aicraft-server.toml is not correct' "$server_log"; then
+            if grep -Fq 'aicraft-server.toml is not correct' "$server_log"; then
               echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_SERVER_CONFIG_REJECTED pass=$pass"
               tail -n 260 "$server_log" || true
               printf 'stop\n' >&3
