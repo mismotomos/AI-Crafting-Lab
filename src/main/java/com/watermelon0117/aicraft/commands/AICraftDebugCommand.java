@@ -104,6 +104,8 @@ public final class AICraftDebugCommand {
                                 listSpecialBooks(context.getSource()))))
                 .then(literal("grid").executes(context ->
                         inspectGrid(context.getSource().getPlayerOrException())))
+                .then(literal("composition").executes(context ->
+                        inspectComposition(context.getSource().getPlayerOrException())))
                 .then(literal("registry").executes(context ->
                         showRegistry(context.getSource())))
                 .then(literal("implementation")
@@ -819,6 +821,52 @@ public final class AICraftDebugCommand {
                 ? "Shape: no known tool/armor pattern"
                 : "Shape: " + match.shapeName() + " | materials: " + match.material())
                 .withStyle(match == null ? ChatFormatting.GRAY : ChatFormatting.GREEN));
+        return 1;
+    }
+
+    /**
+     * Prints the structured Stage 1 composition profile for the open table.
+     * This is a read-only diagnostic: it never changes ingredients or output.
+     */
+    private static int inspectComposition(ServerPlayer player) {
+        if (!(player.containerMenu instanceof AICraftingTableMenu menu)) {
+            player.sendSystemMessage(Component.literal("Open the AI Crafting Table first.")
+                    .withStyle(ChatFormatting.RED));
+            return 0;
+        }
+
+        ItemStackArray recipe = menu.copyInputGrid();
+        RecipeShapeMatcher.Match shape = RecipeShapeMatcher.match(recipe);
+        var context = RecipeCompositionContext.create("", "", recipe, shape);
+        player.sendSystemMessage(Component.literal("=== Stage 1 composition profile ===")
+                .withStyle(ChatFormatting.AQUA));
+        player.sendSystemMessage(Component.literal("Mode: existing template + supported ingredient properties"));
+        player.sendSystemMessage(Component.literal("Shape: "
+                + context.get("recipe_shape").getAsString()
+                + " | fingerprint: " + context.get("recipe_fingerprint_sha256").getAsString())
+                .withStyle(ChatFormatting.GRAY));
+
+        var slots = context.getAsJsonArray("ingredients");
+        for (int i = 0; i < slots.size(); i++) {
+            var slot = slots.get(i).getAsJsonObject();
+            if (slot.get("empty").getAsBoolean()) continue;
+            String id = slot.get("item_id").getAsString();
+            String role = slot.get("semantic_role").getAsString();
+            String contributions = slot.getAsJsonArray("possible_contributions").toString();
+            player.sendSystemMessage(Component.literal(
+                    "Slot " + i + " " + id + " | role=" + role
+                            + " | possible contributions=" + contributions)
+                    .withStyle(ChatFormatting.GREEN));
+            var energy = slot.getAsJsonObject("facts").getAsJsonObject("energy");
+            player.sendSystemMessage(Component.literal("  energy=" + energy
+                    + " | components=" + slot.getAsJsonObject("facts")
+                    .getAsJsonArray("component_types").size()
+                    + " | tags=" + slot.getAsJsonObject("facts")
+                    .getAsJsonArray("item_tags").size()));
+        }
+        player.sendSystemMessage(Component.literal(
+                "Hints are not mechanics. One selected template supplies base behavior; unsupported transfers remain unavailable.")
+                .withStyle(ChatFormatting.YELLOW));
         return 1;
     }
 
