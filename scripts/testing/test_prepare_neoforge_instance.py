@@ -38,6 +38,13 @@ def make_instance(root: Path, *, minecraft: str = "1.21.1", neoforge: str = "21.
     config = root / "minecraft" / "config"
     config.mkdir(parents=True)
     (config / "neoforge-server.toml").write_text("test-config=true\n", encoding="utf-8")
+    (config / "aicraft-server.toml").write_text(
+        "#Legacy requests are opt-in only.\n"
+        "ideaRequestsPerCooldown = -1\n"
+        "craftsPerCooldown = -1\n"
+        'cooldown = "24h"\n',
+        encoding="utf-8",
+    )
     return root
 
 
@@ -87,6 +94,19 @@ class NeoForgeInstanceStagingTests(unittest.TestCase):
         self.assertFalse((self.server / "testing" / "session.lock").exists())
         self.assertTrue((self.instance / "minecraft" / "saves" / "testing" / "session.lock").exists())
         self.assertTrue((self.server / "config" / "neoforge-server.toml").is_file())
+        self.assertFalse((self.server / "config" / "aicraft-server.toml").exists())
+        self.assertTrue(report["aicraft_server_config_regenerated_from_mod_spec"])
+        self.assertTrue(report["source_aicraft_server_config_unchanged"])
+        self.assertTrue(report["source_default_aicraft_server_config_unchanged"])
+        self.assertEqual(
+            "ideaRequestsPerCooldown = -1\ncraftsPerCooldown = -1\ncooldown = \"24h\"\n",
+            "\n".join(
+                line for line in
+                (self.instance / "minecraft" / "config" / "aicraft-server.toml")
+                .read_text(encoding="utf-8").splitlines()
+                if not line.startswith("#")
+            ) + "\n",
+        )
         self.assertIn("online-mode=true", (self.server / "server.properties").read_text())
         self.assertTrue((self.server / "aicraft-instance-stage-report.json").is_file())
 
@@ -103,6 +123,17 @@ class NeoForgeInstanceStagingTests(unittest.TestCase):
         write_mod_jar(invalid, "other_mod")
         with self.assertRaisesRegex(InstanceError, "does not declare"):
             stage_instance(self.instance, self.server, invalid)
+
+    def test_rejects_enabled_legacy_craft_limit(self) -> None:
+        config = self.instance / "minecraft" / "config" / "aicraft-server.toml"
+        config.write_text(
+            "ideaRequestsPerCooldown = -1\n"
+            "craftsPerCooldown = 5\n"
+            'cooldown = "24h"\n',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(InstanceError, "craftsPerCooldown"):
+            stage_instance(self.instance, self.server, self.build_jar)
 
     def test_rejects_missing_test_world(self) -> None:
         (self.instance / "minecraft" / "saves" / "testing" / "level.dat").unlink()
