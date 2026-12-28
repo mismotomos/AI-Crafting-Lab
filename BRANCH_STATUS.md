@@ -1,57 +1,69 @@
 # Branch status — `chief/original-clean-room-rewrite`
 
-**Role:** clean-room rewrite stream for an independently authored AICraft implementation.  
-**Status:** ACTIVE — foundation/provenance phase.  
-**Base snapshot:** preservation branch commit `f0626080995e333f6e19bccc7a090ed568406268`.  
-**Current code:** first independent composition-domain core added; exact-head CI pending.  
-**Stage 1 percentage:** unchanged. This branch is not yet a complete runtime or a completed Stage 1.
+**Role:** clean-room rewrite stream for a fully independently authored AICraft implementation.  
+**Status:** ACTIVE — preservation contract + first domain/test components; runtime pipeline incomplete.  
+**Current HEAD:** `08f5c369400d82b338ab581131caf2c66b87e981`.  
+**Target:** Minecraft 1.21.1 / NeoForge 21.1.244+ / Java 21.  
+**Stage 1 percentage:** unchanged. New design/domain/test-command work is not feature acceptance.
 
 ## Purpose
 
-This branch is the long-term destination for a genuinely original mod implementation. It must not be presented as original while it still contains inherited AICraftingTable/NeoForge implementation code or assets.
+This branch is the destination for a genuinely original mod. It must not be presented as fully original while inherited AICraftingTable/NeoForge implementation code or assets remain in its tree or final JAR.
 
-The previous implementation branch remains the preservation and behavioral-reference stream. Transfer requirements and black-box acceptance cases here, not old implementation code.
+The preservation branch is only a comparison and safety stream. Transfer owner requirements and black-box acceptance cases here, never old implementation code.
 
-## Mandatory originality rules
+## Mandatory product and originality rules
 
-- Do not copy BORON source, prompts, tests, resources, UI, configuration, API/module text, or implementations. Use only general engineering concepts.
-- Do not copy, decompile, reconstruct, lightly adapt, or rename inherited AICraftingTable implementation code.
-- Use the original 2.0.0 JAR only as a black-box behavioral reference: observable inputs, outputs, UI, persistence and networking become acceptance requirements.
+- The final result is a new AICraft implementation, not a copied/renamed version of the old mod.
+- The original 2.0.0 JAR is a black-box behavior contract only.
+- No BORON code, prompts, tests, resources, UI, config, API/module text or lightly adapted implementation.
+- No copying, decompiling, reconstructing, lightly adapting or renaming inherited AICraftingTable code.
 - New first-party implementation belongs under `com.mismotomos.aicraft`.
-- Use Minecraft/NeoForge public APIs and documented third-party integration contracts.
-- Keep upstream/license notices for inherited material until it has been replaced and removed from source and packaged outputs. Never claim inherited files as original.
-- Stage 1 combines one existing behavior template with supported ingredient properties. It does not invent mechanics, generate Java, compile scripts or run AI-authored code.
-- Keep the normal installation to one mod JAR; no mandatory external AI services or server infrastructure.
+- Stage 1 is one recipe-time design stage: understand the actual nine ingredients, choose one existing behavior template and create a fresh AICraft output. No arbitrary Java/script generation or model-authored executable behavior.
+- Every mechanic required by the requested object must be proven on the exact new output. Missing/unknown mechanics remain red; name, texture and class-name similarity are not proof.
+- Other ingredients contribute only through individually supported and tested state/material transfer routes.
+- Discover the complete loaded ITEM/BLOCK registry, but distinguish "discovered" from "supported by a trusted fresh-output adapter".
+- Preserve the one-JAR normal installation path.
+- Keep all applicable license/attribution notices while covered inherited content remains. Reassess notices only after a provenance and final-JAR scan proves the material is gone.
 
 ## Work completed on this branch
 
-1. Added `docs/CLEAN_ROOM_ORIGINAL_REWRITE.md` defining the originality boundary, intended architecture, rewrite stages, acceptance gates and the first implementation queue. Commit: `44f28ea5b64d2c54c6cc7497c7211bc29be0bc84`.
-2. Added an independently authored Java-domain `TemplateCompositionEngine` under `com.mismotomos.aicraft.composition`. It evaluates one candidate at a time, requires one compatible fresh-output route, separates VERIFIED/MISSING/UNKNOWN, treats ingredient roles as preferences rather than proof, and forbids cross-template mechanic fusion. Commit: `6e623a91daf275103d57ab9b5b586d3002426b52`.
-3. Wired deterministic tests for real brush selection, rejecting family mismatch, split mechanics across different templates, UNKNOWN evidence, non-placeable block templates and deterministic tie-breaking into `verifyModLogic`. Commit: `3fd5bb656276695952ce48fdf70e7516d5d19509`.
-4. Enabled the build workflow for this branch and ensured its uploaded mod artifact does not include the legacy reference JAR. Commit: `36c3e803bdc4458d8cda144d096e95f6e4ee0f0d`.
-5. Recorded the implementation package in the clean-room plan. Commit: `bf5844611dc05722e0e5bd442c3a4a5134549d19`.
+1. **Independent template composition domain core** — `src/main/java/com/mismotomos/aicraft/composition/TemplateCompositionEngine.java`. It evaluates one candidate at a time, requires one fresh-output route, separates VERIFIED/MISSING/UNKNOWN/REJECTED, uses ingredient roles only as ranking hints, and rejects cross-template mechanic fusion. Original code commit: `6e623a91daf275103d57ab9b5b586d3002426b52`.
+2. **Independent recipe intent analyzer** — `CraftIntentAnalyzer.java`. It models immutable facts for all nine slots, separate tool/armor/block/book/brush/food/other output families, material roles, explicit ambiguity on recipe/name conflict, and required state-transfer flags. Deterministic fixtures include mixed-material mining pickaxe, conflicting requested name, helmet, netherite-anvil material pattern, brush, turquoise book, enchantments and energy state. Current refinement commit: `7ef0ebf49a5f6236a0439a89785838acfe8c08d9`.
+3. **Live crafting-recipe sampler** — `RecipeBatchSampler.java`. It enumerates loaded Minecraft crafting recipes, chooses actual Ingredient alternatives, constructs test 3x3 inputs, verifies the source recipe match, treats the source result only as an expectation/oracle, deduplicates recipe IDs and records a seed. Current file commit: `0c2cbfd62470f7a452ec6bd02fa191363ca00c6b`.
+4. **Diagnostic command skeleton** — `DegCraftingCommand.java`. Registers permission-gated `/degcrafting [count]` with default 10 and bounded count. It reports sampled recipes and has a verifier hook for the production Stage 1 service. The hook is not currently installed; until it is, the command explicitly reports INCONCLUSIVE and never claims it generated or passed an output. Command commit: `336e6a2e06bd74979012be9d8336a02353c6ee7e`.
+5. **Feature Preservation Lock** — `docs/FEATURE_PRESERVATION_LOCK.md`. Establishes permanent feature IDs, stepwise acceptance states and a no-regression removal rule. The current matrix is explicitly an initial inventory, not a claim of exhaustive parity.
+6. **End-to-end Stage 1 blueprint** — `docs/STAGE1_END_TO_END_ARCHITECTURE.md`. Defines the common crafting pipeline, intent resolver, full template catalogue, fresh output adapters, state-transfer ledger, red/green rules, variation history, batch testing and staged delivery order.
+7. **Random-test and intent requirements handoff** — `docs/STAGE1_CRAFT_INTENT_AND_BATCH_TEST.md`.
+8. **Originality and clean-room plan** — `docs/CLEAN_ROOM_ORIGINAL_REWRITE.md` remains the top-level source of truth for branch boundaries and release gates.
 
-## Current verification
+## What is deliberately NOT complete
 
-- Clean-room domain core source: committed.
-- Deterministic verification: wired into the existing verification entry point.
-- Exact-head GitHub Actions build for current HEAD: pending; do not mark PASS until completed.
-- Minecraft client/server runtime: not yet performed for this branch.
-- Full clean-room source/resource audit: not yet complete.
-- Legacy AICraftingTable and NeoForge-port source/assets are still present in the starting snapshot and have not yet been replaced.
-- Original 2.0.0 behavioral parity: not yet complete.
+- The independent entrypoint/bootstrap and full runtime are not implemented.
+- The new intent analyzer is not yet fed by a live `ItemStack` snapshot adapter.
+- The all-mod registry catalogue is not yet bridged into the clean-room composition engine.
+- Fresh AICraft item/block/food/armor/brush/etc. output adapters are not yet integrated with the clean-room pipeline.
+- The template decision core is not yet the service used by the crafting menu.
+- State transfer adapters and read-back verification are not integrated end-to-end.
+- `/degcrafting 10` has a real sampling path but no installed full generation verifier yet; no true generation PASS can be reported.
+- The exact current HEAD does not yet have a verified successful build/runtime result.
+- Graphical client, dedicated-server behavior, world reload, networking/reconnect, full modpack and complete original 2.0.0 parity are not yet accepted.
+- Inherited AICraftingTable source/assets remain in the transitional starting snapshot and have not yet been replaced.
 
-## Next implementation queue
+## Next implementation queue — shortest reliable route
 
-1. Finish a source/resource/license provenance inventory and identify every inherited component to replace.
-2. Build an independently authored runtime bootstrap in the new namespace.
-3. Reimplement the crafting table, menu, 3-choice UI, result slot, recipe placement, remainder and consumption flow.
-4. Implement independent live recipe-stack snapshots, semantic ingredient roles and versioned recipe fingerprints.
-5. Bridge the clean-room composition engine to the live ITEM/BLOCK registry using new adapter contracts.
-6. Implement fresh output adapters, transfer ledger, persistence, synchronization and visual generation.
-7. Rebuild and compare every required observable behavior with the original 2.0.0 baseline.
-8. Remove inherited implementation/assets only after replacements pass their behavior and runtime gates.
+1. Run and fix the exact-head Java 21 / Gradle build; add self-test coverage for the new sampler and command contract.
+2. Build the first-party runtime bootstrap and live nine-slot `RecipeSnapshot` adapter.
+3. Bridge the live registry catalogue to the one-template composition engine.
+4. Implement one fully working fresh-item vertical slice using the shared Stage 1 service.
+5. Immediately implement a first-class placeable block vertical slice, including an anvil material-pattern test; do not let an item-only output contract reject blocks.
+6. Implement supported utility tool, armor, food, brush, book and other safe output adapters individually.
+7. Add state-transfer read-back and persistence tests (energy state, enchantments, durability, etc.).
+8. Install the same production verifier into `/degcrafting`; run reproducible random and deterministic acceptance suites.
+9. Complete client/server/save/network/parity gates, then replace/remove inherited source/resources and inspect the final JAR.
 
-## Acceptance rule
+## Verification rule
 
-Do not call the mod fully original or close the rewrite until inherited implementation/assets are replaced, attribution/licensing scope is correctly resolved, the packaged JAR contains the intended new code/resources, and full client/server/parity acceptance passes. Documentation and successful compilation alone are insufficient.
+A domain self-test, successful compile, command registration or documentation entry is not a runtime feature pass. A feature moves through DISCOVERED → SPECIFIED → IMPLEMENTED → LOGIC_TESTED → SERVER_VERIFIED → CLIENT_VERIFIED → PARITY_ACCEPTED, with justified N/A only where appropriate. No percentage uplift for this branch/domain-only milestone or an unverified build.
+
+Do not modify `main`, the primary integration branch, `start-testing` or PR #14 without explicit owner authorization.
