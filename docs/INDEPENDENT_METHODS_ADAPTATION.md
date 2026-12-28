@@ -152,3 +152,33 @@ These are priorities, not claims that the features have already been implemented
 
 ---
 **Status:** REVIEW COMPLETE; IMPLEMENTATION NOT YET CLAIMED. The next code change must be a separately scoped, independently authored implementation package with tests and exact-head evidence.
+
+## Source-code-level method inventory (reviewed after the initial documentation)
+
+The following observations are based on reading BORON's public Java implementation at the reviewed main revision, not copying its source. They refine the capability assessment:
+
+1. **Material-aware recipe analysis:** the project derives a material/capability profile from actual ItemStacks, including roles (tool/weapon/shield), durability/tier, food properties, enchantments, potion effects, inherited generated-item data, and thematic affordances. It distinguishes a thematic clue from proof that an executable mechanic exists.
+   - AI Craft direction: build a typed IngredientFacts/RecipeContext from our own 3x3 stack snapshots and live registries. Keep facts separate from model interpretation; preserve exact slot and component provenance. Avoid hard-coded lists as the only way to discover capabilities; use safe registered interfaces plus conservative vanilla facts.
+
+2. **Recipe identity isolation:** BORON fingerprints normalized recipe state so a shared display name cannot reuse another recipe's generated powers. It normalizes nested structured data before hashing and excludes presentation-only values.
+   - AI Craft direction: create our own versioned canonical recipe fingerprint using Minecraft registry IDs + normalized data components + all nine positions. Include a schema/version salt. Exclude only fields explicitly designated as presentation metadata. Add collision/changed-component regression tests. This is especially important for energy, enchantments, and generated-item inheritance.
+
+3. **Two-stage concept and mechanic planning:** the implementation first asks for concept/premise and ingredient roles, then asks for a bounded ability program against a JSON schema. The program is capped and validated; invalid entries are rejected and a small retry path is used.
+   - AI Craft direction: split concept, output family, visual plan, and mechanic plan into independent typed DTOs. Validate each DTO locally; one malformed mechanic must not invalidate an otherwise safe item concept or silently downgrade its output family. Use strict schema versions, enums, numeric bounds, size limits and explicit validation results.
+
+4. **Mechanic inheritance:** generated designs can carry bounded programs forward through later crafting. The material profile reads previously generated mechanics and merges inherited behavior with newly proposed behavior under limits.
+   - AI Craft direction: Stage 1 may preserve inherited supported mechanics through explicit adapter contracts, but must never copy arbitrary script/command payloads. Track mechanic origin, version, adapter ID and transfer outcome; reject duplicates and ambiguous ancestry. Full post-craft editing remains out of scope.
+
+5. **Local model option:** the public implementation can use a local Ollama endpoint for structured planning in addition to a hosted provider.
+   - AI Craft direction: treat local inference as an optional provider profile, not a required dependency. It should use the same normalized schema and validation path as hosted providers. If the endpoint is absent, the mod remains installable and clearly explains which provider configuration is missing.
+
+6. **Bounded runtime and feedback:** generated behavior runs through a bounded interpreter with finite rule counts, known operations, cooldowns, clamped values, limited target selection, and visible feedback. The project also has a separate dynamic-module/plugin route.
+   - AI Craft direction: adopt the boundedness and transparent feedback principles, not the dynamic class-loading design. Use an allowlisted action registry with typed parameters, server-thread execution, per-tick budgets, cooldown/state validation, target/radius caps and explicit user feedback. Unknown operations remain non-executable and UNKNOWN.
+
+7. **Virtual-player and candidate validation:** the wider project contains virtual-player fixtures, isolated test infrastructure, candidate health and release validation.
+   - AI Craft direction: adopt evidence-based test layers (schema, deterministic logic, disposable NeoForge server, CREATE/VERIFY persistence, then graphical client). Do not require a permanent test-server cluster for normal mod installation.
+
+8. **Text-to-pixel and visual wiring:** the project contains dedicated visual generation/wiring and icon normalization components.
+   - AI Craft direction: independently design a compact palette-plus-grid DTO, validate exact dimensions, palette size, transparency and bounds, then convert it with our existing SpritePipeline. Keep external image generation as a selectable alternative.
+
+These are method-level capability descriptions, not permission to copy implementation details. Our implementation must use different source code, class/API names, schemas, tests, prompts, UI and resource assets, designed around the current AI Craft repository and owner constraints.
