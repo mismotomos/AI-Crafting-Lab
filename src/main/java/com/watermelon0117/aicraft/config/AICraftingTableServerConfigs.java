@@ -17,6 +17,7 @@ public final class AICraftingTableServerConfigs {
 
         IDEA_REQUESTS_PER_COOLDOWN = builder
                 .comment("Maximum accepted AI idea-generation requests per player during one cooldown window.",
+                        "An accepted request is counted even if the AI service later returns an error.",
                         "Default -1 disables this legacy compatibility limit. Set a positive value to enable it.")
                 .defineInRange("ideaRequestsPerCooldown", -1, -1, Integer.MAX_VALUE);
 
