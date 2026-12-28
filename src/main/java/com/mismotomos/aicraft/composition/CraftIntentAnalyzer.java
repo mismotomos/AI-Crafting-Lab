@@ -280,7 +280,6 @@ public final class CraftIntentAnalyzer {
         SlotFact handle = grid.at(7);
         boolean bristleEvidence = bristle.hasAnyToken("feather", "brush_bristle", "bristle", "brushfiber");
         if (!bristleEvidence || !isMaterial(core) || !isHandle(handle)) return;
-        if (!nameMatches(grid.requestedName(), Intent.BRUSH) && !grid.requestedName().isBlank()) return;
         matches.add(new PatternMatch(Intent.BRUSH, "brush-bristle-core-handle",
                 Map.of(1, Role.BRUSH_BRISTLE, 4, Role.BRUSH_CORE, 7, Role.HANDLE), 6));
     }
@@ -288,7 +287,6 @@ public final class CraftIntentAnalyzer {
     private static void addStaffMatch(Grid grid, List<PatternMatch> matches) {
         if (!grid.occupiedSlots().equals(STAFF)) return;
         if (!isFocus(grid.at(0)) || !isHandle(grid.at(4)) || !isHandle(grid.at(8))) return;
-        if (!nameMatches(grid.requestedName(), Intent.STAFF) && !grid.requestedName().isBlank()) return;
         matches.add(new PatternMatch(Intent.STAFF, "staff-focus-and-shaft",
                 Map.of(0, Role.STAFF_FOCUS, 4, Role.STAFF_SHAFT, 8, Role.STAFF_SHAFT), 5));
     }
@@ -296,7 +294,6 @@ public final class CraftIntentAnalyzer {
     private static void addWandMatch(Grid grid, List<PatternMatch> matches) {
         if (!grid.occupiedSlots().equals(WAND)) return;
         if (!isFocus(grid.at(1)) || !isHandle(grid.at(4))) return;
-        if (!nameMatches(grid.requestedName(), Intent.WAND) && !grid.requestedName().isBlank()) return;
         matches.add(new PatternMatch(Intent.WAND, "wand-focus-and-handle",
                 Map.of(1, Role.WAND_FOCUS, 4, Role.WAND_HANDLE), 5));
     }
@@ -304,23 +301,23 @@ public final class CraftIntentAnalyzer {
     private static void addToolMatches(Grid grid, List<PatternMatch> matches) {
         Set<Integer> occupied = grid.occupiedSlots();
         if (occupied.equals(PICKAXE) && isToolHead(grid, List.of(0, 1, 2))
-                && hasHandles(grid, 4, 7) && nameMatches(grid.requestedName(), Intent.TOOL_PICKAXE)) {
+                && hasHandles(grid, 4, 7)) {
             matches.add(tool(Intent.TOOL_PICKAXE, "pickaxe-three-head-two-handle",
                     List.of(0, 1, 2), 5));
         }
         if (occupied.equals(SHOVEL) && isToolHead(grid, List.of(1))
-                && hasHandles(grid, 4, 7) && nameMatches(grid.requestedName(), Intent.TOOL_SHOVEL)) {
+                && hasHandles(grid, 4, 7)) {
             matches.add(tool(Intent.TOOL_SHOVEL, "shovel-head-two-handle", List.of(1), 5));
         }
         if ((occupied.equals(AXE_LEFT) || occupied.equals(AXE_RIGHT))
                 && isToolHead(grid, occupied.equals(AXE_LEFT) ? List.of(0, 1, 3) : List.of(1, 2, 5))
-                && hasHandles(grid, 4, 7) && nameMatches(grid.requestedName(), Intent.TOOL_AXE)) {
+                && hasHandles(grid, 4, 7)) {
             matches.add(tool(Intent.TOOL_AXE, "axe-head-two-handle",
                     occupied.equals(AXE_LEFT) ? List.of(0, 1, 3) : List.of(1, 2, 5), 5));
         }
         if ((occupied.equals(HOE_LEFT) || occupied.equals(HOE_RIGHT))
                 && isToolHead(grid, occupied.equals(HOE_LEFT) ? List.of(0, 1) : List.of(1, 2))
-                && hasHandles(grid, 4, 7) && nameMatches(grid.requestedName(), Intent.TOOL_HOE)) {
+                && hasHandles(grid, 4, 7)) {
             matches.add(tool(Intent.TOOL_HOE, "hoe-head-two-handle",
                     occupied.equals(HOE_LEFT) ? List.of(0, 1) : List.of(1, 2), 5));
         }
@@ -342,7 +339,7 @@ public final class CraftIntentAnalyzer {
         else if (occupied.equals(CHESTPLATE)) { intent = Intent.ARMOR_CHESTPLATE; pattern = "chestplate-shell"; }
         else if (occupied.equals(LEGGINGS)) { intent = Intent.ARMOR_LEGGINGS; pattern = "leggings-shell"; }
         else if (occupied.equals(BOOTS)) { intent = Intent.ARMOR_BOOTS; pattern = "boots-shell"; }
-        if (intent == null || !nameMatches(grid.requestedName(), intent)) return;
+        if (intent == null) return;
         boolean allArmorMaterials = occupied.stream().allMatch(slot -> isArmorMaterial(grid.at(slot)));
         if (!allArmorMaterials) return;
         matches.add(new PatternMatch(intent, pattern,
@@ -511,7 +508,7 @@ public final class CraftIntentAnalyzer {
                 slot(2, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
                 slot(4, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1),
                 slot(7, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1)));
-        if (mismatchedName.intent() == Intent.TOOL_PICKAXE) return false;
+        if (mismatchedName.intent() != Intent.AMBIGUOUS) return false;
 
         Decision helmet = analyze(grid("Iron Helmet",
                 slot(0, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
