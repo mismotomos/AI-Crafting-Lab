@@ -629,3 +629,10 @@ The isolated test JAR is available in this conversation as `/mnt/data/aicraft-ex
 Objective: improve the existing field-level transfer ledger so active utility attribute modifiers can be applied to a fresh AICraft result only when the exact selected registered template is present as a unique, actual recipe ingredient. Keep combat/damage/armor/attack modifiers, arbitrary CustomData, unknown reads, ambiguous sources and non-template sources out of operational transfer; record these explicitly as `PRESERVED_NOT_APPLIED` or `UNKNOWN`.
 
 Acceptance: exact source-template identity and unique source-slot proof; conservative active-modifier detection (empty component != active state); allowlist of movement/jump/fall/interaction/mining utility attributes only; merged modifiers survive on the new output stack; field ledger says APPLIED only after reading them back from the output; unsupported fields remain provenance-only; ambiguous unmatched sources stay UNKNOWN; debug self-test and VerificationSuite contract; dedicated-server CREATE/second-process VERIFY persistence of a movement-speed fixture. No overall percentage uplift until exact Build and runtime evidence passes.
+
+
+## DEC-20261228-004 — first-read requirement source for next Chief/agents
+
+The canonical literal archive of owner-authored requirements is `archive/project-memory/Original owner pastes`. Every new agent/Chief must read it before editing scope or implementation. Never paraphrase or alter its contents; only append complete messages actually written by the owner, verbatim and in chronological order. Assistant-authored handoff, analysis and proposals remain in separate documents. Trace every task/acceptance criterion back to this file; ask the owner when wording is ambiguous rather than inventing requirements.
+
+Latest archive commit: `29d9869802ebf845c399b93f85c0fb9ea3f16323`.
