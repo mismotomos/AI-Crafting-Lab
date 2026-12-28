@@ -26,7 +26,6 @@ Before template discovery/ranking, capture all 9 ItemStacks with exact slot orde
 - Shovel, axe, and hoe: each gets its own supported silhouette and semantic roles; never infer every metal/wood recipe as a tool.
 - Helmet, chestplate, leggings, boots: separate armor silhouettes, each requiring the corresponding result intent and material evidence.
 - Brush: bristle + core + handle; the selected template/output must provide real brush behavior.
-- Staff and wand: separate focus/shaft/handle patterns and identities; neither should be mistaken for a shovel or one another.
 - Blocks: use block-capable ingredient evidence and the desired block shape. Output must be a new placeable AICraft block with a registered placeable item representation.
 - Anvil: recognize the anvil-shaped pattern (three upper block materials plus four metal-ingot positions), and retain semantic roles. This must permit a custom material variant such as a netherite anvil without returning an existing vanilla anvil.
 - Books: distinguish ordinary books, enchanted inputs, and requested operations such as opening/sealing a turquoise book. Preserve book appearance/identity where the intended variation is a change of function, not an unrelated redesign.
