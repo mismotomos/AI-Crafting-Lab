@@ -38,6 +38,13 @@ def make_instance(root: Path, *, minecraft: str = "1.21.1", neoforge: str = "21.
     config = root / "minecraft" / "config"
     config.mkdir(parents=True)
     (config / "neoforge-server.toml").write_text("test-config=true\n", encoding="utf-8")
+    (config / "aicraft-server.toml").write_text(
+        "#Legacy comment from supplied instance\n"
+        "ideaRequestsPerCooldown = -1\n"
+        "craftsPerCooldown = -1\n"
+        'cooldown = "24h"\n',
+        encoding="utf-8",
+    )
     return root
 
 
@@ -87,8 +94,24 @@ class NeoForgeInstanceStagingTests(unittest.TestCase):
         self.assertFalse((self.server / "testing" / "session.lock").exists())
         self.assertTrue((self.instance / "minecraft" / "saves" / "testing" / "session.lock").exists())
         self.assertTrue((self.server / "config" / "neoforge-server.toml").is_file())
+        self.assertFalse((self.server / "config" / "aicraft-server.toml").exists())
+        self.assertTrue((self.instance / "minecraft" / "config" / "aicraft-server.toml").is_file())
+        self.assertTrue(report["aicraft_server_config_regenerated_from_mod_spec"])
+        self.assertTrue(report["source_aicraft_server_config_unchanged"])
+        self.assertIsNotNone(report["source_aicraft_server_config_sha256"])
         self.assertIn("online-mode=true", (self.server / "server.properties").read_text())
         self.assertTrue((self.server / "aicraft-instance-stage-report.json").is_file())
+
+    def test_rejects_enabled_legacy_craft_quota_in_supplied_config(self) -> None:
+        source_config = self.instance / "minecraft" / "config" / "aicraft-server.toml"
+        source_config.write_text(
+            "ideaRequestsPerCooldown = -1\n"
+            "craftsPerCooldown = 5\n"
+            'cooldown = "24h"\n',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(InstanceError, "craftsPerCooldown"):
+            stage_instance(self.instance, self.server, self.build_jar)
 
     def test_rejects_output_inside_original_instance(self) -> None:
         with self.assertRaisesRegex(InstanceError, "outside the supplied source instance"):
