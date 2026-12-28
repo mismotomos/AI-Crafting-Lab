@@ -1155,3 +1155,19 @@ The new engine selects one exact existing template plus one trusted fresh-output
 Keep every applicable upstream/contributor license and attribution while inherited material remains in source or packaged artifacts. Only reconsider notices after provenance inventory and artifact scans prove the covered material has been fully replaced/removed. This is an engineering process, not a legal guarantee.
 
 Clean-room acceptance sequence: complete provenance inventory; independent bootstrap; independent table/menu/three-choice/result workflow; independent recipe snapshots/roles/fingerprints; live registry + template adapter integration; fresh output families and transfer ledger; independent visual/provider/persistence/networking systems; full client/dedicated-server/multiplayer/reload/parity acceptance; then remove retired inherited implementation/resources. Do not raise the Stage 1 percentage for documentation, a domain-only package, or an unverified build. Preserve main, primary integration and start-testing branches.
+
+
+## DEC-20261228-004 — verbatim owner requirements archive is the canonical source
+
+The owner explicitly designated `Original owner pastes` on `archive/project-memory` as the authoritative source for requirements actually stated by the owner. Its content must remain a literal archive of the owner's own messages:
+- Never paraphrase, summarize, correct spelling, normalize punctuation, translate, reorder, split, or rewrite existing owner messages.
+- Only append complete owner-authored messages verbatim, in their original order.
+- Never add assistant-generated interpretations, implementation plans, status summaries, or invented requirements to that file.
+- The owner may continue adding to it directly.
+- All implementation specs, branch handoffs, task assignments and acceptance tests must derive from this file and point back to it. When requirements conflict or are ambiguous, consult the exact original wording and ask the owner rather than inventing intent.
+
+Canonical source: `archive/project-memory/Original owner pastes`  
+Latest archive content commit: `29d9869802ebf845c399b93f85c0fb9ea3f16323`  
+Latest archive blob SHA: `934edd4c5fbad01b21d76954365a752a156b1e43`
+
+This archive already contains the long owner requirement message and the earlier block/anvil/`/degcrafting 10` request. Four additional actual owner messages from this conversation were appended verbatim in commit `29d9869802ebf845c399b93f85c0fb9ea3f16323`. No assistant-authored text was added to the archive.
