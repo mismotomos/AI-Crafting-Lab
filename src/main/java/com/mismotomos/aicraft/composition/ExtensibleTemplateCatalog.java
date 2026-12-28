@@ -58,6 +58,7 @@ public final class ExtensibleTemplateCatalog {
             boolean placeable
     ) {
         public Template {
+            registryId = normalizeId(registryId);
             requireId(registryId, "template registry ID");
             Objects.requireNonNull(kind, "kind");
             classLineage = normalized(classLineage);
@@ -92,6 +93,7 @@ public final class ExtensibleTemplateCatalog {
             boolean createsPlaceableOutput
     ) {
         public Adapter {
+            id = normalizeId(id);
             requireId(id, "adapter ID");
             Objects.requireNonNull(sourceKind, "sourceKind");
             supportedTemplateIds = normalized(supportedTemplateIds);
@@ -487,6 +489,27 @@ public final class ExtensibleTemplateCatalog {
                 Set.of("minecraft:combat/mace_attack"), Set.of(), Set.of(), false));
         if (sourceCopy.selected().isPresent()
                 || sourceCopy.evaluations().get(0).status() != Status.REJECTED) return false;
+
+        // A capability from one template cannot be fused with a second
+        // template's feature to manufacture a false verified composite.
+        Template maceOnly = template("minecraft:mace", RegistryKind.ITEM,
+                Set.of("net.minecraft.world.item.MaceItem"), Set.of(),
+                Set.of("minecraft:combat/mace_attack"), Set.of(), Set.of(), Set.of(), false);
+        Template energyOnly = template("examplemod:energy_cell", RegistryKind.ITEM,
+                Set.of("examplemod.EnergyCellItem"), Set.of(),
+                Set.of("examplemod:stored_energy"), Set.of(), Set.of(), Set.of(), false);
+        Adapter maceOnlyRoute = adapter("aicraft:mace_only", RegistryKind.ITEM,
+                Set.of("minecraft:mace"), Set.of(), Set.of("aicraft:item/composite"),
+                Set.of("minecraft:combat/mace_attack"), Set.of(), Set.of(), Set.of(), Set.of(), true, false);
+        Adapter energyOnlyRoute = adapter("aicraft:energy_only", RegistryKind.ITEM,
+                Set.of("examplemod:energy_cell"), Set.of(), Set.of("aicraft:item/composite"),
+                Set.of("examplemod:stored_energy"), Set.of(), Set.of(), Set.of(), Set.of(), true, false);
+        ExtensibleTemplateCatalog noFusionCatalog = new ExtensibleTemplateCatalog(
+                List.of(maceOnly, energyOnly), List.of(maceOnlyRoute, energyOnlyRoute));
+        Decision noFusion = noFusionCatalog.choose(new Request("aicraft:item/composite", RegistryKind.ITEM,
+                Set.of("minecraft:combat/mace_attack", "examplemod:stored_energy"),
+                Set.of(), Set.of(), false));
+        if (noFusion.selected().isPresent()) return false;
 
         return true;
     }
