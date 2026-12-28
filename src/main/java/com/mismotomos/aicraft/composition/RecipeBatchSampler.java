@@ -11,12 +11,12 @@ import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.HoeItem;
-import net.minecraft.world.item.component.DataComponents;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeTypes;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 
 import java.util.ArrayList;
@@ -128,7 +128,7 @@ public final class RecipeBatchSampler {
             throw new IllegalArgumentException("Batch size must be between 1 and 100.");
         }
 
-        List<RecipeHolder<?>> loaded = level.getRecipeManager().getAllRecipesFor(RecipeTypes.CRAFTING);
+        List<RecipeHolder<?>> loaded = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING);
         List<RecipeCase> candidates = new ArrayList<>();
         int rejected = 0;
         Random random = new Random(seed);
