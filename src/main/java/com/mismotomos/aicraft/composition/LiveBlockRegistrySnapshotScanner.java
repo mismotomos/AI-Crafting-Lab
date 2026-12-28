@@ -1,6 +1,6 @@
 package com.mismotomos.aicraft.composition;
 
-import net.minecraft.core.BuiltInRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
