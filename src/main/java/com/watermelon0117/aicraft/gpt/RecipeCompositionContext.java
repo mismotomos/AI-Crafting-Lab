@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
+import com.watermelon0117.aicraft.gpt.opanai.BlockJudge;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -439,6 +440,28 @@ public final class RecipeCompositionContext {
         boolean energyUnknownIsNotPositive = "NO_CAPABILITY".equals(
                 feather.getAsJsonObject("facts").getAsJsonObject("energy").get("status").getAsString())
                 && feather.getAsJsonArray("limitations").size() >= 3;
-        return slotsPreserved && noMechanicGeneration && fingerprintPresent && energyUnknownIsNotPositive;
+        // Block-planner regression: a real chest ingredient is identified as a
+        // BlockEntity source, but the block planner's policy still forbids
+        // claiming or recreating its storage/interaction behavior.
+        ItemStack[] blockGrid = new ItemStack[9];
+        java.util.Arrays.fill(blockGrid, ItemStack.EMPTY);
+        blockGrid[0] = new ItemStack(Items.CHEST);
+        blockGrid[4] = new ItemStack(Items.STONE);
+        ItemStackArray blockRecipe = new ItemStackArray(blockGrid);
+        JsonObject blockContext = create("Stone Generator Block", "block", blockRecipe, null);
+        JsonObject chestFacts = blockContext.getAsJsonArray("ingredients")
+                .get(0).getAsJsonObject().getAsJsonObject("facts");
+        String blockPrompt = BlockJudge.buildPrompt("Stone Generator Block",
+                blockRecipe.getDisplayNames(), blockRecipe.getDetailedDescriptions(),
+                "minecraft:stone", blockRecipe);
+        String blockPolicy = BlockJudge.systemPrompt();
+        boolean blockFactsAndPolicy = "minecraft:chest".equals(chestFacts.get("block_id").getAsString())
+                && chestFacts.get("block_entity").getAsBoolean()
+                && blockPrompt.contains("SERVER-DERIVED INGREDIENT COMPOSITION CONTEXT")
+                && blockPrompt.contains("minecraft:chest")
+                && blockPolicy.contains("An ingredient's possible contribution is not proof of block behavior")
+                && blockPolicy.contains("Never infer a new capability, interactive behavior, BlockEntity");
+        return slotsPreserved && noMechanicGeneration && fingerprintPresent
+                && energyUnknownIsNotPositive && blockFactsAndPolicy;
     }
 }
