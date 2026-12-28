@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original, chief/extended-output-routing-unlimited, chief/original-clean-room-rewrite ]
+    branches: [ main, chief/generated-blocks-neoforge, chief/restart-2.0.0-from-original, chief/extended-output-routing-unlimited, chief/original-clean-room-rewrite, chief/stage1-generic-output-foundation ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
