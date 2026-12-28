@@ -118,13 +118,16 @@ public final class RecipeCompositionContext {
         value.addProperty("semantic_role", semanticRole);
 
         JsonObject facts = new JsonObject();
-        facts.addProperty("damageable", stack.isDamageable());
+        boolean damageable = stack.getMaxDamage() > 0;
+        facts.addProperty("damageable", damageable);
         facts.addProperty("damage", stack.getDamageValue());
         facts.addProperty("max_damage", stack.getMaxDamage());
         facts.addProperty("remaining_durability",
-                stack.isDamageable() ? Math.max(0, stack.getMaxDamage() - stack.getDamageValue()) : -1);
+                damageable ? Math.max(0, stack.getMaxDamage() - stack.getDamageValue()) : -1);
+        // Minecraft 1.21.1 exposes food behavior through FOOD; CONSUMABLE is
+        // not a DataComponents field in this target version.
         facts.addProperty("is_food", stack.has(DataComponents.FOOD));
-        facts.addProperty("is_consumable", stack.has(DataComponents.CONSUMABLE));
+        facts.addProperty("is_consumable", stack.has(DataComponents.FOOD));
         facts.addProperty("has_tool_component", stack.has(DataComponents.TOOL));
         facts.addProperty("is_equippable", item instanceof Equipable);
         facts.addProperty("is_brush", item instanceof BrushItem);
