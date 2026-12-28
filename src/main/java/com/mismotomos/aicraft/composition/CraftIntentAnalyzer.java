@@ -489,6 +489,87 @@ public final class CraftIntentAnalyzer {
         return Set.copyOf(result);
     }
 
+
+    /**
+     * Deterministic fixtures for Stage 1's recipe-intent contract.
+     */
+    public static boolean selfTest() {
+        Decision mixedPickaxe = analyze(grid("Mixed Alloy Pickaxe",
+                slot(0, "example:iron_ingot", false, Set.of("forge:ingots/iron"), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(1, "example:copper_ingot", false, Set.of("forge:ingots/copper"), Set.of(), Set.of(), false, false, false, "copper", 2),
+                slot(2, "minecraft:diamond", false, Set.of("forge:gems/diamond"), Set.of(), Set.of(), false, false, false, "diamond", 4),
+                slot(4, "minecraft:stick", false, Set.of("forge:tool_handles"), Set.of(), Set.of(), false, false, false, "wood", 1),
+                slot(7, "minecraft:stick", false, Set.of("forge:tool_handles"), Set.of(), Set.of(), false, false, false, "wood", 1)));
+        if (mixedPickaxe.intent() != Intent.TOOL_PICKAXE
+                || mixedPickaxe.confidence() != Confidence.HIGH
+                || mixedPickaxe.ingredientRoles().get(0) != Role.TOOL_HEAD_MATERIAL
+                || mixedPickaxe.ingredientRoles().get(4) != Role.HANDLE) return false;
+
+        Decision mismatchedName = analyze(grid("Iron Shovel",
+                slot(0, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(1, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(2, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(4, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1),
+                slot(7, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1)));
+        if (mismatchedName.intent() == Intent.TOOL_PICKAXE) return false;
+
+        Decision helmet = analyze(grid("Iron Helmet",
+                slot(0, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(1, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(2, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(3, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(5, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3)));
+        if (helmet.intent() != Intent.ARMOR_HELMET) return false;
+
+        Decision netheriteAnvil = analyze(grid("Netherite Anvil",
+                slot(0, "minecraft:iron_block", false, Set.of("minecraft:storage_blocks/iron"), Set.of(), Set.of(), true, false, false, "iron_block", 4),
+                slot(1, "minecraft:iron_block", false, Set.of("minecraft:storage_blocks/iron"), Set.of(), Set.of(), true, false, false, "iron_block", 4),
+                slot(2, "minecraft:iron_block", false, Set.of("minecraft:storage_blocks/iron"), Set.of(), Set.of(), true, false, false, "iron_block", 4),
+                slot(4, "minecraft:netherite_ingot", false, Set.of("forge:ingots/netherite"), Set.of(), Set.of(), false, false, false, "netherite", 5),
+                slot(6, "minecraft:netherite_ingot", false, Set.of("forge:ingots/netherite"), Set.of(), Set.of(), false, false, false, "netherite", 5),
+                slot(7, "minecraft:netherite_ingot", false, Set.of("forge:ingots/netherite"), Set.of(), Set.of(), false, false, false, "netherite", 5),
+                slot(8, "minecraft:netherite_ingot", false, Set.of("forge:ingots/netherite"), Set.of(), Set.of(), false, false, false, "netherite", 5)));
+        if (netheriteAnvil.intent() != Intent.ANVIL_BLOCK
+                || netheriteAnvil.ingredientRoles().get(0) != Role.ANVIL_BASE_BLOCK
+                || netheriteAnvil.ingredientRoles().get(4) != Role.ANVIL_METAL_INGOT) return false;
+
+        Decision brush = analyze(grid("Turquoise Brush",
+                slot(1, "minecraft:feather", false, Set.of(), Set.of(), Set.of(), false, false, false, "feather", 1),
+                slot(4, "example:turquoise_ingot", false, Set.of("forge:ingots"), Set.of(), Set.of(), false, false, false, "turquoise", 2),
+                slot(7, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1)));
+        if (brush.intent() != Intent.BRUSH
+                || brush.ingredientRoles().get(1) != Role.BRUSH_BRISTLE) return false;
+
+        Decision turquoiseBook = analyze(grid("Turquoise Book",
+                slot(4, "minecraft:book", false, Set.of(), Set.of(), Set.of(), false, false, false, "paper", 1),
+                slot(5, "example:turquoise_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "turquoise", 2)));
+        if (turquoiseBook.intent() != Intent.BOOK) return false;
+
+        Decision powered = analyze(grid("Powered Tool",
+                slot(0, "example:charged_cell", false, Set.of(), Set.of(), Set.of("example:energy"), false, true, false, "metal", 2),
+                slot(4, "example:enchanted_pickaxe", false, Set.of(), Set.of("net.minecraft.world.item.PickaxeItem"),
+                        Set.of("minecraft:enchantments"), false, false, true, "iron", 3)));
+        if (!powered.requiredStateTransfers().contains("energy_storage_state")
+                || !powered.requiredStateTransfers().contains("enchantments")) return false;
+
+        return true;
+    }
+
+    private static Grid grid(String name, SlotFact... occupied) {
+        SlotFact[] all = new SlotFact[9];
+        for (int i = 0; i < all.length; i++) all[i] = new SlotFact(i, "", 0,
+                Set.of(), Set.of(), Set.of(), false, false, false, "", 0);
+        for (SlotFact fact : occupied) all[fact.slot()] = fact;
+        return new Grid(List.of(all), name);
+    }
+
+    private static SlotFact slot(int index, String id, boolean blockItem, Set<String> tags,
+                                 Set<String> classes, Set<String> components, boolean placeable,
+                                 boolean energy, boolean enchanted, String material, int tier) {
+        return new SlotFact(index, id, 1, tags, classes, components, placeable,
+                energy, enchanted, material, tier);
+    }
+
     private static boolean containsNameToken(String value, String expected) {
         if (value == null || value.isBlank()) return false;
         for (String token : value.split("[^\\p{L}\\p{N}]+")) {
