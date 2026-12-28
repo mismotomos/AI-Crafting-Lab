@@ -659,8 +659,16 @@ public final class GeneratedItemClassRegistry {
             String requestedResult, ItemStackArray recipe,
             com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher.Match shape,
             String requiredImplementationId) {
+        return promptDescription(requestedResult, recipe, shape, requiredImplementationId, "");
+    }
+
+    public static String promptDescription(
+            String requestedResult, ItemStackArray recipe,
+            com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher.Match shape,
+            String requiredImplementationId, String requestedOutputKind) {
         return RuntimeImplementationCatalog.promptDescription(
-                getImplementations(), requestedResult, recipe, shape, requiredImplementationId);
+                getImplementations(), requestedResult, recipe, shape,
+                requiredImplementationId, requestedOutputKind);
     }
 
     private static ItemStack createLegacyStack(String requestedClass, ItemResult result) {
