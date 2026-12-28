@@ -1287,6 +1287,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
         String itemInit = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/init/ItemInit.java"));
+        String modEntry = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/AICraftingTable.java"));
         String workflow = Files.readString(Path.of(".github/workflows/extended-output-runtime.yml"));
 
         if (!smoke.contains("createEnergyTransferOutput")
@@ -1308,8 +1310,19 @@ public final class VerificationSuite {
         if (!energyStorage.contains("public static void configure(")
                 || !energyStorage.contains("public int receiveEnergy(")
                 || !energyStorage.contains("public int extractEnergy(")
-                || !energyStorage.contains("public static boolean isEnabled(")) {
-            throw new AssertionError("AICraft output EnergyStorage must be per-stack, operational and explicitly enabled.");
+                || !energyStorage.contains("public static boolean isEnabled(")
+                || !energyStorage.contains("Item[] outputTypes")
+                || !energyStorage.contains("selfTestOutputType(outputType)")) {
+            throw new AssertionError("AICraft output EnergyStorage must be per-stack, operational and tested on every native output family.");
+        }
+        String[] energyOutputTypes = {
+                "MAIN_ITEM", "MAIN_FOOD_ITEM", "MAIN_BRUSH_ITEM", "MAIN_ELYTRA",
+                "MAIN_HELMET", "MAIN_CHESTPLATE", "MAIN_LEGGINGS", "MAIN_BOOTS"
+        };
+        for (String outputType : energyOutputTypes) {
+            if (!modEntry.contains(outputType + ".get()")) {
+                throw new AssertionError("EnergyStorage capability is not registered for native output " + outputType + ".");
+            }
         }
         if (!itemInit.contains("meta_item")
                 || !smoke.contains("aicraft:meta_item")) {
