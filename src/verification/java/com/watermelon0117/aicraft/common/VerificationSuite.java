@@ -446,7 +446,7 @@ public final class VerificationSuite {
                 || !validator.contains("source_item_id mismatch")
                 || !validator.contains("validateKnownServerRole")
                 || !validator.contains("validateContribution")
-                || !validator.contains("This plan cannot create behavior")
+                || !validator.contains("never authorizes an executable mechanic")
                 || !validator.contains("INHERITED_AICRAFT_PROFILE")) {
             throw new AssertionError("Ingredient composition plans must fail closed on invalid IDs, roles and unsupported source facts.");
         }
