@@ -250,3 +250,21 @@ Queue these as sequential, non-overlapping implementation packages; each require
 7. Single-JAR install acceptance and original 2.0.0 parity.
 
 Rejected for Stage 1: arbitrary model-generated Java compilation/execution; downloaded client code; mandatory Linux/systemd/Python or permanent server pools; multiple mandatory workstations; daily crafting quotas; BORON source/prompts/assets/UI/tests/API text. These are not implementation tasks. Do not claim any of the backlog items complete based on this queue entry.
+
+
+## DEC-20261228-002 — owner mandates a fully original clean-room rewrite
+
+**New primary rewrite stream:** `chief/original-clean-room-rewrite`. Plan: `docs/CLEAN_ROOM_ORIGINAL_REWRITE.md`. This is a transitional branch copied from the preservation snapshot; inherited files are not original and must be replaced before release. Preservation branch continues to serve only as an implementation safety net and black-box behavioral reference. Do not cherry-pick/copy its implementation into the clean-room branch.
+
+**Chief queue (sequential, no overlapping source edits):**
+1. **CR-001 — provenance inventory (NEXT):** enumerate every source file, resource, prompt, test, binary dependency and license; classify inherited/independently authored/third-party/generated/unknown. Build a behavior matrix from owner requirements and observable 2.0.0 behavior.
+2. **CR-002 — independent runtime bootstrap:** new namespace `com.mismotomos.aicraft`, new entrypoint, registrations, lifecycle and configuration; prove minimal client and dedicated-server launch.
+3. **CR-003 — crafting vertical slice:** independently author table/menu/3-choice selection/result/pickup/remainder/consumption/sync.
+4. **CR-004 — composition domain:** exact nine-slot snapshot, semantic roles, versioned fingerprint, all-mod registry search, one-template fit/route selection.
+5. **CR-005 — fresh outputs and transfer ledger:** typed item/block/food/brush/armor/tool/Elytra factories, supported state-transfer ledger and persistence.
+6. **CR-006 — visuals/provider/state/network:** independently authored visuals, provider-neutral transport, persistence, payload validation and reconnect synchronization.
+7. **CR-007 — remove inherited source/resources and perform full parity/release gates.**
+
+Already opened: first independent composition domain component `TemplateCompositionEngine` in `com.mismotomos.aicraft.composition`, with deterministic tests wired into `verifyModLogic`; exact-head Build pending/recheck. Its code commit: `6e623a91daf275103d57ab9b5b586d3002426b52`; verification wiring: `3fd5bb656276695952ce48fdf70e7516d5d19509`.
+
+Rules: no BORON source/prompt/tests/assets/UI/config/API text; no inherited AICraftingTable code or decompiled/reconstructed implementation; no rename-only rewrite. Use only APIs/documentation and observable behavioral requirements. Preserve all applicable license/attribution notices until provenance and artifact scans verify removal. The Stage 1 percentage does not rise for this documentation/branch/domain-only package or until the corresponding owner checklist behavior has exact passing test/runtime evidence.
