@@ -32,9 +32,11 @@ public class GPTItemGenerator {
             "that the selected base template does not already provide.\n" +
             "Use ingredient_composition_context as the structured, position-accurate profile of the exact recipe. " +
             "Read each slot's semantic_role and actual facts separately. possible_contributions are conditional hints, " +
-            "not permission to grant behavior: only use a transfer when an existing AICraft transfer path supports it. " +
-            "Keep ingredient provenance attached to its exact slot. Do not treat display names, material roles, tags, " +
-            "or a capability on an ingredient as proof that the final output supports that mechanic.\n" +
+            "not permission to grant behavior. Treat existing_transfer_policy as the authoritative list of what AICraft " +
+            "can already transfer and under which source-selection conditions. Never promise that a state will transfer " +
+            "when the policy says provenance-only, unsupported, or ambiguous. Keep ingredient provenance attached to its " +
+            "exact slot. Do not treat display names, material roles, tags, or a capability on an ingredient as proof " +
+            "that the final output supports that mechanic.\n" +
             "The selected template is the single source of base behavior. Other recipe ingredients may contribute " +
             "compatible material, appearance, enchantment, durability, energy, or other stack state only where " +
             "the existing AICraft implementation explicitly supports that transfer. Do not merge unrelated " +
