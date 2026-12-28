@@ -1,6 +1,7 @@
 package com.watermelon0117.aicraft.common;
 
 import com.watermelon0117.aicraft.crafting.RepairDurability;
+import com.mismotomos.aicraft.composition.TemplateCompositionEngine;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import net.minecraft.nbt.CompoundTag;
@@ -23,7 +24,16 @@ public final class VerificationSuite {
     private VerificationSuite() {
     }
 
+    private static void verifyCleanRoomTemplateCompositionEngine() {
+        if (!TemplateCompositionEngine.selfTest()) {
+            throw new AssertionError(
+                    "The independent composition engine must select one verified template, reject cross-template mechanic fusion, and keep UNKNOWN evidence unselected.");
+        }
+        System.out.println("[AICraft clean-room verification] Single-template composition engine: PASS");
+    }
+
     public static void main(String[] args) throws Exception {
+        verifyCleanRoomTemplateCompositionEngine();
         verifyRepairDurabilityFormula();
         verifyAdaptiveTextureResolutions();
         verifyVisualArchitectResponseCompatibility();
