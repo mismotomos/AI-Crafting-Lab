@@ -67,3 +67,8 @@ The preservation branch is only a comparison and safety stream. Transfer owner r
 A domain self-test, successful compile, command registration or documentation entry is not a runtime feature pass. A feature moves through DISCOVERED → SPECIFIED → IMPLEMENTED → LOGIC_TESTED → SERVER_VERIFIED → CLIENT_VERIFIED → PARITY_ACCEPTED, with justified N/A only where appropriate. No percentage uplift for this branch/domain-only milestone or an unverified build.
 
 Do not modify `main`, the primary integration branch, `start-testing` or PR #14 without explicit owner authorization.
+
+
+## Canonical owner requirements source
+
+All scope, implementation and acceptance work must derive from `archive/project-memory/Original owner pastes`. This is the verbatim archive of the owner's actual messages. Every new Chief/agent must read it first. Never rewrite, paraphrase, correct, shorten, translate, reorder or annotate messages in that file. Only append complete owner-authored messages verbatim and chronologically. Keep assistant-authored architecture proposals and task handoffs in separate documents. When a proposed engineering detail is not explicitly stated in the owner archive, label it as a proposal, not as an owner requirement. Latest archive commit: `29d9869802ebf845c399b93f85c0fb9ea3f16323`.
