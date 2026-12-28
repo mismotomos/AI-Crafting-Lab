@@ -2,6 +2,7 @@ package com.mismotomos.aicraft.verification;
 
 import com.mismotomos.aicraft.composition.CraftIntentAnalyzer;
 import com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog;
+import com.mismotomos.aicraft.composition.Stage1DecisionPlanner;
 
 /**
  * Focused tests for the independently authored, extensible Stage 1 domain.
@@ -23,6 +24,12 @@ public final class Stage1ExtensionSuite {
                     "Craft intent analyzer failed: recipe patterns, mace roles, block shape families or ingredient state facts.");
         }
         System.out.println("[AICraft clean-room verification] Tool, armor and expanded block-shape craft intent: PASS");
+
+        if (!Stage1DecisionPlanner.selfTest()) {
+            throw new AssertionError(
+                    "Stage 1 decision planner failed: intent-to-template mapping, block shape routing or fail-closed behavior.");
+        }
+        System.out.println("[AICraft clean-room verification] Shared intent-to-template decision planner: PASS");
 
         System.out.println("[AICraft clean-room verification] Stage 1 extension suite: ALL PASS");
     }
