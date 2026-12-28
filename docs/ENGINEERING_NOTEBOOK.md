@@ -1426,3 +1426,14 @@ Useful capabilities to independently design: provider profiles; separate intent/
 Safety/scope boundary: no arbitrary model-generated Java compilation/execution or downloaded client code execution. A mechanic blueprint is data only and cannot create executable behavior without a trusted registered adapter. Tests must distinguish source-level checks, deterministic logic tests, dedicated-server CREATE/VERIFY, and actual graphical client/player tests.
 
 Provenance boundary: no BORON code, prompts, resource assets, UI, tests, module API text, or config text copied. This record captures broad capability ideas and our own architecture decisions. Existing upstream and contributor licenses/notices remain applicable; a clean-room approach is risk reduction, not a legal guarantee. No Stage 1 completion percentage is awarded for this review.
+
+
+## 2026-12-28 — clean-room original rewrite opened (DEC-20261228-002)
+
+Owner has strengthened the originality requirement: the final mod must be fully original, not only free of copied BORON code. The required implementation is independently designed and written. The old AICraftingTable 2.0.0 artifact is a black-box behavior contract only; no copying, decompilation, method reconstruction, light adaptation, or renamed reuse of its implementation. BORON contributes broad engineering concepts only; no source, prompt, tests, assets, UI, config or API text may be copied.
+
+Created `chief/original-clean-room-rewrite` from preservation snapshot `f0626080995e333f6e19bccc7a090ed568406268`. This is a transitional branch and still contains inherited source/resources; it must not be called fully original until these are replaced and absent from the packaged mod. Full plan: `docs/CLEAN_ROOM_ORIGINAL_REWRITE.md`. The previous implementation branch remains a preservation/reference stream; transfer specifications and black-box tests, not source.
+
+First new domain component: `com.mismotomos.aicraft.composition.TemplateCompositionEngine` (`6e623a91daf275103d57ab9b5b586d3002426b52`). It ranks one candidate at a time, requires one fresh-output route, verifies all required mechanics and state transfers on that same candidate, treats ingredient roles as preferences only, separates UNKNOWN/MISSING/REJECTED, and refuses cross-template behavior fusion. Deterministic fixtures were wired into `verifyModLogic` in `3fd5bb656276695952ce48fdf70e7516d5d19509`. Build workflow includes the branch and excludes the legacy reference JAR from the clean-room artifact (`36c3e803bdc4458d8cda144d096e95f6e4ee0f0d`).
+
+Current branch status update: `69ddf83b83be673ee18b5a81237cdbde8c3a9a59`. Exact-head Build was queued/running at the time of this journal entry; earlier runs were cancelled by subsequent pushes. Re-check the current branch head and run before claiming success. No Stage 1 percentage uplift. Existing upstream/legal notices remain until covered material is removed after provenance and artifact checks.
