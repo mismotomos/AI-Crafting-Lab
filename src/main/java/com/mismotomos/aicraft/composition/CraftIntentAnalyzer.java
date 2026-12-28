@@ -30,7 +30,6 @@ public final class CraftIntentAnalyzer {
         ANVIL_BLOCK,
         TOOL_PICKAXE,
         TOOL_SHOVEL,
-        TOOL_AXE,
         TOOL_HOE,
         ARMOR_HELMET,
         ARMOR_CHESTPLATE,
@@ -189,8 +188,6 @@ public final class CraftIntentAnalyzer {
 
     private static final Set<Integer> PICKAXE = Set.of(0, 1, 2, 4, 7);
     private static final Set<Integer> SHOVEL = Set.of(1, 4, 7);
-    private static final Set<Integer> AXE_LEFT = Set.of(0, 1, 3, 4, 7);
-    private static final Set<Integer> AXE_RIGHT = Set.of(1, 2, 4, 5, 7);
     private static final Set<Integer> HOE_LEFT = Set.of(0, 1, 4, 7);
     private static final Set<Integer> HOE_RIGHT = Set.of(1, 2, 4, 7);
     private static final Set<Integer> HELMET = Set.of(0, 1, 2, 3, 5);
@@ -284,12 +281,6 @@ public final class CraftIntentAnalyzer {
         if (occupied.equals(SHOVEL) && isToolHead(grid, List.of(1))
                 && hasHandles(grid, 4, 7)) {
             matches.add(tool(Intent.TOOL_SHOVEL, "shovel-head-two-handle", List.of(1), 5));
-        }
-        if ((occupied.equals(AXE_LEFT) || occupied.equals(AXE_RIGHT))
-                && isToolHead(grid, occupied.equals(AXE_LEFT) ? List.of(0, 1, 3) : List.of(1, 2, 5))
-                && hasHandles(grid, 4, 7)) {
-            matches.add(tool(Intent.TOOL_AXE, "axe-head-two-handle",
-                    occupied.equals(AXE_LEFT) ? List.of(0, 1, 3) : List.of(1, 2, 5), 5));
         }
         if ((occupied.equals(HOE_LEFT) || occupied.equals(HOE_RIGHT))
                 && isToolHead(grid, occupied.equals(HOE_LEFT) ? List.of(0, 1) : List.of(1, 2))
@@ -407,7 +398,6 @@ public final class CraftIntentAnalyzer {
         return switch (intent) {
             case TOOL_PICKAXE -> containsNameToken(value, "pickaxe") || containsNameToken(value, "кирк");
             case TOOL_SHOVEL -> containsNameToken(value, "shovel") || containsNameToken(value, "лопат");
-            case TOOL_AXE -> containsNameToken(value, "axe") || containsNameToken(value, "топор");
             case TOOL_HOE -> containsNameToken(value, "hoe") || containsNameToken(value, "мотыг");
             case ARMOR_HELMET -> containsNameToken(value, "helmet") || containsNameToken(value, "шлем");
             case ARMOR_CHESTPLATE -> containsNameToken(value, "chestplate") || containsNameToken(value, "нагруд");
