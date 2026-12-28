@@ -83,6 +83,46 @@ def tail(path: Path, lines: int = 45) -> str:
     )
 
 
+def capture_screenshot(path: Path) -> bool:
+    """Capture the current virtual X11 screen for headless-client diagnostics."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        result = subprocess.run(
+            ["import", "-window", "root", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"[FULL_MINECRAFT_CLIENT] SCREENSHOT_ERROR: {exc}", file=sys.stderr)
+        return False
+    if result.returncode != 0:
+        details = (result.stderr or result.stdout).strip()
+        print(f"[FULL_MINECRAFT_CLIENT] SCREENSHOT_ERROR: {details}", file=sys.stderr)
+        return False
+    print(f"[FULL_MINECRAFT_CLIENT] SCREENSHOT_CAPTURED={path}")
+    return path.is_file() and path.stat().st_size > 0
+
+
+def capture_window_title(path: Path) -> None:
+    """Record the focused X11 window title when xdotool is available."""
+    try:
+        result = subprocess.run(
+            ["xdotool", "getactivewindow", "getwindowname"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    if result.returncode == 0:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(result.stdout.strip() + "\n", encoding="utf-8")
+        print(f"[FULL_MINECRAFT_CLIENT] WINDOW_TITLE={result.stdout.strip()}")
+
+
 def launch_and_join(
     minecraft_directory: Path,
     version_marker: str,
@@ -91,6 +131,7 @@ def launch_and_join(
     server_log: Path,
     client_log: Path,
     timeout_seconds: int,
+    screenshot_prefix: Path | None = None,
 ) -> str:
     try:
         import minecraft_launcher_lib
@@ -147,12 +188,28 @@ def launch_and_join(
             stderr=subprocess.STDOUT,
             env=env,
         )
-        deadline = time.monotonic() + timeout_seconds
+        started = time.monotonic()
+        deadline = started + timeout_seconds
+        screenshot_marks = (15, 45, 90, 130)
+        captured_marks: set[int] = set()
         joined = False
         try:
             while time.monotonic() < deadline:
+                elapsed = int(time.monotonic() - started)
+                for mark in screenshot_marks:
+                    if screenshot_prefix is not None and elapsed >= mark and mark not in captured_marks:
+                        shot = screenshot_prefix.with_name(
+                            f"{screenshot_prefix.stem}-t{mark}s.png"
+                        )
+                        capture_screenshot(shot)
+                        capture_window_title(shot.with_suffix(".window.txt"))
+                        captured_marks.add(mark)
                 if server_has_player_joined(server_log, username):
                     joined = True
+                    if screenshot_prefix is not None:
+                        shot = screenshot_prefix.with_name(f"{screenshot_prefix.stem}-joined.png")
+                        capture_screenshot(shot)
+                        capture_window_title(shot.with_suffix(".window.txt"))
                     break
                 return_code = process.poll()
                 if return_code is not None:
@@ -163,9 +220,13 @@ def launch_and_join(
                 time.sleep(1)
 
             if not joined:
+                if screenshot_prefix is not None and not captured_marks:
+                    shot = screenshot_prefix.with_name(f"{screenshot_prefix.stem}-timeout.png")
+                    capture_screenshot(shot)
+                    capture_window_title(shot.with_suffix(".window.txt"))
                 raise ClientLaunchError(
                     f"Test player {username!r} did not join {server}:{port} "
-                    f"within {timeout_seconds}s.\n"
+                    f"within {timeout_seconds}s. Screenshots captured at {sorted(captured_marks)}.\n"
                     f"Client log tail:\n{tail(client_log)}\n"
                     f"Server log tail:\n{tail(server_log)}"
                 )
@@ -193,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=25565)
     parser.add_argument("--server-log", type=Path, required=True)
     parser.add_argument("--client-log", type=Path, required=True)
+    parser.add_argument("--screenshot-prefix", type=Path)
     parser.add_argument("--timeout", type=int, default=150)
     args = parser.parse_args(argv)
 
@@ -209,6 +271,7 @@ def main(argv: list[str] | None = None) -> int:
             args.server_log,
             args.client_log,
             args.timeout,
+            args.screenshot_prefix,
         )
     except (ClientLaunchError, OSError, ValueError) as exc:
         print(f"[FULL_MINECRAFT_CLIENT] FAIL: {exc}", file=sys.stderr)
