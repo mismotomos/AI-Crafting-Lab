@@ -134,6 +134,26 @@ A rewrite package is complete only when all apply:
 
 A successful build alone is never sufficient. Documentation-only commits do not increase Stage 1 completion.
 
+## First independently authored code package — template composition core
+
+**Source:** `src/main/java/com/mismotomos/aicraft/composition/TemplateCompositionEngine.java`  
+**Code commit:** `6e623a91daf275103d57ab9b5b586d3002426b52`  
+**Verification wiring:** `3fd5bb656276695952ce48fdf70e7516d5d19509`  
+**CI workflow wiring:** `36c3e803bdc4458d8cda144d096e95f6e4ee0f0d`
+
+The new domain engine is independently authored in the `com.mismotomos.aicraft` namespace and uses only Java standard-library types. It is not a port or wrapper around BORON or the inherited implementation.
+
+It currently:
+- Describes a request, exact registry candidate, mechanic evidence, transfer support and fresh-output route as immutable records.
+- Evaluates each candidate independently. All requested mechanics and required transfers must be present on the same candidate.
+- Requires an exact namespaced registry ID, a matching ITEM/BLOCK family, an allowed candidate and an explicit trusted fresh-output adapter.
+- Treats ingredient roles as ranking preferences only; they cannot prove mechanics.
+- Keeps UNKNOWN distinct from MISSING and REJECTED.
+- Selects exactly one compatible template, with deterministic tie-breaking; it never merges behavior across candidates.
+- Includes deterministic fixtures for real brush selection, rejecting a name-only/family mismatch, refusing split flight/energy features across candidates, preserving UNKNOWN, rejecting non-placeable block templates and deterministic ordering.
+
+The independent verification suite now runs this core's self-test. A dedicated build workflow has been enabled for the rewrite branch. **Do not mark this package verified until the exact-head CI run passes.** It is a domain-core milestone, not a complete crafting pipeline and not a Stage 1 percentage increase.
+
 ## First implementation queue
 
 1. Finish a complete source/resource provenance inventory.
