@@ -2,6 +2,7 @@ package com.watermelon0117.aicraft.common;
 
 import com.watermelon0117.aicraft.crafting.RepairDurability;
 import com.mismotomos.aicraft.composition.TemplateCompositionEngine;
+import com.mismotomos.aicraft.composition.CraftIntentAnalyzer;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import net.minecraft.nbt.CompoundTag;
@@ -24,6 +25,14 @@ public final class VerificationSuite {
     private VerificationSuite() {
     }
 
+    private static void verifyCleanRoomCraftIntentAnalyzer() {
+        if (!CraftIntentAnalyzer.selfTest()) {
+            throw new AssertionError(
+                    "Craft intent must distinguish tool/armor patterns, recognize anvil/block intent, retain state-transfer requirements, and preserve names.");
+        }
+        System.out.println("[AICraft clean-room verification] Nine-slot craft intent and semantic roles: PASS");
+    }
+
     private static void verifyCleanRoomTemplateCompositionEngine() {
         if (!TemplateCompositionEngine.selfTest()) {
             throw new AssertionError(
@@ -34,6 +43,7 @@ public final class VerificationSuite {
 
     public static void main(String[] args) throws Exception {
         verifyCleanRoomTemplateCompositionEngine();
+        verifyCleanRoomCraftIntentAnalyzer();
         verifyRepairDurabilityFormula();
         verifyAdaptiveTextureResolutions();
         verifyVisualArchitectResponseCompatibility();
