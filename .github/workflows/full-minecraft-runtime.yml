@@ -347,6 +347,7 @@ jobs:
               --port 25565 \
               --server-log "$client_server_log" \
               --client-log run/full-minecraft-client/aicraft-client.log \
+              --screenshot-prefix run/full-minecraft-client/aicraft-client-screen \
               --timeout 150
 
           grep -Fq 'joined the game' "$client_server_log"
