@@ -1277,11 +1277,10 @@ public final class RuntimeImplementationCatalog {
             String requiredImplementationId, String requestedOutputKind) {
         Snapshot current = snapshot();
         Set<String> tokens = searchTokens(requestedResult, recipe, shape);
-        String outputKind = requestedOutputKind == null ? ""
+        String rawOutputKind = requestedOutputKind == null ? ""
                 : requestedOutputKind.trim().toLowerCase(Locale.ROOT);
-        if (!Set.of("", "item", "block", "food", "brush", "armor", "tool", "elytra").contains(outputKind)) {
-            outputKind = "";
-        }
+        final String outputKind = Set.of("", "item", "block", "food", "brush", "armor", "tool", "elytra")
+                .contains(rawOutputKind) ? rawOutputKind : "";
         List<ItemDescriptor> selectedItems = current.items.stream()
                 .filter(ItemDescriptor::generationAllowed)
                 .sorted(Comparator.<ItemDescriptor>comparingInt(item ->
