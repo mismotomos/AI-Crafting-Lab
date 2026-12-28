@@ -161,7 +161,9 @@ jobs:
           test -f run/installed-server/testing/level.dat
           test -f run/installed-server/config/neoforge-server.toml
           test -f run/installed-server/mods/aicraft-2.0.0.jar
-          grep -Eq '^ideaRequestsPerCooldown[[:space:]]*=[[:space:]]*-1
+          grep -Fq 'ideaRequestsPerCooldown = -1' run/installed-server/config/aicraft-server.toml
+          grep -Fq 'craftsPerCooldown = -1' run/installed-server/config/aicraft-server.toml
+          echo "[FULL_MINECRAFT_INSTALL] supplied_world_config_and_unlimited_quotas_staged=PASS"
       - name: Boot, command-test, save, stop and reload the installed dedicated server
         shell: bash
         run: |
