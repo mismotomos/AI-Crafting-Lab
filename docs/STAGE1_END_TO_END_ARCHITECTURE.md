@@ -268,3 +268,8 @@ A milestone does not count as complete because documentation or a class was adde
 - clean-room provenance.
 
 No progress percentage is increased by a design document, domain-only helper, failed/cancelled build, or unconnected debug command.
+
+
+## Requirement provenance
+
+This is an assistant-authored implementation proposal. The authoritative wording of owner requirements lives in `archive/project-memory/Original owner pastes`. Read it before changing the scope described here. Distinguish proposals from stated requirements; the source archive must never be paraphrased or altered.
