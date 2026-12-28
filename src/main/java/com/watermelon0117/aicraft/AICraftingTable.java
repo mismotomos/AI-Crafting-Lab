@@ -45,6 +45,11 @@ public class AICraftingTable {
                         ? new AICraftEnergyStorage(stack) : null,
                 ItemInit.MAIN_ITEM.get(),
                 ItemInit.MAIN_FOOD_ITEM.get(),
-                ItemInit.MAIN_BRUSH_ITEM.get());
+                ItemInit.MAIN_BRUSH_ITEM.get(),
+                ItemInit.MAIN_ELYTRA.get(),
+                ItemInit.MAIN_HELMET.get(),
+                ItemInit.MAIN_CHESTPLATE.get(),
+                ItemInit.MAIN_LEGGINGS.get(),
+                ItemInit.MAIN_BOOTS.get());
     }
 }
