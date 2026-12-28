@@ -33,6 +33,7 @@ import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.TemplateCompatibilityScorer;
 import com.watermelon0117.aicraft.gpt.RecipeCompositionContext;
+import com.watermelon0117.aicraft.gpt.IngredientCompositionPlanValidator;
 import com.watermelon0117.aicraft.gpt.ImplementationDescriptor;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
@@ -173,6 +174,25 @@ public final class AICraftDebugCommand {
                         + RuntimeImplementationCatalog.blockCount() + " blocks")
                 .withStyle(ChatFormatting.AQUA), true);
         return 1;
+    }
+
+    private static List<com.watermelon0117.aicraft.gpt.opanai.ItemResult.IngredientPlanEntry>
+    buildDebugIngredientPlan(ItemStackArray recipe, RecipeShapeMatcher.Match shape) {
+        List<com.watermelon0117.aicraft.gpt.opanai.ItemResult.IngredientPlanEntry> plan =
+                new java.util.ArrayList<>();
+        for (int slot = 0; slot < 9; slot++) {
+            var entry = new com.watermelon0117.aicraft.gpt.opanai.ItemResult.IngredientPlanEntry();
+            entry.slot = slot;
+            ItemStack stack = recipe.items[slot];
+            entry.source_item_id = stack == null || stack.isEmpty()
+                    ? "EMPTY" : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            entry.role = stack == null || stack.isEmpty()
+                    ? "EMPTY" : RecipeShapeMatcher.roleForSlot(recipe, shape, slot);
+            entry.contribution = stack == null || stack.isEmpty() ? "NONE" : "VISUAL_ONLY";
+            entry.rationale = stack == null || stack.isEmpty() ? "" : "debug visual profile";
+            plan.add(entry);
+        }
+        return List.copyOf(plan);
     }
 
     private static int inspectVariationHistory(ServerPlayer player) {
@@ -561,7 +581,9 @@ public final class AICraftDebugCommand {
         };
         player.sendSystemMessage(Component.literal("Mechanic status: "
                 + (mechanicStatus.isBlank() ? "UNRECORDED" : mechanicStatus)
-                + " | recipe snapshot: " + aicraft.getString("recipeSnapshotStatus"))
+                + " | recipe snapshot: " + aicraft.getString("recipeSnapshotStatus")
+                + " | ingredient plan: " + (aicraft.getString("ingredientPlanStatus").isBlank()
+                ? "UNAVAILABLE" : aicraft.getString("ingredientPlanStatus")))
                 .withStyle(statusColor));
         if (!aicraft.getString("mechanicFailureReason").isBlank()) {
             player.sendSystemMessage(Component.literal("Mechanic reason: "
@@ -584,6 +606,7 @@ public final class AICraftDebugCommand {
                     + " | role=" + slot.getString("role")
                     + " | damage=" + slot.getInt("damage") + "/" + slot.getInt("maxDamage")
                     + " | energy=" + slot.getString("energyState")
+                    + " | plan=" + slot.getString("plannerRole") + "/" + slot.getString("plannerContribution")
                     + " | customData=" + slot.getString("sourceCustomDataStatus");
             player.sendSystemMessage(Component.literal(line));
             ListTag active = slot.getList("activeEnchantmentsData", Tag.TAG_COMPOUND);
@@ -927,13 +950,23 @@ public final class AICraftDebugCommand {
         brushResult.mechanic_description = "";
         brushResult.requires_mechanic = false;
         brushResult.special_book_operation = "none";
+        brushResult.ingredient_plan = buildDebugIngredientPlan(
+                brushGrid, RecipeShapeMatcher.match(brushGrid, "Turquoise Brush"));
         ItemStack generatedBrush = GeneratedItem.makeItem(
                 brushResult, "debug_turquoise_brush", "Turquoise Brush", brushGrid);
+        var persistedBrushSlots = MainItem.getAICraftData(generatedBrush)
+                .getList("recipeSlots", Tag.TAG_COMPOUND);
+        boolean compositionPlanPersisted = "VALIDATED".equals(
+                MainItem.getAICraftData(generatedBrush).getString("ingredientPlanStatus"))
+                && "BRUSH_BRISTLE".equals(persistedBrushSlots.getCompound(1).getString("plannerRole"))
+                && "BRUSH_CORE_MATERIAL".equals(persistedBrushSlots.getCompound(4).getString("plannerRole"))
+                && "HANDLE".equals(persistedBrushSlots.getCompound(7).getString("plannerRole"));
         ItemMechanicValidator.IdeaInspection brushMechanic =
                 ItemMechanicValidator.inspectIdeaOnStack("Turquoise Brush", generatedBrush);
         boolean brushOutputPassed = generatedBrush.getItem() instanceof BrushItem
                 && generatedBrush.getItem() != Items.BRUSH
                 && brushMechanic.mechanicRequired() && brushMechanic.mechanicVerified()
+                && compositionPlanPersisted
                 && !generatedBrush.isEmpty();
 
         // Three distinct registered vanilla Items with no material-tag
@@ -1040,6 +1073,7 @@ public final class AICraftDebugCommand {
                 && GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility();
         boolean templateCompatibilityPassed = TemplateCompatibilityScorer.selfTest();
         boolean compositionContextPassed = RecipeCompositionContext.selfTest();
+        boolean compositionPlanPassed = IngredientCompositionPlanValidator.selfTest();
         boolean blockOutputPassed = BlockOutputIntent.selfTest()
                 && ItemMechanicValidator.selfTestPlaceableIntentTokenization();
         boolean toolNameBoundaryPassed = ItemMechanicValidator.selfTestToolMechanicNameBoundaries();
@@ -1209,7 +1243,7 @@ public final class AICraftDebugCommand {
                 explicitOutputKindPassed, unlimitedCraftQuotaPassed, toolNameBoundaryPassed,
                 attributePassed, utilityAttributeTransferPassed, stackSnapshotPassed, blockEvidencePassed,
                 catalogPassed, templateCompatibilityPassed, compositionContextPassed,
-                blockOutputPassed, emptyBookRejected, enchantTransferPassed,
+                compositionPlanPassed, blockOutputPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
                 brushPatternPassed, brushOutputPassed, staffWandPatternsPassed,
@@ -1244,6 +1278,7 @@ public final class AICraftDebugCommand {
                 "Live catalog separates BlockItem from BLOCK templates, preserves legacy fallback and rejects TNT",
                 "Template compatibility ranking prefers existing BrushItem, ArmorItem, tool, Elytra and food behavior without inventing features",
                 "Structured composition context preserves exact ingredient slots, semantic roles, live facts and no-new-mechanics boundaries",
+                "Ingredient composition plan validates all nine exact source IDs, authoritative roles and real contribution facts; invalid claims fail closed",
                 "Explicit Russian/English block concepts route to generated blocks; block notebook is not a placeable block",
                 "Empty enchanted book is not accepted as an enchantment modifier",
                 "Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe",
