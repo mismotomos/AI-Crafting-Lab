@@ -1,17 +1,35 @@
 # AI CRAFTING LAB — OWNER PROJECT MEMORY / READ THIS FIRST
 
 **Owner:** mismotomos  
-**Last consolidated:** 2026-12-24  
+**Last consolidated:** 2026-12-28  
 **Repository:** https://github.com/mismotomos/AI-Crafting-Lab  
 **Canonical memory archive branch:** `archive/project-memory`  
-**Primary implementation branch:** `chief/restart-2.0.0-from-original`  
+**Active clean-room implementation branch:** `chief/original-clean-room-rewrite`  
+**Preservation/reference branch:** `chief/restart-2.0.0-from-original` (read-only for the clean-room stream)  
 **Implementation PR:** https://github.com/mismotomos/AI-Crafting-Lab/pull/14 (draft; do not merge without owner approval)  
 **Coordination branch:** `coordination/ai-chief-charter`  
 **Control Room / AI swarm message bus:** https://github.com/mismotomos/AI-Crafting-Lab/issues/5  
-**Original product foundation:** `AICraftingTable-1.21.1-2.0.0 (1).jar`  
+**Original behavioral reference:** `AICraftingTable-1.21.1-2.0.0 (1).jar` (black-box only for the clean-room stream)  
 **Original binary SHA-256:** `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`
 
-> **THE MAIN RULE:** This project is an extension and improvement of the original AICraftingTable 2.0.0 idea. It is an AI-powered item/block crafting and design mod. Do not turn it into a different mod, a fixed vanilla recipe picker, a generic progression system, or a conventional simulator. Preserve the original player's crafting experience and improve the intelligence and reliability behind it.
+> **THE MAIN RULE:** The final implementation is a fully original clean-room AICraft mod. Preserve the required observable experience and behaviour of AICraftingTable 2.0.0, but do not copy, decompile, reconstruct, lightly adapt or rename its implementation. The original JAR is a black-box behavioural reference only. It is an AI-powered item/block crafting and design mod. Do not turn it into a different mod, a fixed vanilla recipe picker, a generic progression system, or a conventional simulator. Preserve the original player's crafting experience and improve the intelligence and reliability behind it.
+
+## CURRENT AUTHORITATIVE OWNER DECISION — 2026-12-28 (DEC-20261228-002)
+
+This section supersedes older statements in this file and historical prompts that describe the final product as a source-based extension, identify `chief/restart-2.0.0-from-original` as the active implementation branch, or permit copying the original implementation.
+
+- **Active implementation stream:** `chief/original-clean-room-rewrite`.
+- **Preservation stream:** `chief/restart-2.0.0-from-original`, plus PR #14, remains a separate behavioural/comparison safety reference. Do not merge it into the clean-room stream or copy its implementation.
+- **main** and **start-testing** remain protected from unsolicited changes. Do not merge or alter PR #14 without explicit owner approval.
+- The original AICraftingTable 2.0.0 JAR is an immutable black-box specification. Preserve the required player-visible behaviour through independently authored implementations.
+- New first-party modules use `com.mismotomos.aicraft`. No BORON source, prompts, tests, assets, UI, config, API/module wording, or inherited AICraftingTable/NeoForge implementation may be copied, decompiled, reconstructed, lightly adapted, or renamed.
+- Retain applicable notices until a provenance inventory and final packaged-artifact scan prove the covered material has been removed.
+- Stage 1 remains the only active product stage. Its target is at least 60% before the next owner delivery checkpoint, but a build, domain-only code, documentation or agent activity is not a feature-completion increment. Use the full owner checklist and exact evidence.
+- On 2026-12-28, the live clean-room branch HEAD was `82d4f4761901dcd2d367a4a2e63f3482d34a072e`. Exact-head Build workflow run `52333055685` FAILED at `RecipeBatchSampler.java:173` because `isAllowedBatchOutput(ItemStack)` is unresolved. The build is NOT accepted; agents must re-fetch the live HEAD and workflow before acting. This failure record is a snapshot, not a substitute for checking current CI.
+- Current agent work must be dispatched through Control Room Issue #5 and `SWARM_TASK_QUEUE.md`, with one unique agent name, one exclusive task and one explicit branch/mode per claim. Do not infer that old assignments on the preservation branch still authorize new work.
+
+Source of decision: owner's direct Issue #5 comment `8154360958` and subsequent project direction. This record updates coordination context; it does not add assistant-authored text to `Original owner pastes`.
+
 
 This is the single current canonical owner-memory file. Its authoritative version lives on `archive/project-memory`. Every new AI session must read this file first, before relying on old chat summaries, embedded prompts, or branch-local notes. `main` retains an older historical snapshot from an earlier synchronization; it was deliberately left untouched and is not authoritative. Do not copy this full memory into implementation or coordination branches. Every working branch has its own root `BRANCH_STATUS.md` with that branch's purpose, completed work, open tasks, tests, and a link back here. This file is a memory/contract, not proof that every requirement is already implemented.
 
