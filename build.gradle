@@ -130,8 +130,18 @@ tasks.register('verifyModLogic', JavaExec) {
     enableAssertions = true
 }
 
+tasks.register('verifyCleanRoomCapabilities', JavaExec) {
+    group = 'verification'
+    description = 'Runs isolated regression checks for the independently authored extensible Stage 1 catalogue and recipe intent.'
+    dependsOn tasks.named('verificationClasses')
+    classpath = sourceSets.verification.runtimeClasspath
+    mainClass.set('com.mismotomos.aicraft.verification.Stage1ExtensionSuite')
+    enableAssertions = true
+}
+
 tasks.named('check') {
     dependsOn tasks.named('verifyModLogic')
+    dependsOn tasks.named('verifyCleanRoomCapabilities')
 }
 
 idea {
