@@ -264,7 +264,7 @@ public final class RuntimeSmokeTest {
         chest.setItem(3, energyOutput.copy());
         chest.setChanged();
         verifyEnergyTransferOutput(chest.getItem(3), 760);
-        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] ENERGY_TRANSFER_CREATE_PASS id={} capacity=1200 stored=760 sourceSlot=1 source=aicraft:main_item template=minecraft:stick",
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] ENERGY_TRANSFER_CREATE_PASS id={} capacity=1200 stored=760 sourceSlot=1 source=aicraft:meta_item template=minecraft:stick",
                 MainItem.getID(chest.getItem(3)));
 
         ItemStack ambiguousEnergy = createAmbiguousEnergyOutput();
@@ -327,7 +327,7 @@ public final class RuntimeSmokeTest {
                 MainItem.getAICraftData(storedUtilityAttributes).getString("templateRegistryId"));
         ItemStack storedEnergy = chest.getItem(3);
         verifyEnergyTransferOutput(storedEnergy, 760);
-        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] ENERGY_TRANSFER_RELOAD_PASS id={} stored=760 capacity=1200 sourceSlot=1 source=aicraft:main_item template=minecraft:stick",
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] ENERGY_TRANSFER_RELOAD_PASS id={} stored=760 capacity=1200 sourceSlot=1 source=aicraft:meta_item template=minecraft:stick",
                 MainItem.getID(storedEnergy));
         ItemStack storedAmbiguousEnergy = chest.getItem(4);
         verifyAmbiguousEnergyOutput(storedAmbiguousEnergy);
@@ -474,9 +474,9 @@ public final class RuntimeSmokeTest {
                     + (storage == null ? "NO_CAPABILITY" : storage.getEnergyStored() + "/" + storage.getMaxEnergyStored()));
         }
         boolean capacityOutcome = hasEnergyOutcome(
-                stack, "energy_capacity", "APPLIED", 1, "aicraft:main_item");
+                stack, "energy_capacity", "APPLIED", 1, "aicraft:meta_item");
         boolean chargeOutcome = hasEnergyOutcome(
-                stack, "energy_charge", "APPLIED", 1, "aicraft:main_item");
+                stack, "energy_charge", "APPLIED", 1, "aicraft:meta_item");
         if (!capacityOutcome || !chargeOutcome) {
             throw new IllegalStateException("Energy ledger mismatch: capacityOutcome=" + capacityOutcome
                     + ", chargeOutcome=" + chargeOutcome + ", sourceEnergyState="
