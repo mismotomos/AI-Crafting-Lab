@@ -1263,12 +1263,29 @@ public final class RuntimeImplementationCatalog {
             List<GeneratedItemClassRegistry.Implementation> legacyImplementations,
             String requestedResult, ItemStackArray recipe, RecipeShapeMatcher.Match shape,
             String requiredImplementationId) {
+        return promptDescription(legacyImplementations, requestedResult, recipe, shape,
+                requiredImplementationId, "");
+    }
+
+    /**
+     * Adds the intended output family to template ranking. The compatibility
+     * fit is a selection hint, never a mechanic-verification result.
+     */
+    public static String promptDescription(
+            List<GeneratedItemClassRegistry.Implementation> legacyImplementations,
+            String requestedResult, ItemStackArray recipe, RecipeShapeMatcher.Match shape,
+            String requiredImplementationId, String requestedOutputKind) {
         Snapshot current = snapshot();
         Set<String> tokens = searchTokens(requestedResult, recipe, shape);
+        String outputKind = requestedOutputKind == null ? ""
+                : requestedOutputKind.trim().toLowerCase(Locale.ROOT);
+        if (!Set.of("", "item", "block", "food", "brush", "armor", "tool", "elytra").contains(outputKind)) {
+            outputKind = "";
+        }
         List<ItemDescriptor> selectedItems = current.items.stream()
                 .filter(ItemDescriptor::generationAllowed)
                 .sorted(Comparator.<ItemDescriptor>comparingInt(item ->
-                                -itemRelevance(item, current, tokens, shape))
+                                -itemRelevance(item, current, tokens, shape, outputKind))
                         .thenComparing(ItemDescriptor::registryId))
                 .limit(MAX_PROMPT_ITEM_TEMPLATES)
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
@@ -1288,7 +1305,9 @@ public final class RuntimeImplementationCatalog {
         List<BlockDescriptor> selectedBlocks = current.blocks.stream()
                 .filter(BlockDescriptor::generationAllowed)
                 .sorted(Comparator.<BlockDescriptor>comparingInt(block ->
-                                -blockRelevance(block, current, tokens, shape))
+                                -blockRelevance(block, current, tokens, shape)
+                                - TemplateCompatibilityScorer.blockFit(outputKind, block.placeable(),
+                                        block.hasBlockEntity(), block.tagIds(), block.javaClass()).score())
                         .thenComparing(BlockDescriptor::registryId))
                 .limit(MAX_PROMPT_BLOCK_TEMPLATES)
                 .toList();
@@ -1300,6 +1319,9 @@ public final class RuntimeImplementationCatalog {
                 .append("This request contains a ranked candidate subset; the server retains and searches the complete registry.\n")
                 .append("Requested result: ").append(safePromptValue(requestedResult, 100)).append('\n')
                 .append("Detected recipe shape: ").append(shape == null ? "none" : shape.shapeName()).append('\n')
+                .append("Requested output family: ").append(outputKind.isBlank() ? "AI may select the best family" : outputKind).append('\n')
+                .append("Template family-fit scores are ranking hints only, not proof of mechanics.\n")
+                .append("Stage 1 combines existing registered behavior templates and compatible ingredient properties; it does not generate Java code or invent new mechanics.\n")
                 .append("IDs and class names locate candidates; they are NOT proof of mechanics.\n")
                 .append("Only attached runtime evidence may be used as evidence; final output is revalidated server-side.\n")
                 .append("ITEM CANDIDATES (").append(selectedItems.size()).append("; implementation_type=item):\n");
@@ -1316,6 +1338,14 @@ public final class RuntimeImplementationCatalog {
                     .append("|static_evidence=").append(safePromptValue(formatEvidence(implementation.staticEvidence()), 180))
                     .append("|stack_evidence=inspect the actual recipe ItemStack; default probe does not prove charge")
                     .append("|trusted_output_adapters=").append(promptOutputAdapterOptions(item.item()));
+            TemplateCompatibilityScorer.Fit itemFit = TemplateCompatibilityScorer.itemFit(
+                    outputKind, shape == null ? "" : shape.shapeName(),
+                    String.join(">", implementation.classHierarchy()), item.components(),
+                    item.tags(), String.join(" · ", item.inspection().features()),
+                    promptOutputAdapterOptions(item.item()));
+            prompt.append("|template_family_fit_score=").append(itemFit.score())
+                    .append("|template_family_fit_reasons=")
+                    .append(safePromptValue(itemFit.summary(), 240));
             if (item.blockItem) prompt.append("|kind=block_item");
             prompt.append('\n');
         }
@@ -1340,7 +1370,12 @@ public final class RuntimeImplementationCatalog {
                     .append("|can_occlude=").append(block.canOcclude)
                     .append("|block_entity=").append(block.hasBlockEntity)
                     .append("|placeable=").append(block.placeable)
-                    .append("|block_item=").append(block.blockItemId)
+                    .append("|block_item=").append(block.blockItemId);
+            TemplateCompatibilityScorer.Fit blockFit = TemplateCompatibilityScorer.blockFit(
+                    outputKind, block.placeable(), block.hasBlockEntity(), block.tagIds(), block.javaClass());
+            prompt.append("|template_family_fit_score=").append(blockFit.score())
+                    .append("|template_family_fit_reasons=")
+                    .append(safePromptValue(blockFit.summary(), 200))
                     .append('\n');
         }
 
@@ -1356,8 +1391,10 @@ public final class RuntimeImplementationCatalog {
                 .append("- If the selected ITEM candidate lists trusted_output_adapters, choose one exact adapter ID in output_adapter_id; use an empty output_adapter_id when it says none.\n")
                 .append("- Never use output_adapter_id for a BLOCK or legacy selection; never invent or infer adapter IDs.\n")
                 .append("- The selected Item/Block is a behavior template only; output must be a new AICraft item/block.\n")
-                .append("- Prefer the implementation whose real class/evidence matches the requested base behavior.\n")
-                .append("- All requested mechanics must be supported by the SAME output adapter; never combine evidence across candidates.\n")
+                .append("- Prefer the template with the strongest family-fit and real implementation evidence for the requested result. The score is a ranking hint, not proof.\n")
+                .append("- Use one compatible source template as the base behavior. Other ingredients may contribute only supported material/state properties; do not merge unrelated executable behaviors from multiple templates.\n")
+                .append("- Stage 1 does not write code or invent mechanics. It creates a fresh AICraft output by adapting an existing supported template/output route.\n")
+                .append("- All required existing behaviors must be supported by the SAME output implementation; never combine evidence across unrelated candidates.\n")
                 .append("- An absent/unknown evidence field is not verified. Do not invent capabilities, IDs, classes, or Java code.\n")
                 .append("- Energy values in the actual crafting stack override catalogue defaults.\n")
                 .append("- Select implementation_type=item for an Item ID, block for a Block ID, or legacy for a trusted adapter.\n")
@@ -1455,12 +1492,23 @@ public final class RuntimeImplementationCatalog {
 
     private static int itemRelevance(
             ItemDescriptor item, Snapshot current, Set<String> tokens, RecipeShapeMatcher.Match shape) {
+        return itemRelevance(item, current, tokens, shape, "");
+    }
+
+    private static int itemRelevance(
+            ItemDescriptor item, Snapshot current, Set<String> tokens,
+            RecipeShapeMatcher.Match shape, String requestedOutputKind) {
         ImplementationDescriptor implementation = current.itemImplementationsById.get(item.registryId);
         String corpus = (item.registryId + " " + item.javaClass + " " + item.descriptionKey + " "
                 + implementation.classHierarchy() + " " + item.components + " " + item.tags + " "
                 + item.attributes + " " + formatEvidence(implementation.staticEvidence()) + " "
                 + item.inspection.features()).toLowerCase(Locale.ROOT);
         int score = tokenScore(corpus, tokens);
+        TemplateCompatibilityScorer.Fit fit = TemplateCompatibilityScorer.itemFit(
+                requestedOutputKind, shape == null ? "" : shape.shapeName(),
+                String.join(">", implementation.classHierarchy()), item.components(), item.tags(),
+                String.join(" · ", item.inspection().features()), "");
+        score += fit.score();
         if (shape != null) {
             String type = shape.shapeName().toLowerCase(Locale.ROOT);
             if (corpus.contains(type)) score += 12;
