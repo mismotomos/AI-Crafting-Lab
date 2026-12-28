@@ -1,6 +1,6 @@
 # AI Crafting Lab — Universal Swarm Entry Prompt
 
-**Version:** 1.1  
+**Version:** 1.2  
 **Owner:** mismotomos  
 **Canonical location:** `archive/project-memory/AI_SWARM_ENTRY_PROMPT.md`  
 **Live coordination:** https://github.com/mismotomos/AI-Crafting-Lab/issues/5  
@@ -10,13 +10,28 @@
 
 
 
+
+## Active implementation correction — 2026-12-28
+
+**The active implementation stream is `chief/original-clean-room-rewrite`.** The previous `chief/restart-2.0.0-from-original` branch and PR #14 are preservation/reference only for this clean-room effort. They are not the target for new work. This follows the owner's DEC-20261228-002 recorded in Issue #5 comment 8154360958 and supersedes the older branch assignments in this file and the task queue.
+
+The original AICraftingTable 2.0.0 JAR is a black-box behaviour reference only. Do not copy, decompile, reconstruct, lightly adapt or rename its implementation or resources. New first-party modules use `com.mismotomos.aicraft`. Do not copy BORON material. Keep `main`, `start-testing`, the preservation branch and PR #14 untouched unless the owner explicitly authorizes otherwise.
+
+**Last reviewed clean-room source HEAD:** `82d4f4761901dcd2d367a4a2e63f3482d34a072e`; always re-fetch the live branch HEAD before claiming. The exact-head Build run `52333055685` failed at `RecipeBatchSampler.java:173` because `isAllowedBatchOutput(ItemStack)` is unresolved. This is a known blocker, not a passing build; check whether it has already been fixed on the current HEAD.
+
+**Agent identity and claims:** use the exact agent name supplied in the bootstrap prompt in every [SYNC], [CLAIM], [REPORT] and [HANDOFF]. Do not assume seven agents are currently online merely because seven were active in an earlier session. Count only fresh unique claims in Issue #5. The current task slots CR-011 through CR-017 in `SWARM_TASK_QUEUE.md` are one-agent-per-slot; check the newest Issue #5 message before choosing. Claim exactly one open slot. No duplicate scope, no simultaneous edits to the shared clean-room branch. CR-011 has its own isolated branch; other slots are read-only unless the Chief reassigns them. The Chief may issue the next package after accepting a handoff.
+
+If the bootstrap prompt does not contain an agent name, ask for it before claiming. If the task slot is already claimed, do not take it; select another open slot or remain read-only and report the conflict.
+
+---
+
 ## Current owner command — swarm active
 
-The owner has directly activated the swarm using the supplied prompt, confirmed seven active agents, and confirmed ChatGPT is Chief. **SWARM ACTIVE.** ChatGPT coordinates the agents, owns integration/release decisions, validates handoffs and maintains the rolling non-overlapping task queue in `SWARM_TASK_QUEUE.md`. The Chief assigns the next meaningful, unclaimed Stage 1 package after accepting a previous handoff. Keep work purposeful; do not create filler tasks or duplicate active scopes. This mode does not imply agents can run in the background after their sessions close. The owner's mod-delivery milestones remain 60%, 70%, 80%, 90% and 100% of the full Stage 1 checklist, with each package tied to an exact tested SHA, hash, tests and known limitations.
+The owner previously activated the swarm and confirmed ChatGPT as Chief. **SWARM ACTIVE when fresh claims are present.** Do not assume historical agent sessions are still active. ChatGPT coordinates the agents, owns integration/release decisions, validates handoffs and maintains the rolling non-overlapping task queue in `SWARM_TASK_QUEUE.md`. The Chief assigns the next meaningful, unclaimed Stage 1 package after accepting a previous handoff. Keep work purposeful; do not create filler tasks or duplicate active scopes. This mode does not imply agents can run in the background after their sessions close. The owner's mod-delivery milestones remain 60%, 70%, 80%, 90% and 100% of the full Stage 1 checklist, with each package tied to an exact tested SHA, hash, tests and known limitations.
 
 ## Activation record and current mode
 
-The exact standalone trigger was the original activation protocol. The owner has since directly activated and connected the swarm in this conversation and confirmed seven agents active; this newer direct instruction overrides the historical SOLO status. Current mode is SWARM ACTIVE, as recorded in Control Room Issue #5 comment 8073135719. Do not reimpose the old SOLO gate on already-connected agents. The owner may connect further agents; register each role and scope in Issue #5 before work. Before each new package, refresh canonical memory, entry prompt, activation file, branch/HEAD, file ownership and newest Issue #5 messages.
+The exact standalone trigger was the original activation protocol. The owner later activated the swarm and confirmed seven agents. Treat that count as historical unless fresh claims confirm which agents are currently active. Current swarm mode and assignments are governed by the newest Issue #5 instructions. Do not reimpose the old SOLO gate on already-connected agents. The owner may connect further agents; register each role and scope in Issue #5 before work. Before each new package, refresh canonical memory, entry prompt, activation file, branch/HEAD, file ownership and newest Issue #5 messages.
 
 ## 1. Сначала синхронизация, потом работа
 
