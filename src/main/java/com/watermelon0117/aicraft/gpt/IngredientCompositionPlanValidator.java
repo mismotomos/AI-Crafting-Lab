@@ -284,7 +284,10 @@ public final class IngredientCompositionPlanValidator {
         duplicateSlot.get(8).slot = 1;
         if (!rejects(duplicateSlot, recipe, shape)) return false;
 
-        return appendVisualSummary("grid", valid).contains("role=BRUSH_BRISTLE")
+        String visualSummary = appendVisualSummary("grid", valid);
+        return visualSummary.contains("role=BRUSH_BRISTLE")
+                && !visualSummary.contains("visual material hint")
+                && !visualSummary.contains("rationale=")
                 && rejects(valid, null, null);
     }
 
