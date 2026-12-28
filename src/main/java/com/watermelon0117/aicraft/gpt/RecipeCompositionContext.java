@@ -134,14 +134,16 @@ public final class RecipeCompositionContext {
         facts.addProperty("has_trim", stack.has(DataComponents.TRIM));
         facts.addProperty("has_custom_data", stack.has(DataComponents.CUSTOM_DATA));
         facts.addProperty("effective_attribute_modifier_count", effectiveAttributeCount(stack));
-        facts.addProperty("active_enchantments",
-                safe(String.valueOf(stack.getOrDefault(
-                        DataComponents.ENCHANTMENTS,
-                        net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY)), 512));
-        facts.addProperty("stored_enchantments",
-                safe(String.valueOf(stack.getOrDefault(
-                        DataComponents.STORED_ENCHANTMENTS,
-                        net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY)), 512));
+        var activeEnchantments = stack.getOrDefault(
+                DataComponents.ENCHANTMENTS,
+                net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+        var storedEnchantments = stack.getOrDefault(
+                DataComponents.STORED_ENCHANTMENTS,
+                net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+        facts.addProperty("has_active_enchantments", !activeEnchantments.isEmpty());
+        facts.addProperty("has_stored_enchantments", !storedEnchantments.isEmpty());
+        facts.addProperty("active_enchantments", safe(String.valueOf(activeEnchantments), 512));
+        facts.addProperty("stored_enchantments", safe(String.valueOf(storedEnchantments), 512));
         facts.add("component_types", componentTypes(stack));
         facts.add("item_tags", itemTags(stack));
         facts.add("tool_actions", toolActions(stack));
@@ -284,14 +286,13 @@ public final class RecipeCompositionContext {
                 result.add("visual_theme");
             }
         }
-        if (facts.has("active_enchantments")
-                && !facts.get("active_enchantments").getAsString().equals("{}")
-                && !facts.get("active_enchantments").getAsString().equals("ItemEnchantments{levels={}}")) {
-            result.add("enchantment_state_candidate_requires_compatible_existing_transfer");
+        if (facts.has("has_active_enchantments")
+                && facts.get("has_active_enchantments").getAsBoolean()) {
+            result.add("active_enchantments_candidate_compatible_entries_can_transfer_through_existing_logic");
         }
-        if (facts.has("stored_enchantments")
-                && !facts.get("stored_enchantments").getAsString().contains("levels={}")) {
-            result.add("stored_enchantment_candidate_requires_compatible_existing_transfer");
+        if (facts.has("has_stored_enchantments")
+                && facts.get("has_stored_enchantments").getAsBoolean()) {
+            result.add("stored_enchantments_are_provenance_only_in_ordinary_crafts_book_modifier_flow_is_separate");
         }
         if (facts.has("damageable") && facts.get("damageable").getAsBoolean()) {
             result.add("durability_state_candidate_requires_compatible_existing_transfer");
@@ -337,9 +338,11 @@ public final class RecipeCompositionContext {
 
     private static String normalizeOutputKind(String value) {
         if (value == null || value.isBlank()) return "unspecified";
-        String normalized = value.trim().toLowerCase(Locale.ROOT);
-        return Set.of("item", "block", "food", "brush", "armor", "tool", "elytra")
-                .contains(normalized) ? normalized : "unknown";
+        try {
+            return ItemIdeas.normalizeOutputKind(value);
+        } catch (IllegalArgumentException error) {
+            return "unknown";
+        }
     }
 
     private static String safe(String value, int maximum) {
