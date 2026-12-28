@@ -1553,7 +1553,8 @@ public final class VerificationSuite {
                 "1.21.1 NeoForge", "mmc-pack.json"));
         String gradleProperties = Files.readString(Path.of("gradle.properties"));
 
-        if (!config.contains("defineInRange(\"ideaRequestsPerCooldown\", -1, -1, Integer.MAX_VALUE)")
+        if (!config.contains("An accepted request is counted even if the AI service later returns an error.")
+                || !config.contains("defineInRange(\"ideaRequestsPerCooldown\", -1, -1, Integer.MAX_VALUE)")
                 || !config.contains("defineInRange(\"craftsPerCooldown\", -1, -1, Integer.MAX_VALUE)")
                 || !config.contains("AICraft has no daily craft cap")) {
             throw new AssertionError("Legacy idea/craft limits must default to disabled.");
