@@ -1,5 +1,6 @@
 #Maximum accepted AI idea-generation requests per player during one cooldown window.
 #An accepted request is counted even if the AI service later returns an error.
+#Default -1 disables this legacy compatibility limit. Set a positive value to enable it.
 ideaRequestsPerCooldown = -1
 #Maximum AI-item crafts per player during one cooldown window.
 #Default -1 disables this legacy compatibility limit; AICraft has no daily craft cap.
