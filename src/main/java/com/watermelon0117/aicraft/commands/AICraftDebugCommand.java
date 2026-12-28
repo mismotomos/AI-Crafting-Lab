@@ -32,6 +32,7 @@ import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.TemplateCompatibilityScorer;
+import com.watermelon0117.aicraft.gpt.RecipeCompositionContext;
 import com.watermelon0117.aicraft.gpt.ImplementationDescriptor;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
@@ -990,6 +991,7 @@ public final class AICraftDebugCommand {
                 && GeneratedItemClassRegistry.selfTestItemBlockTemplateSeparation()
                 && GeneratedItemClassRegistry.selfTestLegacySelectionCompatibility();
         boolean templateCompatibilityPassed = TemplateCompatibilityScorer.selfTest();
+        boolean compositionContextPassed = RecipeCompositionContext.selfTest();
         boolean blockOutputPassed = BlockOutputIntent.selfTest()
                 && ItemMechanicValidator.selfTestPlaceableIntentTokenization();
         boolean toolNameBoundaryPassed = ItemMechanicValidator.selfTestToolMechanicNameBoundaries();
@@ -1158,7 +1160,8 @@ public final class AICraftDebugCommand {
                 ideaOutputKindRoundTrip, outputKindNormalizationPassed, invalidOutputKindRejected,
                 explicitOutputKindPassed, unlimitedCraftQuotaPassed, toolNameBoundaryPassed,
                 attributePassed, utilityAttributeTransferPassed, stackSnapshotPassed, blockEvidencePassed,
-                catalogPassed, templateCompatibilityPassed, blockOutputPassed, emptyBookRejected, enchantTransferPassed,
+                catalogPassed, templateCompatibilityPassed, compositionContextPassed,
+                blockOutputPassed, emptyBookRejected, enchantTransferPassed,
                 unknownMechanicNotGreen, missingMechanicNameRed,
                 missingMechanicDescriptionVisible, verifiedMechanicDescriptionVisible,
                 brushPatternPassed, brushOutputPassed, staffWandPatternsPassed,
@@ -1192,6 +1195,7 @@ public final class AICraftDebugCommand {
                 "Placeable BlockItem implementation is detected",
                 "Live catalog separates BlockItem from BLOCK templates, preserves legacy fallback and rejects TNT",
                 "Template compatibility ranking prefers existing BrushItem, ArmorItem, tool, Elytra and food behavior without inventing features",
+                "Structured composition context preserves exact ingredient slots, semantic roles, live facts and no-new-mechanics boundaries",
                 "Explicit Russian/English block concepts route to generated blocks; block notebook is not a placeable block",
                 "Empty enchanted book is not accepted as an enchantment modifier",
                 "Real efficiency enchantment transfers from an enchanted book to a compatible pickaxe",
