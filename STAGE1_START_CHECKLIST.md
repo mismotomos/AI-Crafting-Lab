@@ -2,12 +2,16 @@
 
 **Owner:** mismotomos  
 **Canonical memory:** `archive/project-memory`  
-**Code/integration branch:** `chief/restart-2.0.0-from-original`  
+**Active clean-room implementation branch:** `chief/original-clean-room-rewrite`  
+**Preservation/reference branch:** `chief/restart-2.0.0-from-original` (read-only for the clean-room stream)  
 **Tracking:** [PR #14](https://github.com/mismotomos/AI-Crafting-Lab/pull/14), draft  
 **Product baseline:** original `AICraftingTable-1.21.1-2.0.0 (1).jar`, SHA-256 `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971`  
 **Scope:** Stage 1 only — create the new item's base functionality during the crafting operation.
 
-This checklist is an execution plan, not a feature-completion claim. All unchecked or partial items need source evidence and tests before they can be marked complete.
+This checklist is an execution plan, not a feature-completion claim.
+
+> **Authority correction (2026-12-28):** Owner decision DEC-20261228-002 in Control Room Issue #5 comment 8154360958 requires a fully original clean-room implementation. This checklist describes the required observable player features and acceptance outcomes, not permission to copy old implementation source. The active code stream is `chief/original-clean-room-rewrite`; the original AICraftingTable 2.0.0 JAR and `chief/restart-2.0.0-from-original` are black-box/reference-only for this stream. No source, decompiled/reconstructed implementation, assets, prompts, tests, UI, config or API/module wording may be copied or lightly adapted from AICraftingTable or BORON. Replace inherited material with independently authored equivalents, preserve applicable notices until provenance/artifact scans justify changes, and keep `main`, `start-testing` and PR #14 untouched absent explicit owner approval. Requirements below remain binding as observable behaviour but do not override the clean-room originality boundary.
+ All unchecked or partial items need source evidence and tests before they can be marked complete.
 
 ## 0. Non-negotiable Stage 1 product contract
 
