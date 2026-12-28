@@ -37,7 +37,6 @@ public final class CraftIntentAnalyzer {
         BLOCK_BUTTON,
         BLOCK_PRESSURE_PLATE,
         ANVIL_BLOCK,
-        TOOL_MACE,
         TOOL_PICKAXE,
         TOOL_SHOVEL,
         TOOL_HOE,
@@ -66,8 +65,6 @@ public final class CraftIntentAnalyzer {
         BLOCK_MATERIAL,
         ANVIL_BASE_BLOCK,
         ANVIL_METAL_INGOT,
-        MACE_HEAD_MATERIAL,
-        MACE_HANDLE,
         BRUSH_BRISTLE,
         BRUSH_CORE,
         BOOK_BASE,
@@ -207,15 +204,12 @@ public final class CraftIntentAnalyzer {
     private static final Set<Integer> LEGGINGS = Set.of(0, 1, 2, 3, 5, 6, 8);
     private static final Set<Integer> BOOTS = Set.of(0, 2, 3, 5);
     private static final Set<Integer> ANVIL = Set.of(0, 1, 2, 4, 6, 7, 8);
-    // Vanilla mace recipe: heavy core above the breeze-rod/handle.
-    private static final Set<Integer> MACE = Set.of(1, 4);
     private static final Set<Integer> BRUSH = Set.of(1, 4, 7);
 
     public static Decision analyze(Grid grid) {
         Objects.requireNonNull(grid, "grid");
         List<PatternMatch> matches = new ArrayList<>();
         addAnvilMatch(grid, matches);
-        addMaceMatch(grid, matches);
         addBrushMatch(grid, matches);
         addToolMatches(grid, matches);
         addArmorMatches(grid, matches);
@@ -275,18 +269,6 @@ public final class CraftIntentAnalyzer {
         for (int slot : List.of(0, 1, 2)) roles.put(slot, Role.ANVIL_BASE_BLOCK);
         for (int slot : List.of(4, 6, 7, 8)) roles.put(slot, Role.ANVIL_METAL_INGOT);
         matches.add(new PatternMatch(Intent.ANVIL_BLOCK, "anvil-workstation", roles, 6));
-    }
-
-    private static void addMaceMatch(Grid grid, List<PatternMatch> matches) {
-        if (!grid.occupiedSlots().equals(MACE)) return;
-        SlotFact head = grid.at(1);
-        SlotFact handle = grid.at(4);
-        boolean heavyCore = head.hasAnyToken("heavy_core", "heavycore");
-        boolean breezeHandle = handle.hasAnyToken("breeze_rod", "breezerod")
-                || isHandle(handle);
-        if (!heavyCore || !breezeHandle) return;
-        matches.add(new PatternMatch(Intent.TOOL_MACE, "mace-heavy-core-breeze-rod",
-                Map.of(1, Role.MACE_HEAD_MATERIAL, 4, Role.MACE_HANDLE), 6));
     }
 
     private static void addBrushMatch(Grid grid, List<PatternMatch> matches) {
@@ -459,7 +441,6 @@ public final class CraftIntentAnalyzer {
         if (name == null || name.isBlank()) return true;
         String value = normalize(name);
         return switch (intent) {
-            case TOOL_MACE -> containsNameToken(value, "mace") || containsNameToken(value, "булав");
             case BLOCK_SLAB -> containsNameToken(value, "slab") || containsNameToken(value, "плит");
             case BLOCK_STAIRS -> containsNameToken(value, "stair") || containsNameToken(value, "ступень")
                     || containsNameToken(value, "лестниц");
@@ -589,13 +570,6 @@ public final class CraftIntentAnalyzer {
                         Set.of("minecraft:enchantments"), false, false, true, "iron", 3)));
         if (!powered.requiredStateTransfers().contains("energy_storage_state")
                 || !powered.requiredStateTransfers().contains("enchantments")) return false;
-
-        Decision mace = analyze(grid("Netherite Mace",
-                slot(1, "minecraft:heavy_core", false, Set.of("minecraft:heavy_cores"), Set.of(), Set.of(), false, false, false, "heavy_core", 5),
-                slot(4, "minecraft:breeze_rod", false, Set.of(), Set.of(), Set.of(), false, false, false, "breeze_rod", 2)));
-        if (mace.intent() != Intent.TOOL_MACE
-                || mace.ingredientRoles().get(1) != Role.MACE_HEAD_MATERIAL
-                || mace.ingredientRoles().get(4) != Role.MACE_HANDLE) return false;
 
         Decision stairs = analyze(grid("Netherite Stairs",
                 slot(0, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
