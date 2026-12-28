@@ -65,6 +65,7 @@ public final class CraftIntentAnalyzer {
         BLOCK_MATERIAL,
         ANVIL_BASE_BLOCK,
         ANVIL_METAL_INGOT,
+        BLOCK_CONNECTOR,
         BRUSH_BRISTLE,
         BRUSH_CORE,
         BOOK_BASE,
@@ -204,6 +205,15 @@ public final class CraftIntentAnalyzer {
     private static final Set<Integer> LEGGINGS = Set.of(0, 1, 2, 3, 5, 6, 8);
     private static final Set<Integer> BOOTS = Set.of(0, 2, 3, 5);
     private static final Set<Integer> ANVIL = Set.of(0, 1, 2, 4, 6, 7, 8);
+    private static final Set<Integer> SLAB_TOP = Set.of(0, 1, 2);
+    private static final Set<Integer> SLAB_MIDDLE = Set.of(3, 4, 5);
+    private static final Set<Integer> SLAB_BOTTOM = Set.of(6, 7, 8);
+    private static final Set<Integer> STAIRS_LEFT = Set.of(0, 3, 4, 6, 7, 8);
+    private static final Set<Integer> STAIRS_RIGHT = Set.of(2, 4, 5, 6, 7, 8);
+    private static final Set<Integer> DOOR_LEFT = Set.of(0, 1, 3, 4, 6, 7);
+    private static final Set<Integer> DOOR_RIGHT = Set.of(1, 2, 4, 5, 7, 8);
+    private static final Set<Integer> TOP_TWO_ROWS = Set.of(0, 1, 2, 3, 4, 5);
+    private static final Set<Integer> BOTTOM_TWO_ROWS = Set.of(3, 4, 5, 6, 7, 8);
     private static final Set<Integer> BRUSH = Set.of(1, 4, 7);
 
     public static Decision analyze(Grid grid) {
@@ -242,10 +252,10 @@ public final class CraftIntentAnalyzer {
         Intent requestedBlockIntent = blockIntentForName(grid.requestedName());
         if (requestedBlockIntent != null && requestedBlockIntent != Intent.ANVIL_BLOCK
                 && hasBlockMaterial(grid)) {
-            return new Decision(requestedBlockIntent, Confidence.MEDIUM, "material-" + requestedBlockIntent.name().toLowerCase(Locale.ROOT),
+            return new Decision(Intent.AMBIGUOUS, Confidence.AMBIGUOUS, "block-pattern-mismatch",
                     rolesForAll(grid, Role.BLOCK_MATERIAL), requiredTransfers(grid),
-                    "The requested result is a distinct block family and the ingredients contain block-capable material. "
-                            + "A fresh placeable AICraft block adapter for this exact shape is still required.");
+                    "The requested block shape does not match the actual ingredient arrangement. "
+                            + "Do not substitute a generic block or a different shape.");
         }
 
         if (hasExplicitFoodEvidence(grid)) {
@@ -345,18 +355,65 @@ public final class CraftIntentAnalyzer {
         Intent blockIntent = blockIntentForName(grid.requestedName());
         if (blockIntent == null || blockIntent == Intent.ANVIL_BLOCK) return;
         Set<Integer> occupied = grid.occupiedSlots();
-        // Keep the catalogue open to new shapes and modded block layouts.
-        // The requested shape selects the output family; actual placeable
-        // block ingredients provide the structural evidence.
-        if (occupied.isEmpty() || !hasBlockMaterial(grid)) return;
-        int evidence = switch (blockIntent) {
-            case BLOCK_STAIRS, BLOCK_SLAB, BLOCK_FENCE, BLOCK_WALL,
-                    BLOCK_DOOR, BLOCK_TRAPDOOR, BLOCK_FENCE_GATE,
-                    BLOCK_BUTTON, BLOCK_PRESSURE_PLATE -> 4;
-            default -> 3;
+        if (occupied.isEmpty() || !matchesBlockPattern(grid, blockIntent)) return;
+        matches.add(new PatternMatch(blockIntent,
+                "placeable-" + blockIntent.name().toLowerCase(Locale.ROOT),
+                blockRoles(grid, blockIntent), blockIntent == Intent.BLOCK ? 3 : 5));
+    }
+
+    /**
+     * Shape checks are deliberately position-based. Merely putting six blocks
+     * into a grid cannot prove that the player requested stairs, a door or a
+     * fence. The source template/adapter still must implement the selected
+     * geometry on the new AICraft output.
+     */
+    private static boolean matchesBlockPattern(Grid grid, Intent intent) {
+        Set<Integer> occupied = grid.occupiedSlots();
+        return switch (intent) {
+            case BLOCK -> (occupied.size() == 4 || occupied.size() == 6 || occupied.size() == 9)
+                    && allBlockMaterials(grid, occupied);
+            case BLOCK_SLAB -> (occupied.equals(SLAB_TOP) || occupied.equals(SLAB_MIDDLE)
+                    || occupied.equals(SLAB_BOTTOM)) && allBlockMaterials(grid, occupied);
+            case BLOCK_STAIRS -> (occupied.equals(STAIRS_LEFT) || occupied.equals(STAIRS_RIGHT))
+                    && allBlockMaterials(grid, occupied);
+            case BLOCK_DOOR -> (occupied.equals(DOOR_LEFT) || occupied.equals(DOOR_RIGHT))
+                    && allBlockMaterials(grid, occupied);
+            case BLOCK_TRAPDOOR, BLOCK_WALL ->
+                    (occupied.equals(TOP_TWO_ROWS) || occupied.equals(BOTTOM_TWO_ROWS))
+                            && allBlockMaterials(grid, occupied);
+            case BLOCK_FENCE -> occupied.equals(TOP_TWO_ROWS)
+                    && isBlockMaterial(grid.at(0)) && isHandle(grid.at(1))
+                    && isBlockMaterial(grid.at(2)) && isBlockMaterial(grid.at(3))
+                    && isHandle(grid.at(4)) && isBlockMaterial(grid.at(5));
+            case BLOCK_FENCE_GATE -> occupied.equals(TOP_TWO_ROWS)
+                    && isHandle(grid.at(0)) && isBlockMaterial(grid.at(1))
+                    && isHandle(grid.at(2)) && isHandle(grid.at(3))
+                    && isBlockMaterial(grid.at(4)) && isHandle(grid.at(5));
+            case BLOCK_PRESSURE_PLATE -> isTwoAdjacentBlockItems(grid, occupied);
+            case BLOCK_BUTTON -> occupied.size() == 1 && allBlockMaterials(grid, occupied);
+            default -> false;
         };
-        matches.add(new PatternMatch(blockIntent, "placeable-" + blockIntent.name().toLowerCase(Locale.ROOT),
-                rolesFor(grid, occupied, Role.BLOCK_MATERIAL), evidence));
+    }
+
+    private static boolean isTwoAdjacentBlockItems(Grid grid, Set<Integer> occupied) {
+        if (occupied.size() != 2 || !allBlockMaterials(grid, occupied)) return false;
+        int first = occupied.stream().mapToInt(Integer::intValue).min().orElse(-1);
+        int second = occupied.stream().mapToInt(Integer::intValue).max().orElse(-1);
+        return second - first == 1 && first / 3 == second / 3;
+    }
+
+    private static boolean allBlockMaterials(Grid grid, Set<Integer> occupied) {
+        return !occupied.isEmpty() && occupied.stream().allMatch(slot -> isBlockMaterial(grid.at(slot)));
+    }
+
+    private static Map<Integer, Role> blockRoles(Grid grid, Intent intent) {
+        Map<Integer, Role> roles = new LinkedHashMap<>();
+        for (int slot : grid.occupiedSlots().stream().sorted().toList()) {
+            boolean connector = (intent == Intent.BLOCK_FENCE && (slot == 1 || slot == 4))
+                    || (intent == Intent.BLOCK_FENCE_GATE && (slot == 0 || slot == 2 || slot == 3 || slot == 5));
+            roles.put(slot, connector ? Role.BLOCK_CONNECTOR : Role.BLOCK_MATERIAL);
+        }
+        return roles;
     }
 
     private static Intent blockIntentForName(String value) {
@@ -573,11 +630,11 @@ public final class CraftIntentAnalyzer {
 
         Decision stairs = analyze(grid("Netherite Stairs",
                 slot(0, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
-                slot(1, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
-                slot(2, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
                 slot(3, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
                 slot(4, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
-                slot(5, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5)));
+                slot(6, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(7, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(8, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5)));
         if (stairs.intent() != Intent.BLOCK_STAIRS
                 || stairs.ingredientRoles().get(0) != Role.BLOCK_MATERIAL) return false;
 
@@ -586,6 +643,34 @@ public final class CraftIntentAnalyzer {
                 slot(1, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
                 slot(2, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2)));
         if (slab.intent() != Intent.BLOCK_SLAB) return false;
+
+        Decision invalidStairs = analyze(grid("Netherite Stairs",
+                slot(0, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(1, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(2, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(3, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(4, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),
+                slot(5, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5)));
+        if (invalidStairs.intent() != Intent.AMBIGUOUS) return false;
+
+        Decision fence = analyze(grid("Turquoise Fence",
+                slot(0, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
+                slot(1, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1),
+                slot(2, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
+                slot(3, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
+                slot(4, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1),
+                slot(5, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2)));
+        if (fence.intent() != Intent.BLOCK_FENCE
+                || fence.ingredientRoles().get(1) != Role.BLOCK_CONNECTOR) return false;
+
+        Decision door = analyze(grid("Turquoise Door",
+                slot(0, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
+                slot(1, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
+                slot(3, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
+                slot(4, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
+                slot(6, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2),
+                slot(7, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2)));
+        if (door.intent() != Intent.BLOCK_DOOR) return false;
 
         return true;
     }
