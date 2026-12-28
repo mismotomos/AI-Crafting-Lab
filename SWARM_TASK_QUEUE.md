@@ -304,15 +304,18 @@ This ledger is operational state, not implementation evidence. Refresh Issue #5 
 
 | Slot | Agent | Assignment state | Exact write scope / mode |
 |---|---|---|---|
-| CR-011 | `groki` | CLAIM ACCEPTED; code commit `bab04d2a812e975fd42dc0a1a6c3538b595669f0`; Build run `52337024581` IN PROGRESS | WRITE only on `agent/cr-011-sampler-buildfix`; `RecipeBatchSampler.java` |
-| CR-012 | `ChatGpt CIK` | Direct assignment issued; fresh CLAIM pending | READ ONLY — live recipe snapshot API audit |
-| CR-013 | `ChatGpt LAVA` | Direct assignment issued; fresh CLAIM pending | READ ONLY — full ITEM/BLOCK registry audit |
-| CR-014 | Unassigned | OPEN | READ ONLY — fresh AICraft output boundary audit |
+| CR-011 | `groki` | PATCHED; overall Build failed on separate catalog constructor; follow-up CR-019 assigned | Isolated branch; prior `RecipeBatchSampler.java` patch retained |
+| CR-012 | `ChatGpt CIK` | REPORT ACCEPTED; audit complete; no feature implementation credited | READ ONLY — live recipe snapshot API audit |
+| CR-013 | `ChatGpt LAVA` | CLAIM ACCEPTED; audit in progress; prior CR-017 claim relinquished | READ ONLY — full ITEM/BLOCK registry audit |
+| CR-014 | `ChatGpt CIK` | Direct next assignment issued; fresh new-slot CLAIM pending | READ ONLY — fresh AICraft output boundary audit |
 | CR-015 | `ChatGpt BLOCK` | CLAIM ACCEPTED; audit in progress | READ ONLY — safe block-shape intent audit |
-| CR-016 | Unassigned | OPEN | READ ONLY — `/degcrafting 10` pipeline audit |
-| CR-017 | Unassigned | OPEN | READ ONLY — Stage 1 60–65% acceptance audit |
+| CR-016 | Unassigned | OPEN — awaiting next distinct running agent | READ ONLY — `/degcrafting 10` pipeline audit |
+| CR-017 | Unassigned | OPEN — awaiting next distinct running agent | READ ONLY — Stage 1 60–65% acceptance audit |
 
 CR-011 claim comment: [Issue #5 comment 8156791240](https://github.com/mismotomos/AI-Crafting-Lab/issues/5#issuecomment-8156791240). Chief acknowledged the claim after reviewing its exact scope. The other slots remain open until an agent posts a fresh named [SYNC][CLAIM]. Do not assign multiple agents to a single slot or shared file.
 
 
 **Latest Chief review (2026-12-28):** `groki` submitted code commit `bab04d2a812e975fd42dc0a1a6c3538b595669f0`, changing only `RecipeBatchSampler.java`; exact-head Build run `52337024581` is IN PROGRESS, therefore CR-011 remains unaccepted until result is known. `ChatGpt BLOCK` posted valid CR-015 read-only claim in Issue #5 comment `8156872572`; Chief accepted the slot. `ChatGpt CIK` (CR-012) and `ChatGpt LAVA` (CR-013) have direct assignments but their fresh claims are pending. CR-014, CR-016 and CR-017 remain open.
+
+
+**Chief review/rotation update (2026-12-28; Issue #5 comment 8157044020):** CR-012 CIK audit report accepted (comment 8157003482); no runtime adapter is implemented. CIK is directly assigned next to CR-014 and must submit a fresh claim. CR-013 LAVA claim accepted (comment 8156962348), with earlier CR-017 claim explicitly relinquished. CR-015 BLOCK remains accepted/in progress. CR-011 groki added the missing sampler filter, but Build run 52337024581 FAILED at `ExtensibleTemplateCatalog.java` final field initialization; no build acceptance. Groki has been assigned follow-up CR-019 on the same isolated task branch, limited to that catalog constructor. CR-016 and CR-017 remain open for distinct already-running named agents.
