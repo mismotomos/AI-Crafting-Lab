@@ -1,10 +1,14 @@
-#Legacy compatibility setting; mod-local AI idea request quotas are disabled.
+# Legacy compatibility limit for accepted AI idea-generation requests.
 # Default: -1
-# Range: > -1
-ideaRequestsPerCooldown = 50
-#Legacy compatibility setting; mod-local AI craft quotas are disabled.
+# Range: -1 ~ 2147483647
+# -1 disables this optional limit.
+ideaRequestsPerCooldown = -1
+
+# Legacy compatibility limit for AI-item crafts.
 # Default: -1
-# Range: > -1
-craftsPerCooldown = 5
-#Legacy compatibility setting; no mod-local AI cooldown is enforced.
+# Range: -1 ~ 2147483647
+# AICraft has no daily craft cap; -1 disables this optional limit.
+craftsPerCooldown = -1
+
+# Only used if one of the optional limits above is set to a positive value.
 cooldown = "24h"
