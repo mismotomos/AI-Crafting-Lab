@@ -7,6 +7,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.ElytraItem;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.HoeItem;
@@ -23,6 +24,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
@@ -228,6 +230,105 @@ public final class RecipeBatchSampler {
         ItemStack[] result = new ItemStack[GRID_SIZE];
         Arrays.fill(result, ItemStack.EMPTY);
         return result;
+    }
+
+    /**
+     * Keeps the diagnostic sampler focused on benign output families. This is
+     * only an oracle filter: it neither generates nor selects an AICraft output.
+     */
+    private static boolean isAllowedBatchOutput(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        try {
+            if (stack.canPerformAction(ItemAbilities.SWORD_SWEEP)
+                    || stack.canPerformAction(ItemAbilities.AXE_DIG)) {
+                return false;
+            }
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+        if (hasDisallowedTypeName(stack.getItem().getClass())) {
+            return false;
+        }
+        if (stack.getItem() instanceof BlockItem blockItem) {
+            if (hasDisallowedTypeName(blockItem.getBlock().getClass())) {
+                return false;
+            }
+            var blockId = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock());
+            return blockId != null && !hasDisallowedRegistryPath(blockId.getPath());
+        }
+        var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return itemId != null && !hasDisallowedRegistryPath(itemId.getPath());
+    }
+
+    private static boolean hasDisallowedTypeName(Class<?> type) {
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            String name = current.getSimpleName().toLowerCase(Locale.ROOT);
+            if (name.isEmpty() || "object".equals(name)) {
+                break;
+            }
+            if (isDisallowedSimpleName(name)) {
+                return true;
+            }
+            if ("item".equals(name) || "block".equals(name) || "blockitem".equals(name)) {
+                break;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isDisallowedSimpleName(String name) {
+        if (name.contains("pickaxe")) {
+            return false;
+        }
+        if (name.equals("sworditem") || name.equals("axeitem") || name.equals("bowitem")
+                || name.equals("crossbowitem") || name.equals("tridentitem")
+                || name.equals("maceitem") || name.equals("shielditem")
+                || name.equals("arrowitem") || name.equals("spectralarrowitem")
+                || name.equals("tippedarrowitem") || name.equals("fireworkrocketitem")
+                || name.equals("projectileweaponitem") || name.equals("tntblock")) {
+            return true;
+        }
+        if (name.endsWith("sworditem") || name.endsWith("axeitem") || name.endsWith("shielditem")
+                || name.endsWith("tridentitem") || name.endsWith("maceitem")
+                || name.endsWith("arrowitem") || name.equals("crossbowitem")) {
+            return true;
+        }
+        return name.contains("explosive")
+                || name.contains("dynamite")
+                || name.contains("grenade")
+                || name.contains("warhead")
+                || name.contains("missile")
+                || name.contains("nuke")
+                || name.contains("tnt");
+    }
+
+    private static final Set<String> DISALLOWED_PATH_TOKENS = Set.of(
+            "sword", "bow", "crossbow", "trident", "mace", "shield", "arrow",
+            "gun", "rifle", "pistol", "ammo", "bullet", "projectile", "weapon",
+            "tnt", "explosive", "dynamite", "grenade", "rocket", "nuclear",
+            "nuke", "warhead", "missile", "launcher", "axe"
+    );
+
+    private static boolean hasDisallowedRegistryPath(String path) {
+        if (path == null || path.isBlank()) {
+            return true;
+        }
+        for (String token : path.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
+            if (token.isEmpty() || "pickaxe".equals(token)) {
+                continue;
+            }
+            if (DISALLOWED_PATH_TOKENS.contains(token)
+                    || token.endsWith("sword")
+                    || token.endsWith("shield")
+                    || token.endsWith("trident")
+                    || token.endsWith("arrow")
+                    || (token.endsWith("axe") && !"pickaxe".equals(token))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static ExpectedFamily classify(ItemStack stack) {
