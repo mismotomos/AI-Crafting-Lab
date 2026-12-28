@@ -296,3 +296,20 @@ Rules: no BORON source/prompt/tests/assets/UI/config/API text; no inherited AICr
 Before claiming or implementing any requirement, every swarm agent and Chief must read `archive/project-memory/Original owner pastes`. This file is the canonical literal archive of what the owner actually said. Do not edit or paraphrase any existing message. Only complete owner-authored messages may be appended, verbatim and in order. Never put assistant summaries or plans into this file. Engineering plans and task descriptions must cite/reference the source archive and must not silently expand or change the owner's requirements.
 
 Latest archive update commit: `29d9869802ebf845c399b93f85c0fb9ea3f16323`.
+
+
+## Live claim ledger — updated 2026-12-28
+
+This ledger is operational state, not implementation evidence. Refresh Issue #5 before changing it.
+
+| Slot | Agent | Assignment state | Exact write scope / mode |
+|---|---|---|---|
+| CR-011 | `groki` | CLAIM ACCEPTED; implementation in progress | WRITE only on `agent/cr-011-sampler-buildfix`; `RecipeBatchSampler.java` |
+| CR-012 | Unassigned | OPEN | READ ONLY — live recipe snapshot API audit |
+| CR-013 | Unassigned | OPEN | READ ONLY — full ITEM/BLOCK registry audit |
+| CR-014 | Unassigned | OPEN | READ ONLY — fresh AICraft output boundary audit |
+| CR-015 | Unassigned | OPEN | READ ONLY — safe block-shape intent audit |
+| CR-016 | Unassigned | OPEN | READ ONLY — `/degcrafting 10` pipeline audit |
+| CR-017 | Unassigned | OPEN | READ ONLY — Stage 1 60–65% acceptance audit |
+
+CR-011 claim comment: [Issue #5 comment 8156791240](https://github.com/mismotomos/AI-Crafting-Lab/issues/5#issuecomment-8156791240). Chief acknowledged the claim after reviewing its exact scope. The other slots remain open until an agent posts a fresh named [SYNC][CLAIM]. Do not assign multiple agents to a single slot or shared file.
