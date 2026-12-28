@@ -27,6 +27,7 @@ public final class VerificationSuite {
 
     public static void main(String[] args) throws Exception {
         verifyRepairDurabilityFormula();
+        verifyLegacyRateLimitsDisabledByDefault();
         verifyAdaptiveTextureResolutions();
         verifyVisualArchitectResponseCompatibility();
         verifyRecipeIntentAndPatterns();
@@ -1520,6 +1521,53 @@ public final class VerificationSuite {
         System.out.println("[AICraft verification] Original 2.0.0 JAR verified: SHA-256 "
                 + actualSha256 + "; entries=" + entries + "; classes=" + classes
                 + "; assets=" + assets + "; data=" + data);
+    }
+
+    /**
+     * The owner does not want a daily AI-crafting cap. Legacy quotas stay
+     * available only as an explicit server-owner opt-in; -1 is unlimited.
+     */
+    private static void verifyLegacyRateLimitsDisabledByDefault() throws Exception {
+        String config = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/config/AICraftingTableServerConfigs.java"));
+        String manager = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RateLimitManager.java"));
+        String savedData = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RateLimitSavedData.java"));
+        String ideaPacket = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/network/SGenIdeaPacket.java"));
+        String craftPacket = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/network/SSelectIdeaPacket.java"));
+        String instanceConfig = Files.readString(Path.of(
+                "1.21.1 NeoForge", "minecraft", "config", "aicraft-server.toml"));
+        String launcherManifest = Files.readString(Path.of(
+                "1.21.1 NeoForge", "mmc-pack.json"));
+        String gradleProperties = Files.readString(Path.of("gradle.properties"));
+
+        if (!config.contains("defineInRange(\"ideaRequestsPerCooldown\", -1, -1, Integer.MAX_VALUE)")
+                || !config.contains("defineInRange(\"craftsPerCooldown\", -1, -1, Integer.MAX_VALUE)")
+                || !config.contains("AICraft has no daily craft cap")) {
+            throw new AssertionError("Legacy idea/craft limits must default to disabled.");
+        }
+        if (!manager.contains("if (limit < 0)")
+                || !manager.contains("return UNLIMITED;")
+                || !savedData.contains("if (limit < 0)")) {
+            throw new AssertionError("A disabled legacy limit must bypass persistent quota checks.");
+        }
+        if (!ideaPacket.contains("RateLimitManager.tryConsumeIdea(player)")
+                || !craftPacket.contains("RateLimitManager.checkCraft(player)")) {
+            throw new AssertionError("The server request handlers no longer use the optional legacy-limit facade.");
+        }
+        if (!instanceConfig.contains("ideaRequestsPerCooldown = -1")
+                || !instanceConfig.contains("craftsPerCooldown = -1")) {
+            throw new AssertionError("The uploaded test instance must match the unlimited defaults.");
+        }
+        if (!launcherManifest.contains("\"uid\": \"net.neoforged\"")
+                || !launcherManifest.contains("\"version\": \"21.1.268\"")
+                || !gradleProperties.contains("neo_version=21.1.268")) {
+            throw new AssertionError("The Gradle default must match the supplied NeoForge instance.");
+        }
+        System.out.println("[AICraft verification] Unlimited legacy quotas by default + NeoForge 21.1.268 pin: PASS");
     }
 
     private static void verifyRepairDurabilityFormula() {
