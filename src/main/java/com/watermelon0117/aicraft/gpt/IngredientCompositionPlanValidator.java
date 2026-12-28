@@ -194,16 +194,17 @@ public final class IngredientCompositionPlanValidator {
             String visualContext, List<ItemResult.IngredientPlanEntry> plan) {
         StringBuilder result = new StringBuilder(visualContext == null ? "" : visualContext);
         if (plan == null || plan.size() != 9) return result.toString();
-        result.append("\nValidated ingredient composition notes (appearance/context only; not mechanics):\n");
+        result.append("\nValidated ingredient composition labels (appearance/context only; never mechanics):\n");
         plan.stream().sorted(java.util.Comparator.comparingInt(entry -> entry.slot == null ? 99 : entry.slot))
                 .forEach(entry -> {
                     if (entry == null || entry.slot == null) return;
+                    // Do not feed free-form planner rationale back into another
+                    // model prompt. Exact slot names/details already exist in
+                    // the trusted source context; only validated enums survive.
                     result.append("slot ").append(entry.slot)
                             .append(": role=").append(canonical(entry.role))
-                            .append(", contribution=").append(canonical(entry.contribution));
-                    String reason = clean(entry.rationale, 180);
-                    if (!reason.isBlank()) result.append(", rationale=").append(reason);
-                    result.append('\n');
+                            .append(", contribution=").append(canonical(entry.contribution))
+                            .append('\n');
                 });
         return result.toString();
     }
