@@ -751,11 +751,11 @@ public class GPTItemGenerator {
         return rejectsCatalogueSequence(page0, Set.of("item|iron sword|0"), "item")
                 && rejectsCatalogueSequence(page20, Set.of("item|iron sword|0", "item|iron sword|40"), "item")
                 && rejectsCatalogueSequence(page20, Set.of("item|diamond sword|0"), "item")
-                && rejectsCatalogueSequence(page20, Set.of("block|iron sword|0"), "item")
-                && selfTestRealCatalogueExhaustion();
+                && rejectsCatalogueSequence(page20, Set.of("block|iron sword|0"), "item");
     }
 
-    private static boolean selfTestRealCatalogueExhaustion() {
+    /** Live-server test; must not be called from the registry-free source verifier. */
+    public static boolean selfTestRealCatalogueExhaustion() {
         RuntimeImplementationCatalog.CataloguePage<RuntimeImplementationCatalog.ItemDescriptor> itemPage =
                 RuntimeImplementationCatalog.searchItems("", 0, CATALOGUE_PAGE_SIZE);
         RuntimeImplementationCatalog.CataloguePage<RuntimeImplementationCatalog.BlockDescriptor> blockPage =
