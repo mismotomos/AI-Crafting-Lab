@@ -1401,7 +1401,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
      */
     private static void transferEnergyState(
             ItemStack target, ItemStackArray ingredients, String templateRegistryId) {
-        ItemStack selectedStack = findTemplateIngredient(ingredients, templateRegistryId);
+        // Duplicate exact template stacks are not an implicit priority rule.
+        // Fall back to the unique energy-bearing ingredient or UNKNOWN instead.
+        ItemStack selectedStack = findUniqueTemplateIngredient(ingredients, templateRegistryId);
         IEnergyStorage selectedStorage = null;
         boolean inspectionUnknown = false;
 
