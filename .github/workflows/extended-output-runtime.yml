@@ -285,8 +285,8 @@ jobs:
                 echo "Server $pass process: NOT STARTED"
               fi
             done
-            echo "Feature coverage when markers PASS: AICraft 3x3 table result and placed BlockItem persistence; fresh native AICraftElytraItem flight activation/durability; fresh generic AICraft output with movement-speed modifier applied only from exact minecraft:stick template slot 0, ledger APPLIED, chest persistence and second-process reload."
-            echo "Still NOT TESTED: client Elytra wing texture rendering (output uses the vanilla worn Elytra texture), native BrushItem archaeology use-tick, graphical client launch, player login/GUI/rendering, multiplayer/reconnect, external AI provider response, and full owner-modpack compatibility."
+            echo "Feature coverage when markers PASS: AICraft 3x3 table result and placed BlockItem persistence; fresh native AICraftElytraItem flight activation/durability; exact-template movement-speed modifier transfer; and fresh AICraft energy output receiving 735/1200 FE from one unambiguous charged recipe ingredient, operational receive/extract, simulated transfers, persistent 760/1200 FE after second-process reload, plus duplicate energy-source UNKNOWN/no-capability behavior."
+            echo "Still NOT TESTED: client Elytra wing texture rendering (output uses the vanilla worn Elytra texture), native BrushItem archaeology use-tick, graphical client launch, player login/GUI/rendering, multiplayer/reconnect, external AI provider response, third-party energy API adapters, and full owner-modpack compatibility."
           } > primary-runtime-scope-report.txt
           cat primary-runtime-scope-report.txt
 
