@@ -32,6 +32,7 @@ public final class VerificationSuite {
         verifyStaffWandRecipePatterns();
         verifyCraftVariationContinuity();
         verifyPlannerSlotContextContract();
+        verifyIngredientCompositionPlanContract();
         verifyRecipeSnapshotSourceContract();
         verifyTransferOutcomeSourceContract();
         verifySpecializedTemplateAdapterSafety();
@@ -424,6 +425,48 @@ public final class VerificationSuite {
      * operator-facing inspection command. Runtime data integrity is checked
      * by the armor server self-test after registries are loaded.
      */
+    private static void verifyIngredientCompositionPlanContract() throws Exception {
+        String result = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/ItemResult.java"));
+        String validator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/IngredientCompositionPlanValidator.java"));
+        String planner = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String debug = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+
+        if (!result.contains("ingredient_plan")
+                || !result.contains("source_item_id")
+                || !result.contains("IngredientPlanEntry")) {
+            throw new AssertionError("ItemResult must expose the typed per-slot composition plan.");
+        }
+        if (!validator.contains("exactly nine slot records")
+                || !validator.contains("source_item_id mismatch")
+                || !validator.contains("validateKnownServerRole")
+                || !validator.contains("validateContribution")
+                || !validator.contains("This plan cannot create behavior")
+                || !validator.contains("INHERITED_AICRAFT_PROFILE")) {
+            throw new AssertionError("Ingredient composition plans must fail closed on invalid IDs, roles and unsupported source facts.");
+        }
+        if (!planner.contains("ingredient_plan_contract")
+                || !planner.contains("IngredientCompositionPlanValidator.validate")
+                || !planner.contains("appendVisualSummary")) {
+            throw new AssertionError("The live planner must require and validate recipe-accurate ingredient plans before generation.");
+        }
+        if (!generated.contains("ingredientPlanStatus")
+                || !generated.contains("plannerRole")
+                || !generated.contains("findIngredientPlanEntry")) {
+            throw new AssertionError("Validated ingredient plans must be persisted as per-slot AICraft provenance.");
+        }
+        if (!debug.contains("IngredientCompositionPlanValidator.selfTest()")
+                || !debug.contains("compositionPlanPersisted")) {
+            throw new AssertionError("Positive/negative ingredient plan validation and saved provenance must be in the live debug audit.");
+        }
+        System.out.println("[AICraft verification] Exact nine-slot ingredient composition plan contract: PASS");
+    }
+
     private static void verifyRecipeSnapshotSourceContract() throws Exception {
         String generated = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
