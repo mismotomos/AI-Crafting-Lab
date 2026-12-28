@@ -407,14 +407,14 @@ public final class ExtensibleTemplateCatalog {
 
     /** Regression fixtures for mace, block geometry, arbitrary mod families and evidence boundaries. */
     public static boolean selfTest() {
-        Adapter maceRoute = adapter("aicraft:output/mace", RegistryKind.ITEM,
-                Set.of("minecraft:mace"), Set.of(), Set.of("aicraft:item/mace"),
-                Set.of("minecraft:combat/mace_attack", "minecraft:combat/density_smash"),
+        Adapter brushRoute = adapter("aicraft:output/brush", RegistryKind.ITEM,
+                Set.of("minecraft:brush"), Set.of("net.minecraft.world.item.BrushItem"),
+                Set.of("aicraft:item/brush"), Set.of("minecraft:utility/archaeology_brushing"),
                 Set.of(), Set.of(), Set.of(), Set.of(), true, false);
-        Template mace = template("minecraft:mace", RegistryKind.ITEM,
-                Set.of("net.minecraft.world.item.MaceItem"), Set.of("minecraft:tools"),
-                Set.of("minecraft:combat/mace_attack", "minecraft:combat/density_smash"),
-                Set.of(), Set.of(), Set.of("mace_head"), false);
+        Template brush = template("minecraft:brush", RegistryKind.ITEM,
+                Set.of("net.minecraft.world.item.BrushItem"), Set.of("minecraft:tools"),
+                Set.of("minecraft:utility/archaeology_brushing"), Set.of(), Set.of(),
+                Set.of("brush_bristle", "handle"), false);
 
         Adapter stairsRoute = adapter("aicraft:block/stairs", RegistryKind.BLOCK,
                 Set.of("minecraft:stone_stairs"), Set.of("net.minecraft.world.level.block.StairBlock"),
@@ -446,14 +446,14 @@ public final class ExtensibleTemplateCatalog {
                 Set.of("othermod:energy_network"), true, true);
 
         ExtensibleTemplateCatalog catalog = new ExtensibleTemplateCatalog(
-                List.of(mace, stairs, orbitalCore, unknownMachine),
-                List.of(maceRoute, stairsRoute, orbitalRoute, unknownMachineRoute));
+                List.of(brush, stairs, orbitalCore, unknownMachine),
+                List.of(brushRoute, stairsRoute, orbitalRoute, unknownMachineRoute));
 
-        Decision maceDecision = catalog.choose(new Request("aicraft:item/mace", RegistryKind.ITEM,
-                Set.of("minecraft:combat/mace_attack", "minecraft:combat/density_smash"),
-                Set.of(), Set.of("mace_head"), false));
-        if (maceDecision.selected().isEmpty()
-                || !"minecraft:mace".equals(maceDecision.selected().get().registryId())) return false;
+        Decision brushDecision = catalog.choose(new Request("aicraft:item/brush", RegistryKind.ITEM,
+                Set.of("minecraft:utility/archaeology_brushing"), Set.of(),
+                Set.of("brush_bristle", "handle"), false));
+        if (brushDecision.selected().isEmpty()
+                || !"minecraft:brush".equals(brushDecision.selected().get().registryId())) return false;
 
         Decision stairsDecision = catalog.choose(new Request("aicraft:block/stairs", RegistryKind.BLOCK,
                 Set.of("minecraft:block/placement", "minecraft:block/stair_shape"),
@@ -481,33 +481,33 @@ public final class ExtensibleTemplateCatalog {
         if (!firstPage.hasMore() || lastPage.hasMore()
                 || firstPage.total() != 4 || lastPage.entries().size() != 2) return false;
 
-        Adapter sourceCopyRoute = adapter("bad:source_copy", RegistryKind.ITEM, Set.of("minecraft:mace"),
-                Set.of(), Set.of("aicraft:item/mace"), Set.of("minecraft:combat/mace_attack"),
+        Adapter sourceCopyRoute = adapter("bad:source_copy", RegistryKind.ITEM, Set.of("minecraft:brush"),
+                Set.of(), Set.of("aicraft:item/brush"), Set.of("minecraft:utility/archaeology_brushing"),
                 Set.of(), Set.of(), Set.of(), Set.of(), false, false);
-        ExtensibleTemplateCatalog badCopyCatalog = new ExtensibleTemplateCatalog(List.of(mace), List.of(sourceCopyRoute));
-        Decision sourceCopy = badCopyCatalog.choose(new Request("aicraft:item/mace", RegistryKind.ITEM,
-                Set.of("minecraft:combat/mace_attack"), Set.of(), Set.of(), false));
+        ExtensibleTemplateCatalog badCopyCatalog = new ExtensibleTemplateCatalog(List.of(brush), List.of(sourceCopyRoute));
+        Decision sourceCopy = badCopyCatalog.choose(new Request("aicraft:item/brush", RegistryKind.ITEM,
+                Set.of("minecraft:utility/archaeology_brushing"), Set.of(), Set.of(), false));
         if (sourceCopy.selected().isPresent()
                 || sourceCopy.evaluations().get(0).status() != Status.REJECTED) return false;
 
         // A capability from one template cannot be fused with a second
         // template's feature to manufacture a false verified composite.
-        Template maceOnly = template("minecraft:mace", RegistryKind.ITEM,
-                Set.of("net.minecraft.world.item.MaceItem"), Set.of(),
-                Set.of("minecraft:combat/mace_attack"), Set.of(), Set.of(), Set.of(), false);
+        Template brushOnly = template("minecraft:brush", RegistryKind.ITEM,
+                Set.of("net.minecraft.world.item.BrushItem"), Set.of(),
+                Set.of("minecraft:utility/archaeology_brushing"), Set.of(), Set.of(), Set.of(), false);
         Template energyOnly = template("examplemod:energy_cell", RegistryKind.ITEM,
                 Set.of("examplemod.EnergyCellItem"), Set.of(),
                 Set.of("examplemod:stored_energy"), Set.of(), Set.of(), Set.of(), false);
-        Adapter maceOnlyRoute = adapter("aicraft:mace_only", RegistryKind.ITEM,
-                Set.of("minecraft:mace"), Set.of(), Set.of("aicraft:item/composite"),
-                Set.of("minecraft:combat/mace_attack"), Set.of(), Set.of(), Set.of(), Set.of(), true, false);
+        Adapter brushOnlyRoute = adapter("aicraft:brush_only", RegistryKind.ITEM,
+                Set.of("minecraft:brush"), Set.of(), Set.of("aicraft:item/composite"),
+                Set.of("minecraft:utility/archaeology_brushing"), Set.of(), Set.of(), Set.of(), Set.of(), true, false);
         Adapter energyOnlyRoute = adapter("aicraft:energy_only", RegistryKind.ITEM,
                 Set.of("examplemod:energy_cell"), Set.of(), Set.of("aicraft:item/composite"),
                 Set.of("examplemod:stored_energy"), Set.of(), Set.of(), Set.of(), Set.of(), true, false);
         ExtensibleTemplateCatalog noFusionCatalog = new ExtensibleTemplateCatalog(
-                List.of(maceOnly, energyOnly), List.of(maceOnlyRoute, energyOnlyRoute));
+                List.of(brushOnly, energyOnly), List.of(brushOnlyRoute, energyOnlyRoute));
         Decision noFusion = noFusionCatalog.choose(new Request("aicraft:item/composite", RegistryKind.ITEM,
-                Set.of("minecraft:combat/mace_attack", "examplemod:stored_energy"),
+                Set.of("minecraft:utility/archaeology_brushing", "examplemod:stored_energy"),
                 Set.of(), Set.of(), false));
         if (noFusion.selected().isPresent()) return false;
 
