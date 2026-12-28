@@ -213,3 +213,38 @@ The live AICraft debug audit reported **41/41 PASS** and `DEBUG AUDIT PASSED` in
 - Graphical client launch, authenticated player login, GUI/table interaction, external AI provider response/image, actual owner modpack, multiplayer/reconnect, client rendering/sync and full original AICraftingTable 2.0.0 behavior parity: **NOT TESTED / OPEN**.
 
 This closes the focused server-side native BrushItem CREATE/VERIFY test. It does not prove graphical-client or real-player GUI acceptance. This was a test-harness/verification correction, so the full Stage 1 estimate remains **approximately 53%** and the owner's 60% target remains open. `main` is untouched; PR #14 remains Draft.
+
+
+## DEC-20261228-BOOTSTRAP — supplied NeoForge instance bootstrap and dedicated-server CREATE/RELOAD smoke
+
+**Branch:** \`chief/neoforge-instance-bootstrap\`  
+**Exact validated HEAD:** \`d90fe32fd8d28d22f0d446e692fd83f08f69f9fa\`  
+**Base:** \`start-testing\` at \`e0b6331b9724de3d0df9ba6355db0330505850be\`  
+**Minecraft:** 1.21.1 · **NeoForge:** 21.1.268 · **Java:** 21
+
+### Implemented
+- Added \`scripts/testing/prepare_neoforge_instance.py\`: reads the supplied Prism/MMC manifest, validates the built JAR's \`aicraft\` mod ID, copies \`testing\` to an isolated server save, copies configs, removes only the copied world's stale \`session.lock\`, installs the fresh built AICraft JAR, sets \`online-mode=true\`, and verifies source/copy \`level.dat\` SHA-256 equality.
+- Added six focused Python staging tests in \`scripts/testing/test_prepare_neoforge_instance.py\`.
+- Build workflow runs these Python tests before Gradle.
+- Full runtime workflow now installs the supplied exact NeoForge version for both client profile and standalone server, builds against 21.1.268, stages the supplied world/config in a disposable path, launches the server, sends console commands, flushes save, stops gracefully, and restarts the server.
+- Added a server-console read-only \`aicraft debug resourceaudit\` gate requiring all 47 packaged resources to be found.
+- Changed legacy idea/craft quota defaults to \`-1\` (disabled), with a fast path that avoids persistent rate-limit data while disabled. Positive values remain explicit server-owner opt-ins. Updated the supplied test instance config accordingly.
+- Set Gradle's default \`neo_version\` to 21.1.268 and added a regression check tying the build default to the supplied \`mmc-pack.json\`.
+
+### Exact-head evidence
+- Build run [52351833570](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52351833570): **SUCCESS**. The six Python staging tests and Gradle \`build\` completed.
+- Full runtime run [52351833535](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52351833535): **SUCCESS**.
+- Full client-file install: Minecraft 1.21.1 client JAR/metadata, 3,890 Mojang asset objects, and official NeoForge 21.1.268 client profile installed.
+- Build used the exact 21.1.268 target; official NeoForge installer SHA-256 check passed; dedicated server was installed from the same official installer.
+- Supplied instance inventory: exactly one source mod JAR (\`aicraft-clean-room-test.jar\`), replaced with the fresh build. Zero non-AICraft JARs were present; this is **not** a full third-party modpack compatibility test.
+- Server CREATE and RELOAD logs each show AICraft loaded, server reached \`Done\`, and \`Resource audit: 47/47 FOUND\`.
+- First boot performed a one-time NeoForge config-schema correction after the range/default change. The workflow then verified the regenerated config retained \`ideaRequestsPerCooldown=-1\` and \`craftsPerCooldown=-1\`. The second server process had no repeated \`aicraft-server.toml is not correct\` warning.
+- Both server sessions accepted \`list\`, \`aicraft debug resourceaudit\`, \`save-all flush\`, and \`stop\`; both logged graceful stop and \`Saved the game\`. Second process loaded the saved world.
+- Staging report: \`source_world_unchanged=true\`, \`disposable_world_matches_source=true\`, source \`level.dat\` SHA-256 \`2811cd35d2f66460617f94a998c6ec0ae37b1b64ddf5be3a680d4545aa2813b4\`.
+- Runtime artifact: [full-minecraft-runtime-evidence](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52351833535).
+
+### Boundaries
+- **PASS:** exact NeoForge dedicated-server install/boot, AICraft load, read-only resource audit, config migration/default-limit checks, save/stop/reload, source-world protection.
+- **NOT TESTED:** graphical Minecraft client launch, authenticated player login, actual player crafting-table GUI, external AI provider response/image, multiplayer/reconnect, and complete owner/third-party modpack.
+- Server test is not evidence that Stage 1 gameplay integration or full original 2.0.0 parity is complete. No Stage 1 percentage uplift is claimed for launcher/server infrastructure.
+- \`main\` and \`start-testing\` were not modified; this work remains isolated pending review.
