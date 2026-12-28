@@ -492,7 +492,7 @@ public final class RuntimeSmokeTest {
                 || storage != null) {
             throw new IllegalStateException("Ambiguous energy sources must not activate or merge into the new output.");
         }
-        if (!hasEnergyOutcome(stack, "energy", "UNKNOWN", -1, "")) {
+        if (!hasEnergyOutcome(stack, "energy", "UNKNOWN", -1, "UNKNOWN")) {
             throw new IllegalStateException("The ambiguous energy outcome was not recorded as UNKNOWN.");
         }
     }
