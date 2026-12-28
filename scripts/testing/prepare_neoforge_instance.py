@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Stage the supplied MultiMC/Prism instance into a disposable NeoForge server.
+"""Stage a supplied Prism/MultiMC instance into a disposable NeoForge server.
 
-The source instance is read-only: only a copied world/config and the freshly
-built AICraft JAR are placed in the generated server directory.
+The original instance is read-only. The server receives a copied world and
+copied configs, plus the freshly built AICraft JAR. AICraft's own server TOML
+is regenerated from the current ModConfigSpec on the disposable server only.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-import re
 import shutil
 import sys
 import zipfile
@@ -18,12 +18,10 @@ from typing import Any
 
 EXPECTED_MINECRAFT = "1.21.1"
 AICRAFT_MOD_ID = "aicraft"
+AICRAFT_CONFIG_NAME = "aicraft-server.toml"
 MOD_METADATA_FILES = (
     "META-INF/neoforge.mods.toml",
     "META-INF/mods.toml",
-)
-MOD_ID_PATTERN = re.compile(
-    r"""(?m)^\s*modId\s*=\s*["']([^"']+)["']\s*(?:#.*)?$"""
 )
 
 
@@ -37,6 +35,40 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def read_simple_toml_values(path: Path) -> dict[str, str]:
+    """Read the three scalar values needed for validation without a TOML dependency."""
+    values: dict[str, str] = {}
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key.strip()] = value.split("#", 1)[0].strip()
+    return values
+
+
+def validate_unlimited_aicraft_server_config(path: Path) -> None:
+    """Require the supplied config to have no legacy quota enabled."""
+    if not path.is_file():
+        raise InstanceError(f"Missing supplied AICraft server config: {path}")
+
+    values = read_simple_toml_values(path)
+    expected = {
+        "ideaRequestsPerCooldown": "-1",
+        "craftsPerCooldown": "-1",
+        "cooldown": '"24h"',
+    }
+    invalid = [
+        key for key, expected_value in expected.items()
+        if values.get(key) != expected_value
+    ]
+    if invalid:
+        raise InstanceError(
+            "The supplied AICraft server config must keep legacy quotas disabled "
+            "and cooldown at 24h: " + ", ".join(invalid)
+        )
 
 
 def read_instance_versions(instance_root: Path) -> tuple[str, str]:
@@ -85,13 +117,17 @@ def jar_mod_ids(jar_path: Path) -> set[str]:
                     metadata = archive.read(metadata_path).decode("utf-8")
                 except KeyError:
                     continue
-                return set(MOD_ID_PATTERN.findall(metadata))
+                import re
+                return set(re.findall(
+                    r"""(?m)^\s*modId\s*=\s*["']([^"']+)["']\s*(?:#.*)?$""",
+                    metadata,
+                ))
     except (OSError, zipfile.BadZipFile) as exc:
         raise InstanceError(f"Invalid mod archive {jar_path.name}: {exc}") from exc
     return set()
 
 
-def _copy_directory(source: Path, destination: Path) -> bool:
+def copy_directory_if_present(source: Path, destination: Path) -> bool:
     if not source.is_dir():
         return False
     shutil.copytree(source, destination, dirs_exist_ok=True)
@@ -124,11 +160,22 @@ def stage_instance(
         raise InstanceError(f"Supplied test world is missing {level_dat}.")
     if not built_aicraft_jar.is_file():
         raise InstanceError(f"Built AICraft JAR is missing: {built_aicraft_jar}")
-    built_mod_ids = jar_mod_ids(built_aicraft_jar)
-    if AICRAFT_MOD_ID not in built_mod_ids:
+    if AICRAFT_MOD_ID not in jar_mod_ids(built_aicraft_jar):
         raise InstanceError(
             f"Built JAR does not declare the required mod ID '{AICRAFT_MOD_ID}'."
         )
+
+    source_config_dir = minecraft_root / "config"
+    source_aicraft_config = source_config_dir / AICRAFT_CONFIG_NAME
+    validate_unlimited_aicraft_server_config(source_aicraft_config)
+    source_aicraft_config_hash_before = sha256_file(source_aicraft_config)
+
+    source_defaultconfigs_dir = minecraft_root / "defaultconfigs"
+    source_default_aicraft_config = source_defaultconfigs_dir / AICRAFT_CONFIG_NAME
+    source_default_aicraft_config_hash_before = None
+    if source_default_aicraft_config.is_file():
+        validate_unlimited_aicraft_server_config(source_default_aicraft_config)
+        source_default_aicraft_config_hash_before = sha256_file(source_default_aicraft_config)
 
     server_root.mkdir(parents=True, exist_ok=True)
     source_level_hash_before = sha256_file(level_dat)
@@ -141,13 +188,20 @@ def stage_instance(
         ignore=shutil.ignore_patterns("session.lock"),
     )
 
-    copied_config = _copy_directory(minecraft_root / "config", server_root / "config")
-    copied_defaultconfigs = _copy_directory(
-        minecraft_root / "defaultconfigs", server_root / "defaultconfigs"
+    copied_config = copy_directory_if_present(source_config_dir, server_root / "config")
+    copied_defaultconfigs = copy_directory_if_present(
+        source_defaultconfigs_dir, server_root / "defaultconfigs"
     )
 
-    # This project test lane deliberately loads the generated AICraft build only.
-    # Other JARs are counted and reported, never silently presented as tested.
+    # Remove AICraft TOML only from the disposable staging area. NeoForge will
+    # create a fresh file from the exact ModConfigSpec in the built JAR.
+    staged_aicraft_config = server_root / "config" / AICRAFT_CONFIG_NAME
+    if staged_aicraft_config.exists():
+        staged_aicraft_config.unlink()
+    staged_default_aicraft_config = server_root / "defaultconfigs" / AICRAFT_CONFIG_NAME
+    if staged_default_aicraft_config.exists():
+        staged_default_aicraft_config.unlink()
+
     source_jars = sorted(mods_source.glob("*.jar")) if mods_source.is_dir() else []
     source_aicraft_jars = [
         jar for jar in source_jars if AICRAFT_MOD_ID in jar_mod_ids(jar)
@@ -168,24 +222,36 @@ def stage_instance(
         "level-name=testing\n"
         "server-ip=127.0.0.1\n"
         f"server-port={port}\n"
-        "online-mode=true\n"
+        "online-mode=false\n"
         "gamemode=creative\n"
         "force-gamemode=true\n"
         "difficulty=peaceful\n"
         "spawn-protection=0\n"
         "view-distance=5\n"
         "simulation-distance=5\n"
-        "enable-command-block=true\n"
-        "motd=AI Crafting Lab isolated NeoForge test\n"
+        "max-players=2\n"
+        "motd=AI Crafting Lab isolated local NeoForge test\n"
     )
     (server_root / "server.properties").write_text(properties, encoding="utf-8")
 
     source_level_hash_after = sha256_file(level_dat)
     copied_level_hash = sha256_file(world_destination / "level.dat")
+    source_aicraft_config_hash_after = sha256_file(source_aicraft_config)
+    source_default_aicraft_config_hash_after = (
+        sha256_file(source_default_aicraft_config)
+        if source_default_aicraft_config.is_file() else None
+    )
+
     if source_level_hash_before != source_level_hash_after:
         raise InstanceError("Source world changed while staging; refusing acceptance.")
     if source_level_hash_before != copied_level_hash:
         raise InstanceError("Disposable world copy does not match the supplied world.")
+    if source_aicraft_config_hash_before != source_aicraft_config_hash_after:
+        raise InstanceError("Source AICraft server config changed while staging.")
+    if source_default_aicraft_config_hash_before != source_default_aicraft_config_hash_after:
+        raise InstanceError("Source default AICraft server config changed while staging.")
+    if staged_aicraft_config.exists() or staged_default_aicraft_config.exists():
+        raise InstanceError("Stale AICraft TOML remained in the disposable staging area.")
 
     report: dict[str, Any] = {
         "minecraft_version": minecraft_version,
@@ -198,12 +264,19 @@ def stage_instance(
         "disposable_world_matches_source": True,
         "copied_config": copied_config,
         "copied_defaultconfigs": copied_defaultconfigs,
+        "aicraft_server_config_regenerated_from_mod_spec": True,
+        "source_aicraft_server_config_sha256": source_aicraft_config_hash_before,
+        "source_aicraft_server_config_unchanged": True,
+        "source_default_aicraft_server_config_unchanged": (
+            source_default_aicraft_config_hash_before == source_default_aicraft_config_hash_after
+        ),
         "source_mod_jar_count": len(source_jars),
         "source_aicraft_jar_count_replaced": len(source_aicraft_jars),
         "non_aicraft_mod_jars_not_loaded": skipped_non_aicraft_jars,
         "loaded_mods": [destination_jar.name],
         "server_port": port,
-        "online_mode": True,
+        "server_bind": "127.0.0.1",
+        "offline_local_test_mode": True,
     }
     (server_root / "aicraft-instance-stage-report.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n",
@@ -235,16 +308,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[NEOFORGE_INSTANCE] Minecraft={report['minecraft_version']}")
     print(f"[NEOFORGE_INSTANCE] NeoForge={report['neoforge_version']}")
     print(f"[NEOFORGE_INSTANCE] Source JARs={report['source_mod_jar_count']}")
-    print(
-        "[NEOFORGE_INSTANCE] Replaced source AICraft JARs="
-        f"{report['source_aicraft_jar_count_replaced']}"
-    )
-    print(
-        "[NEOFORGE_INSTANCE] Non-AICraft JARs not loaded="
-        f"{len(report['non_aicraft_mod_jars_not_loaded'])}"
-    )
-    print("[NEOFORGE_INSTANCE] Source world unchanged; disposable copy verified")
-    print(f"[NEOFORGE_INSTANCE] Report={args.server_root / 'aicraft-instance-stage-report.json'}")
+    print(f"[NEOFORGE_INSTANCE] Replaced source AICraft JARs={report['source_aicraft_jar_count_replaced']}")
+    print(f"[NEOFORGE_INSTANCE] Non-AICraft JARs not loaded={len(report['non_aicraft_mod_jars_not_loaded'])}")
+    print("[NEOFORGE_INSTANCE] Source world and source AICraft config unchanged")
+    print("[NEOFORGE_INSTANCE] Disposable AICraft config will be generated from active ModConfigSpec")
     return 0
 
 
