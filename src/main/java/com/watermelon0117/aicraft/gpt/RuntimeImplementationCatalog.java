@@ -350,7 +350,7 @@ public final class RuntimeImplementationCatalog {
             String query, int offset, int pageSize,
             String requestedOutputKind, RecipeShapeMatcher.Match shape) {
         Snapshot current = snapshot();
-        int safeOffset = Math.max(0, Math.min(offset, 1_000_000));
+        int safeOffset = Math.max(0, offset);
         int safePageSize = Math.max(1, Math.min(pageSize, 100));
         String exactRegistryQuery = query == null ? "" : query.trim();
         Set<String> tokens = searchTokens(query, null, shape);
@@ -362,7 +362,7 @@ public final class RuntimeImplementationCatalog {
                                 item, current, tokens, shape, requestedOutputKind))
                         .thenComparing(ItemDescriptor::registryId))
                 .toList();
-        int end = Math.min(matches.size(), safeOffset + safePageSize);
+        int end = (int) Math.min(matches.size(), (long) safeOffset + safePageSize);
         List<ItemDescriptor> page = safeOffset >= matches.size()
                 ? List.of() : matches.subList(safeOffset, end);
         return new CataloguePage<>(safeOffset, safePageSize, matches.size(),
@@ -382,7 +382,7 @@ public final class RuntimeImplementationCatalog {
             String query, int offset, int pageSize,
             String requestedOutputKind, RecipeShapeMatcher.Match shape) {
         Snapshot current = snapshot();
-        int safeOffset = Math.max(0, Math.min(offset, 1_000_000));
+        int safeOffset = Math.max(0, offset);
         int safePageSize = Math.max(1, Math.min(pageSize, 100));
         String exactRegistryQuery = query == null ? "" : query.trim();
         Set<String> tokens = searchTokens(query, null, shape);
@@ -396,7 +396,7 @@ public final class RuntimeImplementationCatalog {
                                         block.tagIds(), block.javaClass()).score())
                         .thenComparing(BlockDescriptor::registryId))
                 .toList();
-        int end = Math.min(matches.size(), safeOffset + safePageSize);
+        int end = (int) Math.min(matches.size(), (long) safeOffset + safePageSize);
         List<BlockDescriptor> page = safeOffset >= matches.size()
                 ? List.of() : matches.subList(safeOffset, end);
         return new CataloguePage<>(safeOffset, safePageSize, matches.size(),
@@ -410,6 +410,31 @@ public final class RuntimeImplementationCatalog {
         public CataloguePage {
             entries = List.copyOf(entries == null ? List.of() : entries);
         }
+    }
+
+    /**
+     * Returns whether another real registry page exists after the requested
+     * page. No page-count/offset ceiling is imposed; discovery ends naturally
+     * when the complete loaded registry has been exhausted.
+     */
+    public static boolean hasMoreSearchResults(
+            String kind, String query, int offset, int pageSize,
+            String requestedOutputKind, String requestedRecipeShape) {
+        if (offset < 0 || pageSize < 1) return false;
+        String normalizedKind = kind == null ? "" : kind.trim().toLowerCase(Locale.ROOT);
+        String outputKind = requestedOutputKind == null ? "" : requestedOutputKind.trim().toLowerCase(Locale.ROOT);
+        if (!Set.of("", "item", "block", "food", "brush", "armor", "tool", "elytra").contains(outputKind)) {
+            outputKind = "";
+        }
+        RecipeShapeMatcher.Match shape = requestedRecipeShape == null || requestedRecipeShape.isBlank()
+                ? null : new RecipeShapeMatcher.Match(requestedRecipeShape.trim(), "");
+        if (normalizedKind.equals("item") || normalizedKind.equals("items")) {
+            return searchItems(query, offset, pageSize, outputKind, shape).hasMore();
+        }
+        if (normalizedKind.equals("block") || normalizedKind.equals("blocks")) {
+            return searchBlocks(query, offset, pageSize, outputKind, shape).hasMore();
+        }
+        return false;
     }
 
     /**
