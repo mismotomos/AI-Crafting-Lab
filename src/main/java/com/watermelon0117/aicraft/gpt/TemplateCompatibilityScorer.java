@@ -154,7 +154,8 @@ public final class TemplateCompatibilityScorer {
         // Adapters are routing capabilities, not proof of mechanics. They are
         // exposed as a reason only when a registered adapter is actually present.
         if (!adapters.isBlank() && !adapters.equals("none") && !adapters.equals("unknown")) {
-            reasons.add("registered AICraft output route is available");
+            score += 12;
+            reasons.add("registered AICraft output route is available (routing only, not mechanic proof)");
         }
 
         return new Fit(score, reasons);
@@ -249,6 +250,10 @@ public final class TemplateCompatibilityScorer {
                 "", "", "No verifiable gameplay behavior was found", "none");
         Fit food = itemFit("food", "", "net.minecraft.world.item.Item",
                 "minecraft:food", "", "Has real food/consumption behavior", "none");
+        Fit adapterRoute = itemFit("item", "", "net.minecraft.world.item.Item",
+                "", "", "No verifiable gameplay behavior was found", "aicraft:registered_adapter");
+        Fit noAdapterRoute = itemFit("item", "", "net.minecraft.world.item.Item",
+                "", "", "No verifiable gameplay behavior was found", "none");
         Fit placeableBlock = blockFit("block", true, false, "mineable/pickaxe",
                 "net.minecraft.world.level.block.Block");
         Fit nonPlaceableBlock = blockFit("block", false, false, "unknown",
@@ -259,6 +264,8 @@ public final class TemplateCompatibilityScorer {
                 && pickaxe.score() > genericTool.score()
                 && elytra.score() > genericFlight.score()
                 && food.score() > genericFood.score()
+                && adapterRoute.score() > noAdapterRoute.score()
+                && adapterRoute.summary().contains("routing only, not mechanic proof")
                 && placeableBlock.score() > nonPlaceableBlock.score();
     }
 }
