@@ -47,6 +47,24 @@ def find_neoforge_profile(versions_dir: Path, version_marker: str) -> str:
     return candidates[0]
 
 
+def configure_quick_play_options(
+    options: dict[str, Any],
+    server: str,
+    port: int,
+) -> dict[str, Any]:
+    """Add Minecraft's supported Quick Play multiplayer launch arguments."""
+    if not server.strip() or not 1 <= port <= 65535:
+        raise ClientLaunchError("A valid server address and port are required.")
+    configured = dict(options)
+    configured.update({
+        "server": server,
+        "port": str(port),
+        "quickPlayMultiplayer": f"{server}:{port}",
+        "quickPlayPath": "quickPlay/aicraft-ci-login.json",
+    })
+    return configured
+
+
 def server_has_player_joined(server_log: Path, username: str) -> bool:
     if not server_log.is_file():
         return False
@@ -95,9 +113,8 @@ def launch_and_join(
     if not username:
         raise ClientLaunchError("minecraft-launcher-lib returned an empty test username.")
 
+    options = configure_quick_play_options(options, server, port)
     options.update({
-        "server": server,
-        "port": str(port),
         "customResolution": True,
         "resolutionWidth": "1280",
         "resolutionHeight": "720",
@@ -106,6 +123,14 @@ def launch_and_join(
     command = minecraft_launcher_lib.command.get_minecraft_command(
         profile_id, str(minecraft_directory), options
     )
+    if "--quickPlayMultiplayer" not in command:
+        raise ClientLaunchError(
+            "Generated Minecraft command does not contain --quickPlayMultiplayer; "
+            "refusing to report a GUI launch without the requested server join."
+        )
+    quick_play_index = command.index("--quickPlayMultiplayer")
+    if quick_play_index + 1 >= len(command) or command[quick_play_index + 1] != f"{server}:{port}":
+        raise ClientLaunchError("Generated Quick Play target does not match the test server.")
     if not command or (not Path(command[0]).exists() and shutil.which(command[0]) is None):
         raise ClientLaunchError("Minecraft launcher command has no usable Java executable.")
 
@@ -155,6 +180,7 @@ def launch_and_join(
 
     print(f"[FULL_MINECRAFT_CLIENT] profile={profile_id}")
     print(f"[FULL_MINECRAFT_CLIENT] local_test_player={username}")
+    print(f"[FULL_MINECRAFT_CLIENT] quick_play_target={server}:{port}")
     print("[FULL_MINECRAFT_CLIENT] CLIENT_LOGIN_PASS")
     return username
 
