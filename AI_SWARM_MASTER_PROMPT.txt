@@ -19,6 +19,26 @@ The full OWNER_PROJECT_MEMORY.md and project-wide engineering notebook/handoff a
 
 This prompt is an agent-role and implementation reference, not evidence that requirements are implemented. A plan, prompt or successful compile does not prove runtime behavior.
 
+
+====================================================================
+CURRENT OWNER DECISION — CLEAN-ROOM STREAM IS AUTHORITATIVE (2026-12-28)
+====================================================================
+
+Owner decision DEC-20261228-002 (Control Room Issue #5 comment 8154360958) supersedes the older historical sections below that describe a source-based extension or direct implementation from the original mod.
+
+- Active implementation branch: `chief/original-clean-room-rewrite`.
+- `chief/restart-2.0.0-from-original` and PR #14 are preservation/reference only for this stream. Do not copy their implementation into the clean-room branch.
+- The original AICraftingTable 2.0.0 JAR is a black-box behavioural specification only. No copying, decompiling, reconstructing, lightly adapting or renaming its implementation/resources. No BORON source, prompts, tests, assets, UI, config or API/module wording.
+- New first-party code belongs under `com.mismotomos.aicraft`. Preserve required observable behaviours through independent implementations. Keep applicable notices until provenance and packaged-artifact evidence justifies removal.
+- Do not edit `main`, `start-testing`, the preservation branch, or PR #14 without explicit owner approval.
+- Last reviewed clean-room code HEAD: `82d4f4761901dcd2d367a4a2e63f3482d34a072e`; re-fetch the live HEAD before every claim. Build run `52333055685` on that SHA failed compilation because `RecipeBatchSampler.java:173` calls missing `isAllowedBatchOutput(ItemStack)`. Do not treat this run as PASS; the exact current HEAD must be retested after repair.
+- Use `SWARM_TASK_QUEUE.md` and the newest Issue #5 message for current claims. One unique agent name per task, one non-overlapping scope, exact branch/mode, exact starting SHA. Do not let several agents edit the shared clean-room branch concurrently. Follow the updated Entry Prompt's CR-011..CR-017 dispatch and claim rules.
+- The last recorded Stage 1 estimate is approximately 53%. Do not claim 60% until owner checklist behaviours are implemented and backed by relevant exact-head tests/runtime evidence. Documentation, domain-only work, builds and agent activity do not count as feature completion.
+
+The older sections below are retained as history and references. When they conflict with this section or a newer direct owner decision, this section and the canonical OWNER_PROJECT_MEMORY.md take priority.
+
+====================================================================
+
 ====================================================================
 
 ========================================================================
