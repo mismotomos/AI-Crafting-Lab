@@ -1,10 +1,10 @@
 # Branch status — `chief/original-clean-room-rewrite`
 
 **Role:** clean-room rewrite stream for a fully independently authored AICraft implementation.  
-**Status:** ACTIVE — preservation contract + first domain/test components; runtime pipeline incomplete.  
-**Current HEAD:** `08f5c369400d82b338ab581131caf2c66b87e981`.  
+**Status:** ACTIVE — clean-room domain components and diagnostics exist; runtime pipeline incomplete; exact-head build currently FAILS.  
+**Current HEAD (last checked 2026-12-28):** `82d4f4761901dcd2d367a4a2e63f3482d34a072e`.  
 **Target:** Minecraft 1.21.1 / NeoForge 21.1.244+ / Java 21.  
-**Stage 1 percentage:** unchanged. New design/domain/test-command work is not feature acceptance.
+**Stage 1 percentage:** last defensible estimate remains approximately 53%; unchanged. New design/domain/test-command work is not feature acceptance.
 
 ## Purpose
 
@@ -72,3 +72,18 @@ Do not modify `main`, the primary integration branch, `start-testing` or PR #14 
 ## Canonical owner requirements source
 
 All scope, implementation and acceptance work must derive from `archive/project-memory/Original owner pastes`. This is the verbatim archive of the owner's actual messages. Every new Chief/agent must read it first. Never rewrite, paraphrase, correct, shorten, translate, reorder or annotate messages in that file. Only append complete owner-authored messages verbatim and chronologically. Keep assistant-authored architecture proposals and task handoffs in separate documents. When a proposed engineering detail is not explicitly stated in the owner archive, label it as a proposal, not as an owner requirement. Latest archive commit: `29d9869802ebf845c399b93f85c0fb9ea3f16323`.
+
+
+## Current execution snapshot — 2026-12-28
+
+**Latest checked HEAD:** `82d4f4761901dcd2d367a4a2e63f3482d34a072e`. Re-fetch before every change; this is a snapshot.
+
+**Latest exact-head CI:** Build workflow run [52333055685](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52333055685) — **FAIL** on this exact SHA. `compileJava` reports `RecipeBatchSampler.java:173`: unresolved `isAllowedBatchOutput(ItemStack)`. The first follow-up task is isolated in `agent/cr-011-sampler-buildfix`. Do not call the branch buildable or publish a JAR until an exact-current-HEAD Build passes.
+
+**Recent independently authored domain work present at the checked HEAD:** extensible registry/template catalog; craft-intent analysis including safe block shapes; intent-to-template decision planner; verification suite integration. These remain domain/planning code, not a live crafting-table feature or runtime output implementation. Check the exact file contents/HEAD before reusing prior descriptions.
+
+**Swarm coordination:** canonical owner memory, entry prompt, master prompt and task queue were updated on `archive/project-memory` on 2026-12-28. Slots CR-011..CR-017 are defined there. New agent work must use fresh named CLAIMs in Issue #5; CR-011 has an isolated write branch and CR-012..CR-017 are read-only audits. No parallel writes to the shared clean-room branch.
+
+**Hard remaining gaps:** no independent bootstrap/runtime; no live ItemStack-to-nine-slot snapshot bridge; no live complete ITEM/BLOCK registry bridge; no integrated fresh AICraft item/block output factory; no complete state-transfer/read-back/persistence integration; no production verifier installed in `/degcrafting`; no full client/server/save/network/parity acceptance; inherited implementation/resources remain in this transitional starting snapshot and must be replaced before calling the result fully original.
+
+**Protected:** `main`, `start-testing`, `chief/restart-2.0.0-from-original` and PR #14 remain untouched by the clean-room stream. No merge/cherry-pick without owner authorization.
