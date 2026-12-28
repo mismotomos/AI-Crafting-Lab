@@ -325,6 +325,8 @@ jobs:
             neoforge-installer.jar.sha256
             neoforge-installer-help.txt
             run/installed-server/aicraft-instance-stage-report.json
+            run/installed-server/config/aicraft-server.toml
+            run/installed-server/defaultconfigs/aicraft-server.toml
             run/installed-server/aicraft-server-first.log
             run/installed-server/aicraft-server-reload.log
           if-no-files-found: warn
