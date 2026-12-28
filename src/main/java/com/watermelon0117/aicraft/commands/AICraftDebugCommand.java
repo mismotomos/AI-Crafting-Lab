@@ -1302,7 +1302,7 @@ public final class AICraftDebugCommand {
                 "Trusted output mechanic adapter verifies a requested new capability on the exact generated stack",
                 "AI-selected trusted template output adapter creates a fresh AICraft stack and rejects unknown IDs",
                 "A BlockState from another registered block cannot satisfy the selected block candidate",
-                "New AICraft item exposes a live EnergyStorage; charge/receive/extract values survive stack copy",
+                "All eight native AICraft item outputs expose live per-stack EnergyStorage; receive/extract values survive stack copy",
                 "Positioned recipe remainders map back to the correct 3x3 ingredient slots",
                 "Four AICraft armor slots apply real attributes/durability; mismatched templates remain RED"
         };
