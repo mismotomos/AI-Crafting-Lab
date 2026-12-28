@@ -262,7 +262,7 @@ public final class CraftIntentAnalyzer {
     }
 
     private static void addAnvilMatch(Grid grid, List<PatternMatch> matches) {
-        if (!grid.occupiedSlots().equals(ANVIL) || !hasExplicitAnvilName(grid.requestedName())) return;
+        if (!grid.occupiedSlots().equals(ANVIL)) return;
         boolean topBlocks = isBlockMaterial(grid.at(0)) && isBlockMaterial(grid.at(1)) && isBlockMaterial(grid.at(2));
         boolean lowerMetal = isMetalMaterial(grid.at(4)) && isMetalMaterial(grid.at(6))
                 && isMetalMaterial(grid.at(7)) && isMetalMaterial(grid.at(8));
@@ -432,22 +432,22 @@ public final class CraftIntentAnalyzer {
         if (name == null || name.isBlank()) return true;
         String value = normalize(name);
         return switch (intent) {
-            case TOOL_PICKAXE -> containsAny(value, "pickaxe", "кирк");
-            case TOOL_SHOVEL -> containsAny(value, "shovel", "лопат");
-            case TOOL_AXE -> containsAny(value, "axe", "топор");
-            case TOOL_HOE -> containsAny(value, "hoe", "мотыг");
-            case ARMOR_HELMET -> containsAny(value, "helmet", "шлем", "шлем");
-            case ARMOR_CHESTPLATE -> containsAny(value, "chestplate", "нагруд");
-            case ARMOR_LEGGINGS -> containsAny(value, "leggings", "понож");
-            case ARMOR_BOOTS -> containsAny(value, "boots", "сапог");
-            case BRUSH -> containsAny(value, "brush", "кист");
-            case STAFF -> containsAny(value, "staff", "посох");
-            case WAND -> containsAny(value, "wand", "жезл");
-            case BOOK -> containsAny(value, "book", "книг");
-            case BLOCK -> containsAny(value, "block", "блок");
-            case ANVIL_BLOCK -> containsAny(value, "anvil", "наковальн");
-            case FOOD -> containsAny(value, "food", "еда", "пищ");
-            case ELYTRA -> containsAny(value, "elytra", "элитр", "крыл");
+            case TOOL_PICKAXE -> containsNameToken(value, "pickaxe") || containsNameToken(value, "кирк");
+            case TOOL_SHOVEL -> containsNameToken(value, "shovel") || containsNameToken(value, "лопат");
+            case TOOL_AXE -> containsNameToken(value, "axe") || containsNameToken(value, "топор");
+            case TOOL_HOE -> containsNameToken(value, "hoe") || containsNameToken(value, "мотыг");
+            case ARMOR_HELMET -> containsNameToken(value, "helmet") || containsNameToken(value, "шлем");
+            case ARMOR_CHESTPLATE -> containsNameToken(value, "chestplate") || containsNameToken(value, "нагруд");
+            case ARMOR_LEGGINGS -> containsNameToken(value, "leggings") || containsNameToken(value, "понож");
+            case ARMOR_BOOTS -> containsNameToken(value, "boots") || containsNameToken(value, "сапог");
+            case BRUSH -> containsNameToken(value, "brush") || containsNameToken(value, "кист");
+            case STAFF -> containsNameToken(value, "staff") || containsNameToken(value, "посох");
+            case WAND -> containsNameToken(value, "wand") || containsNameToken(value, "жезл");
+            case BOOK -> containsNameToken(value, "book") || containsNameToken(value, "книг");
+            case BLOCK -> containsNameToken(value, "block") || containsNameToken(value, "блок");
+            case ANVIL_BLOCK -> containsNameToken(value, "anvil") || containsNameToken(value, "наковальн");
+            case FOOD -> containsNameToken(value, "food") || containsNameToken(value, "еда") || containsNameToken(value, "пищ");
+            case ELYTRA -> containsNameToken(value, "elytra") || containsNameToken(value, "элитр") || containsNameToken(value, "крыл");
             case GENERAL_ITEM, AMBIGUOUS -> true;
         };
     }
@@ -489,8 +489,11 @@ public final class CraftIntentAnalyzer {
         return Set.copyOf(result);
     }
 
-    private static boolean containsAny(String value, String... tokens) {
-        for (String token : tokens) if (value.contains(token)) return true;
+    private static boolean containsNameToken(String value, String expected) {
+        if (value == null || value.isBlank()) return false;
+        for (String token : value.split("[^\\p{L}\\p{N}]+")) {
+            if (token.equals(expected) || token.startsWith(expected)) return true;
+        }
         return false;
     }
 
