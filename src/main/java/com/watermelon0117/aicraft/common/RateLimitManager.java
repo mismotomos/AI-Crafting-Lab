@@ -10,30 +10,43 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.Objects;
 
 /**
- * Server-only facade for the configurable, per-player AI request limits.
+ * Server-only facade for optional, explicitly configured legacy AI request limits.
+ * Negative values disable a limit and avoid creating or reading SavedData.
  */
 public final class RateLimitManager {
+    private static final RateLimitSavedData.ConsumeResult UNLIMITED =
+            new RateLimitSavedData.ConsumeResult(true, Integer.MAX_VALUE, 0L);
+
     private RateLimitManager() {
     }
 
     public static RateLimitSavedData.ConsumeResult tryConsumeIdea(ServerPlayer player) {
+        int limit = AICraftingTableServerConfigs.IDEA_REQUESTS_PER_COOLDOWN.get();
+        if (limit < 0) {
+            return UNLIMITED;
+        }
         return RateLimitSavedData.tryConsumeIdea(
-                server(player), player.getUUID(),
-                AICraftingTableServerConfigs.IDEA_REQUESTS_PER_COOLDOWN.get(),
+                server(player), player.getUUID(), limit,
                 AICraftingTableServerConfigs.cooldownMillis());
     }
 
     public static RateLimitSavedData.ConsumeResult checkCraft(ServerPlayer player) {
+        int limit = AICraftingTableServerConfigs.CRAFTS_PER_COOLDOWN.get();
+        if (limit < 0) {
+            return UNLIMITED;
+        }
         return RateLimitSavedData.checkCraft(
-                server(player), player.getUUID(),
-                AICraftingTableServerConfigs.CRAFTS_PER_COOLDOWN.get(),
+                server(player), player.getUUID(), limit,
                 AICraftingTableServerConfigs.cooldownMillis());
     }
 
     public static RateLimitSavedData.ConsumeResult tryConsumeCraft(ServerPlayer player) {
+        int limit = AICraftingTableServerConfigs.CRAFTS_PER_COOLDOWN.get();
+        if (limit < 0) {
+            return UNLIMITED;
+        }
         return RateLimitSavedData.tryConsumeCraft(
-                server(player), player.getUUID(),
-                AICraftingTableServerConfigs.CRAFTS_PER_COOLDOWN.get(),
+                server(player), player.getUUID(), limit,
                 AICraftingTableServerConfigs.cooldownMillis());
     }
 

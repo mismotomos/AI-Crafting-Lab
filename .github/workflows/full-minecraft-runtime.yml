@@ -1,8 +1,8 @@
-name: Full Minecraft 1.21.1 client install + NeoForge server runtime
+name: Full Minecraft 1.21.1 client install + supplied NeoForge instance server
 
 on:
   push:
-    branches: [ start-testing ]
+    branches: [ start-testing, chief/neoforge-instance-bootstrap ]
   workflow_dispatch:
 
 permissions:
@@ -12,8 +12,10 @@ jobs:
   full-minecraft-runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      INSTANCE_ROOT: "1.21.1 NeoForge"
     steps:
-      - name: Check out the persistent testing instance
+      - name: Check out supplied NeoForge instance
         uses: actions/checkout@v4
 
       - name: Set up Java 21
@@ -23,12 +25,42 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - name: Set up Python for the official Mojang game-file installer
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Install the complete vanilla Minecraft 1.21.1 client files and assets
+      - name: Read exact Minecraft and NeoForge versions from mmc-pack.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          manifest = json.loads((Path("1.21.1 NeoForge") / "mmc-pack.json").read_text(encoding="utf-8"))
+          versions = {
+              component["uid"]: component["version"]
+              for component in manifest["components"]
+              if component.get("uid") in {"net.minecraft", "net.neoforged"}
+          }
+          minecraft = versions.get("net.minecraft")
+          neoforge = versions.get("net.neoforged")
+          if minecraft != "1.21.1":
+              raise SystemExit(f"Expected Minecraft 1.21.1 in the uploaded instance, got {minecraft!r}")
+          if neoforge != "21.1.268":
+              raise SystemExit(f"Expected the uploaded NeoForge 21.1.268 profile, got {neoforge!r}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"MINECRAFT_VERSION={minecraft}\n")
+              env.write(f"NEOFORGE_VERSION={neoforge}\n")
+          print(f"[INSTANCE_MANIFEST] Minecraft={minecraft} NeoForge={neoforge} PASS")
+          PY
+          test -f "$INSTANCE_ROOT/minecraft/saves/testing/level.dat"
+          test -f "$INSTANCE_ROOT/minecraft/mods/aicraft-clean-room-test.jar"
+          echo "[INSTANCE_MANIFEST] supplied_testing_world_and_aicraft_jar=PASS"
+
+      - name: Install complete vanilla Minecraft client files and assets into an isolated folder
         shell: bash
         run: |
           set -euo pipefail
@@ -37,39 +69,36 @@ jobs:
           from pathlib import Path
           import minecraft_launcher_lib
 
-          root = Path("minecraft").resolve()
+          root = Path("run/full-minecraft-client").resolve()
           root.mkdir(parents=True, exist_ok=True)
           minecraft_launcher_lib.install.install_minecraft_version("1.21.1", str(root))
 
           version_dir = root / "versions" / "1.21.1"
-          client_jar = version_dir / "1.21.1.jar"
-          version_json = version_dir / "1.21.1.json"
-          indexes = root / "assets" / "indexes"
-          objects = root / "assets" / "objects"
+          assets = root / "assets"
+          objects = assets / "objects"
+          indexes = assets / "indexes"
           libraries = root / "libraries"
-
-          object_count = sum(1 for path in objects.rglob("*") if path.is_file()) if objects.exists() else 0
+          asset_count = sum(1 for path in objects.rglob("*") if path.is_file()) if objects.exists() else 0
           index_count = sum(1 for path in indexes.glob("*.json")) if indexes.exists() else 0
           checks = {
-              "vanilla_client_jar": client_jar.is_file(),
-              "vanilla_version_metadata": version_json.is_file(),
+              "vanilla_client_jar": (version_dir / "1.21.1.jar").is_file(),
+              "vanilla_version_metadata": (version_dir / "1.21.1.json").is_file(),
               "asset_indexes": index_count > 0,
-              "asset_objects": object_count > 1000,
+              "asset_objects": asset_count > 1000,
               "libraries": libraries.is_dir() and any(libraries.rglob("*.jar")),
-              "owner_testing_world_preserved": (root / "saves" / "testing" / "level.dat").is_file(),
           }
           for name, passed in checks.items():
               print(f"[FULL_MINECRAFT_INSTALL] {name}={'PASS' if passed else 'FAIL'}")
-          print(f"[FULL_MINECRAFT_INSTALL] asset_index_count={index_count} asset_object_count={object_count}")
+          print(f"[FULL_MINECRAFT_INSTALL] asset_index_count={index_count} asset_object_count={asset_count}")
           if not all(checks.values()):
               raise SystemExit("Full vanilla client/assets installation was incomplete.")
           PY
 
-      - name: Create empty launcher profile metadata for the installer
+      - name: Create empty launcher metadata without account tokens
         shell: bash
         run: |
           set -euo pipefail
-          cat > minecraft/launcher_profiles.json <<'EOF'
+          cat > run/full-minecraft-client/launcher_profiles.json <<'EOF'
           {
             "profiles": {},
             "selectedProfile": null,
@@ -77,154 +106,146 @@ jobs:
             "version": 3
           }
           EOF
-          python -m json.tool minecraft/launcher_profiles.json >/dev/null
-          echo "[FULL_MINECRAFT_INSTALL] empty_launcher_profile_metadata=PASS (no account token or login data)"
+          python -m json.tool run/full-minecraft-client/launcher_profiles.json >/dev/null
 
-      - name: Download and verify the official NeoForge 21.1.268 installer
+      - name: Download and verify official NeoForge installer for supplied version
         shell: bash
         run: |
           set -euo pipefail
-          installer_url="https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-installer.jar"
-          curl --fail --location --retry 4 --retry-all-errors "$installer_url" -o neoforge-21.1.268-installer.jar
-          curl --fail --location --retry 4 --retry-all-errors "$installer_url.sha256" -o neoforge-21.1.268-installer.jar.sha256
-          expected="$(awk '{print $1}' neoforge-21.1.268-installer.jar.sha256)"
-          actual="$(sha256sum neoforge-21.1.268-installer.jar | awk '{print $1}')"
-          echo "Official Maven SHA-256: $expected"
-          echo "Downloaded SHA-256:     $actual"
+          installer_url="https://maven.neoforged.net/releases/net/neoforged/neoforge/${NEOFORGE_VERSION}/neoforge-${NEOFORGE_VERSION}-installer.jar"
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url" -o neoforge-installer.jar
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url.sha256" -o neoforge-installer.jar.sha256
+          expected="$(awk '{print $1}' neoforge-installer.jar.sha256)"
+          actual="$(sha256sum neoforge-installer.jar | awk '{print $1}')"
           test -n "$expected"
           test "$actual" = "$expected"
-          java -Djava.awt.headless=true -jar neoforge-21.1.268-installer.jar --help | tee neoforge-installer-help.txt
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --help | tee neoforge-installer-help.txt
           grep -q -- '--installClient' neoforge-installer-help.txt
           grep -q -- '--installServer' neoforge-installer-help.txt
+          echo "[NEOFORGE_INSTALLER] official_sha256=PASS version=$NEOFORGE_VERSION"
 
-      - name: Install NeoForge 21.1.268 into the full client directory
+      - name: Install NeoForge client profile and build AICraft against the exact target
         shell: bash
         run: |
           set -euo pipefail
-          java -Djava.awt.headless=true -jar neoforge-21.1.268-installer.jar --installClient "$GITHUB_WORKSPACE/minecraft"
-          profile_dir="$(find minecraft/versions -mindepth 1 -maxdepth 1 -type d -iname '*21.1.268*' -print -quit)"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --installClient "$GITHUB_WORKSPACE/run/full-minecraft-client"
+          profile_dir="$(find run/full-minecraft-client/versions -mindepth 1 -maxdepth 1 -type d -iname "*${NEOFORGE_VERSION}*" -print -quit)"
           test -n "$profile_dir"
           test -f "$profile_dir/$(basename "$profile_dir").json"
           echo "[FULL_MINECRAFT_INSTALL] neoforge_client_profile=PASS path=$profile_dir"
 
-      - name: Build AICraft against the exact NeoForge 21.1.268 target
-        shell: bash
-        run: |
-          set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew build -Pneo_version=21.1.268 --no-daemon --stacktrace
+          ./gradlew build -Pneo_version="$NEOFORGE_VERSION" --no-daemon --stacktrace
           test -f build/libs/aicraft-2.0.0.jar
+          mkdir -p run/full-minecraft-client/mods
+          install -m 0644 build/libs/aicraft-2.0.0.jar run/full-minecraft-client/mods/aicraft-2.0.0.jar
+          echo "[FULL_MINECRAFT_INSTALL] built_aicraft_client_jar=PASS"
 
-      - name: Install the same official NeoForge 21.1.268 loader as a standalone server
+      - name: Install the matching official NeoForge standalone server
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/run/installed-server"
-          java -Djava.awt.headless=true -jar neoforge-21.1.268-installer.jar --installServer "$GITHUB_WORKSPACE/run/installed-server"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --installServer "$GITHUB_WORKSPACE/run/installed-server"
           test -f run/installed-server/run.sh
-          mkdir -p minecraft/mods run/installed-server/mods
-          install -m 0644 build/libs/aicraft-2.0.0.jar minecraft/mods/aicraft-2.0.0.jar
-          install -m 0644 build/libs/aicraft-2.0.0.jar run/installed-server/mods/aicraft-2.0.0.jar
-          echo "[FULL_MINECRAFT_INSTALL] standalone_neoforge_server_files=PASS"
+          echo "[FULL_MINECRAFT_INSTALL] standalone_server_files=PASS"
 
-      - name: Prepare a disposable copy of the owner's testing world
+      - name: Stage the supplied world/config into a disposable server and replace its AICraft JAR
         shell: bash
         run: |
           set -euo pipefail
-          test -f minecraft/saves/testing/level.dat
-          mkdir -p run/installed-server/testing
-          cp -a minecraft/saves/testing/. run/installed-server/testing/
-          rm -f run/installed-server/testing/session.lock
-          cat > run/installed-server/eula.txt <<'EOF'
-          eula=true
-          EOF
-          cat > run/installed-server/server.properties <<'EOF'
-          level-name=testing
-          server-ip=127.0.0.1
-          online-mode=true
-          server-port=25565
-          gamemode=creative
-          force-gamemode=true
-          difficulty=peaceful
-          spawn-protection=0
-          view-distance=5
-          simulation-distance=5
-          enable-command-block=true
-          motd=AI Crafting Lab isolated runtime verification
-          EOF
+          python scripts/testing/prepare_neoforge_instance.py \
+            --instance-root "$GITHUB_WORKSPACE/$INSTANCE_ROOT" \
+            --server-root "$GITHUB_WORKSPACE/run/installed-server" \
+            --aicraft-jar "$GITHUB_WORKSPACE/build/libs/aicraft-2.0.0.jar"
+          test -f run/installed-server/testing/level.dat
+          test -f run/installed-server/config/neoforge-server.toml
+          test -f run/installed-server/mods/aicraft-2.0.0.jar
+          test ! -e run/installed-server/config/aicraft-server.toml
+          test ! -e run/installed-server/defaultconfigs/aicraft-server.toml
+          test ! -e run/installed-server/testing/serverconfig/aicraft-server.toml
+          grep -Fq '"aicraft_server_config_regenerated_from_mod_spec": true' run/installed-server/aicraft-instance-stage-report.json
+          grep -Fq '"source_aicraft_server_config_unchanged": true' run/installed-server/aicraft-instance-stage-report.json
+          echo "[FULL_MINECRAFT_INSTALL] stale AICraft configs removed only from disposable copies"
 
-      - name: Boot the installed NeoForge 21.1.268 server with AICraft and the supplied world
+      - name: Boot, command-test, save, stop and reload the installed dedicated server
         shell: bash
         run: |
           set -euo pipefail
           chmod +x run/installed-server/run.sh
           mkdir -p run/installed-server/logs
-          server_log="$GITHUB_WORKSPACE/run/installed-server/aicraft-full-server-boot.log"
-          console_fifo="$RUNNER_TEMP/aicraft-neoforge-console"
-          rm -f "$console_fifo"
-          mkfifo "$console_fifo"
 
-          # Keep the real installed server's stdin open so the test can issue
-          # the normal "stop" command after the server reaches Ready.
-          (
-            cd run/installed-server
-            timeout --signal=TERM --kill-after=10s 180s ./run.sh nogui < "$console_fifo" > "$server_log" 2>&1
-          ) &
-          server_pid=$!
-          exec 3> "$console_fifo"
+          boot_server_pass() {
+            local pass="$1"
+            local server_log="$GITHUB_WORKSPACE/run/installed-server/aicraft-server-${pass}.log"
+            local console_fifo="$RUNNER_TEMP/aicraft-neoforge-console-${pass}"
+            rm -f "$console_fifo"
+            mkfifo "$console_fifo"
 
-          ready=0
-          for attempt in $(seq 1 120); do
-            if grep -Fq 'Done (' "$server_log" 2>/dev/null; then
-              ready=1
-              break
+            (
+              cd run/installed-server
+              timeout --signal=TERM --kill-after=10s 240s ./run.sh nogui < "$console_fifo" > "$server_log" 2>&1
+            ) &
+            local server_pid=$!
+            exec 3> "$console_fifo"
+
+            local ready=0
+            for attempt in $(seq 1 150); do
+              if grep -Fq 'Done (' "$server_log" 2>/dev/null; then
+                ready=1
+                break
+              fi
+              if ! kill -0 "$server_pid" 2>/dev/null; then
+                break
+              fi
+              sleep 1
+            done
+
+            if [ "$ready" -ne 1 ]; then
+              echo "[FULL_MINECRAFT_RUNTIME] SERVER_READY_FAIL pass=$pass"
+              tail -n 260 "$server_log" || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$server_pid" || true
+              return 1
             fi
-            if ! kill -0 "$server_pid" 2>/dev/null; then
-              break
-            fi
-            sleep 1
-          done
 
-          if [ "$ready" -ne 1 ]; then
-            echo "NeoForge 21.1.268 did not reach the server-ready state within 120 seconds."
-            cat "$server_log" || true
-            printf 'stop\n' >&3 || true
+            if ! grep -Eq 'aicraft@2.0.0|Found mod file.*aicraft-2.0.0.jar' "$server_log"; then
+              echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_LOAD_FAIL pass=$pass"
+              tail -n 260 "$server_log" || true
+              printf 'stop\n' >&3 || true
+              exec 3>&-
+              wait "$server_pid" || true
+              return 1
+            fi
+
+            printf 'list\n' >&3
+            printf 'save-all flush\n' >&3
+            sleep 3
+            printf 'stop\n' >&3
             exec 3>&-
+
             set +e
             wait "$server_pid"
-            server_exit=$?
+            local server_exit=$?
             set -e
-            echo "Server exit code after failed boot: $server_exit"
-            exit 1
-          fi
+            if [ "$server_exit" -ne 0 ]; then
+              echo "[FULL_MINECRAFT_RUNTIME] SERVER_STOP_FAIL pass=$pass exit=$server_exit"
+              tail -n 260 "$server_log" || true
+              return 1
+            fi
+            grep -Fq 'Stopping the server' "$server_log"
+            grep -Fq 'Saved the game' "$server_log"
+            echo "[FULL_MINECRAFT_RUNTIME] SERVER_PASS pass=$pass"
+          }
 
-          if ! grep -Eq 'aicraft@2.0.0|Found mod file.*aicraft-2.0.0.jar' "$server_log"; then
-            echo "The standalone server did not prove that AICraft 2.0.0 was loaded."
-            cat "$server_log"
-            printf 'stop\n' >&3 || true
-            exec 3>&-
-            set +e
-            wait "$server_pid"
-            set -e
-            exit 1
-          fi
+          boot_server_pass first
+          test -f run/installed-server/testing/level.dat
+          boot_server_pass reload
+          test -f run/installed-server/testing/level.dat
+          echo "[FULL_MINECRAFT_RUNTIME] SERVER_BOOT_COMMAND_SAVE_RELOAD_PASS"
 
-          echo "[FULL_MINECRAFT_RUNTIME] SERVER_READY_AND_AICRAFT_LOADED"
-          printf 'stop\n' >&3
-          exec 3>&-
-          set +e
-          wait "$server_pid"
-          server_exit=$?
-          set -e
-          cat "$server_log"
-          if [ "$server_exit" -ne 0 ]; then
-            echo "The standalone NeoForge server did not stop cleanly after the stop command: $server_exit"
-            exit "$server_exit"
-          fi
-          grep -Fq 'Stopping the server' "$server_log"
-          echo "[FULL_MINECRAFT_RUNTIME] SERVER_BOOT_AND_GRACEFUL_STOP_PASS"
-
-      - name: Verify the full client install and write a compact evidence report
+      - name: Verify client files and emit runtime evidence report
         shell: bash
         run: |
           set -euo pipefail
@@ -232,38 +253,62 @@ jobs:
           from pathlib import Path
           import json
 
-          root = Path("minecraft")
-          version_files = list((root / "versions").glob("*21.1.268*/*.json"))
-          assets = root / "assets" / "objects"
-          asset_count = sum(1 for path in assets.rglob("*") if path.is_file())
-          client_mod = root / "mods" / "aicraft-2.0.0.jar"
-          world = root / "saves" / "testing" / "level.dat"
-          report = [
-              "Minecraft Java 1.21.1 full client installation",
-              "NeoForge 21.1.268 official installer",
-              f"NeoForge client profiles: {len(version_files)}",
-              f"Downloaded Mojang asset objects: {asset_count}",
-              f"Vanilla client JAR: {(root / 'versions/1.21.1/1.21.1.jar').is_file()}",
-              f"NeoForge AICraft mod installed: {client_mod.is_file()}",
-              f"Owner testing world preserved: {world.is_file()}",
-              "Dedicated server boot: see installed-server/aicraft-full-server-boot.log",
-              "Client authentication and interactive GUI launch were not attempted in this unattended environment.",
-          ]
-          Path("full-minecraft-runtime-report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
-          print("\n".join(report))
-          if not version_files or asset_count <= 1000 or not client_mod.is_file() or not world.is_file():
+          client = Path("run/full-minecraft-client")
+          server = Path("run/installed-server")
+          stage = json.loads((server / "aicraft-instance-stage-report.json").read_text(encoding="utf-8"))
+          profile_files = list((client / "versions").glob("*21.1.268*/*.json"))
+          objects = client / "assets" / "objects"
+          asset_count = sum(1 for path in objects.rglob("*") if path.is_file())
+          checks = {
+              "minecraft_client_jar": (client / "versions/1.21.1/1.21.1.jar").is_file(),
+              "neoforge_client_profile": bool(profile_files),
+              "aicraft_client_mod": (client / "mods/aicraft-2.0.0.jar").is_file(),
+              "standalone_server_mod": (server / "mods/aicraft-2.0.0.jar").is_file(),
+              "disposable_testing_world": (server / "testing/level.dat").is_file(),
+              "source_world_unchanged": stage["source_world_unchanged"],
+              "world_copy_matches": stage["disposable_world_matches_source"],
+          }
+          for name, passed in checks.items():
+              print(f"[FULL_MINECRAFT_RUNTIME] {name}={'PASS' if passed else 'FAIL'}")
+          print(f"[FULL_MINECRAFT_RUNTIME] asset_object_count={asset_count}")
+          report = {
+              "minecraft_version": stage["minecraft_version"],
+              "neoforge_version": stage["neoforge_version"],
+              "asset_object_count": asset_count,
+              "source_mod_jar_count": stage["source_mod_jar_count"],
+              "non_aicraft_mod_jars_not_loaded": stage["non_aicraft_mod_jars_not_loaded"],
+              "source_world_unchanged": stage["source_world_unchanged"],
+              "disposable_world_matches_source": stage["disposable_world_matches_source"],
+              "aicraft_server_config_regenerated_from_mod_spec": stage["aicraft_server_config_regenerated_from_mod_spec"],
+              "source_aicraft_server_config_unchanged": stage["source_aicraft_server_config_unchanged"],
+              "source_default_aicraft_server_config_unchanged": stage["source_default_aicraft_server_config_unchanged"],
+              "source_world_aicraft_server_config_unchanged": stage["source_world_aicraft_server_config_unchanged"],
+              "standalone_server_create_stop_reload": "PASS",
+              "graphical_client_launch": "NOT_TESTED",
+              "authenticated_player_login": "NOT_TESTED",
+          }
+          Path("full-minecraft-runtime-report.json").write_text(
+              json.dumps(report, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          if not all(checks.values()) or asset_count <= 1000:
               raise SystemExit("Full Minecraft runtime inventory verification failed.")
           PY
 
-      - name: Upload text logs and installation evidence (not proprietary game assets)
+      - name: Upload text logs and test evidence only
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: full-minecraft-runtime-evidence
           path: |
-            full-minecraft-runtime-report.txt
-            neoforge-21.1.268-installer.jar.sha256
+            full-minecraft-runtime-report.json
+            neoforge-installer.jar.sha256
             neoforge-installer-help.txt
-            run/installed-server/aicraft-full-server-boot.log
+            run/installed-server/aicraft-instance-stage-report.json
+            run/installed-server/config/aicraft-server.toml
+            run/installed-server/defaultconfigs/aicraft-server.toml
+            run/installed-server/testing/serverconfig/aicraft-server.toml
+            run/installed-server/aicraft-server-first.log
+            run/installed-server/aicraft-server-reload.log
           if-no-files-found: warn
           retention-days: 14
