@@ -18,7 +18,6 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -377,7 +376,7 @@ public final class RecipeCompositionContext {
                 .get("ingredient_role_is_behavior_proof").getAsBoolean()
                 && !context.getAsJsonObject("combination_constraints")
                 .get("unknown_facts_may_be_assumed").getAsBoolean()
-                && !context.get("no_new_mechanics_rule").getAsBoolean();
+                && context.get("no_new_mechanics_rule").getAsBoolean();
         boolean fingerprintPresent = context.get("recipe_fingerprint_sha256").getAsString().matches("[0-9a-f]{64}");
         boolean energyUnknownIsNotPositive = "NO_CAPABILITY".equals(
                 feather.getAsJsonObject("facts").getAsJsonObject("energy").get("status").getAsString())
