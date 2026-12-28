@@ -655,13 +655,28 @@ public class GPTItemGenerator {
                 || result.catalogue_search_query.length() > 96) {
             throw new IllegalArgumentException("catalogue_search_query must contain 1 to 96 characters.");
         }
-        if (result.catalogue_search_offset < 0
-                || result.catalogue_search_offset > MAX_CATALOGUE_OFFSET
-                || result.catalogue_search_offset % CATALOGUE_PAGE_SIZE != 0) {
+        if (!isAllowedCatalogueSearchOffset(result.catalogue_search_offset)) {
             throw new IllegalArgumentException(
                     "catalogue_search_offset must be a 20-entry page offset from 0 through "
                             + MAX_CATALOGUE_OFFSET + ".");
         }
+    }
+
+    private static boolean isAllowedCatalogueSearchOffset(int offset) {
+        return offset >= 0
+                && offset <= MAX_CATALOGUE_OFFSET
+                && offset % CATALOGUE_PAGE_SIZE == 0;
+    }
+
+    /** Deterministic bound checks for the 16-page, 20-entry search contract. */
+    public static boolean selfTestCatalogueSearchBounds() {
+        for (int page = 0; page < MAX_ADDITIONAL_CATALOGUE_PAGES; page++) {
+            if (!isAllowedCatalogueSearchOffset(page * CATALOGUE_PAGE_SIZE)) return false;
+        }
+        return !isAllowedCatalogueSearchOffset(-20)
+                && !isAllowedCatalogueSearchOffset(1)
+                && !isAllowedCatalogueSearchOffset(MAX_CATALOGUE_OFFSET + CATALOGUE_PAGE_SIZE)
+                && isAllowedCatalogueSearchOffset(MAX_CATALOGUE_OFFSET);
     }
 
     private static void normalizeAndValidateSelection(
