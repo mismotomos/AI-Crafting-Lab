@@ -9,7 +9,6 @@ import net.minecraft.world.item.ElytraItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.ShovelItem;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -45,7 +44,6 @@ public final class RecipeBatchSampler {
         BLOCK,
         TOOL_PICKAXE,
         TOOL_SHOVEL,
-        TOOL_AXE,
         TOOL_HOE,
         ARMOR,
         BRUSH,
@@ -239,7 +237,6 @@ public final class RecipeBatchSampler {
         if (item instanceof BrushItem) return ExpectedFamily.BRUSH;
         if (item instanceof PickaxeItem) return ExpectedFamily.TOOL_PICKAXE;
         if (item instanceof ShovelItem) return ExpectedFamily.TOOL_SHOVEL;
-        if (item instanceof AxeItem) return ExpectedFamily.TOOL_AXE;
         if (item instanceof HoeItem) return ExpectedFamily.TOOL_HOE;
         if (item instanceof ArmorItem) return ExpectedFamily.ARMOR;
         if (item instanceof ElytraItem) return ExpectedFamily.ELYTRA;
