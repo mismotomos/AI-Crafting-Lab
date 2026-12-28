@@ -603,7 +603,7 @@ public final class FreshOutputProof {
             }
             copy.add(entry);
         }
-        copy.sort(Comparator.comparing(Enum::name));
+        copy.sort(Comparator.comparing(value -> value.name()));
         return List.copyOf(copy);
     }
 
@@ -818,10 +818,9 @@ public final class FreshOutputProof {
         if (!rejects(() -> new OutputIdentity("not-a-uuid", uuid(2), "aicraft:generated_item"))) return false;
         if (!rejects(() -> new OutputIdentity(uuid(1), uuid(2), "minecraft:paper"))) return false;
         if (!rejects(() -> sampleItemProof(item, templateToken, oracleToken, slots,
-                OutputFamily.FOOD, OutputKind.ITEM, null,
+                OutputFamily.BUILDING_BLOCK, OutputKind.ITEM, null,
                 List.of(mechanicEvidence(item, MechanicKey.BASIC_USE,
-                        EvidenceStatus.PASS, fingerprint(87))), List.of(), List.of())
-                .status() == ProofStatus.PASS)) return false;
+                        EvidenceStatus.PASS, fingerprint(87))), List.of(), List.of()))) return false;
         if (!rejects(() -> new SlotFingerprint(0, null, "not-a-fingerprint"))) return false;
 
         // A placeable block cannot omit or misbind its AICraft BlockItem relation.
