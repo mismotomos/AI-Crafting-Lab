@@ -6,6 +6,7 @@ import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
+import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
@@ -73,6 +74,23 @@ public final class RuntimeSmokeTest {
     private static final String UTILITY_ATTRIBUTE_NAME = "Primary Runtime Smoke Utility Attributes";
     private static final String ENERGY_TRANSFER_ID = "primary_runtime_smoke_energy_transfer";
     private static final String AMBIGUOUS_ENERGY_ID = "primary_runtime_smoke_ambiguous_energy";
+    private static final BlockShapeFixture[] BLOCK_SHAPE_FIXTURES = {
+            new BlockShapeFixture("primary_runtime_smoke_slab", "Primary Runtime Smoke Slab",
+                    AIBlockShape.SLAB, "minecraft:stone_slab", 5, 22),
+            new BlockShapeFixture("primary_runtime_smoke_stairs", "Primary Runtime Smoke Stairs",
+                    AIBlockShape.STAIRS, "minecraft:stone_stairs", 6, 26),
+            new BlockShapeFixture("primary_runtime_smoke_fence", "Primary Runtime Smoke Fence",
+                    AIBlockShape.FENCE, "minecraft:oak_fence", 7, 30),
+            new BlockShapeFixture("primary_runtime_smoke_wall", "Primary Runtime Smoke Wall",
+                    AIBlockShape.WALL, "minecraft:cobblestone_wall", 8, 34),
+            new BlockShapeFixture("primary_runtime_smoke_plant", "Primary Runtime Smoke Plant",
+                    AIBlockShape.CROSS, "minecraft:fern", 9, 38)
+    };
+
+    private record BlockShapeFixture(
+            String id, String name, AIBlockShape shape,
+            String templateRegistryId, int chestSlot, int offsetX) {
+    }
 
     private RuntimeSmokeTest() {
     }
@@ -275,6 +293,7 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] AMBIGUOUS_ENERGY_UNKNOWN_CREATE_PASS id={} sources=2 outcome=UNKNOWN",
                 MainItem.getID(chest.getItem(4)));
 
+        createBlockShapeFixtures(level, chest);
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS block={} container={} slot=0",
                 BLOCK_ID, chestPos);
     }
@@ -333,6 +352,7 @@ public final class RuntimeSmokeTest {
         verifyAmbiguousEnergyOutput(storedAmbiguousEnergy);
         LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] AMBIGUOUS_ENERGY_UNKNOWN_RELOAD_PASS id={} sources=2 outcome=UNKNOWN",
                 MainItem.getID(storedAmbiguousEnergy));
+        verifyBlockShapeFixtures(level, chest);
 
         BlockFaces restoredFaces = BlockTextureStore.load(FileUtil.getBlockTextureFolder(), BLOCK_ID);
         restoredFaces.validated();
@@ -350,6 +370,185 @@ public final class RuntimeSmokeTest {
                 storedElytra.getDamageValue(), storedElytra.getMaxDamage());
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS block={} container={} slot=0",
                 BLOCK_ID, chestPos);
+    }
+
+    /**
+     * Places each non-cube native AICraft block implementation through the
+     * real BlockItem.useOn path. Items and BlockEntities are also written into
+     * the persistent test chest so the second server process can prove reload.
+     */
+    private static void createBlockShapeFixtures(ServerLevel level, ChestBlockEntity chest) throws Exception {
+        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+        for (BlockShapeFixture fixture : BLOCK_SHAPE_FIXTURES) {
+            BlockPos supportPos = testPosition(level, fixture.offsetX(), 0, 16);
+            BlockPos outputPos = supportPos.above();
+            level.getChunkAt(supportPos);
+            level.setBlock(supportPos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(outputPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+
+            if (BlockOutputIntent.selectTemplateRegistryId(
+                    fixture.name(), fixture.templateRegistryId(), null).isBlank()) {
+                throw new IllegalStateException("The selected block shape template was not found: "
+                        + fixture.templateRegistryId());
+            }
+            GeneratedBlock generated = createShapeFixtureBlock(fixture);
+            ItemStack output = AIBlockInstaller.install(fixture.id(), fixture.name(), generated);
+            verifyShapeBlockStack(output, fixture);
+
+            fakePlayer.setPos(supportPos.getX() + 0.5,
+                    supportPos.getY() + 1.0, supportPos.getZ() + 0.5);
+            ItemStack placementStack = output.copy();
+            fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, placementStack);
+            BlockHitResult hit = new BlockHitResult(
+                    Vec3.atCenterOf(supportPos), Direction.UP, supportPos, false);
+            InteractionResult placement = placementStack.useOn(
+                    new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, hit));
+            AIBlockItem blockItem = (AIBlockItem) output.getItem();
+            if (!placement.consumesAction()
+                    || level.getBlockState(outputPos).getBlock() != blockItem.getBlock()
+                    || !matchesShapeClass(level.getBlockState(outputPos).getBlock(), fixture.shape())) {
+                throw new IllegalStateException("Generated " + fixture.shape()
+                        + " AICraft block failed real ItemStack.useOn placement: " + placement);
+            }
+            if (!(level.getBlockEntity(outputPos) instanceof AIBlockEntity blockEntity)) {
+                throw new IllegalStateException("Placed " + fixture.shape() + " has no AIBlockEntity.");
+            }
+            verifyShapeBlockEntity(blockEntity, fixture, "immediately after placement");
+            verifyTextureFiles(FileUtil.getBlockTextureFolder(), fixture.id());
+
+            chest.setItem(fixture.chestSlot(), output.copy());
+            chest.setChanged();
+            verifyShapeBlockStack(chest.getItem(fixture.chestSlot()), fixture);
+            LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] BLOCK_SHAPE_CREATE_PASS id={} shape={} template={} slot={} position={}",
+                    fixture.id(), fixture.shape(), fixture.templateRegistryId(),
+                    fixture.chestSlot(), outputPos);
+        }
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] BLOCK_SHAPES_CREATE_PASS count={}",
+                BLOCK_SHAPE_FIXTURES.length);
+    }
+
+    private static GeneratedBlock createShapeFixtureBlock(BlockShapeFixture fixture) throws Exception {
+        byte[] face = createBlockFaceFixture();
+        BlockFaces faces = fixture.shape() == AIBlockShape.CROSS
+                ? BlockFaces.ofCross(createCrossTextureFixture()).validatedCross()
+                : BlockFaces.ofShaped(face, face, face).validated();
+        GeneratedBlock generated = new GeneratedBlock(
+                fixture.shape(),
+                com.watermelon0117.aicraft.blocks.AIBlockTool.NONE,
+                com.watermelon0117.aicraft.blocks.AIBlockHardness.NORMAL,
+                com.watermelon0117.aicraft.blocks.AIBlockLight.NONE,
+                com.watermelon0117.aicraft.blocks.AIBlockSound.STONE,
+                null, false,
+                com.watermelon0117.aicraft.blocks.AIBlockTransparency.OPAQUE,
+                1, false,
+                fixture.shape() == AIBlockShape.CROSS
+                        ? com.watermelon0117.aicraft.blocks.AIBlockAttach.BELOW : null,
+                faces, fixture.templateRegistryId());
+        return BlockOutputIntent.applyTemplateProperties(generated, fixture.templateRegistryId());
+    }
+
+    private static byte[] createBlockFaceFixture() throws Exception {
+        BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                int shade = ((x / 4) + (y / 4)) % 2 == 0 ? 0xFF658A54 : 0xFF8FAD69;
+                image.setRGB(x, y, shade);
+            }
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        if (!ImageIO.write(image, "png", bytes)) {
+            throw new IllegalStateException("Could not encode the 16x16 native block-face fixture.");
+        }
+        return bytes.toByteArray();
+    }
+
+    private static byte[] createCrossTextureFixture() throws Exception {
+        BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 1; y < 15; y++) {
+            for (int x = 1; x < 15; x++) {
+                if (Math.abs(x - y) <= 2 || Math.abs((15 - x) - y) <= 2) {
+                    image.setRGB(x, y, 0xFF5F9B47);
+                }
+            }
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        if (!ImageIO.write(image, "png", bytes)) {
+            throw new IllegalStateException("Could not encode the 16x16 cross/plant fixture.");
+        }
+        return bytes.toByteArray();
+    }
+
+    private static void verifyBlockShapeFixtures(ServerLevel level, ChestBlockEntity chest) throws Exception {
+        for (BlockShapeFixture fixture : BLOCK_SHAPE_FIXTURES) {
+            BlockPos supportPos = testPosition(level, fixture.offsetX(), 0, 16);
+            BlockPos outputPos = supportPos.above();
+            level.getChunkAt(outputPos);
+            ItemStack stored = chest.getItem(fixture.chestSlot());
+            verifyShapeBlockStack(stored, fixture);
+            if (!(stored.getItem() instanceof AIBlockItem blockItem)
+                    || level.getBlockState(outputPos).getBlock() != blockItem.getBlock()
+                    || !matchesShapeClass(level.getBlockState(outputPos).getBlock(), fixture.shape())) {
+                throw new IllegalStateException("The " + fixture.shape()
+                        + " AICraft block did not retain its registered shape after reload.");
+            }
+            if (!(level.getBlockEntity(outputPos) instanceof AIBlockEntity blockEntity)) {
+                throw new IllegalStateException("The " + fixture.shape()
+                        + " BlockEntity did not survive second-process reload.");
+            }
+            verifyShapeBlockEntity(blockEntity, fixture, "after second-process reload");
+            verifyTextureFiles(FileUtil.getBlockTextureFolder(), fixture.id());
+            LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] BLOCK_SHAPE_RELOAD_PASS id={} shape={} template={} slot={} position={}",
+                    fixture.id(), fixture.shape(), fixture.templateRegistryId(),
+                    fixture.chestSlot(), outputPos);
+        }
+        LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] BLOCK_SHAPES_RELOAD_PASS count={}",
+                BLOCK_SHAPE_FIXTURES.length);
+    }
+
+    private static void verifyShapeBlockStack(ItemStack stack, BlockShapeFixture fixture) {
+        if (stack == null || stack.isEmpty()
+                || !(stack.getItem() instanceof AIBlockItem blockItem)
+                || blockItem.getBlock() != BlockInit.itemFor(fixture.shape()).getBlock()
+                || !MainItem.isMainItem(stack)
+                || !fixture.id().equals(AIBlockItem.getGeneratedId(stack))) {
+            throw new IllegalStateException("The stored " + fixture.shape()
+                    + " output is not the exact fresh AICraft BlockItem.");
+        }
+        CompoundTag data = MainItem.getAICraftData(stack);
+        if (!fixture.templateRegistryId().equals(data.getString("templateRegistryId"))
+                || !"block".equals(data.getString("outputKind"))
+                || !"verified".equals(data.getString("mechanicStatus"))) {
+            throw new IllegalStateException("The " + fixture.shape()
+                    + " item lost exact template/output/mechanic metadata: " + data);
+        }
+    }
+
+    private static void verifyShapeBlockEntity(
+            AIBlockEntity blockEntity, BlockShapeFixture fixture, String context) {
+        CompoundTag data = blockEntity.getAicraftTag();
+        if (!fixture.id().equals(data.getString("id"))
+                || !fixture.templateRegistryId().equals(data.getString("templateRegistryId"))
+                || !"block".equals(data.getString("outputKind"))
+                || !"verified".equals(data.getString("mechanicStatus"))) {
+            throw new IllegalStateException("The " + fixture.shape()
+                    + " BlockEntity metadata mismatch " + context + ": " + data);
+        }
+        if (fixture.shape() == AIBlockShape.CROSS
+                && com.watermelon0117.aicraft.blocks.PlantBounds.fromTag(
+                        data.getIntArray(AIBlockEntity.PLANT_BOUNDS_KEY)) == null) {
+            throw new IllegalStateException("The cross/plant BlockEntity lost its image-derived bounds " + context + ".");
+        }
+    }
+
+    private static boolean matchesShapeClass(Block block, AIBlockShape shape) {
+        return switch (shape) {
+            case CUBE -> block instanceof com.watermelon0117.aicraft.blocks.AIBlock;
+            case SLAB -> block instanceof com.watermelon0117.aicraft.blocks.AISlabBlock;
+            case STAIRS -> block instanceof com.watermelon0117.aicraft.blocks.AIStairBlock;
+            case FENCE -> block instanceof com.watermelon0117.aicraft.blocks.AIFenceBlock;
+            case WALL -> block instanceof com.watermelon0117.aicraft.blocks.AIWallBlock;
+            case CROSS -> block instanceof com.watermelon0117.aicraft.blocks.AICrossBlock;
+        };
     }
 
     private static ItemStack createUtilityAttributeOutput() {
@@ -587,8 +786,12 @@ public final class RuntimeSmokeTest {
     }
 
     private static void verifyTextureFiles(Path folder) throws Exception {
+        verifyTextureFiles(folder, BLOCK_ID);
+    }
+
+    private static void verifyTextureFiles(Path folder, String id) throws Exception {
         for (String face : new String[]{"top", "front", "side"}) {
-            Path path = folder.resolve(BLOCK_ID + "#" + face + ".png");
+            Path path = folder.resolve(id + "#" + face + ".png");
             if (!Files.isRegularFile(path) || Files.size(path) == 0) {
                 throw new IllegalStateException("Generated block face did not persist: " + path);
             }
