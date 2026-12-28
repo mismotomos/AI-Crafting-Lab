@@ -278,7 +278,7 @@ jobs:
           else
             audio_package=libasound2
           fi
-          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libxrandr2 libxinerama1 libxcursor1 libxi6 "$audio_package"
+          sudo apt-get install -y xvfb imagemagick xdotool libgl1-mesa-dri libglx-mesa0 libxrandr2 libxinerama1 libxcursor1 libxi6 "$audio_package"
           command -v xvfb-run
           echo "[FULL_MINECRAFT_CLIENT] XVFB_AND_SOFTWARE_OPENGL_READY"
 
@@ -389,6 +389,7 @@ jobs:
               "standalone_server_mod": (server / "mods/aicraft-2.0.0.jar").is_file(),
               "disposable_testing_world": (server / "testing/level.dat").is_file(),
               "client_log": (client / "aicraft-client.log").is_file(),
+              "client_screen_capture": any(client.glob("aicraft-client-screen-t*.png")) ,
               "client_server_log": (server / "aicraft-server-client.log").is_file(),
               "aicraft_server_config_regenerated": stage["aicraft_server_config_regenerated_from_mod_spec"],
               "source_world_unchanged": stage["source_world_unchanged"],
@@ -432,5 +433,7 @@ jobs:
             run/installed-server/aicraft-server-reload.log
             run/installed-server/aicraft-server-client.log
             run/full-minecraft-client/aicraft-client.log
+            run/full-minecraft-client/aicraft-client-screen-*.png
+            run/full-minecraft-client/aicraft-client-screen-*.window.txt
           if-no-files-found: warn
           retention-days: 14
