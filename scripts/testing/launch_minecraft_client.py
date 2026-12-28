@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import shutil
 import time
 from pathlib import Path
 from typing import Any
@@ -105,7 +106,7 @@ def launch_and_join(
     command = minecraft_launcher_lib.command.get_minecraft_command(
         profile_id, str(minecraft_directory), options
     )
-    if not command or not Path(command[0]).exists():
+    if not command or (not Path(command[0]).exists() and shutil.which(command[0]) is None):
         raise ClientLaunchError("Minecraft launcher command has no usable Java executable.")
 
     client_log.parent.mkdir(parents=True, exist_ok=True)
