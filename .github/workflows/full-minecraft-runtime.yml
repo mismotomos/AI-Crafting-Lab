@@ -112,7 +112,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          installer_url="https://maven.neoforged.net/releases/net/neoforged/neoforge/\${NEOFORGE_VERSION}/neoforge-\${NEOFORGE_VERSION}-installer.jar"
+          installer_url="https://maven.neoforged.net/releases/net/neoforged/neoforge/${NEOFORGE_VERSION}/neoforge-${NEOFORGE_VERSION}-installer.jar"
           curl --fail --location --retry 4 --retry-all-errors "$installer_url" -o neoforge-installer.jar
           curl --fail --location --retry 4 --retry-all-errors "$installer_url.sha256" -o neoforge-installer.jar.sha256
           expected="$(awk '{print $1}' neoforge-installer.jar.sha256)"
@@ -129,7 +129,7 @@ jobs:
         run: |
           set -euo pipefail
           java -Djava.awt.headless=true -jar neoforge-installer.jar --installClient "$GITHUB_WORKSPACE/run/full-minecraft-client"
-          profile_dir="$(find run/full-minecraft-client/versions -mindepth 1 -maxdepth 1 -type d -iname "*\${NEOFORGE_VERSION}*" -print -quit)"
+          profile_dir="$(find run/full-minecraft-client/versions -mindepth 1 -maxdepth 1 -type d -iname "*${NEOFORGE_VERSION}*" -print -quit)"
           test -n "$profile_dir"
           test -f "$profile_dir/$(basename "$profile_dir").json"
           echo "[FULL_MINECRAFT_INSTALL] neoforge_client_profile=PASS path=$profile_dir"
@@ -172,8 +172,8 @@ jobs:
 
           boot_server_pass() {
             local pass="$1"
-            local server_log="$GITHUB_WORKSPACE/run/installed-server/aicraft-server-\${pass}.log"
-            local console_fifo="$RUNNER_TEMP/aicraft-neoforge-console-\${pass}"
+            local server_log="$GITHUB_WORKSPACE/run/installed-server/aicraft-server-${pass}.log"
+            local console_fifo="$RUNNER_TEMP/aicraft-neoforge-console-${pass}"
             rm -f "$console_fifo"
             mkfifo "$console_fifo"
 
