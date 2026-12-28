@@ -12,6 +12,7 @@ import com.watermelon0117.aicraft.common.SpecialBookRegistry;
 import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.RecipeCompositionContext;
+import com.watermelon0117.aicraft.gpt.IngredientCompositionPlanValidator;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
@@ -37,6 +38,21 @@ public class GPTItemGenerator {
             "when the policy says provenance-only, unsupported, or ambiguous. Keep ingredient provenance attached to its " +
             "exact slot. Do not treat display names, material roles, tags, or a capability on an ingredient as proof " +
             "that the final output supports that mechanic.\n" +
+            "For a real nine-slot ItemStack recipe, return ingredient_plan with exactly nine entries, one for each slot 0-8. " +
+            "Each entry must contain slot (integer), source_item_id (the exact registry ID from that slot, or EMPTY), " +
+            "role (one concise semantic role), contribution (one supported factual contribution category), and rationale " +
+            "(one short explanation). Empty cells use role=EMPTY and contribution=NONE. Known server semantic roles " +
+            "must be preserved exactly; only UNCLASSIFIED/INGREDIENT roles may be refined by your interpretation. " +
+            "Allowed roles: EMPTY, UNCLASSIFIED, INGREDIENT, GENERIC_MATERIAL, TOOL_HEAD_MATERIAL, TOOL_MATERIAL, " +
+            "ARMOR_MATERIAL, HANDLE, BRUSH_BRISTLE, BRUSH_CORE_MATERIAL, STAFF_FOCUS, STAFF_SHAFT, WAND_FOCUS, " +
+            "WAND_HANDLE, CORE_MATERIAL, BODY_MATERIAL, STRUCTURAL_MATERIAL, POWER_SOURCE, ENERGY_SOURCE, CHARGE_SOURCE, " +
+            "ENCHANTMENT_MODIFIER, FOOD_COMPONENT, BLOCK_MATERIAL, SHAPE_COMPONENT, VISUAL_ACCENT, DECORATION. " +
+            "Allowed contributions: NONE, UNKNOWN, VISUAL_ONLY, MATERIAL_PROFILE, DURABILITY_CANDIDATE, " +
+            "ACTIVE_ENCHANTMENT_CANDIDATE, STORED_ENCHANTMENT_MODIFIER, ENERGY_CANDIDATE, " +
+            "UTILITY_ATTRIBUTE_CANDIDATE, FOOD_PROFILE_CANDIDATE, CONTAINER_PROFILE_ONLY, POTION_PROFILE_ONLY, " +
+            "INHERITED_AICRAFT_PROFILE. These are planning/provenance labels only. They never authorize data copying " +
+            "or a new ability. The server verifies each claim against the exact source stack; unsupported or mismatched " +
+            "claims are rejected. Do not invent item IDs, roles, components, attributes, or state values.\n" +
             "The selected template is the single source of base behavior. Other recipe ingredients may contribute " +
             "compatible material, appearance, enchantment, durability, energy, or other stack state only where " +
             "the existing AICraft implementation explicitly supports that transfer. Do not merge unrelated " +
@@ -223,6 +239,17 @@ public class GPTItemGenerator {
         payload.add("crafting_grid", slots);
         payload.add("ingredient_composition_context", RecipeCompositionContext.create(
                 requestedConcept, requestedOutputKind, recipe, shape));
+        JsonObject ingredientPlanContract = new JsonObject();
+        ingredientPlanContract.addProperty("required_when_real_grid_available", true);
+        ingredientPlanContract.addProperty("entry_count", 9);
+        ingredientPlanContract.addProperty("slot_indices", "0..8, row-major, unique");
+        ingredientPlanContract.addProperty("source_item_id_rule",
+                "Must exactly match the registry ID of that slot in ingredient_composition_context; empty slots use EMPTY.");
+        ingredientPlanContract.addProperty("server_role_rule",
+                "Never override a known semantic_role from the server. Refine only UNCLASSIFIED or INGREDIENT.");
+        ingredientPlanContract.addProperty("purpose",
+                "Explain how ingredient facts inform template choice and visual/material composition. This plan is not a mechanic or transfer instruction.");
+        payload.add("ingredient_plan_contract", ingredientPlanContract);
 
         if (shape != null) {
             JsonObject detectedShape = new JsonObject();
@@ -373,8 +400,10 @@ public class GPTItemGenerator {
         int catalogueSearchesRemaining = bookModifier == null && enforcedImplementationId.isBlank() ? 3 : 0;
         return requestValidatedItem(prompt, user, 1, enforcedImplementationId,
                 catalogueSearchesRemaining, Set.of(), bookModifier != null,
-                requestedOutputKind, shape).thenCompose(response -> {
+                requestedOutputKind, shape, recipe).thenCompose(response -> {
             ItemResult json = response.itemResult();
+            String plannedVisualContext = IngredientCompositionPlanValidator.appendVisualSummary(
+                    visualContext, json.ingredient_plan);
 
             String bookOperation = json.special_book_operation == null
                     ? "none" : json.special_book_operation.trim().toLowerCase(java.util.Locale.ROOT);
@@ -410,7 +439,7 @@ public class GPTItemGenerator {
 
             CompletableFuture<String> texture = GeneratedItemClassRegistry.usesGeneratedTexture(
                     json, bookModifier == null) && !keepOriginalTexture
-                    ? imgClient.generateItem(id, json.visual_description, visualContext,
+                    ? imgClient.generateItem(id, json.visual_description, plannedVisualContext,
                             json.resolvedTextureResolution(), json.resolvedTextureResolutionReason())
                     : CompletableFuture.completedFuture(null);
 
@@ -428,7 +457,8 @@ public class GPTItemGenerator {
             String prompt, String user, int retriesRemaining, String requiredImplementationId,
             int catalogueSearchesRemaining, Set<String> visitedCataloguePages,
             boolean disableTrustedTemplateOutputAdapters,
-            String requestedOutputKind, RecipeShapeMatcher.Match recipeShape) {
+            String requestedOutputKind, RecipeShapeMatcher.Match recipeShape,
+            ItemStackArray recipe) {
         return client.chat(prompt, "Design", user).thenCompose(rawJson -> {
             try {
                 validateResponseShape(rawJson);
@@ -467,10 +497,10 @@ public class GPTItemGenerator {
                     return requestValidatedItem(expandedPrompt, user, retriesRemaining,
                             requiredImplementationId, catalogueSearchesRemaining - 1,
                             Set.copyOf(nextVisitedPages), disableTrustedTemplateOutputAdapters,
-                            requestedOutputKind, recipeShape);
+                            requestedOutputKind, recipeShape, recipe);
                 }
                 normalizeAndValidateSelection(
-                        result, disableTrustedTemplateOutputAdapters, requestedOutputKind, recipeShape);
+                        result, disableTrustedTemplateOutputAdapters, requestedOutputKind, recipeShape, recipe);
                 if (requiredImplementationId != null && !requiredImplementationId.isBlank()
                         && (!"item".equalsIgnoreCase(result.implementation_type)
                         || !requiredImplementationId.equals(result.implementation_id))) {
@@ -510,7 +540,7 @@ public class GPTItemGenerator {
                 return requestValidatedItem(
                         correctionPrompt, user, retriesRemaining - 1,
                         requiredImplementationId, catalogueSearchesRemaining, visitedCataloguePages,
-                        disableTrustedTemplateOutputAdapters, requestedOutputKind, recipeShape);
+                        disableTrustedTemplateOutputAdapters, requestedOutputKind, recipeShape, recipe);
             }
         });
     }
@@ -618,7 +648,8 @@ public class GPTItemGenerator {
 
     private static void normalizeAndValidateSelection(
             ItemResult result, boolean disableTrustedTemplateOutputAdapters,
-            String requestedOutputKind, RecipeShapeMatcher.Match recipeShape) {
+            String requestedOutputKind, RecipeShapeMatcher.Match recipeShape,
+            ItemStackArray recipe) {
         if (result == null) {
             throw new IllegalArgumentException("AI returned an empty item result.");
         }
@@ -661,6 +692,7 @@ public class GPTItemGenerator {
         GeneratedItemClassRegistry.ResolvedImplementation resolved =
                 GeneratedItemClassRegistry.resolve(result, !disableTrustedTemplateOutputAdapters);
         validateRequestedOutputKind(result, resolved, requestedOutputKind, recipeShape);
+        IngredientCompositionPlanValidator.validate(result.ingredient_plan, recipe, recipeShape);
     }
 
     private static void validateRequestedOutputKind(
