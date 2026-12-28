@@ -1,5 +1,8 @@
 package com.watermelon0117.aicraft.gpt;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.FieldNamingPolicy;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
@@ -241,6 +244,22 @@ public final class IngredientCompositionPlanValidator {
         try {
             validate(valid, recipe, shape);
         } catch (RuntimeException error) {
+            return false;
+        }
+
+        // Match the exact Gson field naming policy used by GPTItemGenerator.
+        // This catches DTO regressions before an external planner is called.
+        Gson gson = new GsonBuilder()
+                .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+                .create();
+        ItemResult dto = new ItemResult();
+        dto.ingredient_plan = valid;
+        ItemResult roundTrip = gson.fromJson(gson.toJson(dto), ItemResult.class);
+        if (roundTrip == null || roundTrip.ingredient_plan == null
+                || roundTrip.ingredient_plan.size() != 9
+                || roundTrip.ingredient_plan.get(1).slot != 1
+                || !"minecraft:feather".equals(roundTrip.ingredient_plan.get(1).source_item_id)
+                || !"BRUSH_BRISTLE".equals(roundTrip.ingredient_plan.get(1).role)) {
             return false;
         }
 
