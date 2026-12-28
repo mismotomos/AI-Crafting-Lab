@@ -250,11 +250,10 @@ public final class CraftIntentAnalyzer {
         }
 
         Intent requestedBlockIntent = blockIntentForName(grid.requestedName());
-        if (requestedBlockIntent != null && requestedBlockIntent != Intent.ANVIL_BLOCK
-                && hasBlockMaterial(grid)) {
+        if (requestedBlockIntent != null) {
             return new Decision(Intent.AMBIGUOUS, Confidence.AMBIGUOUS, "block-pattern-mismatch",
                     rolesForAll(grid, Role.BLOCK_MATERIAL), requiredTransfers(grid),
-                    "The requested block shape does not match the actual ingredient arrangement. "
+                    "The requested block family does not match a supported arrangement of the actual ingredient slots. "
                             + "Do not substitute a generic block or a different shape.");
         }
 
