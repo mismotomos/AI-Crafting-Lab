@@ -55,7 +55,6 @@ The resolver returns:
 - Tool patterns: pickaxe, shovel, axe and hoe are different silhouettes with different material/head/handle slot roles. A metal + two sticks is not automatically a pickaxe; the shape, slots, actual material evidence and intended object must agree.
 - Armor patterns: helmet, chestplate, leggings and boots each have their own occupied-slot pattern and material roles. Never classify every protective-looking recipe as the same armor type.
 - Brush pattern: bristles + core + handle; the resulting AICraft output must actually perform brush behavior.
-- Staff and wand patterns: separate focus and shaft/handle placement. These patterns must not be conflated with mining tools or one another.
 - Block patterns: block-capable materials + intended geometry; output needs a new placeable AICraft block and its registered item representation.
 - Anvil pattern: three upper block materials plus four ingot/material positions. Keep the top/base role distinct from the metal roles. For a netherite variant, infer netherite material from the actual ingots and carry it into the new AICraft block; do not return vanilla's existing anvil.
 - Book patterns: base book material, enchanted source, and requested book operation are distinct facts. A turquoise book intended to open/seal/store a function is not green merely because its name and texture look correct.
