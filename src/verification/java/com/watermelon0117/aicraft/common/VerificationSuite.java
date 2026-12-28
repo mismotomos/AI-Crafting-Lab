@@ -875,15 +875,20 @@ public final class VerificationSuite {
         }
         if (!planner.contains("implementation_type=catalogue_search")
                 || !planner.contains("catalogueSearchesRemaining")
-                || !planner.contains("? 3 : 0")
+                || !planner.contains("? MAX_ADDITIONAL_CATALOGUE_PAGES : 0")
+                || !planner.contains("MAX_ADDITIONAL_CATALOGUE_PAGES = 16")
+                || !planner.contains("CATALOGUE_PAGE_SIZE = 20")
+                || !planner.contains("MAX_CATALOGUE_OFFSET")
+                || !planner.contains("catalogueSearchesRemaining > 1")
                 || !planner.contains("RuntimeImplementationCatalog.promptSearchPage")
                 || !planner.contains("validateCatalogueSearch")
                 || !planner.contains("visitedCataloguePages.contains(pageKey)")
-                || !planner.contains("catalogue_search_offset % 20 != 0")
+                || !planner.contains("catalogue_search_offset % CATALOGUE_PAGE_SIZE != 0")
                 || !response.contains("catalogue_search_kind")
                 || !response.contains("catalogue_search_query")
-                || !response.contains("catalogue_search_offset")) {
-            throw new AssertionError("The AI planner cannot request bounded, non-repeating additional registry pages.");
+                || !response.contains("catalogue_search_offset")
+                || !com.watermelon0117.aicraft.gpt.opanai.GPTItemGenerator.selfTestCatalogueSearchBounds()) {
+            throw new AssertionError("The AI planner cannot request 16 bounded, non-repeating additional registry pages.");
         }
         if (!catalogue.contains("Map.entry(\"посох\"")
                 || !catalogue.contains("Map.entry(\"жезл\"")
