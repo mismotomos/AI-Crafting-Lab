@@ -1540,6 +1540,15 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/network/SSelectIdeaPacket.java"));
         String instanceConfig = Files.readString(Path.of(
                 "1.21.1 NeoForge", "minecraft", "config", "aicraft-server.toml"));
+        if (!instanceConfig.contains("#Maximum accepted AI idea-generation requests per player during one cooldown window.")
+                || !instanceConfig.contains("#An accepted request is counted even if the AI service later returns an error.")
+                || !instanceConfig.contains("#Maximum AI-item crafts per player during one cooldown window.")
+                || !instanceConfig.contains("#Default -1 disables this legacy compatibility limit; AICraft has no daily craft cap.")
+                || !instanceConfig.contains("#Set a positive value only when a server owner explicitly wants a craft quota.")
+                || !instanceConfig.contains("#Cooldown window used only when a positive legacy limit is configured.")
+                || !instanceConfig.contains("#Use a positive integer followed by s, m, h, or d, for example 30m or 24h.")) {
+            throw new AssertionError("The test instance server config comments must exactly match the ModConfigSpec.");
+        }
         String launcherManifest = Files.readString(Path.of(
                 "1.21.1 NeoForge", "mmc-pack.json"));
         String gradleProperties = Files.readString(Path.of("gradle.properties"));
