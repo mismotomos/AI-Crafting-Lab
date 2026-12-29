@@ -135,9 +135,6 @@ public record LiveRecipeSnapshot(
         List<String> unknown = new ArrayList<>();
         if (energy.state() == EnergyState.UNKNOWN) {
             unknown.add("slot " + slot + ": energy capability exists but its state could not be read");
-        } else if (energy.state() == EnergyState.NO_CAPABILITY) {
-            unknown.add("slot " + slot + ": no readable energy capability (not equivalent to zero energy)");
-        }
         return new SlotSnapshot(slot, stack, fact, energy.stored(), energy.capacity(),
                 energy.state(), safeComponentSummary(stack), unknown);
     }
@@ -183,9 +180,19 @@ public record LiveRecipeSnapshot(
 
     private static String safeComponentSummary(ItemStack stack) {
         try {
-            // The immutable component map string is used only for a local
-            // fingerprint/debug summary; it is never trusted as instructions.
-            return stack.getComponents().toString();
+            // Keep the summary limited to behavior/state-bearing fields rather
+            // than relying on an unordered dump of the entire component map.
+            List<String> values = new ArrayList<>();
+            values.add("damage=" + stack.getDamageValue());
+            values.add("max_damage=" + stack.getMaxDamage());
+            if (stack.has(DataComponents.CUSTOM_DATA)) values.add("custom_data=" + stack.get(DataComponents.CUSTOM_DATA));
+            if (stack.has(DataComponents.ENCHANTMENTS)) values.add("enchantments=" + stack.get(DataComponents.ENCHANTMENTS));
+            if (stack.has(DataComponents.STORED_ENCHANTMENTS)) values.add("stored_enchantments=" + stack.get(DataComponents.STORED_ENCHANTMENTS));
+            if (stack.has(DataComponents.ATTRIBUTE_MODIFIERS)) values.add("attributes=" + stack.get(DataComponents.ATTRIBUTE_MODIFIERS));
+            if (stack.has(DataComponents.FOOD)) values.add("food=" + stack.get(DataComponents.FOOD));
+            if (stack.has(DataComponents.CONTAINER)) values.add("container=" + stack.get(DataComponents.CONTAINER));
+            values.sort(Comparator.naturalOrder());
+            return String.join("|", values);
         } catch (RuntimeException error) {
             return "UNKNOWN:" + error.getClass().getSimpleName();
         }
@@ -239,10 +246,14 @@ public record LiveRecipeSnapshot(
         StringBuilder canonical = new StringBuilder(2048).append("schema=").append(CURRENT_SCHEMA)
                 .append("|name=").append(requestedName == null ? "" : requestedName.trim());
         for (SlotSnapshot slot : slots) {
+            CraftIntentAnalyzer.SlotFact fact = slot.intentFact();
             canonical.append("|slot=").append(slot.slot())
-                    .append(";fact=").append(slot.intentFact())
-                    .append(";damage=").append(slot.stack().getDamageValue())
-                    .append(";components=").append(slot.componentSummary())
+                    .append(";id=").append(fact.registryId())
+                    .append(";count=").append(fact.count())
+                    .append(";tags=").append(fact.tags().stream().sorted().toList())
+                    .append(";classes=").append(fact.classNames().stream().sorted().toList())
+                    .append(";components=").append(fact.componentKeys().stream().sorted().toList())
+                    .append(";state=").append(slot.componentSummary())
                     .append(";energy=").append(slot.energyState())
                     .append(':').append(slot.energyStored()).append('/').append(slot.energyCapacity());
         }
