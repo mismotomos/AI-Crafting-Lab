@@ -7,6 +7,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.ElytraItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.HoeItem;
@@ -228,6 +229,26 @@ public final class RecipeBatchSampler {
         ItemStack[] result = new ItemStack[GRID_SIZE];
         Arrays.fill(result, ItemStack.EMPTY);
         return result;
+    }
+
+    /**
+     * Batch sampling is intentionally inclusive: any real registered crafting
+     * result may be tested, including fireworks and other non-tool families.
+     * This rejects only empty/unregistered outputs, not unfamiliar item classes.
+     */
+    private static boolean isAllowedBatchOutput(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || stack.getItem() == Items.AIR) return false;
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()) != null;
+    }
+
+    /** Live-registry regression check for inclusive recipe-output sampling. */
+    public static boolean selfTestOutputEligibility() {
+        return !isAllowedBatchOutput(ItemStack.EMPTY)
+                && !isAllowedBatchOutput(new ItemStack(Items.AIR))
+                && isAllowedBatchOutput(new ItemStack(Items.STONE))
+                && isAllowedBatchOutput(new ItemStack(Items.ANVIL))
+                && isAllowedBatchOutput(new ItemStack(Items.FIREWORK_ROCKET))
+                && isAllowedBatchOutput(new ItemStack(Items.CAKE));
     }
 
     public static ExpectedFamily classify(ItemStack stack) {
