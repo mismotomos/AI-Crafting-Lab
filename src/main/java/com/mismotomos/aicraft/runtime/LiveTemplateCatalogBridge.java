@@ -228,6 +228,15 @@ public final class LiveTemplateCatalogBridge {
         if (verified.contains("aicraft:inspection/attribute_modifiers_unknown")) {
             unknown.add("minecraft:item/attribute_modifiers");
         }
+        String classNames = String.join(" ", classLineage(item.getClass())).toLowerCase(Locale.ROOT);
+        if (classNames.contains("staff") || classNames.contains("stave")) {
+            // Class identity is only a discovery hint; use behavior remains UNKNOWN.
+            unknown.add("minecraft:magic/staff_use");
+        }
+        if (classNames.contains("wand")) {
+            // Class identity is only a discovery hint; casting remains UNKNOWN.
+            unknown.add("minecraft:magic/wand_casting");
+        }
         return Set.copyOf(unknown);
     }
 
