@@ -10,6 +10,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.UUID;
 
 public class IdeaGenerator {
     private final GPTIdeaGenerator gptIdeaGenerator = new GPTIdeaGenerator();
@@ -43,7 +44,8 @@ public class IdeaGenerator {
             // be stranded as a decorative generic item by the legacy service.
             GPTIdeaGenerator.ensureRequiredToolIdea(
                     ideas, RecipeShapeMatcher.match(recipe), lang);
-            ensureRecipeBlockIdea(ideas, recipe, lang, legacyProvider);
+            String uniqueBlockSuffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+            ensureRecipeBlockIdea(ideas, recipe, lang, legacyProvider, uniqueBlockSuffix);
             // Re-evaluate the exact ingredient/template evidence after the
             // deterministic output family has been selected.
             ideas.analyzeMechanics(recipe);
@@ -52,7 +54,8 @@ public class IdeaGenerator {
     }
 
     private static void ensureRecipeBlockIdea(
-            ItemIdeas ideas, ItemStackArray recipe, String language, boolean ensureLegacyBlockChoice) {
+            ItemIdeas ideas, ItemStackArray recipe, String language,
+            boolean ensureLegacyBlockChoice, String uniqueSuffix) {
         if (ideas == null || recipe == null || recipe.items == null || recipe.items.length != 9) {
             return;
         }
@@ -75,16 +78,19 @@ public class IdeaGenerator {
             return;
         }
 
-        if (shaped.isPresent()) {
+        boolean hasBlockChoice = false;
+        for (int i = 0; i < 3; i++) {
+            if (!"block".equalsIgnoreCase(ideas.outputKinds[i])) continue;
+            hasBlockChoice = true;
+            ideas.id[i] = safeBlockIdeaId(ideas.id[i], ideas.names[i], shaped, uniqueSuffix, i);
+        }
+        if (hasBlockChoice) {
+            if (shaped.isEmpty()) return;
             for (int i = 0; i < 3; i++) {
                 if ("block".equalsIgnoreCase(ideas.outputKinds[i])
                         && ShapedBlockRecipe.match(recipe.items, ideas.id[i]).isPresent()) {
                     return;
                 }
-            }
-        } else {
-            for (String kind : ideas.outputKinds) {
-                if ("block".equalsIgnoreCase(kind)) return;
             }
         }
 
@@ -125,11 +131,48 @@ public class IdeaGenerator {
         if (blockChoice < 0) {
             return;
         }
-        ideas.id[blockChoice] = english;
+        ideas.id[blockChoice] = safeBlockIdeaId(english, localized, shaped, uniqueSuffix, blockChoice);
         ideas.names[blockChoice] = language != null && language.toLowerCase(java.util.Locale.ROOT).startsWith("ru")
                 ? localized : english;
         ideas.outputKinds[blockChoice] = "block";
         ideas.candidateImplementationIds[blockChoice] = "";
+    }
+
+    /**
+     * AIBlockInstaller uses this value as a texture/file key and accepts only
+     * lowercase [a-z0-9_]. Keep the localized display name separate, preserve
+     * the detected structural word so ShapedBlockRecipe can re-match it, and
+     * add a per-response suffix so different crafted blocks never overwrite
+     * one another's registered ID or texture.
+     */
+    private static String safeBlockIdeaId(
+            String preferredId, String displayName,
+            java.util.Optional<ShapedBlockRecipe> shaped, String suffix, int optionIndex) {
+        String base;
+        if (shaped.isPresent()) {
+            base = switch (shaped.get().shape()) {
+                case SLAB -> "crafted_slab";
+                case STAIRS -> "crafted_stairs";
+                case WALL -> "crafted_wall";
+                case FENCE -> "crafted_fence";
+                default -> "crafted_building_block";
+            };
+        } else {
+            String source = ((preferredId == null ? "" : preferredId) + " "
+                    + (displayName == null ? "" : displayName)).toLowerCase(java.util.Locale.ROOT);
+            base = source.replaceAll("[^a-z0-9]+", "_")
+                    .replaceAll("^_+|_+$", "");
+            if (base.isBlank()) base = "crafted_block";
+            if (base.length() > 40) base = base.substring(0, 40).replaceAll("_+$", "");
+            if (base.isBlank()) base = "crafted_block";
+        }
+
+        String normalizedSuffix = suffix == null
+                ? UUID.randomUUID().toString().replace("-", "").substring(0, 10)
+                : suffix.replaceAll("[^a-z0-9]", "").toLowerCase(java.util.Locale.ROOT);
+        if (normalizedSuffix.isBlank()) normalizedSuffix = "block";
+        if (normalizedSuffix.length() > 12) normalizedSuffix = normalizedSuffix.substring(0, 12);
+        return base + "_" + normalizedSuffix + "_" + optionIndex;
     }
 
     private static boolean isBlockMaterialRecipe(ItemStack[] grid) {
@@ -163,14 +206,14 @@ public class IdeaGenerator {
         ideas.names = new String[]{"Decorative Pattern", "Useful Item", "Generic Result"};
         ideas.outputKinds = new String[]{"item", "item", "item"};
         ideas.candidateImplementationIds = new String[]{"", "", ""};
-        ensureRecipeBlockIdea(ideas, new ItemStackArray(slab), "en", true);
+        ensureRecipeBlockIdea(ideas, new ItemStackArray(slab), "en", true, "test123456");
 
         ItemStack[] buildingMaterials = new ItemStack[9];
         for (int i = 0; i < buildingMaterials.length; i++) {
             buildingMaterials[i] = new ItemStack(net.minecraft.world.item.Items.COBBLESTONE);
         }
         ItemIdeas buildingIdeas = new ItemIdeas();
-        ensureRecipeBlockIdea(buildingIdeas, new ItemStackArray(buildingMaterials), "en", true);
+        ensureRecipeBlockIdea(buildingIdeas, new ItemStackArray(buildingMaterials), "en", true, "test123456");
 
         ItemStack[] mixedMaterials = new ItemStack[9];
         for (int i = 0; i < 3; i++) {
@@ -181,14 +224,18 @@ public class IdeaGenerator {
         mixedIdeas.id = new String[]{"Idea A", "Idea B", "Idea C"};
         mixedIdeas.names = new String[]{"Idea A", "Idea B", "Idea C"};
         mixedIdeas.outputKinds = new String[]{"item", "item", "tool"};
-        ensureRecipeBlockIdea(mixedIdeas, new ItemStackArray(mixedMaterials), "en", true);
+        ensureRecipeBlockIdea(mixedIdeas, new ItemStackArray(mixedMaterials), "en", true, "test123456");
 
         return "block".equals(ideas.outputKinds[2])
                 && ShapedBlockRecipe.match(slab, ideas.id[2]).isPresent()
                 && "block".equals(buildingIdeas.outputKinds[2])
-                && "Crafted Building Block".equals(buildingIdeas.id[2])
+                && "Crafted Building Block".equals(buildingIdeas.names[2])
+                && buildingIdeas.id[2].matches("[a-z0-9_]{1,64}")
+                && buildingIdeas.id[2].startsWith("crafted_building_block_test123456_")
                 && "tool".equals(mixedIdeas.outputKinds[2])
                 && java.util.Arrays.asList(mixedIdeas.outputKinds).contains("block")
-                && java.util.Arrays.asList(mixedIdeas.id).contains("Crafted Building Block");
+                && java.util.Arrays.stream(mixedIdeas.id)
+                    .filter(value -> value.startsWith("crafted_building_block_"))
+                    .allMatch(value -> value.matches("[a-z0-9_]{1,64}"));
     }
 }
