@@ -1485,3 +1485,33 @@ NeoForge performed a one-time schema correction on the first server boot after t
 Graphical Minecraft client launch, authenticated player login, player GUI/table interaction, external AI provider response/image, multiplayer/reconnect, and the complete owner/third-party modpack remain NOT TESTED. The server-side resource audit is not a crafting gameplay acceptance test. This environment bootstrap does not count as a Stage 1 feature increment and does not increase the canonical whole-list percentage.
 
 Detailed branch record: \`BRANCH_STATUS.md\` on \`chief/neoforge-instance-bootstrap\`. \`main\` and \`start-testing\` remain untouched; work awaits owner review.
+
+
+## CHECKPOINT-20261229-60PCT — Stage 1 60% audit (2026-12-29)
+
+### Scope and exact evidence
+- Audited the canonical `archive/project-memory/STAGE1_START_CHECKLIST.md` and `OWNER_PROJECT_MEMORY.md` against `chief/stage1-60pct-cik-2026-12-29`.
+- Audited branch HEAD: `1e4124518bebb2ca9fd56e0613f217eb25c062dc`.
+- Exact-head Build: [52499571647](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52499571647) — PASS. This is compilation/verification evidence only; it is not an in-game Stage 1 acceptance run.
+- Prior build failure [52498257016](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52498257016) at `75337d4805c948423f56401969cec38b77a2d8f1) was caused by a missing `net.minecraft.world.item.Item` import in `RuntimeSmokeTest.java`. The import appears in the later source commit and the later exact-head build passes.
+
+### Important acceptance finding
+- The newer `Stage1CraftingDesignService` route is not yet a compliant clean-room fresh-output implementation. It creates `Stage1GeneratedItem extends MainItem`, and the crafting packet path invokes the inherited `GeneratedItem` / `ItemGenerator` Visual Architect flow before stamping the Stage 1 metadata onto that legacy output.
+- Therefore its registry/planner/provenance assertions do not establish an independently implemented AICraft output adapter, nor do they prove actual full player crafting behavior. They must not be counted as a closed clean-room feature until replaced with an independent implementation and accepted through the full runtime path.
+- The Stage 1 smoke assertions currently test calls through the inherited generated-item path; Build PASS alone does not prove CREATE/VERIFY, save/reload, networking, visual rendering, or actual GUI use.
+- The current feature branch has no accepted exact-head Stage 1 dedicated-server CREATE → save/stop → second-process VERIFY result at the audited SHA. Per owner direction, Minecraft client/server launches belong only on `start-testing`; no gameplay launch is credited from a feature branch.
+- Issue #5 duplicate-chat lock #8180935645 names shared guarded files. The read-only audit report #8183845908 records post-lock edits to `LiveTemplateCatalogBridge.java` and `RuntimeSmokeTest.java`. Do not overwrite or reverse concurrent changes; re-check the lock, current HEAD and file ownership before further source edits.
+
+### Percentage decision
+- **No percentage increase is accepted from this checkpoint.** Build repair, policy/self-test changes, runtime assertions, catalogue indexing hints and coordination are not independently accepted gameplay features.
+- The last accepted full Stage 1 estimate remains **approximately 54%** (the prior native Elytra adapter + server CREATE/VERIFY milestone recorded in the canonical checklist). The owner's >=60% target remains OPEN; approximately 6 percentage points remain.
+- Do not use the number of passing self-tests, commit count, branch activity or successful compilation as the whole-list percentage.
+
+### Next required implementation route
+1. Replace the inherited `MainItem` / `GeneratedItem` output dependency with an independently authored fresh AICraft output type and trusted adapter under `com.mismotomos.aicraft`.
+2. Connect that output route to the actual Stage 1 crafting selection/result flow without weakening the original feature-preservation contract.
+3. Add deterministic tests for identity, selected template, mechanics and provenance read-back.
+4. Stage the tested code on `start-testing` with owner-authorized, reviewed changes; run dedicated-server CREATE → save/stop → reload VERIFY and graphical client/player GUI tests there only.
+5. Increase the whole Stage 1 percentage only after the relevant owner checklist items reach their required evidence level.
+
+This checkpoint records an audit and a rejected progress claim, not a feature-completion increment. `main`, `start-testing`, PR #14 and preservation branches were not modified by this checkpoint.
