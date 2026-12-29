@@ -175,6 +175,12 @@ public final class Stage1DecisionPlanner {
         put(result, CraftIntentAnalyzer.Intent.TOOL_HOE, "aicraft:item/hoe",
                 ExtensibleTemplateCatalog.RegistryKind.ITEM,
                 Set.of("minecraft:tool/hoe_tilling"), false);
+        put(result, CraftIntentAnalyzer.Intent.STAFF, "aicraft:item/staff",
+                ExtensibleTemplateCatalog.RegistryKind.ITEM,
+                Set.of("minecraft:magic/staff_use"), false);
+        put(result, CraftIntentAnalyzer.Intent.WAND, "aicraft:item/wand",
+                ExtensibleTemplateCatalog.RegistryKind.ITEM,
+                Set.of("minecraft:magic/wand_casting"), false);
         put(result, CraftIntentAnalyzer.Intent.ARMOR_HELMET, "aicraft:item/armor/helmet",
                 ExtensibleTemplateCatalog.RegistryKind.ITEM,
                 Set.of("minecraft:equipment/wearable", "minecraft:equipment/helmet_slot"), false);
@@ -269,6 +275,35 @@ public final class Stage1DecisionPlanner {
                         Set.of("examplemod:block/spiral_stairs_geometry"), true));
         if (!"examplemod:block/spiral_stairs".equals(
                 new Stage1DecisionPlanner(catalog, extended).plan(validStairs).outputKind())) return false;
+
+        if (!defaultPolicies().containsKey(CraftIntentAnalyzer.Intent.STAFF)
+                || !defaultPolicies().containsKey(CraftIntentAnalyzer.Intent.WAND)) return false;
+
+        // Neither magic family may silently downgrade to a generic item when
+        // no trusted AICraft behavior adapter is available.
+        CraftIntentAnalyzer.Grid wandGrid = new CraftIntentAnalyzer.Grid(List.of(
+                new CraftIntentAnalyzer.SlotFact(0, "", 0, Set.of(), Set.of(), Set.of(),
+                        false, false, false, "", 0),
+                new CraftIntentAnalyzer.SlotFact(1, "minecraft:amethyst_shard", 1,
+                        Set.of("forge:gems"), Set.of(), Set.of(), false, false, false, "amethyst", 2),
+                new CraftIntentAnalyzer.SlotFact(2, "", 0, Set.of(), Set.of(), Set.of(),
+                        false, false, false, "", 0),
+                new CraftIntentAnalyzer.SlotFact(3, "", 0, Set.of(), Set.of(), Set.of(),
+                        false, false, false, "", 0),
+                new CraftIntentAnalyzer.SlotFact(4, "minecraft:stick", 1,
+                        Set.of("forge:wand_handles"), Set.of(), Set.of(), false, false, false, "wood", 1),
+                new CraftIntentAnalyzer.SlotFact(5, "", 0, Set.of(), Set.of(), Set.of(),
+                        false, false, false, "", 0),
+                new CraftIntentAnalyzer.SlotFact(6, "", 0, Set.of(), Set.of(), Set.of(),
+                        false, false, false, "", 0),
+                new CraftIntentAnalyzer.SlotFact(7, "", 0, Set.of(), Set.of(), Set.of(),
+                        false, false, false, "", 0),
+                new CraftIntentAnalyzer.SlotFact(8, "", 0, Set.of(), Set.of(), Set.of(),
+                        false, false, false, "", 0)), "Amethyst Wand");
+        Plan unsupportedWand = new Stage1DecisionPlanner(new ExtensibleTemplateCatalog(
+                List.of(), List.of())).plan(wandGrid);
+        if (unsupportedWand.status() != Status.MISSING
+                || !"aicraft:item/wand".equals(unsupportedWand.outputKind())) return false;
 
         return true;
     }
