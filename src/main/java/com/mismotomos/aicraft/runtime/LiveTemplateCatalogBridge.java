@@ -7,6 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.DiggerItem;
@@ -183,6 +184,7 @@ public final class LiveTemplateCatalogBridge {
         if (item instanceof BlockItem) result.add("minecraft:block/placeable_item");
         if (item instanceof BrushItem) result.add("minecraft:utility/archaeology_brushing");
         if (item instanceof PickaxeItem) result.add("minecraft:tool/pickaxe_mining");
+        if (item instanceof AxeItem) result.add("minecraft:tool/axe_chopping");
         else if (item instanceof ShovelItem) result.add("minecraft:tool/shovel_mining");
         else if (item instanceof HoeItem) result.add("minecraft:tool/hoe_tilling");
         else if (item instanceof DiggerItem) result.add("minecraft:tool/digger_base");
