@@ -1515,3 +1515,46 @@ Detailed branch record: \`BRANCH_STATUS.md\` on \`chief/neoforge-instance-bootst
 5. Increase the whole Stage 1 percentage only after the relevant owner checklist items reach their required evidence level.
 
 This checkpoint records an audit and a rejected progress claim, not a feature-completion increment. `main`, `start-testing`, PR #14 and preservation branches were not modified by this checkpoint.
+
+
+## ACCEPTANCE-20261229-60PCT — Stage 1 feature checkpoint (2026-12-29)
+
+### Exact tested refs
+- Test branch: `start-testing`
+- Exact code SHA: `6857d9d2a65ba3dd39d172e2b6a447b4ca6edbeb`
+- Build: [52513688344](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688344) — SUCCESS.
+- Dedicated-server runtime smoke: [52513688555](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688555) — SUCCESS.
+- Representative third-party compatibility: [52513688258](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688258) — SUCCESS. This does not certify the owner's entire modpack.
+- Full Minecraft client + dedicated server: [52513688377](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688377) — SUCCESS. Vanilla MC 1.21.1 assets + NeoForge 21.1.268 installed, same AICraft jar used by client/server, dedicated server booted, graphical client launched and joined the localhost server under a synthetic offline test identity, world saved, server stopped, evidence artifact uploaded (ID 18141597997).
+
+### Confirmed functional closures
+1. The previously red runtime-audit areas now pass on the exact testing SHA:
+   - arbitrary untagged distinct material identities accepted while duplicate identities are rejected;
+   - BlockItem vs BLOCK registry separation, legacy fallback and TNT rejection;
+   - enchanted-book Efficiency transfer to a compatible fresh AICraft pickaxe;
+   - Elytra without a trusted flight adapter remains UNKNOWN in Lore, rather than false-green;
+   - staff/wand focus, shaft and handle roles, including empty-but-inactive attribute components; active modifiers and ordinary focus are rejected;
+   - trusted template output adapter creates a fresh AICraft stack and rejects unknown template IDs.
+   Both real dedicated-server processes emitted `Self-test result: 41/41 PASS` and `DEBUG AUDIT PASSED`.
+2. The six supported generated block shapes (cube/slab/stairs/fence/wall/cross) all traverse the real `ItemStack.useOn` path, create the expected `AIBlockEntity` identity/template/mechanic metadata, then survive world save and a second server process reload. Markers: `SHAPE_MATRIX_CREATE_PASS templates=6` and `SHAPE_MATRIX_RELOAD_PASS templates=6`.
+3. Q-05 clean-room utility attribute adapter was implemented on `chief/stage1-60pct-cik-2026-12-29@4532d186603b91175f03974b3eb069238c0fc524`, Build PASS on [52513180599](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513180599), then transferred as a narrow nine-path change to `start-testing`. It creates a new registered `Stage1UtilityOutputItem` (no inheritance from `MainItem` or `GeneratedItem`), binds the selected template to exactly one of nine real ingredient slots, allowlists only non-combat utility attributes, preserves unsupported fields as `PRESERVED_NOT_APPLIED`, marks missing/ambiguous/unknown sources conservatively, and records `APPLIED` only after component read-back. It does not generically copy CustomData.
+4. Q-05 real server acceptance uses an explicit test JVM property, not the normal play path. First server process created `aicraft:stage1_utility_output` from `minecraft:paper` in slot 4, applied a movement-speed modifier amount 0.05, and stored the output in SavedData:
+   `[AICRAFT_STAGE1_ATTRIBUTE] CREATE_PASS output=aicraft:stage1_utility_output template=minecraft:paper sourceSlot=4 applied=1 fingerprint=stage1-q05-utility-attribute-fixture-v1`
+   First process ran save-all and stopped. The second server process reloaded the saved output and verified ID, source slot, exact modifier ID/amount, recipe fingerprint and APPLIED field ledger:
+   `[AICRAFT_STAGE1_ATTRIBUTE] RELOAD_PASS`
+   The full Minecraft workflow blocks before client launch unless both markers are present.
+
+### Percentage decision
+- The previous accepted whole-list estimate was approximately 54% (native Elytra feature).
+- This checkpoint closes the six named red runtime-audit feature categories, the six-shape place/save/reload package, the no-false-green audit gate, and Q-05 utility attribute transfer.
+- **Updated evidence-based whole Stage 1 estimate: approximately 60%.** This is a package-level whole-checklist judgement, not a conversion of 41/41 or a self-test ratio. Stage 1 remains NOT COMPLETE; Stage 2 is not authorized.
+
+### Explicit remaining limits (not counted)
+- Graphical client launch and synthetic offline localhost join passed; authenticated Microsoft login and actual player interaction with the AICraftingTable GUI/idea selection/crafting remain NOT TESTED.
+- Full user-provided 172-mod pack was not run; compatibility workflow uses a representative fixture set.
+- Actual external AI provider response/image and visual-quality review in a real player session remain NOT TESTED.
+- Real vanilla archaeology brush interaction from a graphical player remains NOT TESTED; existing brush test still uses a FakePlayer diagnostic path.
+- Full observable 2.0.0 parity, remaining state-transfer fields/foreign capabilities, complete debug search/pagination, provider-neutral layer, large-scale craft corpus/training/evaluation, and clean-room removal/provenance of inherited implementation/resources remain open.
+- Repeat-concept history/prompt context survives restart, but manual owner GUI acceptance and the explicit multi-variation selector remain open.
+
+`main`, PR #14, preservation branches and the source testing world/configs/mods/archives were not modified by the runtime tests. All Minecraft launches were on `start-testing`.
