@@ -243,6 +243,148 @@ public final class Stage1CraftingDesignService {
         output.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
     }
 
+    public record StampResult(boolean accepted, String explanation) {
+        public StampResult {
+            explanation = explanation == null ? "" : explanation;
+        }
+    }
+
+    /**
+     * Adds the Stage 1 recipe/template proof to a MainItem created by the
+     * existing Visual Architect pipeline. The existing AICraft metadata,
+     * generated ID, PNG route, texture status and transfer ledger are preserved.
+     */
+    public static StampResult stampVisualArchitectOutput(
+            LiveRecipeSnapshot snapshot, Stage1DecisionPlanner.Plan plan,
+            String requiredTemplateId, ItemStack generatedOutput) {
+        if (snapshot == null || plan == null || generatedOutput == null || generatedOutput.isEmpty()) {
+            return new StampResult(false, "Missing snapshot, accepted plan or generated output.");
+        }
+        if (plan.status() != Stage1DecisionPlanner.Status.READY_FOR_OUTPUT_CREATION
+                || plan.intent().intent() != CraftIntentAnalyzer.Intent.GENERAL_ITEM
+                || !BASIC_OUTPUT_KIND.equals(plan.outputKind())
+                || !plan.requiredStateTransfers().isEmpty()) {
+            return new StampResult(false,
+                    "The recipe requires an output family or state transfer not covered by the Stage 1 generic adapter.");
+        }
+        if (plan.templateDecision() == null
+                || plan.templateDecision().selected().isEmpty()
+                || plan.templateDecision().selectedAdapter().isEmpty()) {
+            return new StampResult(false, "The Stage 1 planner did not select one exact template/adapter.");
+        }
+        ExtensibleTemplateCatalog.Template template =
+                plan.templateDecision().selected().orElseThrow();
+        ExtensibleTemplateCatalog.Adapter adapter =
+                plan.templateDecision().selectedAdapter().orElseThrow();
+        if (!template.registryId().equals(requiredTemplateId)
+                || !BASIC_ADAPTER_ID.equals(adapter.id())
+                || adapter.sourceKind() != ExtensibleTemplateCatalog.RegistryKind.ITEM
+                || !adapter.createsFreshAICraftOutput()) {
+            return new StampResult(false,
+                    "The generated item does not match the exact Stage 1-selected template and adapter.");
+        }
+        if (!(generatedOutput.getItem() instanceof com.watermelon0117.aicraft.items.MainItem)
+                || !com.watermelon0117.aicraft.items.MainItem.isMainItem(generatedOutput)) {
+            return new StampResult(false,
+                    "The existing Visual Architect route did not create an AICraft MainItem.");
+        }
+
+        CompoundTag root = generatedOutput.getOrDefault(
+                DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft").copy();
+        String generatedId = aicraft.getString("id");
+        String generatedName = aicraft.getString("name");
+        String actualTemplate = aicraft.getString("templateRegistryId");
+        String actualOutputAdapter = aicraft.getString("outputAdapterId");
+        String expectedOutputAdapter = "trusted_output:aicraft:stage1_generic_item";
+        if (generatedId.isBlank() || generatedName.isBlank()
+                || !generatedId.equals(com.watermelon0117.aicraft.items.MainItem.getID(generatedOutput))
+                || !template.registryId().equals(actualTemplate)
+                || !expectedOutputAdapter.equals(actualOutputAdapter)
+                || !"item".equals(aicraft.getString("outputKind"))) {
+            return new StampResult(false,
+                    "Visual Architect output failed exact template/adapter/identity validation. "
+                            + "template=" + actualTemplate + ", adapter=" + actualOutputAdapter);
+        }
+        if (aicraft.getBoolean("mechanicRequired") && !aicraft.getBoolean("mechanicVerified")) {
+            return new StampResult(false,
+                    "The selected output declares a mechanic that its AICraft adapter did not verify.");
+        }
+
+        CompoundTag data = new CompoundTag();
+        data.putInt("schemaVersion", LiveRecipeSnapshot.CURRENT_SCHEMA);
+        data.putString("id", generatedId);
+        data.putString("name", generatedName);
+        data.putString("outputKind", plan.outputKind());
+        data.putString("intent", plan.intent().intent().name());
+        data.putString("templateRegistryId", template.registryId());
+        data.putString("templateJavaClass", String.join(";",
+                template.classLineage().stream().sorted().toList()));
+        data.putString("adapterId", adapter.id());
+        data.putString("visualOutputAdapterId", actualOutputAdapter);
+        data.putString("recipeFingerprint", snapshot.fingerprint());
+        data.putString("mechanicStatus", "ordinary");
+        data.putBoolean("mechanicRequired", false);
+        data.putString("transferStatus", "not_required");
+        data.putLong("createdAtMillis", System.currentTimeMillis());
+
+        ListTag roles = new ListTag();
+        plan.ingredientRoles().entrySet().stream()
+                .sorted(java.util.Map.Entry.comparingByKey())
+                .forEach(entry -> {
+                    CompoundTag role = new CompoundTag();
+                    role.putInt("slot", entry.getKey());
+                    role.putString("role", entry.getValue());
+                    roles.add(role);
+                });
+        data.put("ingredientRoles", roles);
+
+        ListTag ingredients = new ListTag();
+        for (LiveRecipeSnapshot.SlotSnapshot slot : snapshot.slots()) {
+            CraftIntentAnalyzer.SlotFact fact = slot.intentFact();
+            CompoundTag ingredient = new CompoundTag();
+            ingredient.putInt("slot", slot.slot());
+            ingredient.putString("registryId", fact.registryId());
+            ingredient.putInt("count", fact.count());
+            ingredient.putString("materialKey", fact.materialKey());
+            ingredient.putInt("materialTier", fact.materialTier());
+            ingredient.putBoolean("placeableBlockItem", fact.placeableBlockItem());
+            ingredient.putBoolean("hasEnchantments", fact.hasEnchantments());
+            ingredient.putString("energyState", slot.energyState().name());
+            ingredient.putInt("energyStored", slot.energyStored());
+            ingredient.putInt("energyCapacity", slot.energyCapacity());
+            ingredient.putString("componentSummary", bounded(slot.componentSummary(), 1_000));
+            ingredient.put("tags", stringList(fact.tags()));
+            ingredient.put("classLineage", stringList(fact.classNames()));
+            ingredient.put("componentKeys", stringList(fact.componentKeys()));
+            ingredients.add(ingredient);
+        }
+        data.put("ingredients", ingredients);
+        root.put("stage1", data);
+
+        aicraft.putString("stage1RecipeFingerprint", snapshot.fingerprint());
+        aicraft.putString("stage1TemplateRegistryId", template.registryId());
+        aicraft.putString("stage1AdapterId", adapter.id());
+        aicraft.putString("stage1VisualOutputAdapterId", actualOutputAdapter);
+        aicraft.putString("stage1Intent", plan.intent().intent().name());
+        aicraft.putString("stage1VisualStatus", "PNG_RECEIVED_PENDING_TEXTURE_INSTALL");
+        root.put("aicraft", aicraft);
+        generatedOutput.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+
+        CompoundTag readBackRoot = generatedOutput.getOrDefault(
+                DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag readBackStage1 = readBackRoot.getCompound("stage1");
+        CompoundTag readBackAicraft = readBackRoot.getCompound("aicraft");
+        boolean verified = snapshot.fingerprint().equals(readBackStage1.getString("recipeFingerprint"))
+                && generatedId.equals(readBackStage1.getString("id"))
+                && generatedId.equals(readBackAicraft.getString("id"))
+                && template.registryId().equals(readBackAicraft.getString("stage1TemplateRegistryId"))
+                && expectedOutputAdapter.equals(readBackAicraft.getString("stage1VisualOutputAdapterId"));
+        return new StampResult(verified, verified
+                ? "Stage 1 provenance stamped onto the real Visual Architect AICraft output."
+                : "Stage 1 provenance read-back did not match the actual Visual Architect output.");
+    }
+
     private static ListTag stringList(Iterable<String> values) {
         ListTag result = new ListTag();
         List<String> sorted = new ArrayList<>();
