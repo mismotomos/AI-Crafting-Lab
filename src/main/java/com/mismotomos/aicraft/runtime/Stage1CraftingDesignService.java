@@ -138,7 +138,7 @@ public final class Stage1CraftingDesignService {
                     "A generated item requires a non-empty display name.");
         }
 
-        String generatedId = UUID.randomUUID().toString();
+        String generatedId = UUID.randomUUID().toString().replace("-", "");
         ItemStack output = new ItemStack(Stage1RuntimeBootstrap.GENERATED_OUTPUT.get());
         if (output.isEmpty() || output.getItem() == template
                 || snapshot.slots().stream().anyMatch(slot ->

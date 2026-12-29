@@ -320,9 +320,9 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                                         player.getUUID(), variationConceptName, recipeSnapshot,
                                         canonical, variationContext);
                             } catch (RuntimeException historyError) {
-                                AICraftingTable.LOGGER.warn(
-                                        "Could not persist accepted Stage 1 variation: {}",
-                                        historyError.getMessage());
+                                java.util.logging.Logger.getLogger("aicraft").warning(
+                                        "Could not persist accepted Stage 1 variation: "
+                                                + historyError.getMessage());
                             }
                         }
                         if (player.containerMenu == menu && menu.blockEntity == be) {
