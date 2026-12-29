@@ -31,10 +31,10 @@ jobs:
       - name: Build mod
         run: ./gradlew build --no-daemon --stacktrace
       - name: Include untouched original 2.0.0 reference JAR in parity artifact
-        if: github.ref != 'refs/heads/chief/original-clean-room-rewrite'
+        if: github.ref != 'refs/heads/chief/original-clean-room-rewrite' && github.ref != 'refs/heads/chief/stage1-60pct-cik-2026-12-29'
         run: cp 'reference/AICraftingTable-1.21.1-2.0.0 (1).jar' build/libs/aicraft-2.0.0-original-reference.jar
       - name: Upload preservation-branch mod JAR and original reference
-        if: github.ref != 'refs/heads/chief/original-clean-room-rewrite'
+        if: github.ref != 'refs/heads/chief/original-clean-room-rewrite' && github.ref != 'refs/heads/chief/stage1-60pct-cik-2026-12-29'
         uses: actions/upload-artifact@v4
         with:
           name: AI-Crafting-Lab-Minecraft-1.21.1
@@ -42,7 +42,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload clean-room mod JAR without legacy reference binary
-        if: github.ref == 'refs/heads/chief/original-clean-room-rewrite'
+        if: github.ref == 'refs/heads/chief/original-clean-room-rewrite' || github.ref == 'refs/heads/chief/stage1-60pct-cik-2026-12-29'
         uses: actions/upload-artifact@v4
         with:
           name: AI-Crafting-Lab-Clean-Room-Minecraft-1.21.1
