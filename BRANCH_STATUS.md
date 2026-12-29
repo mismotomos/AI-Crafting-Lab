@@ -223,3 +223,12 @@ This closes the focused server-side native BrushItem CREATE/VERIFY test. It does
 - The first server boot/reload tests keep `online-mode=true`. Only the final disposable local CI server pass switches to `online-mode=false` and binds to `127.0.0.1` for the synthetic launcher test identity; no Microsoft account token or password is used.
 - Microsoft account authentication and manual AICraft table/recipe GUI interaction remain separate NOT_TESTED checks.
 - Exact-head Build and full client/server runtime evidence for the commit containing this change must be checked before recording PASS.
+
+
+## DEC-20261229-MODS-001 — user mod upload folder
+
+- User-uploaded additional Minecraft mod JARs belong in `minecraft/mods/` on `start-testing`.
+- Full-runtime test stages each uploaded JAR into both the graphical client and disposable dedicated server; it compares bytes and fails on a conflicting same-name JAR instead of overwriting.
+- User config files tracked under `minecraft/config/` are copied into the disposable server config before boot.
+- User world datapacks may be tracked under `minecraft/saves/testing/datapacks/`; the runtime copies the testing world to a disposable server world.
+- Do not delete these folders or any supplied archive/config/world/mod content during branch cleanup.

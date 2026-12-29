@@ -124,12 +124,34 @@ jobs:
           java -Djava.awt.headless=true -jar neoforge-21.1.268-installer.jar --installServer "$GITHUB_WORKSPACE/run/installed-server"
           test -f run/installed-server/run.sh
           mkdir -p minecraft/mods run/installed-server/mods
+          # The client loads every user-uploaded test JAR directly from minecraft/mods.
+          # Stage the exact same extra JARs into the disposable dedicated-server mods folder.
           install -m 0644 build/libs/aicraft-2.0.0.jar minecraft/mods/aicraft-2.0.0.jar
           install -m 0644 build/libs/aicraft-2.0.0.jar run/installed-server/mods/aicraft-2.0.0.jar
+          mapfile -d '' EXTRA_MOD_JARS < <(find minecraft/mods -maxdepth 1 -type f -iname '*.jar' ! -iname 'aicraft-2.0.0.jar' -print0 | sort -z)
+          for source_mod in "${EXTRA_MOD_JARS[@]}"; do
+            mod_name="$(basename "$source_mod")"
+            server_mod="run/installed-server/mods/$mod_name"
+            if [ -e "$server_mod" ]; then
+              if ! cmp -s "$source_mod" "$server_mod"; then
+                echo "[FULL_MINECRAFT_INSTALL] MOD_FILENAME_COLLISION_FAIL name=$mod_name"
+                exit 1
+              fi
+            else
+              install -m 0644 "$source_mod" "$server_mod"
+            fi
+            cmp "$source_mod" "$server_mod"
+            echo "[FULL_MINECRAFT_INSTALL] EXTRA_MOD_STAGED name=$mod_name"
+          done
+          # Let the supplied client-side config files configure their server counterparts too.
+          if [ -d minecraft/config ]; then
+            cp -a minecraft/config/. run/installed-server/config/
+          fi
           cmp build/libs/aicraft-2.0.0.jar minecraft/mods/aicraft-2.0.0.jar
           cmp build/libs/aicraft-2.0.0.jar run/installed-server/mods/aicraft-2.0.0.jar
           sha256sum build/libs/aicraft-2.0.0.jar | tee aicraft-client-server-jar.sha256
           echo "[FULL_MINECRAFT_INSTALL] identical_client_server_aicraft_jar=PASS"
+          echo "[FULL_MINECRAFT_INSTALL] EXTRA_MOD_JAR_COUNT=${#EXTRA_MOD_JARS[@]}"
 
       - name: Prepare a disposable copy of the owner's testing world
         shell: bash
