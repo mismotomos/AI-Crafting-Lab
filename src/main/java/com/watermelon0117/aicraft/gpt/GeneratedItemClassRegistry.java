@@ -71,6 +71,21 @@ public final class GeneratedItemClassRegistry {
         register(BRUSH,
                 "A genuine brush item. Preserves Minecraft archaeology brushing behavior.",
                 result -> new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get()));
+
+        // The source firework item is discovery-only. AICraft creates a fresh,
+        // non-projectile decorative item that emits harmless particles.
+        registerTemplateOutputAdapter(new TrustedItemTemplateOutputAdapter() {
+            @Override public String id() { return "aicraft:decorative_firework"; }
+            @Override public boolean supports(Item template) {
+                return template instanceof net.minecraft.world.item.FireworkRocketItem;
+            }
+            @Override public ItemStack createOutput(Item template, ItemResult design) {
+                return new ItemStack(ItemInit.MAIN_ITEM.get());
+            }
+            @Override public String description() {
+                return "Creates a fresh AICraft decorative firework: a harmless particle burst, not a rocket, projectile, crossbow projectile or damage source.";
+            }
+        });
     }
 
     private GeneratedItemClassRegistry() {
@@ -168,7 +183,10 @@ public final class GeneratedItemClassRegistry {
         // Their separate registered Block identity is the source of truth.
         if (item instanceof BlockItem) return false;
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
-        if (id == null || containsDisallowedIdPart(id.getPath())) return false;
+        boolean decorativeFireworkTemplate = item instanceof net.minecraft.world.item.FireworkRocketItem;
+        if (id == null || (!decorativeFireworkTemplate && containsDisallowedIdPart(id.getPath()))
+                || (decorativeFireworkTemplate
+                    && containsDisallowedIdPart(id.getPath().replace("rocket", "")))) return false;
         try {
             if (new ItemStack(item).canPerformAction(ItemAbilities.SWORD_SWEEP)) return false;
         } catch (RuntimeException ignored) {
@@ -179,6 +197,9 @@ public final class GeneratedItemClassRegistry {
         for (Class<?> type = item.getClass(); type != null && type != Item.class;
              type = type.getSuperclass()) {
             String simpleName = type.getSimpleName().toLowerCase(Locale.ROOT);
+            if (decorativeFireworkTemplate && "fireworkrocketitem".equals(simpleName)) {
+                continue;
+            }
             if (DISALLOWED_CLASS_NAMES.contains(simpleName)
                     || simpleName.contains("explosive")
                     || simpleName.contains("dynamite")
