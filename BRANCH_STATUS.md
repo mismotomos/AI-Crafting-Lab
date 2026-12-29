@@ -1,89 +1,54 @@
-# Branch status — `chief/original-clean-room-rewrite`
+# Branch status — `chief/stage1-integration-2026-12-29`
 
-**Role:** clean-room rewrite stream for a fully independently authored AICraft implementation.  
-**Status:** ACTIVE — clean-room domain components and diagnostics exist; runtime pipeline incomplete; exact-head build currently FAILS.  
-**Current HEAD (last checked 2026-12-28):** `82d4f4761901dcd2d367a4a2e63f3482d34a072e`.  
-**Target:** Minecraft 1.21.1 / NeoForge 21.1.244+ / Java 21.  
-**Stage 1 percentage:** last defensible estimate remains approximately 53%; unchanged. New design/domain/test-command work is not feature acceptance.
+**Role:** isolated integration lane for the first clean-room Stage 1 vertical slice and its evidence gates.  
+**Base:** `chief/stage1-generic-output-foundation@215918dab3f42f4cee883dda9cd0c2c7d71a30fe`.  
+**Protected:** `main`, `start-testing`, PR #14, PR #15, and every agent-owned branch are not modified by this integration lane.  
+**Target:** Minecraft 1.21.1 / NeoForge 21.1.268 / Java 21.  
+**Current integration HEAD:** see the live branch reference; this document is updated alongside code commits.  
+**Stage 1 percentage:** no uplift is claimed from integration, source compilation, tests or environment bootstrap alone. Last accepted feature estimate remains approximately 53% until a complete new output passes the owner acceptance gate.
 
-## Purpose
+## What has been integrated
 
-This branch is the destination for a genuinely original mod. It must not be presented as fully original while inherited AICraftingTable/NeoForge implementation code or assets remain in its tree or final JAR.
+1. **Compile repair:** removed the empty zero-argument constructor from `ExtensibleTemplateCatalog`. The real constructor must receive the template and adapter collections, so Java no longer sees uninitialised final fields.
+2. **Recipe intent:** adopted the reviewed safe block-shape analysis from CR-023. It distinguishes building forms and rejects ambiguous disconnected layouts. The source remains a design analyzer, not a live crafting-table input adapter.
+3. **Block custom planner policy:** adopted CR-022's dedicated `BLOCK_CUSTOM` → fresh placeable AICraft block plan, with negative self-tests for absent adapters and mismatched layouts.
+4. **Live BLOCK registry evidence:** adopted the immutable CR-024 scanner. It enumerates the registered BLOCK registry, captures class lineage, tags, state properties and optional exact linked BlockItem ID. It does not yet enumerate the ITEM registry.
+5. **Scanner contract suite:** adopted CR-028's pure-value verification suite and wired it into `Stage1ExtensionSuite`.
+6. **Fresh-output proof contract:** adopted CR-021's immutable `FreshOutputProof` evidence model and its self-test. This is a proof record, not a live item/block creator or inspector.
+7. **Block template bridge:** added `LiveBlockTemplateBridge` to translate a completed live BLOCK snapshot into searchable catalogue templates while retaining full source descriptors. UNKNOWN tag lookup stays UNKNOWN in the retained evidence. No runtime adapter is invented by the bridge.
+8. **Existing ordinary-item output foundation:** base branch already contains `Stage1GeneratedItemFactory` and permission-gated `/aicraft_stage1_output create|verify`. It registers and constructs a fresh AICraft ordinary item with a unique per-craft ID and recipe/template provenance, then reads its identity and provenance back. This slice does not yet implement special item mechanics and is not connected to the crafting-table result path.
+9. **CI:** Build workflow has been configured to run on this branch and includes `./gradlew build`, which runs the existing logic checks and the Stage 1 extension suite through `check`.
 
-The preservation branch is only a comparison and safety stream. Transfer owner requirements and black-box acceptance cases here, never old implementation code.
+## Evidence and validation state
 
-## Mandatory product and originality rules
+- Previous exact-head Build on the six-commit foundation branch failed at `ExtensibleTemplateCatalog.java:35` because of the empty constructor. This integration branch contains the direct fix.
+- One first Build run on integration head `781349d6fd47edcbae45ce8a80d15cc13239110d` was cancelled after the branch received another commit. It did not establish PASS or FAIL for compilation.
+- The latest integration branch currently includes bridge commit and its suite wiring. Exact-head Java 21 Build/check result is pending; no PASS is claimed until the run matches the live HEAD SHA.
+- Separate environment branch `chief/neoforge-client-runtime@bafada169f28cfa00caeb25e5c9b265427afaf50` has a confirmed successful full runtime run: [52444763729](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52444763729). The test client's log reached `CLIENT_LOGIN_PASS` and `CLIENT_AND_SERVER_LOGIN_PASS`; a local offline test player joined the local NeoForge 21.1.268 server; dedicated-server create/reload boot checks and save/stop checks passed. This is environment evidence only, not a feature test of the Stage1 factory, because that runtime branch has its own source HEAD.
+- The runtime environment used one supplied AICraft JAR and no third-party mod JARs. This does not validate the claimed full 172-mod pack.
+- The supplied world/config were staged to a disposable copy; logs report the source world unchanged and the staged copy matching it.
 
-- The final result is a new AICraft implementation, not a copied/renamed version of the old mod.
-- The original 2.0.0 JAR is a black-box behavior contract only.
-- No BORON code, prompts, tests, resources, UI, config, API/module text or lightly adapted implementation.
-- No copying, decompiling, reconstructing, lightly adapting or renaming inherited AICraftingTable code.
-- New first-party implementation belongs under `com.mismotomos.aicraft`.
-- Stage 1 is one recipe-time design stage: understand the actual nine ingredients, choose one existing behavior template and create a fresh AICraft output. No arbitrary Java/script generation or model-authored executable behavior.
-- Every mechanic required by the requested object must be proven on the exact new output. Missing/unknown mechanics remain red; name, texture and class-name similarity are not proof.
-- Other ingredients contribute only through individually supported and tested state/material transfer routes.
-- Discover the complete loaded ITEM/BLOCK registry, but distinguish "discovered" from "supported by a trusted fresh-output adapter".
-- Preserve the one-JAR normal installation path.
-- Keep all applicable license/attribution notices while covered inherited content remains. Reassess notices only after a provenance and final-JAR scan proves the material is gone.
+## What is not yet complete
 
-## Work completed on this branch
+- Run exact-current-HEAD Build/check and fix any new compile or verification defects.
+- Add a live immutable nine-slot `ItemStack` snapshot adapter (row-major order, exact registry IDs, state/components/tags/classes and explicit UNKNOWN).
+- Add an ITEM registry scanner and combine ITEM + BLOCK descriptors into the full searchable template catalogue.
+- Invoke the block scanner and template bridge after all mod registrations, then feed the actual snapshot into a catalogue with reviewed adapters.
+- Connect the live recipe/3×3 intent analysis and selected adapter to the real crafting-table flow.
+- Expand output creation beyond the neutral ordinary-item smoke slice; add an independently implemented placeable AICraft block output and other safe families one at a time.
+- Connect the real output creator and read-back inspector to `FreshOutputProof`; the proof must describe the exact output instance, not a synthetic claim.
+- Implement supported state transfers and post-transfer read-back (damage, enchantments, energy/capacity and other safe components) with persistence/reconnect tests.
+- Create an opt-in runtime acceptance test that issues fresh output creation on the server, verifies output identity, saves/loads the same output, and reports exact PASS/FAIL/UNKNOWN.
+- Install that same production service into ordinary crafting and `/degcrafting`; until then the sampler remains diagnostic and cannot report generated crafts as PASS.
+- Complete client GUI craft interaction, multiplayer/network synchronization, visual pipeline tests, adaptive texture resolution, clean-room source/resource provenance audit and original behavior parity.
+- The full user modpack has not been tested; third-party mod compatibility is UNKNOWN.
 
-1. **Independent template composition domain core** — `src/main/java/com/mismotomos/aicraft/composition/TemplateCompositionEngine.java`. It evaluates one candidate at a time, requires one fresh-output route, separates VERIFIED/MISSING/UNKNOWN/REJECTED, uses ingredient roles only as ranking hints, and rejects cross-template mechanic fusion. Original code commit: `6e623a91daf275103d57ab9b5b586d3002426b52`.
-2. **Independent recipe intent analyzer** — `CraftIntentAnalyzer.java`. It models immutable facts for all nine slots, separate tool/armor/block/book/brush/food/other output families, material roles, explicit ambiguity on recipe/name conflict, and required state-transfer flags. Deterministic fixtures include mixed-material mining pickaxe, conflicting requested name, helmet, netherite-anvil material pattern, brush, turquoise book, enchantments and energy state. Current refinement commit: `7ef0ebf49a5f6236a0439a89785838acfe8c08d9`.
-3. **Live crafting-recipe sampler** — `RecipeBatchSampler.java`. It enumerates loaded Minecraft crafting recipes, chooses actual Ingredient alternatives, constructs test 3x3 inputs, verifies the source recipe match, treats the source result only as an expectation/oracle, deduplicates recipe IDs and records a seed. Current file commit: `0c2cbfd62470f7a452ec6bd02fa191363ca00c6b`.
-4. **Diagnostic command skeleton** — `DegCraftingCommand.java`. Registers permission-gated `/degcrafting [count]` with default 10 and bounded count. It reports sampled recipes and has a verifier hook for the production Stage 1 service. The hook is not currently installed; until it is, the command explicitly reports INCONCLUSIVE and never claims it generated or passed an output. Command commit: `336e6a2e06bd74979012be9d8336a02353c6ee7e`.
-5. **Feature Preservation Lock** — `docs/FEATURE_PRESERVATION_LOCK.md`. Establishes permanent feature IDs, stepwise acceptance states and a no-regression removal rule. The current matrix is explicitly an initial inventory, not a claim of exhaustive parity.
-6. **End-to-end Stage 1 blueprint** — `docs/STAGE1_END_TO_END_ARCHITECTURE.md`. Defines the common crafting pipeline, intent resolver, full template catalogue, fresh output adapters, state-transfer ledger, red/green rules, variation history, batch testing and staged delivery order.
-7. **Random-test and intent requirements handoff** — `docs/STAGE1_CRAFT_INTENT_AND_BATCH_TEST.md`.
-8. **Originality and clean-room plan** — `docs/CLEAN_ROOM_ORIGINAL_REWRITE.md` remains the top-level source of truth for branch boundaries and release gates.
+## Architecture decision — templates are a library, adapters are the executable boundary
 
-## What is deliberately NOT complete
+The integration is intentionally not using generated Java or runtime class loading. The registry scanner describes what is registered. The intent analyzer interprets the player's nine-slot pattern. The template catalogue ranks source candidates. A trusted, versioned AICraft adapter is the only path that may create an output. The creator assigns a new AICraft registry identity and per-craft identity. The server then inspects that exact output and records evidence. Missing requirements are RED/FAIL; unreadable facts remain UNKNOWN; GREEN/PASS requires all required capabilities on the same output.
 
-- The independent entrypoint/bootstrap and full runtime are not implemented.
-- The new intent analyzer is not yet fed by a live `ItemStack` snapshot adapter.
-- The all-mod registry catalogue is not yet bridged into the clean-room composition engine.
-- Fresh AICraft item/block/food/armor/brush/etc. output adapters are not yet integrated with the clean-room pipeline.
-- The template decision core is not yet the service used by the crafting menu.
-- State transfer adapters and read-back verification are not integrated end-to-end.
-- `/degcrafting 10` has a real sampling path but no installed full generation verifier yet; no true generation PASS can be reported.
-- The exact current HEAD does not yet have a verified successful build/runtime result.
-- Graphical client, dedicated-server behavior, world reload, networking/reconnect, full modpack and complete original 2.0.0 parity are not yet accepted.
-- Inherited AICraftingTable source/assets remain in the transitional starting snapshot and have not yet been replaced.
+This separates discoverability from support and avoids both a short hard-coded candidate list and false claims that an arbitrary mod item can be recreated automatically.
 
-## Next implementation queue — shortest reliable route
+## Branch policy
 
-1. Run and fix the exact-head Java 21 / Gradle build; add self-test coverage for the new sampler and command contract.
-2. Build the first-party runtime bootstrap and live nine-slot `RecipeSnapshot` adapter.
-3. Bridge the live registry catalogue to the one-template composition engine.
-4. Implement one fully working fresh-item vertical slice using the shared Stage 1 service.
-5. Immediately implement a first-class placeable block vertical slice, including an anvil material-pattern test; do not let an item-only output contract reject blocks.
-6. Implement supported utility tool, armor, food, brush, book and other safe output adapters individually.
-7. Add state-transfer read-back and persistence tests (energy state, enchantments, durability, etc.).
-8. Install the same production verifier into `/degcrafting`; run reproducible random and deterministic acceptance suites.
-9. Complete client/server/save/network/parity gates, then replace/remove inherited source/resources and inspect the final JAR.
-
-## Verification rule
-
-A domain self-test, successful compile, command registration or documentation entry is not a runtime feature pass. A feature moves through DISCOVERED → SPECIFIED → IMPLEMENTED → LOGIC_TESTED → SERVER_VERIFIED → CLIENT_VERIFIED → PARITY_ACCEPTED, with justified N/A only where appropriate. No percentage uplift for this branch/domain-only milestone or an unverified build.
-
-Do not modify `main`, the primary integration branch, `start-testing` or PR #14 without explicit owner authorization.
-
-
-## Canonical owner requirements source
-
-All scope, implementation and acceptance work must derive from `archive/project-memory/Original owner pastes`. This is the verbatim archive of the owner's actual messages. Every new Chief/agent must read it first. Never rewrite, paraphrase, correct, shorten, translate, reorder or annotate messages in that file. Only append complete owner-authored messages verbatim and chronologically. Keep assistant-authored architecture proposals and task handoffs in separate documents. When a proposed engineering detail is not explicitly stated in the owner archive, label it as a proposal, not as an owner requirement. Latest archive commit: `29d9869802ebf845c399b93f85c0fb9ea3f16323`.
-
-
-## Current execution snapshot — 2026-12-28
-
-**Latest checked HEAD:** `82d4f4761901dcd2d367a4a2e63f3482d34a072e`. Re-fetch before every change; this is a snapshot.
-
-**Latest exact-head CI:** Build workflow run [52333055685](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52333055685) — **FAIL** on this exact SHA. `compileJava` reports `RecipeBatchSampler.java:173`: unresolved `isAllowedBatchOutput(ItemStack)`. The first follow-up task is isolated in `agent/cr-011-sampler-buildfix`. Do not call the branch buildable or publish a JAR until an exact-current-HEAD Build passes.
-
-**Recent independently authored domain work present at the checked HEAD:** extensible registry/template catalog; craft-intent analysis including safe block shapes; intent-to-template decision planner; verification suite integration. These remain domain/planning code, not a live crafting-table feature or runtime output implementation. Check the exact file contents/HEAD before reusing prior descriptions.
-
-**Swarm coordination:** canonical owner memory, entry prompt, master prompt and task queue were updated on `archive/project-memory` on 2026-12-28. Slots CR-011..CR-017 are defined there. New agent work must use fresh named CLAIMs in Issue #5; CR-011 has an isolated write branch and CR-012..CR-017 are read-only audits. No parallel writes to the shared clean-room branch.
-
-**Hard remaining gaps:** no independent bootstrap/runtime; no live ItemStack-to-nine-slot snapshot bridge; no live complete ITEM/BLOCK registry bridge; no integrated fresh AICraft item/block output factory; no complete state-transfer/read-back/persistence integration; no production verifier installed in `/degcrafting`; no full client/server/save/network/parity acceptance; inherited implementation/resources remain in this transitional starting snapshot and must be replaced before calling the result fully original.
-
-**Protected:** `main`, `start-testing`, `chief/restart-2.0.0-from-original` and PR #14 remain untouched by the clean-room stream. No merge/cherry-pick without owner authorization.
+Do not merge this integration branch into `main`, `start-testing`, or PR #14/#15 automatically. Keep it isolated until the owner reviews the exact-head source diff, CI, runtime output test, originality scan and behavior coverage.
