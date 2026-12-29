@@ -555,12 +555,12 @@ Owner progress reporting rule: continue reporting the full owner-list estimate s
 
 The owner asked us to reach at least **60% of the complete Stage 1 checklist** using `start-testing`, while improving the thoroughness and correctness of testing. This is a target, not current progress.
 
-- [ ] **OPEN — 60% full-list completion target:** close real feature requirements until the weighted/evidence-based whole Stage 1 estimate reaches >=60%. Never substitute the 40-case self-test ratio.
-- [ ] **OPEN — full AICraft runtime audit:** require 40/40 live checks on exact candidate SHA. Latest prior baseline was 39/40; staff/wand focus pattern was the last failure.
-- [ ] **IN PROGRESS — correct staff/wand focus validation:** allow recognized focus materials that have an empty default attribute component while continuing to reject active or unknown modifiers. Candidate commit: `3d623e32565f7fe6f9095fc4605da5fba20a4673`; exact-head CI/runtime pending.
-- [ ] **IN PROGRESS — real placement for every generated block shape:** cube, slab, stairs, fence, wall and cross must each traverse real `ItemStack.useOn`, create correct AIBlockEntity metadata and survive a second server process restart. Previous matrix only created/stored/reloaded all six, with separate real placement for the cube output. Candidate commit: `3d623e32565f7fe6f9095fc4605da5fba20a4673`; exact-head runtime pending.
-- [ ] **IN PROGRESS — no false-green runtime gate:** build/runtime workflow must show the exact failed audit assertion and only report green when both the full live audit and block CREATE/VERIFY lifecycle pass.
-- [ ] **NOT TESTED — authenticated graphical client / player GUI:** installed game files and client profile do not prove an interactive client launch. Continue to report separately.
+- [x] **60% checkpoint reached — 2026-12-29:** evidence-backed whole Stage 1 estimate is approximately 60% after closing the six previously red feature requirements, real placement/save-reload for all six generated block shapes, staff/wand focus validation, the 41/41 live audit, and Q-05 utility-attribute transfer CREATE/second-process VERIFY. This is an estimate from accepted feature packages, not conversion of the test ratio. Stage 1 remains incomplete; all remaining parity, owner GUI/provider and full-modpack gaps stay open.
+- [x] **VERIFIED — full AICraft runtime audit:** 41/41 live checks PASS in both CREATE and second-process VERIFY on `start-testing@6857d9d2a65ba3dd39d172e2b6a447b4ca6edbeb`; both logs emit `DEBUG AUDIT PASSED`. Runtime run [52513688555](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688555).
+- [x] **VERIFIED — correct staff/wand focus validation:** recognized focus materials with an empty default attribute component are accepted; active-attribute focus and ordinary invalid focus are rejected; staff shaft and wand handle roles stay distinct. Exact runtime diagnostic PASS on `start-testing@6857d9d2a65ba3dd39d172e2b6a447b4ca6edbeb`; runtime run [52513688555](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688555).
+- [x] **VERIFIED — real placement for every generated block shape:** cube, slab, stairs, fence, wall and cross each traverse `ItemStack.useOn`, create an `AIBlockEntity` with the exact generated ID/template/mechanic state, and survive the second dedicated-server process reload. `SHAPE_MATRIX_CREATE_PASS` and `SHAPE_MATRIX_RELOAD_PASS` on `start-testing@6857d9d2a65ba3dd39d172e2b6a447b4ca6edbeb`; runtime run [52513688555](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688555).
+- [x] **VERIFIED — no false-green runtime gate:** runtime smoke now requires the full live audit to pass in both processes and requires the six-shape CREATE/RELOAD markers; the exact workflow is green only when both gates pass. Exact run [52513688555](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688555).
+- [ ] **NOT TESTED — authenticated graphical client / actual AICraft player GUI:** the graphical NeoForge client did launch and connect to the local dedicated server using a synthetic offline test identity, but Microsoft authentication and manual AI Crafting Table GUI/idea-selection/player crafting remain untested. Full runtime run [52513688377](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688377).
 
 Candidate exact-head runs: Build 51797691043; runtime smoke 51797690513; full Minecraft/NeoForge server 51797690509. Check all three before closing any item.
 
@@ -632,9 +632,9 @@ Still NOT TESTED: authenticated graphical client/main menu, player GUI/rendering
 
 ## Q-05 — current next implementation target
 
-- [ ] Transfer approved non-combat utility modifiers only from the exact unique selected template ingredient to a fresh output; read back the applied component before recording APPLIED.
-- [ ] Preserve arbitrary/unsupported attributes as provenance only; unknown/ambiguous source stays UNKNOWN. No generic CustomData transfer.
-- [ ] Add debug/VerificationSuite regression and real dedicated-server CREATE/second-process VERIFY for a movement-speed attribute fixture.
+- [x] **Q-05 VERIFIED** — transfer approved non-combat utility modifiers only from the exact unique selected template ingredient to an independently registered fresh AICraft output; read back the applied component before recording APPLIED. Movement-speed fixture: source `minecraft:paper` in slot 4; output `aicraft:stage1_utility_output`.
+- [x] **Q-05 VERIFIED** — unsupported attributes are not operationally copied; ambiguous/missing source stays UNKNOWN; duplicate modifier keys are not replaced; no generic CustomData transfer.
+- [x] **Q-05 VERIFIED** — deterministic policy regression plus real dedicated-server CREATE / save-stop / second-process RELOAD verification. Exact run [52513688377](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688377); logs contain `CREATE_PASS` and `RELOAD_PASS`.
 
 
 ## DEC-20261228-001 — owner differentiator: easy installation + flexibility
@@ -675,3 +675,35 @@ The owner now requires the final AICraft mod to be fully original. This is an ad
 ## DEC-20261228-004 — requirement provenance gate
 
 All Stage 1 scope and acceptance criteria must be traceable to the literal owner-authored messages in `archive/project-memory/Original owner pastes`. Read that file before changing feature scope. Do not rewrite or summarize its messages; only append further complete owner messages verbatim. Keep assistant-authored design documents separate and link them back to the source archive. When implementation details are not explicitly stated, label them as engineering proposals rather than owner requirements.
+
+
+## ACCEPTANCE UPDATE — 60% Stage 1 checkpoint (2026-12-29)
+
+Exact tested source and environment:
+- `start-testing` HEAD: `6857d9d2a65ba3dd39d172e2b6a447b4ca6edbeb`.
+- Build [52513688344](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688344): PASS.
+- NeoForge runtime smoke [52513688555](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688555): PASS; 41/41 live debug checks in both server processes; `DEBUG AUDIT PASSED` in both.
+- Third-party compatibility [52513688258](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688258): PASS. This is a representative compatibility fixture, not the owner's complete modpack.
+- Full Minecraft 1.21.1 / NeoForge 21.1.268 client + dedicated server [52513688377](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688377): PASS. The graphical client launched and joined the local server with a synthetic offline test identity; this does not prove Microsoft authentication or manual crafting-table GUI use.
+
+### Feature requirements now closed with exact evidence
+1. The six previously red runtime-audit areas now pass: arbitrary untagged material acceptance; BlockItem/BLOCK/legacy/TNT catalogue separation and routing; enchanted-book Efficiency transfer; correct UNKNOWN Lore for an Elytra template with no trusted adapter; staff/wand focus + shaft/handle roles; fresh trusted output identity and unknown-template rejection.
+2. The six generated block shapes (cube, slab, stairs, fence, wall, cross) each pass actual `ItemStack.useOn` placement, AIBlockEntity identity/template/mechanic checks, and second-process world reload.
+3. Q-05 now has an independent per-stack Stage 1 Item, a narrow allowlisted non-combat attribute transfer adapter, exact unique source-slot binding, APPLIED read-back, field ledger, and ambiguous/unsupported fail-closed behavior. A real dedicated-server fixture creates an AICraft output from a real nine-slot snapshot, saves it, then verifies the movement-speed modifier and provenance after a second server process.
+
+Q-05 exact server evidence from full-runtime logs:
+- `[AICRAFT_STAGE1_ATTRIBUTE] CREATE_PASS output=aicraft:stage1_utility_output template=minecraft:paper sourceSlot=4 applied=1 fingerprint=stage1-q05-utility-attribute-fixture-v1`
+- `[AICRAFT_STAGE1_ATTRIBUTE] RELOAD_PASS` — the second process read back the output's identity, modifier, source slot and APPLIED transfer ledger.
+- Workflow gates both markers, saves and stops the first process, then starts the second process and requires RELOAD before continuing to the graphical client.
+
+**Whole Stage 1 estimate: approximately 60%.** This is an evidence-backed whole-list estimate based on closing those specific feature requirements; it is not derived from the 41/41 test ratio. Stage 1 is NOT COMPLETE and this does not authorize Stage 2.
+
+### Still open / not counted
+- Authenticated Microsoft login; manual AI Crafting Table GUI interaction, idea selection and player-driven craft.
+- Full owner-provided modpack compatibility; the successful compatibility workflow is a limited representative set.
+- Actual external AI provider response/image and visual-quality review in a real player session.
+- Real vanilla archaeology brush interaction from a graphical player; the existing brush test still uses a FakePlayer diagnostic path.
+- Full observable 2.0.0 parity, remaining state-transfer fields/foreign capabilities, full provider-neutral layer, complete debug/search pagination, large-scale craft corpus/training/evaluation, and clean-room removal/provenance of inherited implementation/resources.
+- Same-concept repeat history and prompt/context survive server restart, but the explicit multi-variation user selector and real AI response behaviour remain subject to owner GUI acceptance.
+
+`main`, PR #14 and preservation branches remain untouched. Only `start-testing` was used for Minecraft execution.
