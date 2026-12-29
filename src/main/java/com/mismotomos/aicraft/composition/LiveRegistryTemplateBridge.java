@@ -11,21 +11,21 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /**
- * Builds one searchable catalogue from the live ITEM and BLOCK registry
- * snapshots. Source descriptors are retained verbatim beside the reduced
- * search records so UNKNOWN tag reads, BlockState properties and BlockItem
- * links are not lost.
+ * Builds a searchable catalogue from the live ITEM and BLOCK registry
+ * snapshots while keeping raw ITEM inventory details out of the player-facing
+ * candidate index by default.
  *
- * <p>Registry IDs are scoped by registry kind: Minecraft legitimately has
- * both minecraft:stone as an Item and minecraft:stone as a Block. Neither is
- * allowed to overwrite the other.</p>
+ * <p>Every registered Item is counted and checked by the ITEM scanner, but
+ * only explicitly reviewed non-combat Item templates supplied by a trusted
+ * caller are exposed as catalogue candidates. Blocks remain described by the
+ * existing BLOCK scanner. Registry IDs are scoped by registry kind, because
+ * the same ResourceLocation can validly identify an Item and a Block.</p>
  *
- * <p>No adapter is created here. Discovery is not support. A candidate stays
- * visible, but selection requires a separate trusted adapter that creates a
- * fresh AICraft output and proves the requested mechanics.</p>
+ * <p>Discovery never invents an output adapter. A candidate is selectable only
+ * when a separately reviewed adapter creates a fresh AICraft output and
+ * proves every requested mechanic on that same output.</p>
  */
 public final class LiveRegistryTemplateBridge {
     private LiveRegistryTemplateBridge() {
@@ -33,16 +33,21 @@ public final class LiveRegistryTemplateBridge {
 
     public record CatalogData(
             List<Template> templates,
-            Map<String, LiveItemRegistrySnapshotScanner.ItemDescriptor> itemEvidence,
+            int discoveredItemCount,
+            int unknownItemTagCount,
+            int exactBlockItemLinks,
             Map<String, LiveBlockRegistrySnapshotScanner.BlockDescriptor> blockEvidence
     ) {
         public CatalogData {
             templates = List.copyOf(templates == null ? List.of() : templates);
-            itemEvidence = Map.copyOf(itemEvidence == null ? Map.of() : itemEvidence);
             blockEvidence = Map.copyOf(blockEvidence == null ? Map.of() : blockEvidence);
-            if (itemEvidence.values().stream().anyMatch(Objects::isNull)
-                    || blockEvidence.values().stream().anyMatch(Objects::isNull)) {
-                throw new IllegalArgumentException("Registry evidence cannot contain null descriptors.");
+            if (discoveredItemCount < 0 || unknownItemTagCount < 0
+                    || unknownItemTagCount > discoveredItemCount
+                    || exactBlockItemLinks < 0 || exactBlockItemLinks > discoveredItemCount) {
+                throw new IllegalArgumentException("Invalid live registry summary counts.");
+            }
+            if (blockEvidence.values().stream().anyMatch(Objects::isNull)) {
+                throw new IllegalArgumentException("Block evidence cannot contain null descriptors.");
             }
         }
 
@@ -51,8 +56,25 @@ public final class LiveRegistryTemplateBridge {
         }
     }
 
-    /** Combines complete snapshots from both independent Minecraft registries. */
+    /**
+     * Default discovery route. It scans every ITEM but publishes no Item
+     * candidate until a trusted safe-family adapter explicitly approves one.
+     */
     public static CatalogData build(
+            LiveItemRegistrySnapshotScanner.Snapshot itemSnapshot,
+            LiveBlockRegistrySnapshotScanner.Snapshot blockSnapshot
+    ) {
+        return build(List.of(), itemSnapshot, blockSnapshot);
+    }
+
+    /**
+     * Combines both registries and adds only caller-reviewed ITEM templates.
+     * Each approved template must resolve to an exact registered ITEM ID in
+     * the completed scan. Unreviewed item descriptors are summarized, not
+     * exposed through the searchable candidate catalogue.
+     */
+    public static CatalogData build(
+            Collection<Template> reviewedSafeItemTemplates,
             LiveItemRegistrySnapshotScanner.Snapshot itemSnapshot,
             LiveBlockRegistrySnapshotScanner.Snapshot blockSnapshot
     ) {
@@ -60,44 +82,53 @@ public final class LiveRegistryTemplateBridge {
         Objects.requireNonNull(blockSnapshot, "blockSnapshot");
 
         ArrayList<Template> templates = new ArrayList<>();
-        LinkedHashMap<String, LiveItemRegistrySnapshotScanner.ItemDescriptor> itemEvidence =
-                new LinkedHashMap<>();
-        LinkedHashMap<String, LiveBlockRegistrySnapshotScanner.BlockDescriptor> blockEvidence =
-                new LinkedHashMap<>();
-
-        // Reuse the BLOCK bridge so its exact BlockItem linkage/evidence
-        // semantics remain consistent with existing Stage 1 decisions.
         LiveBlockTemplateBridge.CatalogData blocks =
                 LiveBlockTemplateBridge.build(List.of(), blockSnapshot);
         templates.addAll(blocks.templates());
-        blockEvidence.putAll(blocks.blockEvidence());
 
-        for (LiveItemRegistrySnapshotScanner.ItemDescriptor item : itemSnapshot.items()) {
-            Objects.requireNonNull(item, "item descriptor");
-            templates.add(toTemplate(item));
-            itemEvidence.put(item.registryId(), item);
+        Map<String, LiveItemRegistrySnapshotScanner.ItemDescriptor> registeredItems =
+                itemSnapshot.items().stream().collect(
+                        java.util.stream.Collectors.toUnmodifiableMap(
+                                LiveItemRegistrySnapshotScanner.ItemDescriptor::registryId,
+                                value -> value));
+
+        if (reviewedSafeItemTemplates != null) {
+            for (Template itemTemplate : reviewedSafeItemTemplates) {
+                Objects.requireNonNull(itemTemplate, "reviewed item template");
+                if (itemTemplate.kind() != RegistryKind.ITEM) {
+                    throw new IllegalArgumentException(
+                            "Reviewed item templates must use the ITEM registry kind.");
+                }
+                if (!registeredItems.containsKey(itemTemplate.registryId())) {
+                    throw new IllegalArgumentException(
+                            "Reviewed item template is not present in the scanned ITEM registry: "
+                                    + itemTemplate.registryId());
+                }
+                templates.add(itemTemplate);
+            }
         }
 
         templates.sort(Comparator.comparing(Template::registryId)
                 .thenComparing(value -> value.kind().name()));
-        return new CatalogData(templates, itemEvidence, blockEvidence);
-    }
 
-    private static Template toTemplate(LiveItemRegistrySnapshotScanner.ItemDescriptor item) {
-        return new Template(
-                item.registryId(),
-                RegistryKind.ITEM,
-                Set.copyOf(item.publicClassLineage()),
-                Set.copyOf(item.tags().tagIds()),
-                Set.of(),
-                Set.of(),
-                Set.of(),
-                Set.of(),
-                false
+        int unknownTags = (int) itemSnapshot.items().stream()
+                .filter(value -> value.tags().status()
+                        == LiveItemRegistrySnapshotScanner.TagReadStatus.UNKNOWN)
+                .count();
+        int exactBlockLinks = (int) itemSnapshot.items().stream()
+                .filter(LiveItemRegistrySnapshotScanner.ItemDescriptor::hasValidBlockLink)
+                .count();
+
+        return new CatalogData(
+                templates,
+                itemSnapshot.size(),
+                unknownTags,
+                exactBlockLinks,
+                blocks.blockEvidence()
         );
     }
 
-    /** Pure value test for dual-registry identity and fail-closed discovery. */
+    /** Pure value test for safe candidate exposure and dual-registry identity. */
     public static boolean selfTest() {
         var stoneItem = new LiveItemRegistrySnapshotScanner.ItemDescriptor(
                 "minecraft:stone",
@@ -107,10 +138,10 @@ public final class LiveRegistryTemplateBridge {
                 true,
                 java.util.Optional.of("minecraft:stone")
         );
-        var unknownItem = new LiveItemRegistrySnapshotScanner.ItemDescriptor(
-                "example:unknown_widget",
+        var unreviewedItem = new LiveItemRegistrySnapshotScanner.ItemDescriptor(
+                "example:unreviewed_item",
                 "example",
-                List.of("example.UnknownWidgetItem"),
+                List.of("example.UnreviewedItem"),
                 LiveItemRegistrySnapshotScanner.TagSnapshot.unknown("Item holder lookup unavailable."),
                 false,
                 java.util.Optional.empty()
@@ -125,18 +156,32 @@ public final class LiveRegistryTemplateBridge {
                 java.util.Optional.of("minecraft:stone")
         );
 
+        Template reviewedStoneItem = new Template(
+                "minecraft:stone",
+                RegistryKind.ITEM,
+                java.util.Set.of("net.minecraft.world.item.BlockItem"),
+                java.util.Set.of("minecraft:stone"),
+                java.util.Set.of(),
+                java.util.Set.of(),
+                java.util.Set.of(),
+                java.util.Set.of("building_material"),
+                false
+        );
+
         CatalogData data = build(
-                new LiveItemRegistrySnapshotScanner.Snapshot(List.of(stoneItem, unknownItem)),
+                List.of(reviewedStoneItem),
+                new LiveItemRegistrySnapshotScanner.Snapshot(List.of(stoneItem, unreviewedItem)),
                 new LiveBlockRegistrySnapshotScanner.Snapshot(List.of(stoneBlock)));
-        if (data.templates().size() != 3
-                || data.itemEvidence().size() != 2
+        if (data.templates().size() != 2
+                || data.discoveredItemCount() != 2
+                || data.unknownItemTagCount() != 1
+                || data.exactBlockItemLinks() != 1
                 || data.blockEvidence().size() != 1) return false;
 
         ExtensibleTemplateCatalog catalogue = data.catalogue(List.of());
-        if (catalogue.itemCount() != 2 || catalogue.blockCount() != 1) return false;
+        if (catalogue.itemCount() != 1 || catalogue.blockCount() != 1) return false;
 
-        // Same textual ID in ITEM and BLOCK registries must remain as two
-        // independent candidates, not a duplicate-ID exception or overwrite.
+        // The same namespaced ID remains valid in two distinct registries.
         var sameName = catalogue.search("minecraft:stone", null, 0, 10);
         if (sameName.total() != 2
                 || sameName.entries().stream().filter(v -> v.kind() == RegistryKind.ITEM).count() != 1
@@ -144,23 +189,16 @@ public final class LiveRegistryTemplateBridge {
             return false;
         }
 
-        Template itemTemplate = sameName.entries().stream()
-                .filter(value -> value.kind() == RegistryKind.ITEM)
-                .findFirst().orElse(null);
-        if (itemTemplate == null || itemTemplate.placeable()
-                || !itemTemplate.verifiedCapabilities().isEmpty()) return false;
-
-        var unknown = data.itemEvidence().get("example:unknown_widget");
-        if (unknown == null
-                || unknown.tags().status() != LiveItemRegistrySnapshotScanner.TagReadStatus.UNKNOWN
-                || !"Item holder lookup unavailable.".equals(unknown.tags().error())) return false;
-
-        var block = data.blockEvidence().get("minecraft:stone");
-        if (block == null || !block.hasValidItemForm()) return false;
+        // Unreviewed item IDs are deliberately absent from the searchable
+        // candidate index even though the full registry scan counted them.
+        if (catalogue.search("unreviewed_item", RegistryKind.ITEM, 0, 10).total() != 0) {
+            return false;
+        }
 
         ExtensibleTemplateCatalog.Request request = new ExtensibleTemplateCatalog.Request(
                 "aicraft:item/custom", RegistryKind.ITEM,
-                Set.of("example:unverified_mechanic"), Set.of(), Set.of(), false);
+                java.util.Set.of("example:unverified_mechanic"),
+                java.util.Set.of(), java.util.Set.of(), false);
         ExtensibleTemplateCatalog.Decision decision = catalogue.choose(request);
         return decision.selected().isEmpty()
                 && decision.evaluations().stream().anyMatch(value ->
