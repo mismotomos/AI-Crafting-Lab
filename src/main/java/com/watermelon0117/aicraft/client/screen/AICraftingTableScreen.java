@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.GameRenderer;
@@ -45,6 +46,8 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
     private int awaitingItemGenerationTicks;
 
     private Button mainBtn, reBtn;
+    private Button outputKindButton;
+    private int outputKindIndex; // AUTO preserves the current provider inference.
     private ImageButton bookBtn;
     private OptionsComponent options;
     public final CustomRecipeBookComponent recipeBookComponent = new CustomRecipeBookComponent();
@@ -63,6 +66,11 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         recipeBookComponent.init(width, height, minecraft, menu);
         options = addRenderableWidget(new OptionsComponent());
         options.init(leftPos, topPos, this::optBtnPress);
+        outputKindButton = addRenderableWidget(Button.builder(
+                        outputKindMessage(), this::cycleOutputKind)
+                .bounds(leftPos + 98, topPos + 1, 76, 13)
+                .tooltip(outputKindTooltip())
+                .build());
 
         bookBtn = addRenderableWidget(new ImageButton(leftPos + 70, topPos + 56, 20, 18, RecipeBookComponent.RECIPE_BUTTON_SPRITES, btn -> {
             recipeBookComponent.toggleVisibility();
@@ -88,6 +96,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
     private void updateWidgetPos() {
         bookBtn.setPosition(leftPos + 70, topPos + 56);
         options.updateWidgetPos(leftPos, topPos);
+        outputKindButton.setPosition(leftPos + 98, topPos + 1);
         mainBtn.setPosition(leftPos + 67, topPos + 34);
         reBtn.setPosition(leftPos + 155, topPos + 49);
     }
@@ -99,6 +108,8 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         mainBtn.visible = true;
         setRegenerateButtonAvailable(false);
         options.visible = false;
+        outputKindButton.visible = true;
+        outputKindButton.active = true;
         state = State.INITIAL;
     }
 
@@ -106,6 +117,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         mainBtn.visible = false;
         setRegenerateButtonAvailable(hasReadyGeneratedResult());
         options.visible = false;
+        outputKindButton.visible = false;
         state = State.PROGRESS;
     }
 
@@ -114,6 +126,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
             throw new IllegalStateException();
         setRegenerateButtonAvailable(false);
         options.visible = false;
+        outputKindButton.visible = false;
         error = false;
         state = State.GENERATING;
     }
@@ -123,6 +136,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
             throw new IllegalStateException();
         setRegenerateButtonAvailable(false);
         options.setMessage(idea);
+        outputKindButton.visible = false;
         this.itemIdeas = idea;
         state = State.GENERATED;
     }
@@ -187,11 +201,35 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
         }
     }
 
+    private static final String[] OUTPUT_KIND_OPTIONS = {
+            "auto", "item", "block", "food", "brush", "armor", "tool", "elytra"
+    };
+
+    private String selectedOutputKind() {
+        return OUTPUT_KIND_OPTIONS[outputKindIndex];
+    }
+
+    private Component outputKindMessage() {
+        return Component.literal("TYPE: " + selectedOutputKind().toUpperCase(java.util.Locale.ROOT));
+    }
+
+    private Tooltip outputKindTooltip() {
+        return Tooltip.create(Component.literal(
+                "Cycle output family: AUTO, ITEM, BLOCK, FOOD, BRUSH, ARMOR, TOOL or ELYTRA."));
+    }
+
+    private void cycleOutputKind(Button button) {
+        outputKindIndex = (outputKindIndex + 1) % OUTPUT_KIND_OPTIONS.length;
+        button.setMessage(outputKindMessage());
+        button.setTooltip(outputKindTooltip());
+    }
+
     private void btnPress(Button button) {
         if (state == State.INITIAL || state == State.GENERATED) {
             if (currentRecipe.isEmpty()) return;
             setGenerating();
-            PacketHandler.sendToServer(new SGenIdeaPacket(menu.blockEntity.getBlockPos(), currentRecipe, getLanguage()));
+            PacketHandler.sendToServer(new SGenIdeaPacket(
+                    menu.blockEntity.getBlockPos(), currentRecipe, getLanguage(), selectedOutputKind()));
         }
     }
 

@@ -2,7 +2,7 @@ name: Extended-output Elytra NeoForge runtime smoke
 
 on:
   push:
-    branches: [ chief/extended-output-routing-unlimited ]
+    branches: [ chief/extended-output-routing-unlimited, chief/stage1-output-family-fix-2026-12-29 ]
   workflow_dispatch:
 
 permissions:
