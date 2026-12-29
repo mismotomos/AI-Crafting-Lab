@@ -254,10 +254,10 @@ jobs:
             printf 'list\n' >&3
             printf 'aicraft debug resourceaudit\n' >&3
             sleep 3
-            if ! grep -Eq '\\[AICRAFT_LIVE_REGISTRY\\] PASS items=[1-9][0-9]* blocks=[1-9][0-9]* searchable=[1-9][0-9]*' "$server_log"; then
+            if ! grep -Eq '\[AICRAFT_LIVE_REGISTRY\] PASS items=[1-9][0-9]* blocks=[1-9][0-9]* searchable=[1-9][0-9]*' "$server_log"; then
               echo "[FULL_MINECRAFT_RUNTIME] LIVE_ITEM_BLOCK_REGISTRY_SCAN_FAIL pass=$pass"
               tail -n 260 "$server_log" || true
-              printf 'stop\\n' >&3
+              printf 'stop\n' >&3
               exec 3>&-
               wait "$server_pid" || true
               return 1
@@ -371,10 +371,10 @@ jobs:
           printf 'aicraft debug resourceaudit\n' >&4
           sleep 3
           grep -Fq 'Resource audit: 47/47 FOUND' "$client_server_log"
-          if ! grep -Eq '\\[AICRAFT_LIVE_REGISTRY\\] PASS items=[1-9][0-9]* blocks=[1-9][0-9]* searchable=[1-9][0-9]*' "$client_server_log"; then
+          if ! grep -Eq '\[AICRAFT_LIVE_REGISTRY\] PASS items=[1-9][0-9]* blocks=[1-9][0-9]* searchable=[1-9][0-9]*' "$client_server_log"; then
             echo "[FULL_MINECRAFT_CLIENT] LIVE_ITEM_BLOCK_REGISTRY_SCAN_FAIL"
             tail -n 260 "$client_server_log" || true
-            printf 'stop\\n' >&4
+            printf 'stop\n' >&4
             exec 4>&-
             wait "$server_pid" || true
             exit 1
