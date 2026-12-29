@@ -229,10 +229,14 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             if (variationContext.isRepeat()) {
                 String playerVariationKey = player.getUUID().toString()
                         .replace("-", "").substring(0, 8);
-                selectedID = ItemIdSanitizer.sanitize(
-                        selectedID + "-v" + variationContext.variationIndex() + "-" + playerVariationKey);
+                selectedID = buildVariationId(
+                        selectedID, variationContext.variationIndex(), playerVariationKey,
+                        "block".equals(selectedOutputKind));
                 selectedName = selectedName + " (Вариант " + variationContext.variationIndex() + ")";
-                if (selectedID.isBlank() || !ItemIdSanitizer.isClean(selectedID)) {
+                boolean safeVariationId = "block".equals(selectedOutputKind)
+                        ? selectedID.matches("[a-z0-9_]{1,64}")
+                        : ItemIdSanitizer.isClean(selectedID);
+                if (selectedID.isBlank() || !safeVariationId) {
                     sendRequestError(player, pos, serverRecipe,
                             "Could not create a safe unique ID for this item variation.");
                     return;
@@ -310,6 +314,55 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
     @Override
     public Type<SSelectIdeaPacket> type() {
         return TYPE;
+    }
+
+    /**
+     * Block IDs are texture/resource keys and AIBlockInstaller accepts only
+     * lowercase [a-z0-9_]{1,64}. The historical item variation suffix used
+     * hyphens, which made repeat-crafted blocks fail installation.
+     */
+    private static String buildVariationId(
+            String id, int variationIndex, String playerKey, boolean blockOutput) {
+        String source = id == null ? "" : id;
+        String suffix = "-v" + Math.max(1, variationIndex) + "-"
+                + (playerKey == null ? "" : playerKey);
+        if (!blockOutput) {
+            return ItemIdSanitizer.sanitize(source + suffix);
+        }
+
+        String safePlayerKey = (playerKey == null ? "" : playerKey)
+                .toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]", "");
+        if (safePlayerKey.isBlank()) safePlayerKey = "player";
+        if (safePlayerKey.length() > 8) safePlayerKey = safePlayerKey.substring(0, 8);
+        String safeSuffix = "_v" + Math.max(1, variationIndex) + "_" + safePlayerKey;
+
+        String base = source.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9_]+", "_")
+                .replaceAll("_+", "_")
+                .replaceAll("^_+|_+$", "");
+        if (base.isBlank()) base = "crafted_block";
+
+        int maxBaseLength = 64 - safeSuffix.length();
+        if (maxBaseLength < 1) throw new IllegalArgumentException("Block variation suffix is too long.");
+        if (base.length() > maxBaseLength) {
+            base = base.substring(0, maxBaseLength).replaceAll("_+$", "");
+        }
+        if (base.isBlank()) base = "block";
+        return base + safeSuffix;
+    }
+
+    /** String-only regression test for safe and bounded block variation IDs. */
+    public static boolean selfTestBlockVariationId() {
+        String ordinary = buildVariationId(
+                "crafted_building_block_0123456789_2", 7, "1234abcd", true);
+        String longId = buildVariationId("X".repeat(90), 3, "abcdef12", true);
+        String legacyItem = buildVariationId("Fancy Item", 2, "1234abcd", false);
+        return ordinary.matches("[a-z0-9_]{1,64}")
+                && ordinary.endsWith("_v7_1234abcd")
+                && longId.matches("[a-z0-9_]{1,64}")
+                && longId.length() <= 64
+                && legacyItem.equals(ItemIdSanitizer.sanitize("Fancy Item-v2-1234abcd"));
     }
 
     private static void applyShapedBlockResult(

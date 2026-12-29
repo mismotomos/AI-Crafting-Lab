@@ -18,6 +18,7 @@ import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.items.AICraftElytraItem;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
+import com.watermelon0117.aicraft.network.SSelectIdeaPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -124,6 +125,14 @@ public final class RuntimeSmokeTest {
                 throw new IllegalStateException("Legacy idea provider did not expose block output families for valid block recipes.");
             }
             LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] LEGACY_BLOCK_OUTPUT_FAMILY_INFERENCE_PASS");
+
+            if (!SSelectIdeaPacket.selfTestBlockVariationId()) {
+                throw new IllegalStateException("Block variation ID generation did not meet the safe resource-key contract.");
+            }
+            LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] BLOCK_VARIATION_ID_SELFTEST_PASS");
+
+            int resourceAuditResult = runCommandResult(server, "aicraft debug resourceaudit");
+            LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] RESOURCE_AUDIT_RESULT={}", resourceAuditResult);
 
             if ("create".equals(mode)) {
                 create(server);
@@ -805,8 +814,49 @@ public final class RuntimeSmokeTest {
             throw new IllegalStateException("Crafting-menu click did not clear the result and consume exactly one ingredient: "
                     + expectedId + "; remaining=" + remainingIngredient);
         }
-        LOGGER.info("[AICRAFT_TABLE_MENU] RESULT_TAKE_PASS output={} class={} carried={} ingredientsConsumed=1",
-                expectedId, taken.getItem().getClass().getName(), taken.getCount());
+        String expectedKind = expectedMenuOutputKind(expectedId);
+        String actualKind = MainItem.getAICraftData(taken).getString("outputKind");
+        if (!expectedKind.equals(actualKind) || !isExpectedMenuImplementation(expectedId, taken)) {
+            throw new IllegalStateException("The selected implementation family was not preserved by the real result slot: "
+                    + expectedId + "; expectedKind=" + expectedKind + "; actualKind=" + actualKind
+                    + "; itemClass=" + taken.getItem().getClass().getName()
+                    + "; adapter=" + MainItem.getAICraftData(taken).getString("outputAdapterId"));
+        }
+        LOGGER.info("[AICRAFT_TABLE_MENU] RESULT_TAKE_PASS output={} kind={} adapter={} class={} carried={} ingredientsConsumed=1",
+                expectedId, actualKind, MainItem.getAICraftData(taken).getString("outputAdapterId"),
+                taken.getItem().getClass().getName(), taken.getCount());
+    }
+
+    private static String expectedMenuOutputKind(String id) {
+        if (BLOCK_ID.equals(id)) return "block";
+        if (ELYTRA_ID.equals(id)) return "elytra";
+        return switch (id) {
+            case "primary_runtime_smoke_generic_menu" -> "item";
+            case "primary_runtime_smoke_food_menu" -> "food";
+            case "primary_runtime_smoke_brush_menu" -> "brush";
+            case "primary_runtime_smoke_armor_menu" -> "armor";
+            case "primary_runtime_smoke_tool_menu" -> "tool";
+            default -> throw new IllegalArgumentException("No expected output family for runtime menu test: " + id);
+        };
+    }
+
+    private static boolean isExpectedMenuImplementation(String id, ItemStack stack) {
+        CompoundTag data = MainItem.getAICraftData(stack);
+        if (BLOCK_ID.equals(id)) return stack.getItem() instanceof AIBlockItem;
+        if (ELYTRA_ID.equals(id)) return stack.getItem() == ItemInit.MAIN_ELYTRA.get();
+        return switch (id) {
+            case "primary_runtime_smoke_generic_menu" ->
+                    stack.getItem() == ItemInit.MAIN_ITEM.get();
+            case "primary_runtime_smoke_food_menu" ->
+                    stack.getItem() == ItemInit.MAIN_FOOD_ITEM.get();
+            case "primary_runtime_smoke_brush_menu" ->
+                    stack.getItem() == ItemInit.MAIN_BRUSH_ITEM.get();
+            case "primary_runtime_smoke_armor_menu" ->
+                    stack.getItem() == ItemInit.MAIN_HELMET.get();
+            case "primary_runtime_smoke_tool_menu" ->
+                    stack.getItem() == ItemInit.MAIN_ITEM.get() && data.getBoolean("isPickaxe");
+            default -> false;
+        };
     }
 
     private static ItemStack createGenericMenuOutput() {

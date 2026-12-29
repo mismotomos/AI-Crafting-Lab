@@ -209,6 +209,11 @@ jobs:
 
           boot_server_pass() {
             local pass="$1"
+            local smoke_mode="create"
+            if [ "$pass" = "reload" ]; then
+              smoke_mode="verify"
+            fi
+            local smoke_pass="${smoke_mode^^}"
             local server_log="$GITHUB_WORKSPACE/run/installed-server/aicraft-server-${pass}.log"
             local console_fifo="$RUNNER_TEMP/aicraft-neoforge-console-${pass}"
             rm -f "$console_fifo"
@@ -216,6 +221,7 @@ jobs:
 
             (
               cd run/installed-server
+              export JAVA_TOOL_OPTIONS="-Daicraft.runtimeSmokeTest=true -Daicraft.runtimeSmokeTest.mode=$smoke_mode"
               timeout --signal=TERM --kill-after=10s 240s ./run.sh nogui < "$console_fifo" > "$server_log" 2>&1
             ) &
             local server_pid=$!
@@ -236,7 +242,7 @@ jobs:
             if [ "$ready" -ne 1 ]; then
               echo "[FULL_MINECRAFT_RUNTIME] SERVER_READY_FAIL pass=$pass"
               tail -n 260 "$server_log" || true
-              printf 'stop\n' >&3 || true
+              printf 'stop\\n' >&3 || true
               exec 3>&-
               wait "$server_pid" || true
               return 1
@@ -245,27 +251,15 @@ jobs:
             if ! grep -Eq 'aicraft@2.0.0|Found mod file.*aicraft-2.0.0.jar' "$server_log"; then
               echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_LOAD_FAIL pass=$pass"
               tail -n 260 "$server_log" || true
-              printf 'stop\n' >&3 || true
+              printf 'stop\\n' >&3 || true
               exec 3>&-
               wait "$server_pid" || true
               return 1
             fi
 
-            printf 'list\n' >&3
-            printf 'aicraft debug resourceaudit\n' >&3
-            sleep 3
-            if ! grep -Eq '\[AICRAFT_LIVE_REGISTRY\] PASS items=[1-9][0-9]* blocks=[1-9][0-9]* searchable=[1-9][0-9]*' "$server_log"; then
+            if ! grep -Eq '\\[AICRAFT_LIVE_REGISTRY\\] PASS items=[1-9][0-9]* blocks=[1-9][0-9]* searchable=[1-9][0-9]*' "$server_log"; then
               echo "[FULL_MINECRAFT_RUNTIME] LIVE_ITEM_BLOCK_REGISTRY_SCAN_FAIL pass=$pass"
               tail -n 260 "$server_log" || true
-              printf 'stop\n' >&3
-              exec 3>&-
-              wait "$server_pid" || true
-              return 1
-            fi
-            if ! grep -Fq 'Resource audit: 48/48 FOUND' "$server_log"; then
-              echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_RESOURCE_AUDIT_FAIL pass=$pass"
-              tail -n 260 "$server_log" || true
-              printf 'stop\n' >&3
               exec 3>&-
               wait "$server_pid" || true
               return 1
@@ -273,30 +267,82 @@ jobs:
             if grep -Fq 'aicraft-server.toml is not correct' "$server_log"; then
               echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_SERVER_CONFIG_REJECTED pass=$pass"
               tail -n 260 "$server_log" || true
-              printf 'stop\n' >&3
               exec 3>&-
               wait "$server_pid" || true
               return 1
             fi
 
-            printf 'list\n' >&3
-            printf 'save-all flush\n' >&3
-            sleep 3
-            printf 'stop\n' >&3
-            exec 3>&-
+            local smoke_ready=0
+            for attempt in $(seq 1 210); do
+              if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] FAIL mode=$smoke_mode" "$server_log" 2>/dev/null; then
+                break
+              fi
+              if grep -Fq "[AICRAFT_PRIMARY_RUNTIME] ${smoke_pass}_PASS" "$server_log" 2>/dev/null; then
+                smoke_ready=1
+                break
+              fi
+              if ! kill -0 "$server_pid" 2>/dev/null; then
+                break
+              fi
+              sleep 1
+            done
 
+            if [ "$smoke_ready" -ne 1 ]; then
+              echo "[FULL_MINECRAFT_RUNTIME] CRAFTING_TABLE_SMOKE_FAIL pass=$pass mode=$smoke_mode"
+              tail -n 320 "$server_log" || true
+              exec 3>&-
+              wait "$server_pid" || true
+              return 1
+            fi
+
+            if ! grep -Fq 'Resource audit: 48/48 FOUND' "$server_log"; then
+              echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_RESOURCE_AUDIT_FAIL pass=$pass"
+              tail -n 320 "$server_log" || true
+              exec 3>&-
+              wait "$server_pid" || true
+              return 1
+            fi
+            if ! grep -Fq '[AICRAFT_PRIMARY_RUNTIME] LEGACY_BLOCK_OUTPUT_FAMILY_INFERENCE_PASS' "$server_log"; then
+              echo "[FULL_MINECRAFT_RUNTIME] LEGACY_BLOCK_CHOICE_FAIL pass=$pass"
+              tail -n 320 "$server_log" || true
+              exec 3>&-
+              wait "$server_pid" || true
+              return 1
+            fi
+            if ! grep -Fq '[AICRAFT_PRIMARY_RUNTIME] BLOCK_VARIATION_ID_SELFTEST_PASS' "$server_log"; then
+              echo "[FULL_MINECRAFT_RUNTIME] BLOCK_VARIATION_ID_FAIL pass=$pass"
+              tail -n 320 "$server_log" || true
+              exec 3>&-
+              wait "$server_pid" || true
+              return 1
+            fi
+            if [ "$smoke_mode" = "create" ]; then
+              local take_count
+              take_count="$(grep -cF '[AICRAFT_TABLE_MENU] RESULT_TAKE_PASS' "$server_log" || true)"
+              if [ "$take_count" -lt 7 ]; then
+                echo "[FULL_MINECRAFT_RUNTIME] RESULT_SLOT_FAMILY_TAKE_FAIL count=$take_count"
+                tail -n 320 "$server_log" || true
+                exec 3>&-
+                wait "$server_pid" || true
+                return 1
+              fi
+              echo "[FULL_MINECRAFT_RUNTIME] RESULT_SLOT_FAMILY_TAKE_PASS count=$take_count"
+            fi
+
+            exec 3>&-
             set +e
             wait "$server_pid"
             local server_exit=$?
             set -e
             if [ "$server_exit" -ne 0 ]; then
               echo "[FULL_MINECRAFT_RUNTIME] SERVER_STOP_FAIL pass=$pass exit=$server_exit"
-              tail -n 260 "$server_log" || true
+              tail -n 320 "$server_log" || true
               return 1
             fi
+            grep -Fq "[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS mode=$smoke_mode" "$server_log"
             grep -Fq 'Stopping the server' "$server_log"
             grep -Fq 'Saved the game' "$server_log"
-            echo "[FULL_MINECRAFT_RUNTIME] SERVER_PASS pass=$pass"
+            echo "[FULL_MINECRAFT_RUNTIME] SERVER_SMOKE_PASS pass=$pass mode=$smoke_mode"
           }
 
           boot_server_pass first
