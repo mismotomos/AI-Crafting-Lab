@@ -3,7 +3,6 @@ package com.mismotomos.aicraft.composition;
 import com.mojang.logging.LogUtils;
 import com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog.Adapter;
 import com.mismotomos.aicraft.composition.LiveBlockRegistrySnapshotScanner.BlockDescriptor;
-import com.mismotomos.aicraft.composition.LiveItemRegistrySnapshotScanner.ItemDescriptor;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -14,12 +13,12 @@ import java.util.Collection;
 import java.util.Optional;
 
 /**
- * Builds the complete ITEM + BLOCK candidate catalogue once the NeoForge
- * server has finished registration and is ready to play.
+ * Builds the complete ITEM + BLOCK discovery snapshot once NeoForge reports
+ * that the server has started, i.e. after mod registration is complete.
  *
- * <p>The published snapshot is immutable and contains descriptors, not live
- * mutable registry internals. No candidate is made selectable merely because
- * it was discovered; the default catalogue has no trusted output adapters.</p>
+ * <p>The bootstrap retains immutable registry summaries and block evidence.
+ * Raw arbitrary ITEM descriptors are not published as searchable candidates;
+ * only explicitly reviewed safe ITEM templates may enter the catalogue.</p>
  */
 @EventBusSubscriber(modid = "aicraft")
 public final class LiveRegistryCatalogBootstrap {
@@ -40,28 +39,24 @@ public final class LiveRegistryCatalogBootstrap {
                     LiveRegistryTemplateBridge.build(items, blocks);
 
             // Publish only after every registry has been scanned and the
-            // combined catalogue has passed its own identity checks.
+            // combined catalogue has passed its registry-identity checks.
             currentSnapshot = built;
 
-            long unknownItemTags = built.itemEvidence().values().stream()
-                    .map(ItemDescriptor::tags)
-                    .filter(value -> value.status()
-                            == LiveItemRegistrySnapshotScanner.TagReadStatus.UNKNOWN)
-                    .count();
             long unknownBlockTags = built.blockEvidence().values().stream()
                     .map(BlockDescriptor::tags)
                     .filter(value -> value.status()
                             == LiveBlockRegistrySnapshotScanner.TagReadStatus.UNKNOWN)
                     .count();
-            long exactBlockItemLinks = built.itemEvidence().values().stream()
-                    .filter(ItemDescriptor::hasValidBlockLink)
-                    .count();
 
             LOGGER.info(
                     "[AICRAFT_LIVE_REGISTRY] PASS items={} blocks={} searchable={} "
                             + "itemTagUnknown={} blockTagUnknown={} exactBlockItemLinks={}",
-                    items.size(), blocks.size(), built.templates().size(),
-                    unknownItemTags, unknownBlockTags, exactBlockItemLinks);
+                    built.discoveredItemCount(),
+                    blocks.size(),
+                    built.templates().size(),
+                    built.unknownItemTagCount(),
+                    unknownBlockTags,
+                    built.exactBlockItemLinks());
         } catch (RuntimeException | LinkageError error) {
             currentSnapshot = null;
             LOGGER.error("[AICRAFT_LIVE_REGISTRY] FAIL: unable to build the complete "
@@ -80,8 +75,9 @@ public final class LiveRegistryCatalogBootstrap {
     }
 
     /**
-     * Creates a decision catalogue using the same discovered descriptors and
-     * only the reviewed adapters supplied by the caller.
+     * Creates a decision catalogue using only reviewed adapters supplied by
+     * the caller. The discovery bootstrap intentionally installs none by
+     * itself, so discovery cannot silently grant support or a green status.
      */
     public static Optional<ExtensibleTemplateCatalog> currentCatalogue(
             Collection<Adapter> trustedAdapters) {
