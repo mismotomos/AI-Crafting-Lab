@@ -24,6 +24,10 @@ public final class Stage1RuntimeBootstrap {
     public static final DeferredHolder<Item, Stage1GeneratedItem> GENERATED_OUTPUT =
             ITEMS.register("stage1_generated_output", Stage1GeneratedItem::new);
 
+    /** Neutral, behavior-free source template; never used as a crafting result. */
+    public static final DeferredHolder<Item, Stage1GenericBaseItem> GENERIC_BASE_TEMPLATE =
+            ITEMS.register("stage1_generic_base_template", Stage1GenericBaseItem::new);
+
     private Stage1RuntimeBootstrap() {
     }
 

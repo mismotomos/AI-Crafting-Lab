@@ -102,7 +102,8 @@ public final class LiveTemplateCatalogBridge {
             // many simple items only override display metadata. The generic
             // route accepts a registered item only when live components,
             // capabilities and known gameplay callbacks show no extra behavior.
-            if (!(item instanceof BlockItem) && verified.isEmpty() && unknown.isEmpty()
+            if (!(item instanceof BlockItem) && !(item instanceof Stage1GeneratedItem)
+                    && verified.isEmpty() && unknown.isEmpty()
                     && !hasCustomGameplayOverrides(item)) {
                 genericItemTemplates.add(id.toString());
             }
@@ -251,7 +252,8 @@ public final class LiveTemplateCatalogBridge {
 
     /** Live safety check shared by the generic output service and runtime tests. */
     public static boolean supportsGenericItemAdapter(Item item) {
-        if (item == null || item == Items.AIR || item instanceof BlockItem) return false;
+        if (item == null || item == Items.AIR || item instanceof BlockItem
+                || item instanceof Stage1GeneratedItem) return false;
         try {
             ItemStack probe = new ItemStack(item);
             Set<String> verified = itemSourceEvidence(item, probe);
