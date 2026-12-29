@@ -43,18 +43,54 @@ public final class AIBlockInstaller {
     private AIBlockInstaller() {
     }
 
-    public static ItemStack install(String id, String name, GeneratedBlock block) throws IOException {
-        if (id == null || !SAFE_ID.matcher(id).matches()) {
-            throw new IllegalArgumentException("Unsafe generated block ID: " + id);
+    /**
+     * Convert an AI display-derived identifier into a safe registry/texture path.
+     * Keep the original display name unchanged; registry paths must be lowercase
+     * ASCII and may contain only letters, digits and underscores.
+     */
+    public static String normalizeGeneratedBlockId(String rawId) {
+        if (rawId == null || rawId.isBlank()) return "";
+        String lower = rawId.toLowerCase(Locale.ROOT);
+        StringBuilder safe = new StringBuilder(Math.min(lower.length(), 64));
+        boolean separatorPending = false;
+        for (int i = 0; i < lower.length(); i++) {
+            char ch = lower.charAt(i);
+            boolean allowed = ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9';
+            if (allowed) {
+                if (separatorPending && safe.length() > 0 && safe.length() < 64) safe.append('_');
+                separatorPending = false;
+                if (safe.length() < 64) safe.append(ch);
+            } else {
+                separatorPending = safe.length() > 0;
+            }
         }
-        BlockTextureStore.save(FileUtil.getBlockTextureFolder(), id, block.faces());
-        PacketHandler.sendToAllClients(new CAddBlockTexturePacket(id, block.faces()));
+        while (!safe.isEmpty() && safe.charAt(safe.length() - 1) == '_') {
+            safe.setLength(safe.length() - 1);
+        }
+        return safe.toString();
+    }
+
+    /** Source-level regression test for display names passed as generated IDs. */
+    public static boolean selfTestGeneratedBlockIdNormalization() {
+        String normalized = normalizeGeneratedBlockId("Compressed Dirt-v3-7d3b948e");
+        return "compressed_dirt_v3_7d3b948e".equals(normalized)
+                && SAFE_ID.matcher(normalized).matches()
+                && normalizeGeneratedBlockId("###").isEmpty();
+    }
+
+    public static ItemStack install(String id, String name, GeneratedBlock block) throws IOException {
+        String safeId = normalizeGeneratedBlockId(id);
+        if (!SAFE_ID.matcher(safeId).matches()) {
+            throw new IllegalArgumentException("Generated block ID could not be normalized safely: " + id);
+        }
+        BlockTextureStore.save(FileUtil.getBlockTextureFolder(), safeId, block.faces());
+        PacketHandler.sendToAllClients(new CAddBlockTexturePacket(safeId, block.faces()));
 
         PlantBounds plantBounds = block.shape() == AIBlockShape.CROSS
                 ? block.faces().plantBounds() : null;
         AIBlockHardness hardness = block.hardness();
         ItemStack stack = BlockInit.itemFor(block.shape()).makeStack(
-                id, name, block.tool(), hardness, block.light(), block.sound(), block.soundOf(),
+                safeId, name, block.tool(), hardness, block.light(), block.sound(), block.soundOf(),
                 block.flammable(), block.transparency(), plantBounds,
                 block.shape() == AIBlockShape.CROSS ? block.attach() : null);
         applyMechanicStatus(stack, name, block);
