@@ -163,6 +163,11 @@ public final class Stage1DecisionPlanner {
         put(result, CraftIntentAnalyzer.Intent.BLOCK_PRESSURE_PLATE, "aicraft:block/pressure_plate",
                 ExtensibleTemplateCatalog.RegistryKind.BLOCK,
                 Set.of("minecraft:block/placement", "minecraft:block/redstone_pressure_plate"), true);
+        // Custom building shapes are a distinct placeable output family.
+        // The adapter must verify the exact requested geometry on its fresh output.
+        put(result, CraftIntentAnalyzer.Intent.BLOCK_CUSTOM, "aicraft:block/custom",
+                ExtensibleTemplateCatalog.RegistryKind.BLOCK,
+                Set.of("minecraft:block/placement", "aicraft:block/custom_geometry"), true);
         put(result, CraftIntentAnalyzer.Intent.ANVIL_BLOCK, "aicraft:block/anvil",
                 ExtensibleTemplateCatalog.RegistryKind.BLOCK,
                 Set.of("minecraft:block/placement", "minecraft:block/anvil_operations"), true);
@@ -258,6 +263,39 @@ public final class Stage1DecisionPlanner {
         Plan noAdapter = new Stage1DecisionPlanner(empty).plan(validStairs);
         if (noAdapter.status() != Status.MISSING
                 || !noAdapter.outputKind().equals("aicraft:block/stairs")) return false;
+
+        // A named custom building shape must reach a dedicated custom-block
+        // route and may not silently fall through to a generic cube/item.
+        ExtensibleTemplateCatalog.Template customTemplate = new ExtensibleTemplateCatalog.Template(
+                "examplemod:polished_stone", ExtensibleTemplateCatalog.RegistryKind.BLOCK,
+                Set.of("net.minecraft.world.level.block.Block"), Set.of(),
+                Set.of("minecraft:block/placement", "aicraft:block/custom_geometry"),
+                Set.of(), Set.of(), Set.of("block_material"), true);
+        ExtensibleTemplateCatalog.Adapter customAdapter = new ExtensibleTemplateCatalog.Adapter(
+                "aicraft:adapter/custom_block", ExtensibleTemplateCatalog.RegistryKind.BLOCK,
+                Set.of("examplemod:polished_stone"), Set.of(),
+                Set.of("aicraft:block/custom"),
+                Set.of("minecraft:block/placement", "aicraft:block/custom_geometry"),
+                Set.of(), Set.of(), Set.of(), Set.of(), true, true);
+        ExtensibleTemplateCatalog customCatalog = new ExtensibleTemplateCatalog(
+                List.of(customTemplate), List.of(customAdapter));
+        CraftIntentAnalyzer.Grid customPillar = blockGrid("Polished Pillar", 1, 4, 7);
+        Plan customPlan = new Stage1DecisionPlanner(customCatalog).plan(customPillar);
+        if (customPlan.status() != Status.READY_FOR_OUTPUT_CREATION
+                || customPlan.intent().intent() != CraftIntentAnalyzer.Intent.BLOCK_CUSTOM
+                || !"aicraft:block/custom".equals(customPlan.outputKind())
+                || customPlan.templateDecision() == null
+                || customPlan.templateDecision().selected().isEmpty()) return false;
+
+        Plan customWithoutAdapter = new Stage1DecisionPlanner(
+                new ExtensibleTemplateCatalog(List.of(customTemplate), List.of())).plan(customPillar);
+        if (customWithoutAdapter.status() != Status.MISSING
+                || !"aicraft:block/custom".equals(customWithoutAdapter.outputKind())) return false;
+
+        CraftIntentAnalyzer.Grid invalidPillar = blockGrid("Polished Pillar", 0, 1, 2);
+        if (new Stage1DecisionPlanner(customCatalog).plan(invalidPillar).status() != Status.AMBIGUOUS) {
+            return false;
+        }
 
         // New block families are additive policy IDs, not enum changes in the
         // central selection algorithm.
