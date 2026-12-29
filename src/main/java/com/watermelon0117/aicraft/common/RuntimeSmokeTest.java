@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.common;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
 import com.watermelon0117.aicraft.AICraftingTable;
+import com.mismotomos.aicraft.composition.RecipeBatchSampler;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
@@ -108,6 +109,23 @@ public final class RuntimeSmokeTest {
                 .trim().toLowerCase(java.util.Locale.ROOT);
         boolean passed = false;
         try {
+            if (!RecipeBatchSampler.selfTestOutputEligibility()) {
+                throw new IllegalStateException(
+                        "Random recipe sampling rejected a registered base, block, firework or food output.");
+            }
+            RecipeBatchSampler.Batch sampled = RecipeBatchSampler.sample(
+                    server.overworld(), 10, 0x41494352414654L);
+            if (!sampled.complete() || sampled.cases().stream()
+                    .map(RecipeBatchSampler.RecipeCase::recipeId).distinct().count() != 10
+                    || sampled.cases().stream().anyMatch(sample ->
+                            sample.input().size() != 9 || sample.expectedVanillaOrModOutput().isEmpty())) {
+                throw new IllegalStateException(
+                        "The live recipe sampler did not produce ten unique, well-formed 3x3 recipe cases.");
+            }
+            LOGGER.info("[AICRAFT_STAGE1_RUNTIME] BATCH_SAMPLER_PASS requested=10 selected={} loaded={} rejected={} seed={}",
+                    sampled.selectedCount(), sampled.availableCraftingRecipes(),
+                    sampled.rejectedRecipeCount(), sampled.seed());
+
             int auditResult = runCommandResult(server, "aicraft debug audit");
             LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] BASELINE_DEBUG_AUDIT_RESULT={} (0 means the primary baseline audit has red checks; it does not skip the independent block lifecycle test)", auditResult);
 
