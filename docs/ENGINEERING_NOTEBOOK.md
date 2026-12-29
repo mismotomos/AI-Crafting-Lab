@@ -1558,3 +1558,16 @@ This checkpoint records an audit and a rejected progress claim, not a feature-co
 - Repeat-concept history/prompt context survives restart, but manual owner GUI acceptance and the explicit multi-variation selector remain open.
 
 `main`, PR #14, preservation branches and the source testing world/configs/mods/archives were not modified by the runtime tests. All Minecraft launches were on `start-testing`.
+
+
+## CORRECTION-20261229-Q05 — scope boundary for utility attribute transfer
+
+A source-flow recheck after the 60% checkpoint found that `Stage1UtilityAttributeTransfer` is exercised by the opt-in server acceptance fixture but is **not yet called from the normal AI Crafting Table result-selection path**. The first server process constructs the exact nine-slot fixture and calls the new independent output factory directly; the second process reloads that SavedData output and verifies the component and field ledger.
+
+Therefore:
+- Q-05's independent Item registration, transfer policy, field ledger, APPLIED read-back and real server CREATE/save/reload fixture are implemented and verified.
+- Q-05 **normal player-crafting integration remains OPEN**. Do not describe the transfer as already applying during ordinary player crafting.
+- The whole-list ~60% estimate remains a package-level estimate based on the separately closed runtime audit cases and block-shape placement package; it does not depend on claiming Q-05 normal GUI integration.
+- The owner GUI/manual crafting, authenticated login, full owner modpack and original 2.0.0 parity remain open.
+
+Canonical checklist updated in `STAGE1_START_CHECKLIST.md` at commit `7201806a4cd71a890ff6236c046e37536d89c8ef`.
