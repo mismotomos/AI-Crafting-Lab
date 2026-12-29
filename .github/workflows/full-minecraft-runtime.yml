@@ -33,6 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check "minecraft-launcher-lib==8.0"
+          python -m unittest discover -s scripts/testing -p "test_launch_minecraft_client.py" -v
           python - <<'PY'
           from pathlib import Path
           import minecraft_launcher_lib
@@ -125,7 +126,10 @@ jobs:
           mkdir -p minecraft/mods run/installed-server/mods
           install -m 0644 build/libs/aicraft-2.0.0.jar minecraft/mods/aicraft-2.0.0.jar
           install -m 0644 build/libs/aicraft-2.0.0.jar run/installed-server/mods/aicraft-2.0.0.jar
-          echo "[FULL_MINECRAFT_INSTALL] standalone_neoforge_server_files=PASS"
+          cmp build/libs/aicraft-2.0.0.jar minecraft/mods/aicraft-2.0.0.jar
+          cmp build/libs/aicraft-2.0.0.jar run/installed-server/mods/aicraft-2.0.0.jar
+          sha256sum build/libs/aicraft-2.0.0.jar | tee aicraft-client-server-jar.sha256
+          echo "[FULL_MINECRAFT_INSTALL] identical_client_server_aicraft_jar=PASS"
 
       - name: Prepare a disposable copy of the owner's testing world
         shell: bash
@@ -224,6 +228,128 @@ jobs:
           grep -Fq 'Stopping the server' "$server_log"
           echo "[FULL_MINECRAFT_RUNTIME] SERVER_BOOT_AND_GRACEFUL_STOP_PASS"
 
+
+      - name: Install virtual display and software OpenGL for the real Minecraft client
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          if apt-cache show libasound2t64 >/dev/null 2>&1; then
+            audio_package=libasound2t64
+          else
+            audio_package=libasound2
+          fi
+          sudo apt-get install -y xvfb imagemagick xdotool libgl1-mesa-dri libglx-mesa0 libxrandr2 libxinerama1 libxcursor1 libxi6 "$audio_package"
+          command -v xvfb-run
+          command -v import
+          command -v xdotool
+          echo "[FULL_MINECRAFT_CLIENT] XVFB_AND_SOFTWARE_OPENGL_READY"
+
+      - name: Launch graphical NeoForge client and join the isolated local test server
+        shell: bash
+        run: |
+          set -euo pipefail
+          server_root="$GITHUB_WORKSPACE/run/installed-server"
+          client_root="$GITHUB_WORKSPACE/minecraft"
+          client_server_log="$server_root/aicraft-server-client.log"
+          console_fifo="$RUNNER_TEMP/aicraft-neoforge-client-console"
+          rm -f "$console_fifo"
+          mkfifo "$console_fifo"
+
+          # This is an isolated disposable CI server bound to localhost only.
+          # The synthetic minecraft-launcher-lib test identity has no Microsoft token.
+          # Keep online-mode enabled for earlier boot/reload passes; switch only this
+          # final local test pass to offline mode.
+          sed -i 's/^online-mode=true$/online-mode=false/' "$server_root/server.properties"
+          sed -i 's/^server-ip=.*/server-ip=127.0.0.1/' "$server_root/server.properties"
+          grep -Fxq 'online-mode=false' "$server_root/server.properties"
+          grep -Fxq 'server-ip=127.0.0.1' "$server_root/server.properties"
+          echo "[FULL_MINECRAFT_CLIENT] LOCALHOST_ONLY_SYNTHETIC_OFFLINE_TEST_MODE"
+
+          (
+            cd "$server_root"
+            timeout --signal=TERM --kill-after=10s 240s ./run.sh nogui < "$console_fifo" > "$client_server_log" 2>&1
+          ) &
+          server_pid=$!
+          exec 4> "$console_fifo"
+
+          ready=0
+          for attempt in $(seq 1 150); do
+            if grep -Fq 'Done (' "$client_server_log" 2>/dev/null; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            echo "[FULL_MINECRAFT_CLIENT] LOCAL_SERVER_READY_FAIL"
+            tail -n 260 "$client_server_log" || true
+            printf 'stop\n' >&4 || true
+            exec 4>&-
+            wait "$server_pid" || true
+            exit 1
+          fi
+          if ! grep -Eq 'aicraft@2.0.0|Found mod file.*aicraft-2.0.0.jar|AI Crafting Table' "$client_server_log"; then
+            echo "[FULL_MINECRAFT_CLIENT] SERVER_AICRAFT_LOAD_FAIL"
+            tail -n 260 "$client_server_log" || true
+            printf 'stop\n' >&4 || true
+            exec 4>&-
+            wait "$server_pid" || true
+            exit 1
+          fi
+          echo "[FULL_MINECRAFT_CLIENT] LOCAL_SERVER_READY_AND_AICRAFT_LOADED"
+
+          set +e
+          xvfb-run -a -s '-screen 0 1280x720x24' env LIBGL_ALWAYS_SOFTWARE=1 \
+            python scripts/testing/launch_minecraft_client.py \
+              --minecraft-directory "$client_root" \
+              --version-marker 21.1.268 \
+              --server 127.0.0.1 \
+              --port 25565 \
+              --server-log "$client_server_log" \
+              --client-log "$client_root/aicraft-client.log" \
+              --screenshot-prefix "$client_root/aicraft-client-screen" \
+              --timeout 150
+          client_exit=$?
+          set -e
+          if [ "$client_exit" -ne 0 ]; then
+            echo "[FULL_MINECRAFT_CLIENT] GRAPHICAL_CLIENT_LOGIN_FAIL"
+            tail -n 180 "$client_root/aicraft-client.log" || true
+            tail -n 180 "$client_server_log" || true
+            printf 'stop\n' >&4 || true
+            exec 4>&-
+            wait "$server_pid" || true
+            exit "$client_exit"
+          fi
+
+          grep -Fq 'joined the game' "$client_server_log"
+          screenshot_count="$(find "$client_root" -maxdepth 1 -type f -name 'aicraft-client-screen*.png' | wc -l)"
+          test "$screenshot_count" -ge 1
+          echo "[FULL_MINECRAFT_CLIENT] SCREENSHOT_COUNT=$screenshot_count"
+
+          printf 'save-all flush\n' >&4
+          sleep 3
+          printf 'stop\n' >&4
+          exec 4>&-
+
+          set +e
+          wait "$server_pid"
+          server_exit=$?
+          set -e
+          if [ "$server_exit" -ne 0 ]; then
+            echo "[FULL_MINECRAFT_CLIENT] LOCAL_SERVER_STOP_FAIL exit=$server_exit"
+            tail -n 260 "$client_server_log" || true
+            exit 1
+          fi
+          grep -Fq 'Saved the game' "$client_server_log"
+          grep -Fq 'Stopping the server' "$client_server_log"
+          grep -Fq 'joined the game' "$client_server_log"
+          echo "[FULL_MINECRAFT_CLIENT] CLIENT_AND_DEDICATED_SERVER_LOGIN_SAVE_STOP_PASS"
+
       - name: Verify the full client install and write a compact evidence report
         shell: bash
         run: |
@@ -247,11 +373,25 @@ jobs:
               f"NeoForge AICraft mod installed: {client_mod.is_file()}",
               f"Owner testing world preserved: {world.is_file()}",
               "Dedicated server boot: see installed-server/aicraft-full-server-boot.log",
-              "Client authentication and interactive GUI launch were not attempted in this unattended environment.",
+              "Graphical NeoForge client launch: PASS only when the exact test player joins the dedicated server and screenshots are captured.",
+              "Local synthetic offline player join: PASS only when that username appears in the server joined-the-game log.",
+              "Microsoft account authentication: NOT_TESTED (CI uses no account tokens).",
+              "AICraft table GUI/manual crafting interaction: NOT_TESTED.",
           ]
           Path("full-minecraft-runtime-report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
           print("\n".join(report))
-          if not version_files or asset_count <= 1000 or not client_mod.is_file() or not world.is_file():
+          client_log = root / "aicraft-client.log"
+          server_client_log = Path("run/installed-server/aicraft-server-client.log")
+          screenshots = list(root.glob("aicraft-client-screen*.png"))
+          client_checks = {
+              "graphical_client_log": client_log.is_file(),
+              "client_server_join_log": server_client_log.is_file() and "joined the game" in server_client_log.read_text(encoding="utf-8", errors="replace"),
+              "graphical_client_screenshots": bool(screenshots),
+              "same_aicraft_client_server_jar": Path("aicraft-client-server-jar.sha256").is_file(),
+          }
+          for name, passed in client_checks.items():
+              print("[FULL_MINECRAFT_CLIENT] " + name + "=" + ("PASS" if passed else "FAIL"))
+          if not version_files or asset_count <= 1000 or not client_mod.is_file() or not world.is_file() or not all(client_checks.values()):
               raise SystemExit("Full Minecraft runtime inventory verification failed.")
           PY
 
@@ -262,8 +402,13 @@ jobs:
           name: full-minecraft-runtime-evidence
           path: |
             full-minecraft-runtime-report.txt
+            aicraft-client-server-jar.sha256
             neoforge-21.1.268-installer.jar.sha256
             neoforge-installer-help.txt
             run/installed-server/aicraft-full-server-boot.log
+            run/installed-server/aicraft-server-client.log
+            minecraft/aicraft-client.log
+            minecraft/aicraft-client-screen*.png
+            minecraft/aicraft-client-screen*.window.txt
           if-no-files-found: warn
           retention-days: 14
