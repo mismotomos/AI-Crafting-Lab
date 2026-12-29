@@ -9,6 +9,7 @@ from launch_minecraft_client import (
     ClientLaunchError,
     configure_quick_play_options,
     find_neoforge_profile,
+    screenshot_schedule,
     server_has_player_joined,
 )
 
@@ -57,6 +58,18 @@ class NeoForgeClientLaunchTests(unittest.TestCase):
     def test_rejects_invalid_quick_play_target(self) -> None:
         with self.assertRaises(ClientLaunchError):
             configure_quick_play_options({}, "127.0.0.1", 70000)
+
+    def test_screenshot_schedule_uses_ten_second_intervals(self) -> None:
+        self.assertEqual(
+            (10, 20, 30, 40, 50, 60),
+            screenshot_schedule(65, 10),
+        )
+
+    def test_screenshot_schedule_rejects_unsafe_intervals(self) -> None:
+        with self.assertRaises(ValueError):
+            screenshot_schedule(60, 0)
+        with self.assertRaises(ValueError):
+            screenshot_schedule(60, 61)
 
     def test_detects_only_the_expected_test_player_join(self) -> None:
         server_log = Path(self.temp.name) / "server.log"
