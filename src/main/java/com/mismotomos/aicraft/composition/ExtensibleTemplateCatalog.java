@@ -188,9 +188,15 @@ public final class ExtensibleTemplateCatalog {
     public ExtensibleTemplateCatalog(Collection<Template> templates, Collection<Adapter> adapters) {
         List<Template> templateCopy = new ArrayList<>(templates == null ? List.of() : templates);
         List<Adapter> adapterCopy = new ArrayList<>(adapters == null ? List.of() : adapters);
-        templateCopy.sort(Comparator.comparing(Template::registryId));
+        // Item and Block are separate Minecraft registries. A BlockItem and
+        // its corresponding Block may legitimately share the same namespaced
+        // ID, so catalogue identity must include the registry kind.
+        templateCopy.sort(Comparator.comparing(Template::kind)
+                .thenComparing(Template::registryId));
         adapterCopy.sort(Comparator.comparing(Adapter::id));
-        ensureUnique(templateCopy.stream().map(Template::registryId).toList(), "template registry ID");
+        ensureUnique(templateCopy.stream()
+                .map(template -> template.kind().name() + "|" + template.registryId())
+                .toList(), "template registry key");
         ensureUnique(adapterCopy.stream().map(Adapter::id).toList(), "adapter ID");
         this.templates = List.copyOf(templateCopy);
         this.adapters = List.copyOf(adapterCopy);
@@ -477,6 +483,30 @@ public final class ExtensibleTemplateCatalog {
         Page<Template> lastPage = catalog.search("", null, firstPage.nextOffset(), 2);
         if (!firstPage.hasMore() || lastPage.hasMore()
                 || firstPage.total() != 4 || lastPage.entries().size() != 2) return false;
+
+        // Minecraft keeps ITEM and BLOCK in separate registries. A block's
+        // BlockItem can share the exact namespaced ID with its source Block;
+        // both entries must remain searchable without weakening same-kind
+        // duplicate rejection.
+        Template sharedItem = template("aicraft:shared_registry_entry", RegistryKind.ITEM,
+                Set.of("net.minecraft.world.item.BlockItem"), Set.of(), Set.of(), Set.of(), Set.of(),
+                Set.of("placeable_ingredient"), false);
+        Template sharedBlock = template("aicraft:shared_registry_entry", RegistryKind.BLOCK,
+                Set.of("net.minecraft.world.level.block.Block"), Set.of(), Set.of(), Set.of(), Set.of(),
+                Set.of("block_material"), true);
+        ExtensibleTemplateCatalog crossRegistryCatalog = new ExtensibleTemplateCatalog(
+                List.of(sharedBlock, sharedItem), List.of());
+        if (crossRegistryCatalog.itemCount() != 1 || crossRegistryCatalog.blockCount() != 1
+                || crossRegistryCatalog.allTemplates().get(0).kind() != RegistryKind.ITEM
+                || crossRegistryCatalog.allTemplates().get(1).kind() != RegistryKind.BLOCK
+                || crossRegistryCatalog.search("", RegistryKind.ITEM, 0, 10).total() != 1
+                || crossRegistryCatalog.search("", RegistryKind.BLOCK, 0, 10).total() != 1) return false;
+        try {
+            new ExtensibleTemplateCatalog(List.of(sharedItem, sharedItem), List.of());
+            return false;
+        } catch (IllegalArgumentException expectedDuplicate) {
+            // Duplicate IDs within one registry kind remain invalid.
+        }
 
         Adapter sourceCopyRoute = adapter("bad:source_copy", RegistryKind.ITEM, Set.of("minecraft:brush"),
                 Set.of(), Set.of("aicraft:item/brush"), Set.of("minecraft:utility/archaeology_brushing"),
