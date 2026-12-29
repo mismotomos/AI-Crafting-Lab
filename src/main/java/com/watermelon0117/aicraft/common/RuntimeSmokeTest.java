@@ -239,6 +239,53 @@ public final class RuntimeSmokeTest {
             }
             LOGGER.info("[AICRAFT_STAGE1_RUNTIME] FRESH_GENERAL_ITEM_OUTPUT_PASS {}",
                     basicVerification.summary());
+
+            LiveRecipeSnapshot visualSnapshot = LiveRecipeSnapshot.capture(
+                    server.overworld(), basicFixtureGrid, "Plain Material Token");
+            Stage1CraftingDesignService.DesignResult visualPreflight =
+                    Stage1CraftingDesignService.design(visualSnapshot, "Plain Material Token");
+            if (visualPreflight.status() != Stage1CraftingDesignService.Status.READY
+                    || visualPreflight.plan().templateDecision() == null
+                    || visualPreflight.plan().templateDecision().selected().isEmpty()) {
+                throw new IllegalStateException(
+                        "The Visual Architect Stage 1 preflight did not select one exact generic template: "
+                                + visualPreflight.explanation());
+            }
+            String exactVisualTemplate = visualPreflight.plan().templateDecision()
+                    .selected().orElseThrow().registryId();
+            ItemResult visualDesign = new ItemResult();
+            visualDesign.implementation_type = "item";
+            visualDesign.implementation_id = exactVisualTemplate;
+            visualDesign.output_adapter_id = "aicraft:stage1_generic_item";
+            visualDesign.output_kind = "item";
+            visualDesign.special_book_operation = "none";
+            visualDesign.texture_resolution = 16;
+            visualDesign.texture_resolution_reason =
+                    "Default Minecraft inventory-scale 16x16 icon.";
+            ItemStack visualOutput = GeneratedItem.makeItem(
+                    visualDesign, "stage1_visual_adapter_smoke",
+                    "Plain Material Token", new com.watermelon0117.aicraft.common.ItemStackArray(basicFixtureGrid));
+            Stage1CraftingDesignService.StampResult visualStamp =
+                    Stage1CraftingDesignService.stampVisualArchitectOutput(
+                            visualSnapshot, visualPreflight.plan(), exactVisualTemplate, visualOutput);
+            if (!visualStamp.accepted()) {
+                throw new IllegalStateException(
+                        "The Visual Architect result could not receive Stage 1 provenance: "
+                                + visualStamp.explanation());
+            }
+            CompoundTag visualData = MainItem.getAICraftData(visualOutput);
+            if (!"stage1_visual_adapter_smoke".equals(MainItem.getID(visualOutput))
+                    || !exactVisualTemplate.equals(visualData.getString("stage1TemplateRegistryId"))
+                    || !visualSnapshot.fingerprint().equals(
+                            visualData.getString("stage1RecipeFingerprint"))
+                    || !"PNG_RECEIVED_PENDING_TEXTURE_INSTALL".equals(
+                            visualData.getString("stage1VisualStatus"))) {
+                throw new IllegalStateException(
+                        "The stamped Stage 1 Visual Architect output failed metadata read-back: " + visualData);
+            }
+            LOGGER.info("[AICRAFT_STAGE1_RUNTIME] VISUAL_ADAPTER_PROVENANCE_PASS template={} outputAdapter={} fingerprint={}",
+                    exactVisualTemplate, visualData.getString("stage1VisualOutputAdapterId"),
+                    visualData.getString("stage1RecipeFingerprint"));
             LOGGER.info("[AICRAFT_STAGE1_RUNTIME] BATCH_SAMPLER_PASS requested=10 selected={} loaded={} rejected={} seed={}",
                     sampled.selectedCount(), sampled.availableCraftingRecipes(),
                     sampled.rejectedRecipeCount(), sampled.seed());
