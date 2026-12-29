@@ -54,6 +54,13 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class LiveTemplateCatalogBridge {
     private static final AtomicLong GENERATION = new AtomicLong();
     private static volatile Snapshot current;
+    private static final Set<String> GAMEPLAY_OVERRIDE_METHODS = Set.of(
+            "use", "useOn", "finishUsingItem", "inventoryTick", "onUseTick", "releaseUsing",
+            "hurtEnemy", "mineBlock", "isCorrectToolForDrops", "getDestroySpeed", "canPerformAction",
+            "interactLivingEntity", "onEntityItemUpdate", "canEquip", "canAttackBlock",
+            "getFoodProperties", "getUseDuration", "getUseAnimation", "getEquipmentSlot",
+            "onCraftedBy", "onDestroyed", "isDamageable", "getMaxDamage",
+            "isRepairable", "isValidRepairItem");
 
     private LiveTemplateCatalogBridge() {
     }
@@ -80,7 +87,7 @@ public final class LiveTemplateCatalogBridge {
         List<ItemEvidence> items = new ArrayList<>();
         List<BlockEvidence> blocks = new ArrayList<>();
         Set<String> namespaces = new LinkedHashSet<>();
-        List<String> basicVanillaItemTemplates = new ArrayList<>();
+        List<String> genericItemTemplates = new ArrayList<>();
 
         for (Item item : BuiltInRegistries.ITEM) {
             ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
@@ -91,10 +98,13 @@ public final class LiveTemplateCatalogBridge {
             Set<String> verified = itemSourceEvidence(item, probe);
             Set<String> unknown = itemUnknownEvidence(item, verified, tags);
             Set<String> roles = ingredientRoles(tags, id, item instanceof BlockItem);
-            if ("minecraft".equals(id.getNamespace())
-                    && item.getClass() == Item.class
-                    && verified.isEmpty() && unknown.isEmpty()) {
-                basicVanillaItemTemplates.add(id.toString());
+            // Subclass identity alone is not proof of specialized gameplay:
+            // many simple items only override display metadata. The generic
+            // route accepts a registered item only when live components,
+            // capabilities and known gameplay callbacks show no extra behavior.
+            if (!(item instanceof BlockItem) && verified.isEmpty() && unknown.isEmpty()
+                    && !hasCustomGameplayOverrides(item)) {
+                genericItemTemplates.add(id.toString());
             }
             boolean placeable = item instanceof BlockItem blockItem
                     && blockItem.getBlock() != null
@@ -139,17 +149,14 @@ public final class LiveTemplateCatalogBridge {
             namespaces.add(id.getNamespace());
         }
 
-        // This is the first deliberately narrow output route: an exact base
-        // Item template has no specialized subclass behavior to reproduce.
-        // Modded subclasses remain searchable but do not inherit this adapter.
-        // Only vanilla entries with the exact base Item class and no detected
-        // specialized facts use this first generic output route. All modded and
-        // subclassed entries remain discoverable until an exact adapter exists.
-        if (!basicVanillaItemTemplates.isEmpty()) {
+        // The adapter carries only ordinary Item behavior. It may use vanilla
+        // or modded entries whose components/capabilities and gameplay callbacks
+        // show no specialized mechanic; all other implementations remain visible.
+        if (!genericItemTemplates.isEmpty()) {
             adapters.add(new ExtensibleTemplateCatalog.Adapter(
                     "aicraft:adapter/basic_item",
                     ExtensibleTemplateCatalog.RegistryKind.ITEM,
-                    Set.copyOf(basicVanillaItemTemplates),
+                    Set.copyOf(genericItemTemplates),
                     Set.of(),
                     Set.of("aicraft:item/standard"),
                     Set.of(), Set.of(), Set.of(),
@@ -165,7 +172,8 @@ public final class LiveTemplateCatalogBridge {
 
         ExtensibleTemplateCatalog catalogue = new ExtensibleTemplateCatalog(templates, adapters);
         return new Snapshot(GENERATION.incrementAndGet(), catalogue,
-                List.copyOf(items), List.copyOf(blocks), Set.copyOf(namespaces));
+                List.copyOf(items), List.copyOf(blocks), Set.copyOf(namespaces),
+                Set.copyOf(genericItemTemplates));
     }
 
     private static Set<String> itemSourceEvidence(Item item, ItemStack probe) {
@@ -208,11 +216,9 @@ public final class LiveTemplateCatalogBridge {
 
     private static Set<String> itemUnknownEvidence(Item item, Set<String> verified, Set<String> tags) {
         Set<String> unknown = new LinkedHashSet<>();
-        if (item.getClass() != Item.class && !(item instanceof BlockItem)
-                && !(item instanceof BrushItem) && !(item instanceof DiggerItem)
-                && !(item instanceof ArmorItem) && !(item instanceof ElytraItem)
-                && !verified.contains("minecraft:consumable/eat")) {
-            unknown.add("minecraft:item/class_specific_behavior");
+        if (!(item instanceof BlockItem) && !verified.contains("minecraft:consumable/eat")
+                && hasCustomGameplayOverrides(item)) {
+            unknown.add("minecraft:item/class_specific_gameplay_behavior");
         }
         if (verified.contains("aicraft:inspection/energy_unknown")) {
             unknown.add("neoforge:energy/storage_source");
@@ -221,6 +227,39 @@ public final class LiveTemplateCatalogBridge {
             unknown.add("minecraft:item/attribute_modifiers");
         }
         return Set.copyOf(unknown);
+    }
+
+    /**
+     * A non-base Item subclass is not automatically rejected: a number of
+     * classes only provide display/name metadata. Reject it from the generic
+     * adapter only when it overrides a known gameplay callback. If reflection
+     * fails, fail closed and keep the template discoverable as UNKNOWN.
+     */
+    private static boolean hasCustomGameplayOverrides(Item item) {
+        try {
+            for (Class<?> type = item.getClass(); type != null && type != Item.class;
+                 type = type.getSuperclass()) {
+                for (java.lang.reflect.Method method : type.getDeclaredMethods()) {
+                    if (GAMEPLAY_OVERRIDE_METHODS.contains(method.getName())) return true;
+                }
+            }
+            return false;
+        } catch (RuntimeException | LinkageError inspectionFailure) {
+            return true;
+        }
+    }
+
+    /** Live safety check shared by the generic output service and runtime tests. */
+    public static boolean supportsGenericItemAdapter(Item item) {
+        if (item == null || item == Items.AIR || item instanceof BlockItem) return false;
+        try {
+            ItemStack probe = new ItemStack(item);
+            Set<String> verified = itemSourceEvidence(item, probe);
+            Set<String> unknown = itemUnknownEvidence(item, verified, itemTags(probe));
+            return verified.isEmpty() && unknown.isEmpty() && !hasCustomGameplayOverrides(item);
+        } catch (RuntimeException | LinkageError error) {
+            return false;
+        }
     }
 
     private static Set<String> blockSourceEvidence(Block block, BlockState state, boolean placeable) {
@@ -334,13 +373,15 @@ public final class LiveTemplateCatalogBridge {
             ExtensibleTemplateCatalog catalogue,
             List<ItemEvidence> items,
             List<BlockEvidence> blocks,
-            Set<String> modNamespaces
+            Set<String> modNamespaces,
+            Set<String> genericItemTemplateIds
     ) {
         public Snapshot {
             if (generation < 1) throw new IllegalArgumentException("Catalogue generation must be positive.");
             items = List.copyOf(items);
             blocks = List.copyOf(blocks);
             modNamespaces = Set.copyOf(modNamespaces);
+            genericItemTemplateIds = Set.copyOf(genericItemTemplateIds);
         }
 
         public int itemCount() {

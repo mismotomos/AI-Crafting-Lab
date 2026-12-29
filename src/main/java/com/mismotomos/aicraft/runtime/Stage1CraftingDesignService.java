@@ -126,9 +126,10 @@ public final class Stage1CraftingDesignService {
         ResourceLocation templateId = ResourceLocation.tryParse(selected.registryId());
         Item template = templateId == null
                 ? null : BuiltInRegistries.ITEM.getOptional(templateId).orElse(null);
-        if (template == null || template.getClass() != Item.class) {
+        if (template == null || !registry.genericItemTemplateIds().contains(selected.registryId())
+                || !LiveTemplateCatalogBridge.supportsGenericItemAdapter(template)) {
             return new DesignResult(Status.MISSING, plan, ItemStack.EMPTY, "",
-                    "The selected basic adapter requires an exact vanilla base Item template.");
+                    "The selected template does not pass live generic-item callback/component safety checks.");
         }
 
         String displayName = safeDisplayName(requestedDisplayName);
@@ -270,14 +271,17 @@ public final class Stage1CraftingDesignService {
         Item expectedItem = expectedId == null
                 ? null : BuiltInRegistries.ITEM.getOptional(expectedId).orElse(null);
         ItemStack expectedOracle = sample.expectedVanillaOrModOutput();
-        if (expectedItem == null || expectedItem.getClass() != Item.class
+        LiveTemplateCatalogBridge.Snapshot registry = LiveTemplateCatalogBridge.current();
+        if (expectedItem == null
+                || !registry.genericItemTemplateIds().contains(sample.expectedItemRegistryId())
+                || !LiveTemplateCatalogBridge.supportsGenericItemAdapter(expectedItem)
                 || expectedOracle.has(DataComponents.FOOD)
                 || expectedOracle.has(DataComponents.ENCHANTMENTS)
                 || expectedOracle.has(DataComponents.STORED_ENCHANTMENTS)
                 || expectedOracle.has(DataComponents.CONTAINER)
                 || expectedOracle.has(DataComponents.CUSTOM_DATA)) {
             return DegCraftingCommand.VerificationResult.failed(
-                    "The recipe oracle uses a specialized Item subclass/component set not covered by the basic Item adapter.");
+                    "The recipe oracle uses a specialized class/component set not covered by the generic Item adapter.");
         }
 
         LiveRecipeSnapshot snapshot = LiveRecipeSnapshot.capture(
