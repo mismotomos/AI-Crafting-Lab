@@ -14,6 +14,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
@@ -50,7 +52,48 @@ public class MainItem extends Item implements AICraftGeneratedOutput {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (getAICraftData(held).getBoolean("isDecorativeFirework")) {
+            return useDecorativeFirework(level, player, hand, held);
+        }
         return super.use(level, player, hand);
+    }
+
+    /**
+     * AICraft's firework template is deliberately adapted to a harmless visual
+     * effect: particles and sound only, with no rocket entity, projectile,
+     * collision, blast or damage behavior.
+     */
+    private InteractionResultHolder<ItemStack> useDecorativeFirework(
+            Level level, Player player, InteractionHand hand, ItemStack held) {
+        if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
+            double centerX = player.getX();
+            double centerY = player.getY() + player.getBbHeight() + 1.2;
+            double centerZ = player.getZ();
+            for (int i = 0; i < 36; i++) {
+                double angle = (Math.PI * 2.0 * i) / 36.0;
+                double radius = 0.65 + (i % 3) * 0.12;
+                double x = centerX + Math.cos(angle) * radius;
+                double z = centerZ + Math.sin(angle) * radius;
+                double y = centerY + Math.sin(angle * 2.0) * 0.25;
+                serverLevel.sendParticles(ParticleTypes.END_ROD, x, y, z, 1, 0.0, 0.0, 0.0, 0.01);
+                if (i % 2 == 0) {
+                    serverLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                            x, y + 0.15, z, 1, 0.0, 0.0, 0.0, 0.0);
+                }
+                if (i % 4 == 0) {
+                    serverLevel.sendParticles(ParticleTypes.FLAME,
+                            x, y + 0.25, z, 1, 0.0, 0.0, 0.0, 0.0);
+                }
+            }
+            serverLevel.playSound(null, player.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST,
+                    SoundSource.PLAYERS, 0.6F, 1.0F);
+            if (!player.getAbilities().instabuild) {
+                held.shrink(1);
+            }
+            player.getCooldowns().addCooldown(this, 8);
+        }
+        return InteractionResultHolder.sidedSuccess(held, level.isClientSide);
     }
     @Override
     public InteractionResult useOn(UseOnContext context) {
