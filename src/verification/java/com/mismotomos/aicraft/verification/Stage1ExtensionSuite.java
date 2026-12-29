@@ -2,6 +2,7 @@ package com.mismotomos.aicraft.verification;
 
 import com.mismotomos.aicraft.composition.CraftIntentAnalyzer;
 import com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog;
+import com.mismotomos.aicraft.composition.FreshOutputProof;
 import com.mismotomos.aicraft.composition.Stage1DecisionPlanner;
 
 /**
@@ -30,6 +31,15 @@ public final class Stage1ExtensionSuite {
                     "Stage 1 decision planner failed: intent-to-template mapping, block shape routing or fail-closed behavior.");
         }
         System.out.println("[AICraft clean-room verification] Shared intent-to-template decision planner: PASS");
+
+        if (!FreshOutputProof.selfTest()) {
+            throw new AssertionError(
+                    "Fresh output proof failed: output identity, nine-slot provenance, AICraft Block/BlockItem linkage or same-output mechanic/state evidence.");
+        }
+        System.out.println("[AICraft clean-room verification] Fresh AICraft output proof contract: PASS");
+
+        BlockScannerContractSuite.run();
+        System.out.println("[AICraft clean-room verification] Live BLOCK registry scanner contract: PASS");
 
         System.out.println("[AICraft clean-room verification] Stage 1 extension suite: ALL PASS");
     }
