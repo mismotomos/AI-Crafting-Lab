@@ -8,7 +8,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -29,15 +28,12 @@ public final class Stage1RuntimeBootstrap {
     public static final DeferredHolder<Item, Stage1GenericBaseItem> GENERIC_BASE_TEMPLATE =
             ITEMS.register("stage1_generic_base_template", Stage1GenericBaseItem::new);
 
-    /** Independent per-stack output used by the clean-room transfer adapter. */
-    public static final DeferredHolder<Item, Stage1UtilityOutputItem> UTILITY_OUTPUT =
-            ITEMS.register("stage1_utility_output", Stage1UtilityOutputItem::new);
-
     private Stage1RuntimeBootstrap() {
     }
 
     public static void register(IEventBus modBus) {
         ITEMS.register(modBus);
+        Stage1UtilityRuntimeBootstrap.register(modBus);
     }
 
     @SubscribeEvent
@@ -45,8 +41,4 @@ public final class Stage1RuntimeBootstrap {
         DegCraftingCommand.installVerifier(Stage1CraftingDesignService::verifySample);
     }
 
-    @SubscribeEvent
-    public static void onServerStarted(ServerStartedEvent event) {
-        Stage1UtilityAttributeAcceptance.run(event.getServer().overworld());
-    }
 }

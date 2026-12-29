@@ -68,7 +68,7 @@ public final class Stage1IndependentOutputFactory {
                             + matchingCount + ".");
         }
 
-        ItemStack output = new ItemStack(Stage1RuntimeBootstrap.UTILITY_OUTPUT.get());
+        ItemStack output = new ItemStack(Stage1UtilityRuntimeBootstrap.UTILITY_OUTPUT.get());
         if (output.isEmpty() || output.getItem() == slots.get(matchingSlot).getItem()) {
             throw new IllegalStateException("Stage 1 output must have an identity distinct from its source template.");
         }
