@@ -93,14 +93,65 @@ public final class Stage1UtilityAttributeTransfer {
         }
     }
 
+    /**
+     * The ordinary table path calls this only after its server-side generator has
+     * produced a fresh AICraft result. The selected template is taken from that
+     * result's server-authored metadata, never from a client-supplied ID.
+     */
+    public static TransferResult applyGeneratedOutput(List<ItemStack> recipeSlots, ItemStack freshOutput) {
+        if (!isTrustedFreshAICraftOutput(freshOutput)) {
+            return result(Outcome.UNKNOWN, -1, "", 0, List.of(),
+                    "Normal result is not a trusted fresh AICraft output.");
+        }
+        CompoundTag root = freshOutput.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft");
+        String templateId = aicraft.getString("templateRegistryId");
+        if (templateId.isBlank()) {
+            templateId = root.getCompound("stage1").getString("selectedTemplateId");
+        }
+        return apply(recipeSlots, templateId, freshOutput);
+    }
+
+    /**
+     * Block results and identity-preserving book operations deliberately bypass
+     * item-template attribute transfer. This predicate is shared by the live
+     * server result path and its deterministic policy tests.
+     */
+    public static boolean shouldApplyToNormalGeneratedResult(
+            boolean generatedBlock, boolean identityPreservingBookOperation) {
+        return !generatedBlock && !identityPreservingBookOperation;
+    }
+
+    private static boolean isTrustedFreshAICraftOutput(ItemStack stack) {
+        if (Stage1IndependentOutputFactory.isFreshOutput(stack)) return true;
+        if (stack == null || stack.isEmpty()) return false;
+
+        ResourceLocation outputRegistryId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (outputRegistryId == null) return false;
+
+        CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft");
+        String generatedId = aicraft.getString("id");
+        String itemClass = aicraft.getString("itemClass");
+        String implementationType = aicraft.getString("implementationType");
+        String implementationId = aicraft.getString("implementationId");
+        String implementationJavaClass = aicraft.getString("implementationJavaClass");
+
+        return generatedId.matches("[A-Za-z0-9_-]{1,128}")
+                && !itemClass.isBlank()
+                && !implementationType.isBlank()
+                && !implementationId.isBlank()
+                && implementationJavaClass.equals(stack.getItem().getClass().getName());
+    }
+
     public static TransferResult apply(
             List<ItemStack> recipeSlots,
             String selectedTemplateId,
             ItemStack freshOutput
     ) {
-        if (!Stage1IndependentOutputFactory.isFreshOutput(freshOutput)) {
+        if (!isTrustedFreshAICraftOutput(freshOutput)) {
             return result(Outcome.UNKNOWN, -1, selectedTemplateId, 0, List.of(),
-                    "Output is not a fresh independently registered Stage 1 AICraft stack.");
+                    "Output is not a trusted fresh AICraft result stack.");
         }
         if (recipeSlots == null || recipeSlots.size() != 9) {
             return record(freshOutput, result(Outcome.UNKNOWN, -1, selectedTemplateId, 0, List.of(),
@@ -354,7 +405,11 @@ public final class Stage1UtilityAttributeTransfer {
         List<String> ambiguous = List.of("minecraft:paper", "", "", "", "minecraft:paper", "", "", "", "");
         return uniqueSourceSlot(unique, "minecraft:paper") == 1
                 && uniqueSourceSlot(absent, "minecraft:paper") == -1
-                && uniqueSourceSlot(ambiguous, "minecraft:paper") == -1;
+                && uniqueSourceSlot(ambiguous, "minecraft:paper") == -1
+                && shouldApplyToNormalGeneratedResult(false, false)
+                && !shouldApplyToNormalGeneratedResult(true, false)
+                && !shouldApplyToNormalGeneratedResult(false, true)
+                && !shouldApplyToNormalGeneratedResult(true, true);
     }
 
     private record PendingModifier(

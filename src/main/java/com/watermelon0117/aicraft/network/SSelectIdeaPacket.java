@@ -379,6 +379,12 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                 }
             }
         }
+        if (com.mismotomos.aicraft.runtime.Stage1UtilityAttributeTransfer
+                .shouldApplyToNormalGeneratedResult(
+                        generatedItem.generatedBlock() != null, recipe.hasBookModifierWithTarget())) {
+            com.mismotomos.aicraft.runtime.Stage1UtilityAttributeTransfer.applyGeneratedOutput(
+                    java.util.Arrays.asList(recipe.items), itemStack);
+        }
         CraftVariationHistorySavedData.attachVariationMetadata(itemStack, variationContext);
         SpecialItemManager.get(level).put(itemStack);
         ItemStack canonicalStack = SpecialItemManager.get(level).getItem(id);

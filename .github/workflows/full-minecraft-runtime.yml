@@ -238,7 +238,8 @@ jobs:
 
           create_pass=0
           for attempt in $(seq 1 60); do
-            if grep -Fq '[AICRAFT_STAGE1_ATTRIBUTE] CREATE_PASS' "$server_log" 2>/dev/null; then
+            if grep -Fq '[AICRAFT_STAGE1_ATTRIBUTE] CREATE_PASS' "$server_log" 2>/dev/null \
+                && grep -Fq '[AICRAFT_STAGE1_ATTRIBUTE] NORMAL_FLOW_CREATE_PASS' "$server_log" 2>/dev/null; then
               create_pass=1
               break
             fi
@@ -351,7 +352,8 @@ jobs:
           fi
           reload_pass=0
           for attempt in $(seq 1 60); do
-            if grep -Fq '[AICRAFT_STAGE1_ATTRIBUTE] RELOAD_PASS' "$client_server_log" 2>/dev/null; then
+            if grep -Fq '[AICRAFT_STAGE1_ATTRIBUTE] RELOAD_PASS' "$client_server_log" 2>/dev/null \
+                && grep -Fq '[AICRAFT_STAGE1_ATTRIBUTE] NORMAL_FLOW_RELOAD_PASS' "$client_server_log" 2>/dev/null; then
               reload_pass=1
               break
             fi
@@ -448,6 +450,8 @@ jobs:
               "AICraft table GUI/manual crafting interaction: NOT_TESTED.",
               "Q-05 exact-template utility transfer CREATE: see CREATE_PASS in first server process log.",
               "Q-05 SavedData second-process transfer verification: see RELOAD_PASS in second server process log.",
+              "Q-05 ordinary AI Crafting Table item-result adapter CREATE: see NORMAL_FLOW_CREATE_PASS.",
+              "Q-05 ordinary AI Crafting Table item-result adapter reload: see NORMAL_FLOW_RELOAD_PASS.",
           ]
           Path("full-minecraft-runtime-report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
           print("\n".join(report))
