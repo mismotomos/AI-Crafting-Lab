@@ -21,9 +21,9 @@ public final class Stage1ExtensionSuite {
 
         if (!CraftIntentAnalyzer.selfTest()) {
             throw new AssertionError(
-                    "Craft intent analyzer failed: recipe patterns, mace roles, block shape families or ingredient state facts.");
+                    "Craft intent analyzer failed: mirrored axe patterns, pickaxe/shovel/hoe, armor, brush, staff/wand, block shapes or ingredient state facts.");
         }
-        System.out.println("[AICraft clean-room verification] Tool, armor and expanded block-shape craft intent: PASS");
+        System.out.println("[AICraft clean-room verification] Axe/pickaxe/shovel/hoe, armor, brush, staff/wand and expanded block-shape intent: PASS");
 
         if (!Stage1DecisionPlanner.selfTest()) {
             throw new AssertionError(
