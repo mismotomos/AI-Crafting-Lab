@@ -8,6 +8,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -42,5 +43,10 @@ public final class Stage1RuntimeBootstrap {
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         DegCraftingCommand.installVerifier(Stage1CraftingDesignService::verifySample);
+    }
+
+    @SubscribeEvent
+    public static void onServerStarted(ServerStartedEvent event) {
+        Stage1UtilityAttributeAcceptance.run(event.getServer().overworld());
     }
 }
