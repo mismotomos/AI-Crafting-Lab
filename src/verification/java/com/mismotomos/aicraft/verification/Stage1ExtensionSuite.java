@@ -4,6 +4,8 @@ import com.mismotomos.aicraft.composition.CraftIntentAnalyzer;
 import com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog;
 import com.mismotomos.aicraft.composition.FreshOutputProof;
 import com.mismotomos.aicraft.composition.LiveBlockTemplateBridge;
+import com.mismotomos.aicraft.composition.LiveItemRegistrySnapshotScanner;
+import com.mismotomos.aicraft.composition.LiveRegistryTemplateBridge;
 import com.mismotomos.aicraft.composition.Stage1DecisionPlanner;
 
 /**
@@ -47,6 +49,20 @@ public final class Stage1ExtensionSuite {
                     "Live block template bridge failed: complete BLOCK discovery, source evidence or UNKNOWN tag preservation.");
         }
         System.out.println("[AICraft clean-room verification] Live BLOCK registry to catalogue bridge: PASS");
+
+        if (!LiveItemRegistrySnapshotScanner.selfTest()) {
+            throw new AssertionError(
+                    "Live ITEM registry scanner failed: item IDs, BlockItem linkage or UNKNOWN tag boundaries.");
+        }
+        System.out.println("[AICraft clean-room verification] Live ITEM registry snapshot contract: PASS");
+
+        ItemScannerContractSuite.run();
+
+        if (!LiveRegistryTemplateBridge.selfTest()) {
+            throw new AssertionError(
+                    "Combined ITEM + BLOCK registry bridge failed: duplicate cross-registry IDs, retained evidence or fail-closed selection.");
+        }
+        System.out.println("[AICraft clean-room verification] Combined ITEM + BLOCK registry catalogue: PASS");
 
         System.out.println("[AICraft clean-room verification] Stage 1 extension suite: ALL PASS");
     }
