@@ -14,6 +14,8 @@ import com.watermelon0117.aicraft.gpt.GenerationException;
 import com.watermelon0117.aicraft.gpt.ItemIdSanitizer;
 import com.watermelon0117.aicraft.common.AIBlockInstaller;
 import com.watermelon0117.aicraft.common.RateLimitManager;
+import com.mismotomos.aicraft.runtime.LiveRecipeSnapshot;
+import com.mismotomos.aicraft.runtime.Stage1CraftingDesignService;
 import com.watermelon0117.aicraft.common.RecipeManager;
 import com.watermelon0117.aicraft.common.SpecialItemManager;
 import com.watermelon0117.aicraft.common.TextureManager;
@@ -287,6 +289,53 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
             }
 
             ItemStackArray recipeSnapshot = ItemStackArray.deepCopy(serverRecipe);
+
+            // Clean-room Stage 1 handles safe ordinary-item cases through the
+            // exact live snapshot/catalogue/adapter path. More specialized
+            // families remain on their established routes until their
+            // independent adapters pass Stage 1 acceptance tests.
+            if (!override && "item".equals(selectedOutputKind)
+                    && !serverRecipe.hasBookModifierWithTarget()) {
+                try {
+                    LiveRecipeSnapshot liveSnapshot = LiveRecipeSnapshot.capture(
+                            level, recipeSnapshot.items, selectedName);
+                    Stage1CraftingDesignService.DesignResult stage1 =
+                            Stage1CraftingDesignService.design(liveSnapshot, selectedName);
+                    if (stage1.status() == Stage1CraftingDesignService.Status.READY) {
+                        ItemStack stage1Output = stage1.output();
+                        CraftVariationHistorySavedData.attachVariationMetadata(
+                                stage1Output, variationContext);
+                        SpecialItemManager.get(level).put(stage1Output);
+                        ItemStack canonical = SpecialItemManager.get(level).getItem(stage1.generatedId());
+                        RecipeManager.get().addRecipe(canonical, recipeSnapshot.items, false);
+                        if (!be.armGeneratedResult(taskID, canonical, recipeSnapshot)) {
+                            SpecialItemManager.get(level).remove(stage1.generatedId());
+                            RecipeManager.get().removeItem(stage1.generatedId());
+                            throw new IllegalStateException(
+                                    "The crafting table rejected the verified clean-room Stage 1 output.");
+                        }
+                        if (variationContext.enabled()) {
+                            try {
+                                CraftVariationHistorySavedData.get(server).recordAcceptedVariant(
+                                        player.getUUID(), variationConceptName, recipeSnapshot,
+                                        canonical, variationContext);
+                            } catch (RuntimeException historyError) {
+                                AICraftingTable.LOGGER.warn(
+                                        "Could not persist accepted Stage 1 variation: {}",
+                                        historyError.getMessage());
+                            }
+                        }
+                        if (player.containerMenu == menu && menu.blockEntity == be) {
+                            menu.syncResultSlot(player);
+                        }
+                        return;
+                    }
+                } catch (RuntimeException stage1Error) {
+                    applyGeneratedFailure(level, player, pos, recipeSnapshot, taskID, stage1Error);
+                    return;
+                }
+            }
+
             String resultID = selectedID;
             String resultName = selectedName;
             new ItemGenerator().generate(

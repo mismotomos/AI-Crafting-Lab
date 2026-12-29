@@ -217,6 +217,29 @@ public final class Stage1CraftingDesignService {
         }
         data.put("ingredients", ingredients);
         root.put("stage1", data);
+
+        // AICraft's existing result slot, SpecialItemManager, RecipeManager,
+        // creative tab and save/reload logic identify generated outputs from
+        // this stable public per-stack identity block.
+        CompoundTag aicraft = new CompoundTag();
+        aicraft.putString("id", generatedId);
+        aicraft.putString("name", displayName);
+        aicraft.putString("itemClass", "stage1:generic_item");
+        aicraft.putString("implementationType", "stage1");
+        aicraft.putString("implementationId", adapter.id());
+        aicraft.putString("implementationJavaClass", output.getItem().getClass().getName());
+        aicraft.putString("templateRegistryId", template.registryId());
+        aicraft.putString("templateJavaClass", String.join(";",
+                template.classLineage().stream().sorted().toList()));
+        aicraft.putString("outputAdapterId", adapter.id());
+        aicraft.putString("outputKind", "item");
+        aicraft.putBoolean("mechanicRequired", false);
+        aicraft.putBoolean("mechanicVerified", true);
+        aicraft.putString("mechanicStatus", "ordinary");
+        aicraft.putString("visualStatus", "PLACEHOLDER_PENDING_VISUAL_ARCHITECT");
+        aicraft.putInt("textureResolution", 16);
+        aicraft.putString("textureResolutionStatus", "NOT_GENERATED");
+        root.put("aicraft", aicraft);
         output.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
     }
 
@@ -234,10 +257,13 @@ public final class Stage1CraftingDesignService {
             String fingerprint, String displayName) {
         if (output == null || output.isEmpty()
                 || !(output.getItem() instanceof Stage1GeneratedItem)
+                || !com.watermelon0117.aicraft.items.MainItem.isMainItem(output)
+                || !generatedId.equals(com.watermelon0117.aicraft.items.MainItem.getID(output))
                 || !displayName.equals(output.getHoverName().getString())) return false;
         CompoundTag data = output.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
                 .copyTag().getCompound("stage1");
         return generatedId.equals(data.getString("id"))
+                && generatedId.equals(com.watermelon0117.aicraft.items.MainItem.getID(output))
                 && templateId.equals(data.getString("templateRegistryId"))
                 && adapterId.equals(data.getString("adapterId"))
                 && fingerprint.equals(data.getString("recipeFingerprint"))
