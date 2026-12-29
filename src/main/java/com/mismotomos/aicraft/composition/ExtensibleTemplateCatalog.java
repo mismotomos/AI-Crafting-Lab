@@ -31,9 +31,6 @@ public final class ExtensibleTemplateCatalog {
     private static final Pattern REGISTRY_ID =
             Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
 
-    private ExtensibleTemplateCatalog() {
-    }
-
     public enum RegistryKind {
         ITEM,
         BLOCK
