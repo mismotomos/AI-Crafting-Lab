@@ -215,6 +215,11 @@ public final class CraftIntentAnalyzer {
     private static final Set<Integer> DOOR_RIGHT = Set.of(1, 2, 4, 5, 7, 8);
     private static final Set<Integer> TOP_TWO_ROWS = Set.of(0, 1, 2, 3, 4, 5);
     private static final Set<Integer> BOTTOM_TWO_ROWS = Set.of(3, 4, 5, 6, 7, 8);
+    // A trapdoor uses a seven-piece hinged-panel layout. The extra centered
+    // hinge tab distinguishes it from a six-piece wall panel by slot geometry,
+    // not by the requested display name alone.
+    private static final Set<Integer> TRAPDOOR_TOP = Set.of(0, 1, 2, 3, 4, 5, 7);
+    private static final Set<Integer> TRAPDOOR_BOTTOM = Set.of(1, 3, 4, 5, 6, 7, 8);
     private static final Set<Integer> BRUSH = Set.of(1, 4, 7);
 
     public static Decision analyze(Grid grid) {
@@ -371,15 +376,18 @@ public final class CraftIntentAnalyzer {
         Set<Integer> occupied = grid.occupiedSlots();
         return switch (intent) {
             case BLOCK -> (occupied.size() == 4 || occupied.size() == 6 || occupied.size() == 9)
-                    && allBlockMaterials(grid, occupied);
+                    && allBlockMaterials(grid, occupied) && isConnectedBlockLayout(occupied);
             case BLOCK_SLAB -> (occupied.equals(SLAB_TOP) || occupied.equals(SLAB_MIDDLE)
                     || occupied.equals(SLAB_BOTTOM)) && allBlockMaterials(grid, occupied);
             case BLOCK_STAIRS -> (occupied.equals(STAIRS_LEFT) || occupied.equals(STAIRS_RIGHT))
                     && allBlockMaterials(grid, occupied);
             case BLOCK_DOOR -> (occupied.equals(DOOR_LEFT) || occupied.equals(DOOR_RIGHT))
                     && allBlockMaterials(grid, occupied);
-            case BLOCK_TRAPDOOR, BLOCK_WALL ->
+            case BLOCK_WALL ->
                     (occupied.equals(TOP_TWO_ROWS) || occupied.equals(BOTTOM_TWO_ROWS))
+                            && allBlockMaterials(grid, occupied);
+            case BLOCK_TRAPDOOR ->
+                    (occupied.equals(TRAPDOOR_TOP) || occupied.equals(TRAPDOOR_BOTTOM))
                             && allBlockMaterials(grid, occupied);
             case BLOCK_FENCE -> occupied.equals(TOP_TWO_ROWS)
                     && isBlockMaterial(grid.at(0)) && isHandle(grid.at(1))
@@ -408,7 +416,8 @@ public final class CraftIntentAnalyzer {
                     || occupied.equals(Set.of(0, 3, 6))
                     || occupied.equals(Set.of(2, 5, 8));
         }
-        if (containsNameToken(name, "arch") || containsNameToken(name, "ар")) {
+        if (containsNameToken(name, "arch") || containsNameToken(name, "арка")
+                || containsNameToken(name, "ароч")) {
             return occupied.equals(Set.of(0, 1, 2, 3, 5, 6, 7, 8));
         }
         if (containsNameToken(name, "beam") || containsNameToken(name, "балк")) {
@@ -465,11 +474,15 @@ public final class CraftIntentAnalyzer {
                 || containsNameToken(value, "corner") || containsNameToken(value, "frame")
                 || containsNameToken(value, "pipe") || containsNameToken(value, "столб")
                 || containsNameToken(value, "колонн") || containsNameToken(value, "обелиск")
-                || containsNameToken(value, "ар") || containsNameToken(value, "балк")
-                || containsNameToken(value, "панел") || containsNameToken(value, "рамп")
-                || containsNameToken(value, "скат") || containsNameToken(value, "угол")
-                || containsNameToken(value, "рамк") || containsNameToken(value, "труб")
-                || containsNameToken(value, "опор");
+                || containsNameToken(value, "арка") || containsNameToken(value, "ароч")
+                || containsNameToken(value, "балк") || containsNameToken(value, "панел")
+                || containsNameToken(value, "рамп") || containsNameToken(value, "скат")
+                || containsNameToken(value, "угол") || containsNameToken(value, "рамк")
+                || containsNameToken(value, "труб") || containsNameToken(value, "опор")
+                || (containsNameToken(value, "custom")
+                        && (containsNameToken(value, "block") || containsNameToken(value, "shape")
+                        || containsNameToken(value, "structure") || containsNameToken(value, "building")))
+                || (containsNameToken(value, "строительн") && containsNameToken(value, "форм"));
     }
 
     private static boolean isTwoAdjacentBlockItems(Grid grid, Set<Integer> occupied) {
@@ -751,7 +764,92 @@ public final class CraftIntentAnalyzer {
                 slot(7, "example:turquoise_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "turquoise", 2)));
         if (door.intent() != Intent.BLOCK_DOOR) return false;
 
+        Decision cube = analyzeBlockMaterials("Turquoise Block", 0, 1, 3, 4);
+        Decision cubeSix = analyzeBlockMaterials("Turquoise Block", 0, 1, 2, 3, 4, 5);
+        Decision cubeNine = analyzeBlockMaterials("Turquoise Block", 0, 1, 2, 3, 4, 5, 6, 7, 8);
+        Decision disconnectedCube = analyzeBlockMaterials("Turquoise Block", 0, 2, 6, 8);
+        if (cube.intent() != Intent.BLOCK || cubeSix.intent() != Intent.BLOCK
+                || cubeNine.intent() != Intent.BLOCK
+                || disconnectedCube.intent() != Intent.AMBIGUOUS) return false;
+
+        Decision stairsRight = analyzeBlockMaterials("Turquoise Stairs", 2, 4, 5, 6, 7, 8);
+        if (stairsRight.intent() != Intent.BLOCK_STAIRS) return false;
+
+        Decision invalidSlab = analyzeBlockMaterials("Turquoise Slab", 0, 3, 6);
+        if (invalidSlab.intent() != Intent.AMBIGUOUS) return false;
+
+        Decision wall = analyzeBlockMaterials("Turquoise Wall", 0, 1, 2, 3, 4, 5);
+        Decision wallBottom = analyzeBlockMaterials("Turquoise Wall", 3, 4, 5, 6, 7, 8);
+        Decision trapdoor = analyzeBlockMaterials("Turquoise Trapdoor", 0, 1, 2, 3, 4, 5, 7);
+        Decision trapdoorBottom = analyzeBlockMaterials("Turquoise Trapdoor", 1, 3, 4, 5, 6, 7, 8);
+        Decision wallAsTrapdoor = analyzeBlockMaterials("Turquoise Trapdoor", 0, 1, 2, 3, 4, 5);
+        Decision trapdoorAsWall = analyzeBlockMaterials("Turquoise Wall", 0, 1, 2, 3, 4, 5, 7);
+        if (wall.intent() != Intent.BLOCK_WALL || wallBottom.intent() != Intent.BLOCK_WALL
+                || trapdoor.intent() != Intent.BLOCK_TRAPDOOR
+                || trapdoorBottom.intent() != Intent.BLOCK_TRAPDOOR
+                || wallAsTrapdoor.intent() != Intent.AMBIGUOUS
+                || trapdoorAsWall.intent() != Intent.AMBIGUOUS) return false;
+
+        Decision invalidDoor = analyzeBlockMaterials("Turquoise Door", 0, 1, 2, 3, 4, 5);
+        if (invalidDoor.intent() != Intent.AMBIGUOUS) return false;
+
+        Decision invalidFence = analyzeBlockWithHandles("Turquoise Fence",
+                new int[]{1, 4}, new int[]{0, 2, 3, 5});
+        Decision fenceGate = analyzeBlockWithHandles("Turquoise Fence Gate",
+                new int[]{1, 4}, new int[]{0, 2, 3, 5});
+        Decision invalidFenceGate = analyzeBlockWithHandles("Turquoise Fence Gate",
+                new int[]{0, 2, 3, 5}, new int[]{1, 4});
+        if (invalidFence.intent() != Intent.AMBIGUOUS
+                || fenceGate.intent() != Intent.BLOCK_FENCE_GATE
+                || fenceGate.ingredientRoles().get(0) != Role.BLOCK_CONNECTOR
+                || fenceGate.ingredientRoles().get(1) != Role.BLOCK_MATERIAL
+                || invalidFenceGate.intent() != Intent.AMBIGUOUS) return false;
+
+        Decision button = analyzeBlockMaterials("Turquoise Button", 4);
+        Decision invalidButton = analyzeBlockMaterials("Turquoise Button", 3, 4);
+        if (button.intent() != Intent.BLOCK_BUTTON
+                || invalidButton.intent() != Intent.AMBIGUOUS) return false;
+
+        Decision pressurePlate = analyzeBlockMaterials("Turquoise Pressure Plate", 3, 4);
+        Decision invalidPressurePlate = analyzeBlockMaterials("Turquoise Pressure Plate", 0, 3);
+        if (pressurePlate.intent() != Intent.BLOCK_PRESSURE_PLATE
+                || invalidPressurePlate.intent() != Intent.AMBIGUOUS) return false;
+
+        Decision customShape = analyzeBlockMaterials("Custom Building Shape", 0, 1, 4);
+        Decision customArch = analyzeBlockMaterials("Arch", 0, 1, 2, 3, 5, 6, 7, 8);
+        Decision disconnectedCustom = analyzeBlockMaterials("Custom Building Shape", 0, 8);
+        if (customShape.intent() != Intent.BLOCK_CUSTOM
+                || customArch.intent() != Intent.BLOCK_CUSTOM
+                || disconnectedCustom.intent() != Intent.AMBIGUOUS) return false;
+
+        // A broad Russian prefix such as "ар" must not turn unrelated names
+        // (for example, an армированный блок) into a custom architectural shape.
+        Decision unrelatedRussianName = analyzeBlockMaterials("Армированный блок", 0, 1, 3, 4);
+        if (unrelatedRussianName.intent() != Intent.BLOCK) return false;
+
         return true;
+    }
+
+    private static Decision analyzeBlockMaterials(String name, int... positions) {
+        List<SlotFact> facts = new ArrayList<>();
+        for (int position : positions) {
+            facts.add(slot(position, "example:turquoise_block", false, Set.of(),
+                    Set.of(), Set.of(), true, false, false, "turquoise", 2));
+        }
+        return analyze(grid(name, facts.toArray(SlotFact[]::new)));
+    }
+
+    private static Decision analyzeBlockWithHandles(String name, int[] materialPositions, int[] handlePositions) {
+        List<SlotFact> facts = new ArrayList<>();
+        for (int position : materialPositions) {
+            facts.add(slot(position, "example:turquoise_block", false, Set.of(),
+                    Set.of(), Set.of(), true, false, false, "turquoise", 2));
+        }
+        for (int position : handlePositions) {
+            facts.add(slot(position, "minecraft:stick", false, Set.of("forge:tool_handles"),
+                    Set.of(), Set.of(), false, false, false, "wood", 1));
+        }
+        return analyze(grid(name, facts.toArray(SlotFact[]::new)));
     }
 
     private static Grid grid(String name, SlotFact... occupied) {
