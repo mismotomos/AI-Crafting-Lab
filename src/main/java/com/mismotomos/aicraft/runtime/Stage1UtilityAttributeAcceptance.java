@@ -84,6 +84,7 @@ public final class Stage1UtilityAttributeAcceptance {
                 Stage1UtilityAttributeTransfer.applyGeneratedOutput(slots, normalOutput);
         requireApplied(normalTransfer, normalOutput, "normal AI Crafting Table output");
 
+        verifyPreexistingUtilityModifier(slots, templateIngredient, templateId);
         verifyFailClosedCases(templateId, templateIngredient);
         proof.created(independentOutput, normalOutput);
 
@@ -150,6 +151,38 @@ public final class Stage1UtilityAttributeAcceptance {
                 + " movementSpeedModifier=" + FIXTURE_MODIFIER_ID
                 + " amount=" + FIXTURE_AMOUNT
                 + " transfer=APPLIED");
+    }
+
+    private static void verifyPreexistingUtilityModifier(
+            List<ItemStack> slots, ItemStack templateIngredient, String templateId) {
+        ItemStack output = createNormalAICraftOutput(
+                "stage1-preexisting-utility-fixture", "Pre-existing Utility Fixture", templateId);
+        ItemAttributeModifiers existing = templateIngredient.get(DataComponents.ATTRIBUTE_MODIFIERS);
+        if (existing == null || existing.modifiers().isEmpty()) {
+            throw new IllegalStateException("Q-05 pre-existing modifier fixture was not configured.");
+        }
+        output.set(DataComponents.ATTRIBUTE_MODIFIERS, existing);
+
+        Stage1UtilityAttributeTransfer.TransferResult result =
+                Stage1UtilityAttributeTransfer.applyGeneratedOutput(slots, output);
+        if (result.outcome() != Stage1UtilityAttributeTransfer.Outcome.APPLIED
+                || result.appliedCount() != 1
+                || !hasFixtureModifier(output)
+                || countModifier(output, FIXTURE_MODIFIER_ID) != 1
+                || !hasExactAppliedLedger(output)) {
+            throw new IllegalStateException(
+                    "Q-05 did not verify an already-present exact utility modifier without duplicating it: "
+                            + result.explanation());
+        }
+    }
+
+    private static int countModifier(ItemStack output, String modifierId) {
+        if (output == null || output.isEmpty() || !output.has(DataComponents.ATTRIBUTE_MODIFIERS)) return 0;
+        ItemAttributeModifiers modifiers = output.get(DataComponents.ATTRIBUTE_MODIFIERS);
+        if (modifiers == null) return 0;
+        return (int) modifiers.modifiers().stream()
+                .filter(entry -> modifierId.equals(entry.modifier().id().toString()))
+                .count();
     }
 
     private static void verifyFailClosedCases(String templateId, ItemStack templateIngredient) {

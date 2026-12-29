@@ -118,8 +118,8 @@ public final class Stage1UtilityAttributeTransfer {
      * server result path and its deterministic policy tests.
      */
     public static boolean shouldApplyToNormalGeneratedResult(
-            boolean generatedBlock, boolean identityPreservingBookOperation) {
-        return !generatedBlock && !identityPreservingBookOperation;
+            boolean generatedBlock, boolean identityPreservingBookOperation, boolean armorOutput) {
+        return !generatedBlock && !identityPreservingBookOperation && !armorOutput;
     }
 
     private static boolean isTrustedFreshAICraftOutput(ItemStack stack) {
@@ -212,6 +212,7 @@ public final class Stage1UtilityAttributeTransfer {
 
         List<FieldLedger> ledger = new ArrayList<>();
         List<PendingModifier> pending = new ArrayList<>();
+        int alreadyVerified = 0;
         Set<String> sourceKeys = new HashSet<>();
 
         for (ItemAttributeModifiers.Entry entry : sourceModifiers.modifiers()) {
@@ -239,10 +240,23 @@ public final class Stage1UtilityAttributeTransfer {
             }
 
             String modifierKey = attributeId + "|" + modifierId;
-            if (!sourceKeys.add(modifierKey) || containsModifierKey(merged, attributeId, modifierId)) {
+            if (!sourceKeys.add(modifierKey)) {
                 ledger.add(field(attributeId, modifierId, amount, operation, equipmentSlot,
                         FieldStatus.PRESERVED_NOT_APPLIED,
-                        "The same attribute/modifier ID already exists on the output; no replacement was attempted."));
+                        "The source contains the same attribute/modifier ID more than once; no ambiguous replacement was attempted."));
+                continue;
+            }
+            if (containsModifierKey(merged, attributeId, modifierId)) {
+                if (containsExact(merged, entry, attributeId, modifierId)) {
+                    alreadyVerified++;
+                    ledger.add(field(attributeId, modifierId, amount, operation, equipmentSlot,
+                            FieldStatus.APPLIED,
+                            "The exact modifier was already present on the fresh output and was verified unchanged by component read-back; no duplicate was appended."));
+                } else {
+                    ledger.add(field(attributeId, modifierId, amount, operation, equipmentSlot,
+                            FieldStatus.PRESERVED_NOT_APPLIED,
+                            "The output contains the same attribute/modifier ID with different data; the existing value was not overwritten."));
+                }
                 continue;
             }
             pending.add(new PendingModifier(entry, attributeId, modifierId, amount, operation, equipmentSlot));
@@ -250,19 +264,22 @@ public final class Stage1UtilityAttributeTransfer {
         }
 
         if (pending.isEmpty()) {
-            Outcome outcome = ledger.stream().anyMatch(value -> value.status() == FieldStatus.UNKNOWN)
-                    ? Outcome.UNKNOWN
-                    : ledger.stream().anyMatch(value -> value.status() == FieldStatus.PRESERVED_NOT_APPLIED)
-                        ? Outcome.PRESERVED_NOT_APPLIED : Outcome.MISSING;
-            return record(freshOutput, result(outcome, sourceSlot, selectedTemplateId, 0, ledger,
-                    "No eligible utility modifier could be applied."));
+            Outcome outcome = alreadyVerified > 0 ? Outcome.APPLIED
+                    : ledger.stream().anyMatch(value -> value.status() == FieldStatus.UNKNOWN)
+                        ? Outcome.UNKNOWN
+                        : ledger.stream().anyMatch(value -> value.status() == FieldStatus.PRESERVED_NOT_APPLIED)
+                            ? Outcome.PRESERVED_NOT_APPLIED : Outcome.MISSING;
+            return record(freshOutput, result(outcome, sourceSlot, selectedTemplateId, alreadyVerified, ledger,
+                    alreadyVerified > 0
+                            ? alreadyVerified + " utility modifier(s) were already present and verified on the fresh output."
+                            : "No eligible utility modifier could be applied."));
         }
 
         freshOutput.set(DataComponents.ATTRIBUTE_MODIFIERS,
                 new ItemAttributeModifiers(List.copyOf(merged), showInTooltip));
 
         ItemAttributeModifiers readBack = freshOutput.get(DataComponents.ATTRIBUTE_MODIFIERS);
-        int applied = 0;
+        int applied = alreadyVerified;
         for (PendingModifier candidate : pending) {
             boolean verified = readBack != null && containsExact(readBack.modifiers(), candidate.sourceEntry(),
                     candidate.attributeId(), candidate.modifierId());
@@ -406,10 +423,11 @@ public final class Stage1UtilityAttributeTransfer {
         return uniqueSourceSlot(unique, "minecraft:paper") == 1
                 && uniqueSourceSlot(absent, "minecraft:paper") == -1
                 && uniqueSourceSlot(ambiguous, "minecraft:paper") == -1
-                && shouldApplyToNormalGeneratedResult(false, false)
-                && !shouldApplyToNormalGeneratedResult(true, false)
-                && !shouldApplyToNormalGeneratedResult(false, true)
-                && !shouldApplyToNormalGeneratedResult(true, true);
+                && shouldApplyToNormalGeneratedResult(false, false, false)
+                && !shouldApplyToNormalGeneratedResult(true, false, false)
+                && !shouldApplyToNormalGeneratedResult(false, true, false)
+                && !shouldApplyToNormalGeneratedResult(false, false, true)
+                && !shouldApplyToNormalGeneratedResult(true, true, true);
     }
 
     private record PendingModifier(

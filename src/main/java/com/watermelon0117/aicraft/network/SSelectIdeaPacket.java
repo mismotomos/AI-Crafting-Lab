@@ -381,7 +381,9 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         }
         if (com.mismotomos.aicraft.runtime.Stage1UtilityAttributeTransfer
                 .shouldApplyToNormalGeneratedResult(
-                        generatedItem.generatedBlock() != null, recipe.hasBookModifierWithTarget())) {
+                        generatedItem.generatedBlock() != null,
+                        recipe.hasBookModifierWithTarget(),
+                        itemStack.getItem() instanceof net.minecraft.world.item.ArmorItem)) {
             com.mismotomos.aicraft.runtime.Stage1UtilityAttributeTransfer.applyGeneratedOutput(
                     java.util.Arrays.asList(recipe.items), itemStack);
         }
