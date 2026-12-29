@@ -103,8 +103,9 @@ public final class LiveTemplateCatalogBridge {
             // route accepts a registered item only when live components,
             // capabilities and known gameplay callbacks show no extra behavior.
             if (!(item instanceof BlockItem) && !(item instanceof Stage1GeneratedItem)
-                    && verified.isEmpty() && unknown.isEmpty()
-                    && !hasCustomGameplayOverrides(item)) {
+                    && (isKnownNeutralStage1Template(item)
+                    || verified.isEmpty() && unknown.isEmpty()
+                        && !hasCustomGameplayOverrides(item))) {
                 genericItemTemplates.add(id.toString());
             }
             boolean placeable = item instanceof BlockItem blockItem
@@ -250,11 +251,33 @@ public final class LiveTemplateCatalogBridge {
         }
     }
 
+    /**
+     * Exact first-party neutral template: its final class adds no gameplay
+     * overrides, and its base Item properties are deliberately limited to
+     * stack size. This explicit contract is stronger than inference from class
+     * names and provides a stable generic fallback in every modpack.
+     */
+    private static boolean isKnownNeutralStage1Template(Item item) {
+        return item != null && item.getClass() == Stage1GenericBaseItem.class
+                && !hasCustomGameplayOverrides(item);
+    }
+
     /** Live safety check shared by the generic output service and runtime tests. */
     public static boolean supportsGenericItemAdapter(Item item) {
         if (item == null || item == Items.AIR || item instanceof BlockItem
                 || item instanceof Stage1GeneratedItem) return false;
         try {
+            if (isKnownNeutralStage1Template(item)) {
+                ItemStack neutral = new ItemStack(item);
+                return !neutral.has(DataComponents.FOOD)
+                        && !neutral.has(DataComponents.ENCHANTMENTS)
+                        && !neutral.has(DataComponents.STORED_ENCHANTMENTS)
+                        && !neutral.has(DataComponents.CUSTOM_DATA)
+                        && !neutral.has(DataComponents.CONTAINER)
+                        && !neutral.has(DataComponents.ATTRIBUTE_MODIFIERS)
+                        && neutral.getCapability(
+                                net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM) == null;
+            }
             ItemStack probe = new ItemStack(item);
             Set<String> verified = itemSourceEvidence(item, probe);
             Set<String> unknown = itemUnknownEvidence(item, verified, itemTags(probe));

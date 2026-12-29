@@ -118,17 +118,29 @@ public final class RuntimeSmokeTest {
                         "Random recipe sampling rejected a registered base, block, firework or food output.");
             }
             LiveTemplateCatalogBridge.Snapshot registry = LiveTemplateCatalogBridge.refresh();
+            boolean fireworkIndexed = registry.items().stream()
+                    .anyMatch(item -> "minecraft:firework_rocket".equals(item.registryId()));
+            boolean anvilIndexed = registry.blocks().stream()
+                    .anyMatch(block -> "minecraft:anvil".equals(block.registryId()));
+            boolean fireworkSearchable = registry.catalogue().search("minecraft:firework_rocket",
+                    com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog.RegistryKind.ITEM,
+                    0, 10).total() > 0;
+            boolean anvilSearchable = registry.catalogue().search("minecraft:anvil",
+                    com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog.RegistryKind.BLOCK,
+                    0, 10).total() > 0;
             if (registry.itemCount() < 1 || registry.blockCount() < 1
                     || registry.genericItemTemplateIds().isEmpty()
                     || registry.searchableTemplateCount() != registry.itemCount() + registry.blockCount()
-                    || registry.catalogue().search("firework_rocket",
-                            com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog.RegistryKind.ITEM,
-                            0, 10).total() < 1
-                    || registry.catalogue().search("anvil",
-                            com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog.RegistryKind.BLOCK,
-                            0, 10).total() < 1) {
+                    || !fireworkIndexed || !anvilIndexed || !fireworkSearchable || !anvilSearchable) {
                 throw new IllegalStateException(
-                        "The live Stage 1 catalogue did not retain the complete ITEM/BLOCK registry and expected specialized templates.");
+                        "Live catalogue gate failed: items=" + registry.itemCount()
+                                + ", blocks=" + registry.blockCount()
+                                + ", searchable=" + registry.searchableTemplateCount()
+                                + ", generic=" + registry.genericItemTemplateIds().size()
+                                + ", fireworkIndexed=" + fireworkIndexed
+                                + ", fireworkSearchable=" + fireworkSearchable
+                                + ", anvilIndexed=" + anvilIndexed
+                                + ", anvilSearchable=" + anvilSearchable);
             }
             LOGGER.info("[AICRAFT_STAGE1_RUNTIME] LIVE_TEMPLATE_CATALOG_PASS items={} blocks={} searchable={} genericOutputTemplates={} modNamespaces={} generation={}",
                     registry.itemCount(), registry.blockCount(), registry.searchableTemplateCount(),
