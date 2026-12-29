@@ -257,13 +257,6 @@ jobs:
               return 1
             fi
 
-            if ! grep -Eq '\\[AICRAFT_LIVE_REGISTRY\\] PASS items=[1-9][0-9]* blocks=[1-9][0-9]* searchable=[1-9][0-9]*' "$server_log"; then
-              echo "[FULL_MINECRAFT_RUNTIME] LIVE_ITEM_BLOCK_REGISTRY_SCAN_FAIL pass=$pass"
-              tail -n 260 "$server_log" || true
-              exec 3>&-
-              wait "$server_pid" || true
-              return 1
-            fi
             if grep -Fq 'aicraft-server.toml is not correct' "$server_log"; then
               echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_SERVER_CONFIG_REJECTED pass=$pass"
               tail -n 260 "$server_log" || true
@@ -289,6 +282,29 @@ jobs:
 
             if [ "$smoke_ready" -ne 1 ]; then
               echo "[FULL_MINECRAFT_RUNTIME] CRAFTING_TABLE_SMOKE_FAIL pass=$pass mode=$smoke_mode"
+              tail -n 320 "$server_log" || true
+              exec 3>&-
+              wait "$server_pid" || true
+              return 1
+            fi
+
+            # ServerStartedEvent listeners may queue their work in different
+            # orders. The runtime smoke can finish before the combined ITEM +
+            # BLOCK scanner writes its marker, so wait for the real scan rather
+            # than racing it immediately after Done or rejecting a valid run.
+            local registry_ready=0
+            for attempt in $(seq 1 30); do
+              if grep -Eq '\\[AICRAFT_LIVE_REGISTRY\\] PASS items=[1-9][0-9]* blocks=[1-9][0-9]* searchable=[1-9][0-9]*' "$server_log"; then
+                registry_ready=1
+                break
+              fi
+              if ! kill -0 "$server_pid" 2>/dev/null; then
+                break
+              fi
+              sleep 1
+            done
+            if [ "$registry_ready" -ne 1 ]; then
+              echo "[FULL_MINECRAFT_RUNTIME] LIVE_ITEM_BLOCK_REGISTRY_SCAN_FAIL pass=$pass"
               tail -n 320 "$server_log" || true
               exec 3>&-
               wait "$server_pid" || true
