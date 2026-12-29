@@ -296,6 +296,22 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] AMBIGUOUS_ENERGY_UNKNOWN_CREATE_PASS id={} sources=2 outcome=UNKNOWN",
                 MainItem.getID(chest.getItem(4)));
 
+        ItemStack decorativeFirework = createDecorativeFireworkOutput();
+        verifyDecorativeFireworkOutput(decorativeFirework);
+        chest.setItem(17, decorativeFirework.copy());
+        chest.setChanged();
+        FakePlayer fireworksPlayer = FakePlayerFactory.getMinecraft(level);
+        fireworksPlayer.getAbilities().instabuild = false;
+        fireworksPlayer.setItemInHand(InteractionHand.MAIN_HAND, decorativeFirework.copy());
+        var fireworkUse = ItemInit.MAIN_ITEM.get().use(
+                level, fireworksPlayer, InteractionHand.MAIN_HAND);
+        if (!fireworkUse.getResult().consumesAction()
+                || !fireworksPlayer.getItemInHand(InteractionHand.MAIN_HAND).isEmpty()) {
+            throw new IllegalStateException(
+                    "Decorative AICraft firework did not execute its one-use non-projectile particle effect.");
+        }
+        LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] DECORATIVE_FIREWORK_USE_PASS template=minecraft:firework_rocket projectile=false damage=false");
+
         testWorkbenchOutputFamilies(level, chest);
         createBlockShapeFixtures(level, chest);
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS block={} container={} slot=0",
@@ -354,6 +370,8 @@ public final class RuntimeSmokeTest {
                 MainItem.getID(storedEnergy));
         ItemStack storedAmbiguousEnergy = chest.getItem(4);
         verifyAmbiguousEnergyOutput(storedAmbiguousEnergy);
+        verifyDecorativeFireworkOutput(chest.getItem(17));
+        LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] DECORATIVE_FIREWORK_RELOAD_PASS slot=17 template=minecraft:firework_rocket");
         LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] AMBIGUOUS_ENERGY_UNKNOWN_RELOAD_PASS id={} sources=2 outcome=UNKNOWN",
                 MainItem.getID(storedAmbiguousEnergy));
         verifyWorkbenchOutputFamilies(chest);
@@ -419,6 +437,28 @@ public final class RuntimeSmokeTest {
         }
         LOGGER.info("[AICRAFT_WORKBENCH] ALL_OUTPUT_KIND_ROUTES_PASS count={}",
                 WORKBENCH_OUTPUT_FAMILIES.length);
+
+        ItemIdeas unsupported = new ItemIdeas();
+        unsupported.outputKinds = new String[]{"armor", "tool", "brush"};
+        ItemStack[] simpleGrid = new ItemStack[9];
+        java.util.Arrays.fill(simpleGrid, ItemStack.EMPTY);
+        simpleGrid[0] = new ItemStack(Items.STICK);
+        unsupported.enforceRecipeSupportedOutputFamilies(new ItemStackArray(simpleGrid));
+        if (!unsupported.hasOutputKind("item")) {
+            throw new IllegalStateException(
+                    "Automatic classification kept armor/tool/brush despite no matching 3x3 recipe shape.");
+        }
+        LOGGER.info("[AICRAFT_WORKBENCH] AUTO_FAMILY_REJECTION_PASS unsupported=armor,tool,brush result=item");
+
+        ItemStack firework = createDecorativeFireworkOutput();
+        verifyDecorativeFireworkOutput(firework);
+        if (!GeneratedItemClassRegistry.isAllowedItemImplementation(Items.FIREWORK_ROCKET)
+                || !GeneratedItemClassRegistry.templateOutputAdapterIdsFor(Items.FIREWORK_ROCKET)
+                        .contains("aicraft:decorative_firework")) {
+            throw new IllegalStateException(
+                    "The registered firework template is not available through its trusted AICraft adapter.");
+        }
+        LOGGER.info("[AICRAFT_WORKBENCH] DECORATIVE_FIREWORK_TEMPLATE_PASS template=minecraft:firework_rocket adapter=aicraft:decorative_firework");
     }
 
     private static final String[] WORKBENCH_OUTPUT_FAMILIES = {
@@ -830,6 +870,41 @@ public final class RuntimeSmokeTest {
             case WALL -> block instanceof com.watermelon0117.aicraft.blocks.AIWallBlock;
             case CROSS -> block instanceof com.watermelon0117.aicraft.blocks.AICrossBlock;
         };
+    }
+
+    private static ItemStack createDecorativeFireworkOutput() {
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:firework_rocket";
+        design.output_adapter_id = "aicraft:decorative_firework";
+        design.output_kind = "item";
+        design.special_book_operation = "none";
+        design.requires_mechanic = true;
+        design.mechanic_description = "harmless decorative firework particle burst";
+        design.texture_resolution = 16;
+        design.texture_resolution_reason = "Default Minecraft inventory-scale 16x16 icon.";
+        return GeneratedItem.makeItem(
+                design, "runtime_decorative_firework", "Runtime Decorative Firework", null);
+    }
+
+    private static void verifyDecorativeFireworkOutput(ItemStack stack) {
+        if (stack == null || stack.isEmpty()
+                || stack.getItem() != ItemInit.MAIN_ITEM.get()
+                || !MainItem.isMainItem(stack)
+                || !"runtime_decorative_firework".equals(MainItem.getID(stack))) {
+            throw new IllegalStateException(
+                    "Firework template did not create a fresh AICraft MainItem output: " + stack);
+        }
+        CompoundTag data = MainItem.getAICraftData(stack);
+        if (!"minecraft:firework_rocket".equals(data.getString("templateRegistryId"))
+                || !"trusted_output:aicraft:decorative_firework".equals(data.getString("outputAdapterId"))
+                || !data.getBoolean("isDecorativeFirework")
+                || data.getBoolean("fireworkHasProjectile")
+                || data.getBoolean("fireworkCanDamage")
+                || !"verified".equals(data.getString("mechanicStatus"))) {
+            throw new IllegalStateException(
+                    "Decorative firework adapter metadata/mechanics were not verified: " + data);
+        }
     }
 
     private static ItemStack createUtilityAttributeOutput() {
