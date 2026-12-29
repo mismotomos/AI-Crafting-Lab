@@ -280,7 +280,30 @@ public final class Stage1DecisionPlanner {
                 new Stage1DecisionPlanner(catalog, extended).plan(validStairs).outputKind())) return false;
 
         if (!defaultPolicies().containsKey(CraftIntentAnalyzer.Intent.STAFF)
-                || !defaultPolicies().containsKey(CraftIntentAnalyzer.Intent.WAND)) return false;
+                || !defaultPolicies().containsKey(CraftIntentAnalyzer.Intent.WAND)
+                || !defaultPolicies().containsKey(CraftIntentAnalyzer.Intent.TOOL_AXE)) return false;
+
+        CraftIntentAnalyzer.Grid axeGrid = recipeGrid("Mixed Alloy Axe",
+                Map.of(
+                        0, recipeSlot(0, "example:iron_ingot", "iron", 3, Set.of(), false),
+                        1, recipeSlot(1, "example:copper_ingot", "copper", 2, Set.of(), false),
+                        3, recipeSlot(3, "minecraft:diamond", "diamond", 4, Set.of(), false),
+                        4, recipeSlot(4, "minecraft:stick", "wood", 1, Set.of("forge:tool_handles"), false),
+                        7, recipeSlot(7, "minecraft:stick", "wood", 1, Set.of("forge:tool_handles"), false)));
+        Plan unsupportedAxe = new Stage1DecisionPlanner(new ExtensibleTemplateCatalog(
+                List.of(), List.of())).plan(axeGrid);
+        if (unsupportedAxe.status() != Status.MISSING
+                || !"aicraft:item/axe".equals(unsupportedAxe.outputKind())) return false;
+
+        CraftIntentAnalyzer.Grid staffGrid = recipeGrid("Arcane Staff",
+                Map.of(
+                        0, recipeSlot(0, "example:amethyst_crystal", "amethyst", 2, Set.of("forge:gems"), false),
+                        4, recipeSlot(4, "minecraft:stick", "wood", 1, Set.of("forge:tool_handles"), false),
+                        8, recipeSlot(8, "example:staff_rod", "wood", 1, Set.of("forge:staff_shafts"), false)));
+        Plan unsupportedStaff = new Stage1DecisionPlanner(new ExtensibleTemplateCatalog(
+                List.of(), List.of())).plan(staffGrid);
+        if (unsupportedStaff.status() != Status.MISSING
+                || !"aicraft:item/staff".equals(unsupportedStaff.outputKind())) return false;
 
         // Neither magic family may silently downgrade to a generic item when
         // no trusted AICraft behavior adapter is available.
@@ -309,6 +332,24 @@ public final class Stage1DecisionPlanner {
                 || !"aicraft:item/wand".equals(unsupportedWand.outputKind())) return false;
 
         return true;
+    }
+
+    private static CraftIntentAnalyzer.Grid recipeGrid(
+            String name, Map<Integer, CraftIntentAnalyzer.SlotFact> occupied) {
+        CraftIntentAnalyzer.SlotFact[] slots = new CraftIntentAnalyzer.SlotFact[9];
+        for (int i = 0; i < slots.length; i++) {
+            slots[i] = new CraftIntentAnalyzer.SlotFact(i, "", 0, Set.of(), Set.of(), Set.of(),
+                    false, false, false, "", 0);
+        }
+        occupied.forEach((index, fact) -> slots[index] = fact);
+        return new CraftIntentAnalyzer.Grid(List.of(slots), name);
+    }
+
+    private static CraftIntentAnalyzer.SlotFact recipeSlot(
+            int index, String id, String material, int tier,
+            Set<String> tags, boolean placeable) {
+        return new CraftIntentAnalyzer.SlotFact(index, id, 1, tags, Set.of(), Set.of(),
+                placeable, false, false, material, tier);
     }
 
     private static CraftIntentAnalyzer.Grid blockGrid(String name, int... occupied) {
