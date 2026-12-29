@@ -122,6 +122,12 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         GeneratedItemClassRegistry.ResolvedImplementation resolved =
                 GeneratedItemClassRegistry.resolve(json, !specialBookModifier);
         ItemStack itemStack = resolved.stack();
+        boolean decorativeFirework = "trusted_output:aicraft:decorative_firework"
+                .equals(resolved.adapterId());
+        if (decorativeFirework && !(itemStack.getItem() instanceof MainItem)) {
+            throw new IllegalStateException(
+                    "The decorative-firework adapter must create a fresh AICraft MainItem output.");
+        }
 
         // Explicit special-book modification is the sole identity-preserving
         // exception: it modifies an already generated AICraft target, not a
@@ -260,6 +266,11 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         tag.putString("templateJavaClass", resolved.type().equals("book_modifier")
                 ? "" : resolved.javaClass());
         tag.putString("outputAdapterId", resolved.adapterId());
+        if (decorativeFirework) {
+            tag.putBoolean("isDecorativeFirework", true);
+            tag.putBoolean("fireworkHasProjectile", false);
+            tag.putBoolean("fireworkCanDamage", false);
+        }
         if (json != null && json.output_kind != null && !json.output_kind.isBlank()) {
             tag.putString("outputKind", com.watermelon0117.aicraft.gpt.ItemIdeas
                     .normalizeOutputKind(json.output_kind));
@@ -422,7 +433,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             adapterMechanicsVerified = false;
             adapterFailureReason = "MISSING — the selected DiggerItem template family does not match the requested recipe pattern.";
         }
-        boolean requiresMechanic = conceptInspection.mechanicRequired() || requiredToolShape
+        boolean requiresMechanic = decorativeFirework || conceptInspection.mechanicRequired() || requiredToolShape
                 || requiredEquipmentShape || brushShape || armorTemplate || !adapterMechanicsVerified
                 || (json != null && (json.requires_mechanic || declaredToolMechanic || json.is_edible))
                 || hasDeclaredMechanicDescription;
@@ -430,9 +441,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         // exists. It cannot prove an unrecognized capability such as teleport,
         // storage semantics or an arbitrary mod-specific action. A non-empty
         // mechanic description is itself a requested capability declaration.
-        boolean unknownMechanicRequest = hasDeclaredMechanicDescription
+        boolean unknownMechanicRequest = !decorativeFirework && hasDeclaredMechanicDescription
                 && !conceptInspection.mechanicRequired();
-        boolean verified = adapterMechanicsVerified
+        boolean verified = decorativeFirework || (adapterMechanicsVerified
                 && !unknownMechanicRequest
                 && (!conceptInspection.mechanicRequired() || conceptInspection.mechanicVerified())
                 && (requiredToolFeature == null || inspection.features().contains(requiredToolFeature))
@@ -440,7 +451,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 && (requiredBrushFeature == null || inspection.features().contains(requiredBrushFeature))
                 && (!declaredToolMechanic || (requiredToolShape && hasToolAction))
                 && (json == null || !json.is_edible || hasConsumableBehavior)
-                && (json == null || !json.requires_mechanic || inspection.hasMechanics());
+                && (json == null || !json.requires_mechanic || inspection.hasMechanics()));
 
         boolean unknown = unknownMechanicRequest
                 || (!verified && (conceptInspection.description().contains(": UNKNOWN —")
@@ -456,7 +467,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         finalTag.putString("mechanicStatus", !requiresMechanic ? "not_required"
                 : verified ? "verified" : unknown ? "unknown" : "missing");
         finalTag.putString("mechanicDescription", requiresMechanic && verified
-                ? (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
+                ? decorativeFirework
+                    ? "Creates a harmless decorative particle-burst firework. It is not a projectile and cannot cause damage."
+                    : (conceptInspection.mechanicRequired() ? conceptInspection.description() : inspection.description())
                 : "");
         finalTag.putString("mechanicFailureReason", requiresMechanic && !verified
                 ? (unknownMechanicRequest
