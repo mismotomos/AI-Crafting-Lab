@@ -28,6 +28,10 @@ public final class Stage1RuntimeBootstrap {
     public static final DeferredHolder<Item, Stage1GenericBaseItem> GENERIC_BASE_TEMPLATE =
             ITEMS.register("stage1_generic_base_template", Stage1GenericBaseItem::new);
 
+    /** Independent per-stack output used by the clean-room transfer adapter. */
+    public static final DeferredHolder<Item, Stage1UtilityOutputItem> UTILITY_OUTPUT =
+            ITEMS.register("stage1_utility_output", Stage1UtilityOutputItem::new);
+
     private Stage1RuntimeBootstrap() {
     }
 

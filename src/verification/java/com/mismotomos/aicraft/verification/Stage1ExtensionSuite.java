@@ -31,6 +31,12 @@ public final class Stage1ExtensionSuite {
         }
         System.out.println("[AICraft clean-room verification] Shared intent-to-template decision planner: PASS");
 
+        if (!com.mismotomos.aicraft.runtime.Stage1UtilityAttributeTransfer.selfTest()) {
+            throw new AssertionError(
+                    "Stage 1 utility attribute transfer failed: exact unique template slot, non-combat allowlist, empty-component handling or fail-closed modifier validation.");
+        }
+        System.out.println("[AICraft clean-room verification] Exact-template non-combat utility attribute transfer policy: PASS");
+
         System.out.println("[AICraft clean-room verification] Stage 1 extension suite: ALL PASS");
     }
 }
