@@ -4,6 +4,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.mismotomos.aicraft.composition.RecipeBatchSampler;
+import com.mismotomos.aicraft.runtime.LiveRecipeSnapshot;
+import com.mismotomos.aicraft.runtime.LiveTemplateCatalogBridge;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
@@ -113,6 +115,22 @@ public final class RuntimeSmokeTest {
                 throw new IllegalStateException(
                         "Random recipe sampling rejected a registered base, block, firework or food output.");
             }
+            LiveTemplateCatalogBridge.Snapshot registry = LiveTemplateCatalogBridge.refresh();
+            if (registry.itemCount() < 1 || registry.blockCount() < 1
+                    || registry.searchableTemplateCount() != registry.itemCount() + registry.blockCount()
+                    || registry.catalogue().search("firework_rocket",
+                            com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog.RegistryKind.ITEM,
+                            0, 10).total() < 1
+                    || registry.catalogue().search("anvil",
+                            com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog.RegistryKind.BLOCK,
+                            0, 10).total() < 1) {
+                throw new IllegalStateException(
+                        "The live Stage 1 catalogue did not retain the complete ITEM/BLOCK registry and expected specialized templates.");
+            }
+            LOGGER.info("[AICRAFT_STAGE1_RUNTIME] LIVE_TEMPLATE_CATALOG_PASS items={} blocks={} searchable={} modNamespaces={} generation={}",
+                    registry.itemCount(), registry.blockCount(), registry.searchableTemplateCount(),
+                    registry.modNamespaces().size(), registry.generation());
+
             RecipeBatchSampler.Batch sampled = RecipeBatchSampler.sample(
                     server.overworld(), 10, 0x41494352414654L);
             if (!sampled.complete() || sampled.cases().stream()
@@ -122,6 +140,24 @@ public final class RuntimeSmokeTest {
                 throw new IllegalStateException(
                         "The live recipe sampler did not produce ten unique, well-formed 3x3 recipe cases.");
             }
+            RecipeBatchSampler.RecipeCase snapshotCase = sampled.cases().get(0);
+            ItemStack[] capturedGrid = snapshotCase.input().toArray(ItemStack[]::new);
+            LiveRecipeSnapshot liveSnapshot = LiveRecipeSnapshot.capture(
+                    server.overworld(), capturedGrid, snapshotCase.expectedDisplayName());
+            LiveRecipeSnapshot repeatSnapshot = LiveRecipeSnapshot.capture(
+                    server.overworld(), capturedGrid, snapshotCase.expectedDisplayName());
+            if (liveSnapshot.slots().size() != 9
+                    || liveSnapshot.copyStacks().length != 9
+                    || !liveSnapshot.fingerprint().equals(repeatSnapshot.fingerprint())
+                    || liveSnapshot.intentGrid().slots().size() != 9
+                    || liveSnapshot.slots().stream().map(LiveRecipeSnapshot.SlotSnapshot::slot)
+                            .distinct().count() != 9) {
+                throw new IllegalStateException(
+                        "The live nine-slot snapshot lost slot identity, defensive copies or deterministic fingerprinting.");
+            }
+            LOGGER.info("[AICRAFT_STAGE1_RUNTIME] LIVE_RECIPE_SNAPSHOT_PASS slots={} fingerprint={} unknownFacts={}",
+                    liveSnapshot.slots().size(), liveSnapshot.fingerprint(),
+                    liveSnapshot.unknownFacts().size());
             LOGGER.info("[AICRAFT_STAGE1_RUNTIME] BATCH_SAMPLER_PASS requested=10 selected={} loaded={} rejected={} seed={}",
                     sampled.selectedCount(), sampled.availableCraftingRecipes(),
                     sampled.rejectedRecipeCount(), sampled.seed());
