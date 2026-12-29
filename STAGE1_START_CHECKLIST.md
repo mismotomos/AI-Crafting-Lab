@@ -630,9 +630,9 @@ Still NOT TESTED: authenticated graphical client/main menu, player GUI/rendering
 - Build run [51940409214](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51940409214); runtime run [51940409249](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51940409249); runtime artifact 17908089926; build artifact 17909181425; exact tested HEAD `11f1c828b68a993129b4ce3d32bfa48f10c892a7`.
 - **Whole-list estimate: ~54%** (previous accepted ~53%); this uplift reflects the newly implemented and server-runtime-verified native Elytra feature, not the debug test ratio. The owner target **>=60% remains OPEN**, Stage 1 NOT COMPLETE.
 
-## Q-05 — current next implementation target
+## Q-05 — utility attribute transfer adapter (partial: server verified, table integration open)
 
-- [x] **Q-05 VERIFIED** — transfer approved non-combat utility modifiers only from the exact unique selected template ingredient to an independently registered fresh AICraft output; read back the applied component before recording APPLIED. Movement-speed fixture: source `minecraft:paper` in slot 4; output `aicraft:stage1_utility_output`.
+- [~] **Q-05 IMPLEMENTED / SERVER VERIFIED — NORMAL CRAFT INTEGRATION OPEN** — the independent adapter transfers approved non-combat utility modifiers from an exact unique template ingredient to a fresh registered AICraft output and reads back APPLIED. Movement-speed fixture: source `minecraft:paper` in slot 4; output `aicraft:stage1_utility_output`. The adapter is currently exercised by the opt-in server acceptance fixture; it is **not yet called by the normal AI Crafting Table result-selection path**, so do not mark the complete player-facing transfer path closed.
 - [x] **Q-05 VERIFIED** — unsupported attributes are not operationally copied; ambiguous/missing source stays UNKNOWN; duplicate modifier keys are not replaced; no generic CustomData transfer.
 - [x] **Q-05 VERIFIED** — deterministic policy regression plus real dedicated-server CREATE / save-stop / second-process RELOAD verification. Exact run [52513688377](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688377); logs contain `CREATE_PASS` and `RELOAD_PASS`.
 
