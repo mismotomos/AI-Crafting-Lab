@@ -4,6 +4,7 @@ import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.common.MisspelledConfigKey;
 import com.watermelon0117.aicraft.config.AICraftingTableServerConfigs;
+import com.mismotomos.aicraft.runtime.Stage1UtilityRuntimeBootstrap;
 import com.watermelon0117.aicraft.init.*;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -31,6 +32,7 @@ public class AICraftingTable {
         ParticleInit.PARTICLE_TYPES.register(bus);
         ArgumentInit.ARGUMENTS.register(bus);
         CreativeModeTabInit.CREATIVE_MODE_TABS.register(bus);
+        Stage1UtilityRuntimeBootstrap.register(bus);
         bus.addListener(AICraftingTable::registerCapabilities);
         // Preserve API keys written by old versions before NeoForge loads the spec
         // and discards unknown config entries.
