@@ -21,6 +21,7 @@ import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.items.AICraftElytraItem;
 import com.watermelon0117.aicraft.items.MainItem;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlotGroup;
@@ -166,10 +167,29 @@ public final class RuntimeSmokeTest {
             ItemStack[] basicFixtureGrid = new ItemStack[9];
             java.util.Arrays.fill(basicFixtureGrid, ItemStack.EMPTY);
             basicFixtureGrid[4] = new ItemStack(Items.STICK);
+            var basicTemplate = registry.items().stream()
+                    .filter(item -> "minecraft".equals(item.modId())
+                            && net.minecraft.world.item.Item.class.getName().equals(item.concreteClass())
+                            && item.verifiedSourceFacts().isEmpty()
+                            && item.unknownSourceFacts().isEmpty())
+                    .sorted(java.util.Comparator.comparing(
+                            LiveTemplateCatalogBridge.ItemEvidence::registryId))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException(
+                            "The complete live catalogue contains no safe vanilla base-Item template fixture."));
+            ResourceLocation basicTemplateId = ResourceLocation.tryParse(basicTemplate.registryId());
+            net.minecraft.world.item.Item basicExpectedItem = basicTemplateId == null ? null
+                    : BuiltInRegistries.ITEM.getOptional(basicTemplateId).orElse(null);
+            if (basicExpectedItem == null
+                    || basicExpectedItem.getClass() != net.minecraft.world.item.Item.class) {
+                throw new IllegalStateException(
+                        "The selected Stage 1 fixture no longer resolves to the exact base Item class: "
+                                + basicTemplate.registryId());
+            }
             var basicFixtureCase = new RecipeBatchSampler.RecipeCase(
                     "aicraft:stage1_generic_item_fixture",
                     java.util.Arrays.asList(basicFixtureGrid),
-                    new ItemStack(Items.PAPER), "minecraft:paper",
+                    new ItemStack(basicExpectedItem), basicTemplate.registryId(),
                     "Plain Material Token", RecipeBatchSampler.ExpectedFamily.ITEM);
             var basicVerification = Stage1CraftingDesignService.verifySample(
                     server.overworld(), basicFixtureCase);
