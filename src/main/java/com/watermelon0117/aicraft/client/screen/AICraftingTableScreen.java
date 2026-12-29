@@ -80,6 +80,7 @@ public class AICraftingTableScreen extends AbstractContainerScreen<AICraftingTab
             first = false;
         } else {
             mainBtn.visible = state != State.PROGRESS;
+            outputKindButton.visible = state == State.INITIAL;
             setRegenerateButtonAvailable(state == State.PROGRESS && hasReadyGeneratedResult());
         }
     }

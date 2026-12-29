@@ -71,17 +71,59 @@ public class ItemIdeas {
             String outputKind = normalizeOutputKind(outputKinds[i]);
             boolean blockOutput = "block".equals(outputKind)
                     || (!typedResponse && BlockOutputIntent.requestsBlockOutput(concept, ""));
+            String mechanicConcept = concept;
+            if (bookTarget.isEmpty() && !blockOutput) {
+                // An explicit output family must influence template discovery, not
+                // merely decorate the idea after the item-only proxy has answered.
+                mechanicConcept = switch (outputKind) {
+                    case "food" -> "food edible consumable " + concept;
+                    case "brush" -> "archaeology brush " + concept;
+                    case "armor" -> "armor equipment " + concept;
+                    case "tool" -> {
+                        var shape = recipe == null ? null
+                                : com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher.match(recipe);
+                        String toolName = shape != null && java.util.Set.of(
+                                "Pickaxe", "Axe", "Shovel", "Hoe").contains(shape.shapeName())
+                                ? shape.shapeName() : "Pickaxe";
+                        yield toolName + " mining tool " + concept;
+                    }
+                    case "elytra" -> "elytra flight " + concept;
+                    default -> concept;
+                };
+            }
             ItemMechanicValidator.IdeaInspection inspection = !bookTarget.isEmpty()
-                    ? ItemMechanicValidator.inspectIdeaOnStack(concept, bookTarget)
+                    ? ItemMechanicValidator.inspectIdeaOnStack(mechanicConcept, bookTarget)
                     : blockOutput
                         ? BlockOutputIntent.inspectIdea(concept, recipe, true)
-                        : ItemMechanicValidator.inspectIdea(concept, recipe);
+                        : ItemMechanicValidator.inspectIdea(mechanicConcept, recipe);
             mechanicRequired[i] = inspection.mechanicRequired();
             mechanicVerified[i] = inspection.mechanicVerified();
             mechanicDescriptions[i] = inspection.description();
             candidateImplementationIds[i] = inspection.supportingImplementationId();
             outputKinds[i] = outputKind;
         }
+    }
+
+    /**
+     * Applies the output family explicitly selected in the workbench before
+     * the idea list is returned to the client. This keeps the server's pending
+     * selection and the later generation request on the same typed contract.
+     */
+    public void applyOutputKindOverride(String requestedKind) {
+        String normalized = normalizeOutputKind(requestedKind);
+        for (int i = 0; i < 3; i++) {
+            outputKinds[i] = normalized;
+        }
+        typedResponse = true;
+    }
+
+    /** True when all three ideas preserve one explicit output family. */
+    public boolean hasOutputKind(String requestedKind) {
+        String normalized = normalizeOutputKind(requestedKind);
+        for (String outputKind : outputKinds) {
+            if (!normalized.equals(normalizeOutputKind(outputKind))) return false;
+        }
+        return true;
     }
 
     /** Legacy proxy responses omit output kinds; infer only the old obvious cases. */

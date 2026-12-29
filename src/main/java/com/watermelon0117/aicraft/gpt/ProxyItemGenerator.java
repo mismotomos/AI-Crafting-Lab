@@ -32,10 +32,11 @@ public class ProxyItemGenerator {
             return CompletableFuture.failedFuture(new IllegalArgumentException(
                     "Block output must use the dedicated AICraft block generator."));
         }
-        if ("armor".equals(outputKind)
+        if (("armor".equals(outputKind) || "tool".equals(outputKind) || "elytra".equals(outputKind))
                 && (requiredImplementationId == null || requiredImplementationId.isBlank())) {
             return CompletableFuture.failedFuture(new IllegalStateException(
-                    "The legacy proxy returned no armor template selection. Armor output needs an exact registered armor template and the AICraft armor adapter."));
+                    "The legacy proxy returned no exact implementation for " + outputKind
+                            + " output. This family requires a registered matching template; it will not be downgraded to a generic item."));
         }
 
         return request(id, name, recipe, user).thenApply(itemRespond -> {

@@ -295,6 +295,19 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean dynamicItem = itemStack.getItem() instanceof MainItem;
         boolean food = itemStack.getItem() instanceof MainFoodItem;
 
+        if ("food".equals(requestedOutputKind) && !food) {
+            throw new IllegalArgumentException(
+                    "FOOD output was requested, but the selected implementation did not create an AICraft consumable.");
+        }
+        if ("brush".equals(requestedOutputKind) && !brush) {
+            throw new IllegalArgumentException(
+                    "BRUSH output was requested, but the selected implementation did not create a real BrushItem.");
+        }
+        if ("armor".equals(requestedOutputKind) && !armorTemplate) {
+            throw new IllegalArgumentException(
+                    "ARMOR output was requested, but the selected implementation did not create an AICraft armor item.");
+        }
+
         if (dynamicItem && !brush && json != null) {
             putBooleanIfTrue(tag, "isPickaxe", json.is_suitable_for_breaking_stone || pickaxeShape);
             putBooleanIfTrue(tag, "isAxe", json.is_suitable_for_breaking_woods || axeShape);
@@ -305,6 +318,10 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         boolean functionalTool = dynamicItem && !brush && json != null
                 && ((requiredToolShape && matchingMiningTemplate)
                 || isFunctionalTool(json, pickaxeShape));
+        if ("tool".equals(requestedOutputKind) && !functionalTool) {
+            throw new IllegalArgumentException(
+                    "TOOL output was requested, but no verified non-combat mining-tool implementation matched the recipe/template.");
+        }
         if (functionalTool) {
             tag.putByte("tier", getTier(json));
             if (json.tier != null && json.tier.equals("bedrock")) tag.putBoolean("invincible", true);
@@ -330,6 +347,11 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         ArmorAdapterResult armorAdapter = armorTemplate
                 ? applyArmorTemplate(itemStack, ingredients, resolved.templateRegistryId(), recipeShape)
                 : new ArmorAdapterResult(true, "");
+        if ("armor".equals(requestedOutputKind) && !armorAdapter.verified()) {
+            throw new IllegalArgumentException(
+                    "ARMOR output was requested, but the selected armor implementation failed its exact equipment-slot/attribute checks: "
+                            + armorAdapter.failureReason());
+        }
 
         if (functionalTool) {
             itemStack.set(DataComponents.MAX_STACK_SIZE, 1);

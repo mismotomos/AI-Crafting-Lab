@@ -16,6 +16,7 @@ import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.items.AICraftElytraItem;
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -293,6 +294,7 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] AMBIGUOUS_ENERGY_UNKNOWN_CREATE_PASS id={} sources=2 outcome=UNKNOWN",
                 MainItem.getID(chest.getItem(4)));
 
+        testWorkbenchOutputFamilies(level, chest);
         createBlockShapeFixtures(level, chest);
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS block={} container={} slot=0",
                 BLOCK_ID, chestPos);
@@ -352,6 +354,7 @@ public final class RuntimeSmokeTest {
         verifyAmbiguousEnergyOutput(storedAmbiguousEnergy);
         LOGGER.info("[AICRAFT_EXTENDED_OUTPUT] AMBIGUOUS_ENERGY_UNKNOWN_RELOAD_PASS id={} sources=2 outcome=UNKNOWN",
                 MainItem.getID(storedAmbiguousEnergy));
+        verifyWorkbenchOutputFamilies(chest);
         verifyBlockShapeFixtures(level, chest);
 
         BlockFaces restoredFaces = BlockTextureStore.load(FileUtil.getBlockTextureFolder(), BLOCK_ID);
@@ -377,6 +380,242 @@ public final class RuntimeSmokeTest {
      * real BlockItem.useOn path. Items and BlockEntities are also written into
      * the persistent test chest so the second server process can prove reload.
      */
+    private static final String[] WORKBENCH_OUTPUT_FAMILIES = {
+            "item", "block", "food", "brush", "armor", "tool", "elytra"
+    };
+
+    private record WorkbenchFamilyFixture(
+            String kind, String id, String name, String templateId,
+            ItemStack output, ItemStackArray recipe, int offsetX, int chestSlot) {
+    }
+
+    /**
+     * Exercises the actual AICraft menu/result-slot lifecycle with a server
+     * FakePlayer: the result must be authorized, mayPickup must pass, the full
+     * output must be extracted, onTake must consume one ingredient per occupied
+     * slot, and the same generated implementation must survive chest save/reload.
+     */
+    private static void testWorkbenchOutputFamilies(ServerLevel level, ChestBlockEntity chest) throws Exception {
+        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+        for (int index = 0; index < WORKBENCH_OUTPUT_FAMILIES.length; index++) {
+            String kind = WORKBENCH_OUTPUT_FAMILIES[index];
+            WorkbenchFamilyFixture fixture = createWorkbenchFamilyFixture(kind, 24 + index * 6, 10 + index);
+            BlockPos tablePos = testPosition(level, fixture.offsetX(), 0, 44);
+            level.getChunkAt(tablePos);
+            level.setBlock(tablePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(tablePos, BlockInit.AI_CRAFTING_TABLE.get().defaultBlockState(), Block.UPDATE_ALL);
+            if (!(level.getBlockEntity(tablePos) instanceof AICraftingTableBlockEntity table)) {
+                throw new IllegalStateException("Workbench family " + kind + " did not create its real BlockEntity.");
+            }
+
+            for (int slot = 0; slot < 9; slot++) {
+                ItemStack ingredient = fixture.recipe().items[slot];
+                table.getInventory().setStackInSlot(slot + 1,
+                        ingredient == null ? ItemStack.EMPTY : ingredient.copy());
+            }
+            int taskId = table.beginGeneration(fixture.recipe());
+            if (taskId < 0 || !table.armGeneratedResult(taskId, fixture.output(), fixture.recipe())
+                    || !table.isGeneratedResultReady()) {
+                throw new IllegalStateException("Workbench rejected the authorized " + kind + " output.");
+            }
+
+            fakePlayer.setPos(tablePos.getX() + 0.5, tablePos.getY() + 0.5, tablePos.getZ() + 0.5);
+            AICraftingTableMenu menu = new AICraftingTableMenu(
+                    200 + index, fakePlayer.getInventory(), table);
+            fakePlayer.containerMenu = menu;
+            var resultSlot = menu.getSlot(AICraftingTableMenu.RESULT_SLOT);
+            if (!resultSlot.mayPickup(fakePlayer)) {
+                throw new IllegalStateException("The real workbench result slot refused mayPickup for family " + kind
+                        + "; output=" + fixture.output() + ", progress=" + table.getProgress());
+            }
+
+            ItemStack taken = resultSlot.remove(fixture.output().getCount());
+            if (taken.isEmpty() || !ItemStack.matches(taken, fixture.output())) {
+                throw new IllegalStateException("The real workbench result slot did not return the exact " + kind + " output.");
+            }
+            resultSlot.onTake(fakePlayer, taken);
+            if (table.getProgress() != 0 || !table.getInventory().getStackInSlot(0).isEmpty()) {
+                throw new IllegalStateException("The real workbench did not finish and clear the " + kind + " result slot.");
+            }
+            for (int slot = 0; slot < 9; slot++) {
+                if (!fixture.recipe().items[slot].isEmpty()
+                        && !table.getInventory().getStackInSlot(slot + 1).isEmpty()) {
+                    throw new IllegalStateException("The real workbench failed to consume ingredient slot "
+                            + slot + " for family " + kind + ".");
+                }
+            }
+
+            verifyWorkbenchFamilyOutput(taken, fixture.kind(), fixture.id(), fixture.templateId(),
+                    "immediately after ResultSlotItemHandler.onTake");
+            chest.setItem(fixture.chestSlot(), taken.copy());
+            chest.setChanged();
+            verifyWorkbenchFamilyOutput(chest.getItem(fixture.chestSlot()), fixture.kind(),
+                    fixture.id(), fixture.templateId(), "after chest insertion");
+            LOGGER.info("[AICRAFT_WORKBENCH] RESULT_SLOT_TAKE_PASS kind={} id={} template={} chestSlot={} task={}",
+                    kind, fixture.id(), fixture.templateId(), fixture.chestSlot(), taskId);
+        }
+        LOGGER.info("[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_TAKE_PASS count={}",
+                WORKBENCH_OUTPUT_FAMILIES.length);
+    }
+
+    private static WorkbenchFamilyFixture createWorkbenchFamilyFixture(
+            String kind, int offsetX, int chestSlot) throws Exception {
+        String id = "workbench_family_" + kind;
+        String name = switch (kind) {
+            case "item" -> "Workbench Item";
+            case "block" -> "Workbench Block";
+            case "food" -> "Workbench Food";
+            case "brush" -> "Workbench Brush";
+            case "armor" -> "Workbench Helmet";
+            case "tool" -> "Workbench Pickaxe";
+            case "elytra" -> "Workbench Elytra";
+            default -> throw new IllegalArgumentException("Unknown workbench output family: " + kind);
+        };
+
+        if ("block".equals(kind)) {
+            BlockShapeFixture blockFixture = new BlockShapeFixture(
+                    id, name, AIBlockShape.CUBE, "minecraft:stone", chestSlot, offsetX);
+            GeneratedBlock generated = createShapeFixtureBlock(blockFixture);
+            ItemStack output = AIBlockInstaller.install(id, name, generated);
+            return new WorkbenchFamilyFixture(kind, id, name, "minecraft:stone",
+                    output, workbenchRecipe(kind), offsetX, chestSlot);
+        }
+
+        String templateId = switch (kind) {
+            case "item" -> "minecraft:stick";
+            case "food" -> "minecraft:apple";
+            case "brush" -> "minecraft:brush";
+            case "armor" -> "minecraft:iron_helmet";
+            case "tool" -> "minecraft:iron_pickaxe";
+            case "elytra" -> "minecraft:elytra";
+            default -> throw new IllegalArgumentException("Unknown item output family: " + kind);
+        };
+        ItemStackArray recipe = workbenchRecipe(kind);
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = templateId;
+        design.output_kind = kind;
+        design.special_book_operation = "none";
+        design.texture_resolution = 16;
+        design.texture_resolution_reason = "Default Minecraft inventory-scale 16x16 icon.";
+        if (!"item".equals(kind)) {
+            design.requires_mechanic = true;
+            design.mechanic_description = switch (kind) {
+                case "food" -> "edible food consumable";
+                case "brush" -> "archaeology brush";
+                case "armor" -> "armor equipment";
+                case "tool" -> "pickaxe mining tool";
+                case "elytra" -> "flight";
+                default -> "";
+            };
+        }
+        if ("food".equals(kind)) {
+            design.is_edible = true;
+            design.nutrition_value = 4;
+            design.food_is_solid_or_liquid = "solid";
+        } else if ("tool".equals(kind)) {
+            design.is_tool = true;
+            design.is_suitable_for_breaking_stone = true;
+            design.tier = "iron";
+        }
+        ItemStack output = GeneratedItem.makeItem(design, id, name, recipe);
+        return new WorkbenchFamilyFixture(
+                kind, id, name, templateId, output, recipe, offsetX, chestSlot);
+    }
+
+    private static ItemStackArray workbenchRecipe(String kind) {
+        ItemStack[] grid = new ItemStack[9];
+        java.util.Arrays.fill(grid, ItemStack.EMPTY);
+        switch (kind) {
+            case "item" -> grid[0] = new ItemStack(Items.STICK);
+            case "block" -> {
+                grid[0] = new ItemStack(Items.STONE);
+                grid[1] = new ItemStack(Items.COBBLESTONE);
+                grid[2] = new ItemStack(Items.GRANITE);
+                grid[3] = new ItemStack(Items.DIORITE);
+                grid[4] = new ItemStack(Items.ANDESITE);
+                grid[5] = new ItemStack(Items.DEEPSLATE);
+                grid[6] = new ItemStack(Items.TUFF);
+                grid[7] = new ItemStack(Items.CALCITE);
+                grid[8] = new ItemStack(Items.DRIPSTONE_BLOCK);
+            }
+            case "food" -> grid[0] = new ItemStack(Items.APPLE);
+            case "brush" -> {
+                grid[1] = new ItemStack(Items.FEATHER);
+                grid[4] = new ItemStack(Items.IRON_INGOT);
+                grid[7] = new ItemStack(Items.STICK);
+            }
+            case "armor" -> {
+                grid[0] = new ItemStack(Items.IRON_INGOT);
+                grid[1] = new ItemStack(Items.IRON_INGOT);
+                grid[2] = new ItemStack(Items.IRON_INGOT);
+                grid[3] = new ItemStack(Items.IRON_INGOT);
+                grid[5] = new ItemStack(Items.IRON_INGOT);
+            }
+            case "tool" -> {
+                grid[0] = new ItemStack(Items.IRON_INGOT);
+                grid[1] = new ItemStack(Items.IRON_INGOT);
+                grid[2] = new ItemStack(Items.IRON_INGOT);
+                grid[4] = new ItemStack(Items.STICK);
+                grid[7] = new ItemStack(Items.STICK);
+            }
+            case "elytra" -> grid[0] = new ItemStack(Items.FEATHER);
+            default -> throw new IllegalArgumentException("Unknown workbench recipe family: " + kind);
+        }
+        return new ItemStackArray(grid);
+    }
+
+    private static void verifyWorkbenchOutputFamilies(ChestBlockEntity chest) {
+        int[] chestSlots = {10, 11, 12, 13, 14, 15, 16};
+        String[] templateIds = {
+                "minecraft:stick", "minecraft:stone", "minecraft:apple",
+                "minecraft:brush", "minecraft:iron_helmet", "minecraft:iron_pickaxe",
+                "minecraft:elytra"
+        };
+        for (int index = 0; index < WORKBENCH_OUTPUT_FAMILIES.length; index++) {
+            String kind = WORKBENCH_OUTPUT_FAMILIES[index];
+            String id = "workbench_family_" + kind;
+            verifyWorkbenchFamilyOutput(chest.getItem(chestSlots[index]), kind, id,
+                    templateIds[index], "after second-process world reload");
+            LOGGER.info("[AICRAFT_WORKBENCH] RESULT_SLOT_TAKE_RELOAD_PASS kind={} id={} chestSlot={}",
+                    kind, id, chestSlots[index]);
+        }
+        LOGGER.info("[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_RELOAD_PASS count={}",
+                WORKBENCH_OUTPUT_FAMILIES.length);
+    }
+
+    private static void verifyWorkbenchFamilyOutput(
+            ItemStack stack, String kind, String id, String templateId, String context) {
+        if (stack == null || stack.isEmpty() || !MainItem.isMainItem(stack)
+                || !id.equals(MainItem.getID(stack))) {
+            throw new IllegalStateException("The " + kind + " workbench result is not the exact generated AICraft output "
+                    + context + ": " + stack);
+        }
+        CompoundTag data = MainItem.getAICraftData(stack);
+        if (!kind.equals(data.getString("outputKind"))
+                || !templateId.equals(data.getString("templateRegistryId"))) {
+            throw new IllegalStateException("The " + kind + " output lost its exact family/template metadata "
+                    + context + ": " + data);
+        }
+        boolean correctImplementation = switch (kind) {
+            case "item", "tool" -> stack.getItem() == ItemInit.MAIN_ITEM.get();
+            case "block" -> stack.getItem() instanceof AIBlockItem
+                    && id.equals(AIBlockItem.getGeneratedId(stack));
+            case "food" -> stack.getItem() == ItemInit.MAIN_FOOD_ITEM.get();
+            case "brush" -> stack.getItem() == ItemInit.MAIN_BRUSH_ITEM.get();
+            case "armor" -> stack.getItem() == ItemInit.MAIN_HELMET.get();
+            case "elytra" -> stack.getItem() == ItemInit.MAIN_ELYTRA.get();
+            default -> false;
+        };
+        if (!correctImplementation) {
+            throw new IllegalStateException("The " + kind + " workbench result resolved to the wrong AICraft implementation "
+                    + context + ": " + stack.getItem());
+        }
+        if ("tool".equals(kind) && !data.getBoolean("isPickaxe")) {
+            throw new IllegalStateException("The tool family did not retain the verified pickaxe behavior " + context + ".");
+        }
+    }
+
     private static void createBlockShapeFixtures(ServerLevel level, ChestBlockEntity chest) throws Exception {
         FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
         for (BlockShapeFixture fixture : BLOCK_SHAPE_FIXTURES) {

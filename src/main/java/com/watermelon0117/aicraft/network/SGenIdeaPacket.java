@@ -32,11 +32,21 @@ public class SGenIdeaPacket implements CustomPacketPayload {
     private final BlockPos pos;
     private final ItemStack[] recipe;
     private final String lang;
+    private final String requestedOutputKind;
 
     public SGenIdeaPacket(BlockPos pos, ItemStackArray recipe, String lang) {
+        this(pos, recipe, lang, "auto");
+    }
+
+    public SGenIdeaPacket(
+            BlockPos pos, ItemStackArray recipe, String lang, String requestedOutputKind) {
         this.pos = pos;
         this.recipe = ItemStackArray.deepCopy(recipe).items;
         this.lang = lang;
+        String requested = requestedOutputKind == null || requestedOutputKind.isBlank()
+                ? "auto" : requestedOutputKind.trim().toLowerCase(java.util.Locale.ROOT);
+        this.requestedOutputKind = "auto".equals(requested)
+                ? "auto" : ItemIdeas.normalizeOutputKind(requested);
     }
 
     private SGenIdeaPacket(RegistryFriendlyByteBuf buf) {
@@ -47,6 +57,9 @@ public class SGenIdeaPacket implements CustomPacketPayload {
         }
         this.recipe = recipe;
         this.lang = buf.readUtf(32);
+        String requested = buf.readUtf(16).trim().toLowerCase(java.util.Locale.ROOT);
+        this.requestedOutputKind = "auto".equals(requested)
+                ? "auto" : ItemIdeas.normalizeOutputKind(requested);
     }
 
     private void encode(RegistryFriendlyByteBuf buf) {
@@ -55,6 +68,7 @@ public class SGenIdeaPacket implements CustomPacketPayload {
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, recipe[i]);
         }
         buf.writeUtf(lang, 32);
+        buf.writeUtf(requestedOutputKind, 16);
     }
 
     public void handle(IPayloadContext context) {
@@ -95,7 +109,8 @@ public class SGenIdeaPacket implements CustomPacketPayload {
             CompletableFuture<ItemIdeas> future;
             try {
                 IdeaGenerator generator = new IdeaGenerator();
-                future = generator.generate(serverRecipe, lang, player.getStringUUID());
+                future = generator.generate(
+                        serverRecipe, lang, player.getStringUUID(), requestedOutputKind);
             } catch (Throwable error) {
                 ACTIVE_REQUESTS.remove(playerID);
                 if (menu.failIdeaRequest(requestID, serverRecipe)) {
