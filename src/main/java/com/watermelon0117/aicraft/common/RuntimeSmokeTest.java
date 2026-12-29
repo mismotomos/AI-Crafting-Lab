@@ -228,6 +228,21 @@ public final class RuntimeSmokeTest {
         verifyResultTakeThroughMenu(
                 level, 52, "primary_runtime_smoke_generic_menu", genericMenuOutput);
 
+        // Validate that every shipped non-block output family can pass through
+        // the real server result slot, not merely be instantiated by its factory.
+        verifyResultTakeThroughMenu(level, 84, "primary_runtime_smoke_food_menu",
+                createTypedMenuOutput("primary_runtime_smoke_food_menu", "Runtime Smoke Food",
+                        "minecraft:apple", "food"));
+        verifyResultTakeThroughMenu(level, 100, "primary_runtime_smoke_brush_menu",
+                createTypedMenuOutput("primary_runtime_smoke_brush_menu", "Runtime Smoke Brush",
+                        "minecraft:brush", "brush"));
+        verifyResultTakeThroughMenu(level, 116, "primary_runtime_smoke_armor_menu",
+                createTypedMenuOutput("primary_runtime_smoke_armor_menu", "Runtime Smoke Helmet",
+                        "minecraft:iron_helmet", "armor"));
+        verifyResultTakeThroughMenu(level, 132, "primary_runtime_smoke_tool_menu",
+                createTypedMenuOutput("primary_runtime_smoke_tool_menu", "Runtime Smoke Pickaxe",
+                        "minecraft:iron_pickaxe", "tool"));
+
         FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
         fakePlayer.setPos(supportPos.getX() + 0.5, supportPos.getY() + 1.0, supportPos.getZ() + 0.5);
         ItemStack placementStack = output.copy();
@@ -801,6 +816,15 @@ public final class RuntimeSmokeTest {
         design.output_kind = "item";
         return GeneratedItem.makeItem(
                 design, "primary_runtime_smoke_generic_menu", "Primary Runtime Generic Menu Item", null);
+    }
+
+    private static ItemStack createTypedMenuOutput(
+            String id, String name, String templateRegistryId, String outputKind) {
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = templateRegistryId;
+        design.output_kind = outputKind;
+        return GeneratedItem.makeItem(design, id, name, null);
     }
 
     private static ItemStack createElytraOutput() {
