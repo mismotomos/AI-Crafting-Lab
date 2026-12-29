@@ -10,6 +10,7 @@ import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.init.ItemInit;
@@ -117,6 +118,7 @@ public final class RuntimeSmokeTest {
                 throw new IllegalStateException("The existing AICraft block self-test failed; see its individual checks above.");
             }
             LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] BLOCK_SELFTEST_PASS");
+            verifyWorkbenchIdeaRouting();
 
             if ("create".equals(mode)) {
                 create(server);
@@ -380,6 +382,45 @@ public final class RuntimeSmokeTest {
      * real BlockItem.useOn path. Items and BlockEntities are also written into
      * the persistent test chest so the second server process can prove reload.
      */
+    /**
+     * Verifies that a user-selected output family influences the same
+     * server-side implementation search used by the idea-selection flow.
+     */
+    private static void verifyWorkbenchIdeaRouting() {
+        for (String kind : WORKBENCH_OUTPUT_FAMILIES) {
+            ItemIdeas ideas = new ItemIdeas();
+            ideas.id[0] = "workbench_family_" + kind;
+            ideas.names[0] = switch (kind) {
+                case "item" -> "Workbench Item";
+                case "block" -> "Workbench Block";
+                case "food" -> "Workbench Food";
+                case "brush" -> "Workbench Brush";
+                case "armor" -> "Workbench Helmet";
+                case "tool" -> "Workbench Pickaxe";
+                case "elytra" -> "Workbench Elytra";
+                default -> throw new IllegalArgumentException("Unknown output-family route: " + kind);
+            };
+            ideas.applyOutputKindOverride(kind);
+            ideas.analyzeMechanics(workbenchRecipe(kind));
+            if (!ideas.hasOutputKind(kind)) {
+                throw new IllegalStateException("The selected " + kind + " family was not preserved across all three ideas.");
+            }
+            String candidate = ideas.candidateImplementationIds[0] == null
+                    ? "" : ideas.candidateImplementationIds[0];
+            boolean needsExactCandidate = java.util.Set.of(
+                    "food", "brush", "armor", "tool", "elytra").contains(kind);
+            if (needsExactCandidate && (candidate.isBlank() || !ideas.mechanicVerified[0])) {
+                throw new IllegalStateException("The " + kind
+                        + " family did not resolve one verified exact template: candidate=" + candidate
+                        + ", description=" + ideas.mechanicDescriptions[0]);
+            }
+            LOGGER.info("[AICRAFT_WORKBENCH] OUTPUT_KIND_ROUTING_PASS kind={} candidate={} mechanicRequired={} verified={}",
+                    kind, candidate, ideas.mechanicRequired[0], ideas.mechanicVerified[0]);
+        }
+        LOGGER.info("[AICRAFT_WORKBENCH] ALL_OUTPUT_KIND_ROUTES_PASS count={}",
+                WORKBENCH_OUTPUT_FAMILIES.length);
+    }
+
     private static final String[] WORKBENCH_OUTPUT_FAMILIES = {
             "item", "block", "food", "brush", "armor", "tool", "elytra"
     };

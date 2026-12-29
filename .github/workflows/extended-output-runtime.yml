@@ -244,6 +244,8 @@ jobs:
           test -f primary-create.log
           run_feature_pass verify
           test -f primary-verify.log
+          grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_KIND_ROUTES_PASS count=7' primary-create.log
+          grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_KIND_ROUTES_PASS count=7' primary-verify.log
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_TAKE_PASS count=7' primary-create.log
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_RELOAD_PASS count=7' primary-verify.log
           echo "[EXTENDED_OUTPUT_RUNTIME] BLOCK_AND_ALL_WORKBENCH_OUTPUT_FAMILIES_CREATE_VERIFY_PASS"
@@ -261,6 +263,8 @@ jobs:
               exit 1
             fi
           done
+          grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_KIND_ROUTES_PASS count=7' run/primary-server/primary-create.log
+          grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_KIND_ROUTES_PASS count=7' run/primary-server/primary-verify.log
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_TAKE_PASS count=7' run/primary-server/primary-create.log
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_RELOAD_PASS count=7' run/primary-server/primary-verify.log
           echo "[PRIMARY_RUNTIME] FINAL_ACCEPTANCE_PASS: both feature CREATE/VERIFY, seven real result-slot output families and primary baseline debug audit passed."
@@ -286,7 +290,7 @@ jobs:
                 grep -E 'Self-test result:|Block self-test:' "$log" | tail -n 4 || true
                 if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_CREATE_PASS' "$log"; then echo "Persistent chest output CREATE: PASS"; elif grep -Fq '[AICRAFT_PRIMARY_RUNTIME] CONTAINER_ITEM_RELOAD_PASS' "$log"; then echo "Persistent chest output reload: PASS"; else echo "Persistent chest output: NOT PROVEN in this process"; fi
                 if grep -Fq '[AICRAFT_PRIMARY_RUNTIME] SAVE_PASS' "$log"; then echo "Server $pass save: PASS"; else echo "Server $pass save: NOT PROVEN"; fi
-                if [ "$pass" = "create" ] && grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_TAKE_PASS count=7' "$log"; then echo "Workbench output families through mayPickup/remove/onTake: PASS"; fi
+                if [ "$pass" = "create" ] && grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_TAKE_PASS count=7' "$log"; then echo "Workbench output-kind candidate routing and mayPickup/remove/onTake families: PASS"; fi
                 if [ "$pass" = "verify" ] && grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_RELOAD_PASS count=7' "$log"; then echo "Workbench output family persistence after restart: PASS"; fi
                 if grep -Fq 'Stopping the server' "$log"; then echo "Server $pass graceful stop: PASS"; else echo "Server $pass graceful stop: NOT PROVEN"; fi
               else
