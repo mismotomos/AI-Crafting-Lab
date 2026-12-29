@@ -41,6 +41,8 @@ public final class CraftIntentAnalyzer {
         TOOL_PICKAXE,
         TOOL_SHOVEL,
         TOOL_HOE,
+        STAFF,
+        WAND,
         ARMOR_HELMET,
         ARMOR_CHESTPLATE,
         ARMOR_LEGGINGS,
@@ -62,6 +64,9 @@ public final class CraftIntentAnalyzer {
     public enum Role {
         TOOL_HEAD_MATERIAL,
         HANDLE,
+        MAGIC_FOCUS,
+        STAFF_SHAFT,
+        WAND_HANDLE,
         ARMOR_MATERIAL,
         BLOCK_MATERIAL,
         ANVIL_BASE_BLOCK,
@@ -199,6 +204,8 @@ public final class CraftIntentAnalyzer {
 
     private static final Set<Integer> PICKAXE = Set.of(0, 1, 2, 4, 7);
     private static final Set<Integer> SHOVEL = Set.of(1, 4, 7);
+    private static final Set<Integer> STAFF = Set.of(0, 4, 8);
+    private static final Set<Integer> WAND = Set.of(1, 4);
     private static final Set<Integer> HOE_LEFT = Set.of(0, 1, 4, 7);
     private static final Set<Integer> HOE_RIGHT = Set.of(1, 2, 4, 7);
     private static final Set<Integer> HELMET = Set.of(0, 1, 2, 3, 5);
@@ -223,6 +230,7 @@ public final class CraftIntentAnalyzer {
         addAnvilMatch(grid, matches);
         addBrushMatch(grid, matches);
         addToolMatches(grid, matches);
+        addMagicImplementMatches(grid, matches);
         addArmorMatches(grid, matches);
         addBookMatch(grid, matches);
         addBlockMatch(grid, matches);
@@ -248,6 +256,14 @@ public final class CraftIntentAnalyzer {
                     requiredTransfers(grid),
                     "The nine-slot arrangement and ingredient facts match " + selected.name()
                             + ". This is intent evidence only; the chosen output adapter must still verify the real behavior.");
+        }
+
+        Intent requestedMagicIntent = magicIntentForName(grid.requestedName());
+        if (requestedMagicIntent != null) {
+            return new Decision(Intent.AMBIGUOUS, Confidence.AMBIGUOUS, "magic-pattern-mismatch",
+                    rolesForAll(grid, Role.GENERAL_MATERIAL), requiredTransfers(grid),
+                    "The requested magic implement does not match a supported focus/shaft arrangement. "
+                            + "Do not replace a staff or wand with an ordinary item.");
         }
 
         Intent requestedBlockIntent = blockIntentForName(grid.requestedName());
@@ -317,6 +333,46 @@ public final class CraftIntentAnalyzer {
         roles.put(4, Role.HANDLE);
         roles.put(7, Role.HANDLE);
         return new PatternMatch(intent, pattern, roles, evidence);
+    }
+
+    /**
+     * Staff and wand shapes are classified only when the requested output name
+     * disambiguates the magic implement and the actual focus/shaft positions
+     * match. A detected shape is not proof of its special ability; a registered
+     * trusted output/mechanic adapter is still required by Stage1DecisionPlanner.
+     */
+    private static void addMagicImplementMatches(Grid grid, List<PatternMatch> matches) {
+        Intent requested = magicIntentForName(grid.requestedName());
+        if (requested == Intent.STAFF && grid.occupiedSlots().equals(STAFF)
+                && isFocusMaterial(grid.at(0))
+                && isMagicShaft(grid.at(4)) && isMagicShaft(grid.at(8))) {
+            matches.add(new PatternMatch(Intent.STAFF, "staff-focus-two-part-shaft",
+                    Map.of(0, Role.MAGIC_FOCUS, 4, Role.STAFF_SHAFT, 8, Role.STAFF_SHAFT), 6));
+        } else if (requested == Intent.WAND && grid.occupiedSlots().equals(WAND)
+                && isFocusMaterial(grid.at(1)) && isMagicShaft(grid.at(4))) {
+            matches.add(new PatternMatch(Intent.WAND, "wand-focus-handle",
+                    Map.of(1, Role.MAGIC_FOCUS, 4, Role.WAND_HANDLE), 6));
+        }
+    }
+
+    private static Intent magicIntentForName(String value) {
+        String name = normalize(value);
+        if (containsNameToken(name, "wand") || containsNameToken(name, "жезл")
+                || containsNameToken(name, "палоч")) return Intent.WAND;
+        if (containsNameToken(name, "staff") || containsNameToken(name, "stave")
+                || containsNameToken(name, "посох")) return Intent.STAFF;
+        return null;
+    }
+
+    private static boolean isFocusMaterial(SlotFact fact) {
+        return !fact.empty() && !isHandle(fact)
+                && (isFocus(fact) || isMaterial(fact));
+    }
+
+    private static boolean isMagicShaft(SlotFact fact) {
+        return isHandle(fact)
+                || (!fact.empty() && fact.hasAnyToken(
+                        "staff_shaft", "wand_handle", "magic_rod", "pole", "wooden_rod"));
     }
 
     private static void addArmorMatches(Grid grid, List<PatternMatch> matches) {
@@ -528,7 +584,9 @@ public final class CraftIntentAnalyzer {
     }
 
     private static boolean isHandle(SlotFact fact) {
-        return !fact.empty() && fact.hasAnyToken("stick", "rod", "tool_handle", "handle", "shaft");
+        return !fact.empty() && fact.hasAnyToken(
+                "stick", "rod", "tool_handle", "handle", "shaft", "pole",
+                "staff_shaft", "wand_handle", "wooden_rod", "magic_rod");
     }
 
     private static boolean isFocus(SlotFact fact) {
@@ -593,6 +651,8 @@ public final class CraftIntentAnalyzer {
             case TOOL_PICKAXE -> containsNameToken(value, "pickaxe") || containsNameToken(value, "кирк");
             case TOOL_SHOVEL -> containsNameToken(value, "shovel") || containsNameToken(value, "лопат");
             case TOOL_HOE -> containsNameToken(value, "hoe") || containsNameToken(value, "мотыг");
+            case STAFF -> magicIntentForName(value) == Intent.STAFF;
+            case WAND -> magicIntentForName(value) == Intent.WAND;
             case ARMOR_HELMET -> containsNameToken(value, "helmet") || containsNameToken(value, "шлем");
             case ARMOR_CHESTPLATE -> containsNameToken(value, "chestplate") || containsNameToken(value, "нагруд");
             case ARMOR_LEGGINGS -> containsNameToken(value, "leggings") || containsNameToken(value, "понож");
@@ -671,6 +731,37 @@ public final class CraftIntentAnalyzer {
                 slot(4, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1),
                 slot(7, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1)));
         if (mismatchedName.intent() != Intent.AMBIGUOUS) return false;
+
+        Decision staff = analyze(grid("Arcane Staff",
+                slot(0, "example:amethyst_crystal", false, Set.of("forge:gems"), Set.of(), Set.of(),
+                        false, false, false, "amethyst", 2),
+                slot(4, "minecraft:stick", false, Set.of("forge:tool_handles"), Set.of(), Set.of(),
+                        false, false, false, "wood", 1),
+                slot(8, "example:staff_rod", false, Set.of("forge:rods/wood"), Set.of(), Set.of(),
+                        false, false, false, "wood", 1)));
+        if (staff.intent() != Intent.STAFF
+                || staff.confidence() != Confidence.HIGH
+                || staff.ingredientRoles().get(0) != Role.MAGIC_FOCUS
+                || staff.ingredientRoles().get(4) != Role.STAFF_SHAFT
+                || staff.ingredientRoles().get(8) != Role.STAFF_SHAFT) return false;
+
+        Decision wand = analyze(grid("Amethyst Wand",
+                slot(1, "minecraft:amethyst_shard", false, Set.of("forge:gems"), Set.of(), Set.of(),
+                        false, false, false, "amethyst", 2),
+                slot(4, "minecraft:stick", false, Set.of("forge:wand_handles"), Set.of(), Set.of(),
+                        false, false, false, "wood", 1)));
+        if (wand.intent() != Intent.WAND
+                || wand.confidence() != Confidence.HIGH
+                || wand.ingredientRoles().get(1) != Role.MAGIC_FOCUS
+                || wand.ingredientRoles().get(4) != Role.WAND_HANDLE) return false;
+
+        Decision incompleteStaff = analyze(grid("Arcane Staff",
+                slot(0, "example:amethyst_crystal", false, Set.of("forge:gems"), Set.of(), Set.of(),
+                        false, false, false, "amethyst", 2),
+                slot(4, "minecraft:stick", false, Set.of("forge:tool_handles"), Set.of(), Set.of(),
+                        false, false, false, "wood", 1)));
+        if (incompleteStaff.intent() != Intent.AMBIGUOUS
+                || !"magic-pattern-mismatch".equals(incompleteStaff.matchedPattern())) return false;
 
         Decision helmet = analyze(grid("Iron Helmet",
                 slot(0, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
