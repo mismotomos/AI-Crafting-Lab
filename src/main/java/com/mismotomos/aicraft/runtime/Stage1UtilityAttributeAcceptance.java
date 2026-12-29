@@ -97,13 +97,28 @@ public final class Stage1UtilityAttributeAcceptance {
                 net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
         CompoundTag stage1 = root.getCompound("stage1");
         CompoundTag transfer = stage1.getCompound("attributeTransfer");
+        ListTag ledger = transfer.getList("fields", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        boolean exactAppliedField = false;
+        for (int i = 0; i < ledger.size(); i++) {
+            CompoundTag entry = ledger.getCompound(i);
+            if ("minecraft:generic.movement_speed".equals(entry.getString("attributeId"))
+                    && FIXTURE_MODIFIER_ID.equals(entry.getString("modifierId"))
+                    && "APPLIED".equals(entry.getString("status"))
+                    && Double.compare(FIXTURE_AMOUNT, entry.getDouble("amount")) == 0) {
+                exactAppliedField = true;
+                break;
+            }
+        }
         if (!FIXTURE_OUTPUT_ID.equals(stage1.getString("id"))
                 || !FINGERPRINT.equals(stage1.getString("recipeFingerprint"))
                 || !"minecraft:paper".equals(stage1.getString("selectedTemplateId"))
+                || stage1.getInt("selectedTemplateSlot") != 4
                 || !"APPLIED".equals(transfer.getString("status"))
-                || transfer.getInt("appliedCount") != 1) {
+                || transfer.getInt("sourceSlot") != 4
+                || transfer.getInt("appliedCount") != 1
+                || !exactAppliedField) {
             throw new IllegalStateException(
-                    "Q-05 second-process VERIFY found incomplete identity/provenance/transfer status: " + transfer);
+                    "Q-05 second-process VERIFY found incomplete identity/provenance/transfer field ledger: " + transfer);
         }
 
         proof.verified();
