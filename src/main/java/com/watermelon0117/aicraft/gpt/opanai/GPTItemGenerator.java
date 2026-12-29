@@ -219,9 +219,9 @@ public class GPTItemGenerator {
         payload.addProperty("catalogue_evidence_status",
                 "This catalogue lists real registered IDs/classes; it is not itself proof of gameplay mechanics.");
         payload.addProperty("catalogue_paging",
-                "If no candidate in the ranked subset fits, request one exact item/block search page (20 entries). "
-                        + "Up to three additional pages can be supplied; offsets are 0, 20, 40. "
-                        + "The server searches the full loaded registry and returns only exact registered IDs.");
+                "If no candidate in the ranked subset fits, request the next exact item or block registry page (20 entries). "
+                        + "There is no fixed page-count cap: continue sequentially with the same kind and query while the server says hasMore=true. "
+                        + "Stop only when hasMore=false. The server searches the complete safe, generation-eligible registry and returns exact registered IDs.");
         if (requiredImplementationId != null && !requiredImplementationId.isBlank()
                 && bookModifier == null) {
             payload.addProperty("required_evidence_backed_implementation_id", requiredImplementationId);
@@ -688,10 +688,20 @@ public class GPTItemGenerator {
     private static void validateNextCataloguePage(
             ItemResult result, Set<String> visitedPages, String requestedOutputKind) {
         String kind = result.catalogue_search_kind.toLowerCase(Locale.ROOT);
-        String expectedKind = "block".equalsIgnoreCase(requestedOutputKind) ? "block" : "item";
-        if (!expectedKind.equals(kind)) {
-            throw new IllegalArgumentException("Catalogue search kind must match requested output family "
-                    + expectedKind + ".");
+        String requested = requestedOutputKind == null ? "" : requestedOutputKind.trim().toLowerCase(Locale.ROOT);
+        String expectedKind;
+        if ("block".equals(requested)) {
+            expectedKind = "block";
+        } else if (requested.isBlank() || "auto".equals(requested)) {
+            // AUTO can discover either registry; items and blocks are separate
+            // namespaces and each page is still checked against its exact registry.
+            expectedKind = kind;
+        } else {
+            expectedKind = "item";
+        }
+        if ((!kind.equals("item") && !kind.equals("block")) || !expectedKind.equals(kind)) {
+            throw new IllegalArgumentException("Catalogue search kind is incompatible with requested output family "
+                    + requested + ".");
         }
         String query = result.catalogue_search_query.trim().toLowerCase(Locale.ROOT);
         long expectedOffset = 0;
@@ -748,10 +758,16 @@ public class GPTItemGenerator {
         page20.catalogue_search_query = "iron sword";
         page20.catalogue_search_offset = 20;
         validateNextCataloguePage(page20, Set.of("item|iron sword|0"), "item");
+        ItemResult autoBlock = new ItemResult();
+        autoBlock.catalogue_search_kind = "block";
+        autoBlock.catalogue_search_query = "stone";
+        autoBlock.catalogue_search_offset = 0;
+        validateNextCataloguePage(autoBlock, Set.of(), "auto");
         return rejectsCatalogueSequence(page0, Set.of("item|iron sword|0"), "item")
                 && rejectsCatalogueSequence(page20, Set.of("item|iron sword|0", "item|iron sword|40"), "item")
                 && rejectsCatalogueSequence(page20, Set.of("item|diamond sword|0"), "item")
-                && rejectsCatalogueSequence(page20, Set.of("block|iron sword|0"), "item");
+                && rejectsCatalogueSequence(page20, Set.of("block|iron sword|0"), "item")
+                && rejectsCatalogueSequence(autoBlock, Set.of("block|stone|0"), "auto");
     }
 
     /** Live-server test; must not be called from the registry-free source verifier. */
