@@ -71,6 +71,38 @@ public final class GeneratedItemClassRegistry {
         register(BRUSH,
                 "A genuine brush item. Preserves Minecraft archaeology brushing behavior.",
                 result -> new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get()));
+
+        // Stage 1's narrow generic adapter creates a fresh AICraft MainItem
+        // and lets the existing Visual Architect texture path handle its PNG.
+        // Its supports predicate is backed by the complete live registry scan.
+        registerTemplateOutputAdapter(new TrustedItemTemplateOutputAdapter() {
+            @Override
+            public String id() {
+                return "aicraft:stage1_generic_item";
+            }
+
+            @Override
+            public boolean supports(Item template) {
+                return com.mismotomos.aicraft.runtime.LiveTemplateCatalogBridge
+                        .supportsGenericItemAdapter(template);
+            }
+
+            @Override
+            public ItemStack createOutput(Item template, ItemResult design) {
+                if (!supports(template)) {
+                    throw new IllegalArgumentException(
+                            "The selected template no longer passes Stage 1 generic-item safety checks.");
+                }
+                return new ItemStack(ItemInit.MAIN_ITEM.get());
+            }
+
+            @Override
+            public String description() {
+                return "Stage 1 ordinary-item adapter. Creates a fresh AICraft MainItem, "
+                        + "uses the Visual Architect generated texture pipeline, and does not claim "
+                        + "specialized subclass mechanics.";
+            }
+        });
     }
 
     private GeneratedItemClassRegistry() {
