@@ -17,8 +17,9 @@ public class IdeaGenerator {
             new com.watermelon0117.aicraft.gpt.ProxyIdeaGenerator();
 
     public CompletableFuture<ItemIdeas> generate(ItemStackArray recipe, String lang, String user) {
+        boolean legacyProvider = !AICraftingTableCommonConfigs.isOpenAIConfigured();
         CompletableFuture<ItemIdeas> generated;
-        if (!AICraftingTableCommonConfigs.isOpenAIConfigured()) {
+        if (legacyProvider) {
             // The public 2.0.0 idea endpoint predates output_kind. Keep its
             // original request/response contract, then recover output families
             // locally from the exact 3x3 stack layout and returned concept names.
@@ -42,7 +43,7 @@ public class IdeaGenerator {
             // be stranded as a decorative generic item by the legacy service.
             GPTIdeaGenerator.ensureRequiredToolIdea(
                     ideas, RecipeShapeMatcher.match(recipe), lang);
-            ensureRecipeBlockIdea(ideas, recipe, lang);
+            ensureRecipeBlockIdea(ideas, recipe, lang, legacyProvider);
             // Re-evaluate the exact ingredient/template evidence after the
             // deterministic output family has been selected.
             ideas.analyzeMechanics(recipe);
@@ -50,7 +51,8 @@ public class IdeaGenerator {
         });
     }
 
-    private static void ensureRecipeBlockIdea(ItemIdeas ideas, ItemStackArray recipe, String language) {
+    private static void ensureRecipeBlockIdea(
+            ItemIdeas ideas, ItemStackArray recipe, String language, boolean ensureLegacyBlockChoice) {
         if (ideas == null || recipe == null || recipe.items == null || recipe.items.length != 9) {
             return;
         }
@@ -69,7 +71,7 @@ public class IdeaGenerator {
 
         var shaped = ShapedBlockRecipe.matchAny(recipe.items);
         boolean blockMaterialRecipe = isBlockMaterialRecipe(recipe.items);
-        if (shaped.isEmpty() && !blockMaterialRecipe) {
+        if (shaped.isEmpty() && !blockMaterialRecipe && !ensureLegacyBlockChoice) {
             return;
         }
 
@@ -108,14 +110,26 @@ public class IdeaGenerator {
             localized = "Строительный блок";
         }
 
-        // Preserve the provider's first two ideas. The third slot is the
-        // guaranteed structural alternative; clicking it still routes through
-        // the normal server-side block generator/installer.
-        ideas.id[2] = english;
-        ideas.names[2] = language != null && language.toLowerCase(java.util.Locale.ROOT).startsWith("ru")
+        // Preserve explicit specialized outputs (tool, armor, food, brush,
+        // elytra) and retain as many original provider ideas as possible.
+        // On the legacy item-only provider, reserve the last generic ITEM idea
+        // as a real BLOCK choice. This makes placeable block crafting available
+        // even when the recipe is not a vanilla slab/stairs/wall/fence pattern.
+        int blockChoice = -1;
+        for (int i = 2; i >= 0; i--) {
+            if ("item".equalsIgnoreCase(ideas.outputKinds[i])) {
+                blockChoice = i;
+                break;
+            }
+        }
+        if (blockChoice < 0) {
+            return;
+        }
+        ideas.id[blockChoice] = english;
+        ideas.names[blockChoice] = language != null && language.toLowerCase(java.util.Locale.ROOT).startsWith("ru")
                 ? localized : english;
-        ideas.outputKinds[2] = "block";
-        ideas.candidateImplementationIds[2] = "";
+        ideas.outputKinds[blockChoice] = "block";
+        ideas.candidateImplementationIds[blockChoice] = "";
     }
 
     private static boolean isBlockMaterialRecipe(ItemStack[] grid) {
@@ -149,17 +163,32 @@ public class IdeaGenerator {
         ideas.names = new String[]{"Decorative Pattern", "Useful Item", "Generic Result"};
         ideas.outputKinds = new String[]{"item", "item", "item"};
         ideas.candidateImplementationIds = new String[]{"", "", ""};
-        ensureRecipeBlockIdea(ideas, new ItemStackArray(slab), "en");
+        ensureRecipeBlockIdea(ideas, new ItemStackArray(slab), "en", true);
 
         ItemStack[] buildingMaterials = new ItemStack[9];
         for (int i = 0; i < buildingMaterials.length; i++) {
             buildingMaterials[i] = new ItemStack(net.minecraft.world.item.Items.COBBLESTONE);
         }
         ItemIdeas buildingIdeas = new ItemIdeas();
-        ensureRecipeBlockIdea(buildingIdeas, new ItemStackArray(buildingMaterials), "en");
+        ensureRecipeBlockIdea(buildingIdeas, new ItemStackArray(buildingMaterials), "en", true);
+
+        ItemStack[] mixedMaterials = new ItemStack[9];
+        for (int i = 0; i < 3; i++) {
+            mixedMaterials[i] = new ItemStack(net.minecraft.world.item.Items.DIAMOND);
+        }
+        for (int i = 3; i < 9; i++) mixedMaterials[i] = ItemStack.EMPTY;
+        ItemIdeas mixedIdeas = new ItemIdeas();
+        mixedIdeas.id = new String[]{"Idea A", "Idea B", "Idea C"};
+        mixedIdeas.names = new String[]{"Idea A", "Idea B", "Idea C"};
+        mixedIdeas.outputKinds = new String[]{"item", "item", "tool"};
+        ensureRecipeBlockIdea(mixedIdeas, new ItemStackArray(mixedMaterials), "en", true);
+
         return "block".equals(ideas.outputKinds[2])
                 && ShapedBlockRecipe.match(slab, ideas.id[2]).isPresent()
                 && "block".equals(buildingIdeas.outputKinds[2])
-                && "Crafted Building Block".equals(buildingIdeas.id[2]);
+                && "Crafted Building Block".equals(buildingIdeas.id[2])
+                && "tool".equals(mixedIdeas.outputKinds[2])
+                && java.util.Arrays.asList(mixedIdeas.outputKinds).contains("block")
+                && java.util.Arrays.asList(mixedIdeas.id).contains("Crafted Building Block");
     }
 }
