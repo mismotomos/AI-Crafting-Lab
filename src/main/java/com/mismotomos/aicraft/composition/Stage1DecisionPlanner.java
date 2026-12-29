@@ -169,6 +169,9 @@ public final class Stage1DecisionPlanner {
         put(result, CraftIntentAnalyzer.Intent.TOOL_PICKAXE, "aicraft:item/pickaxe",
                 ExtensibleTemplateCatalog.RegistryKind.ITEM,
                 Set.of("minecraft:tool/pickaxe_mining"), false);
+        put(result, CraftIntentAnalyzer.Intent.TOOL_AXE, "aicraft:item/axe",
+                ExtensibleTemplateCatalog.RegistryKind.ITEM,
+                Set.of("minecraft:tool/axe_chopping"), false);
         put(result, CraftIntentAnalyzer.Intent.TOOL_SHOVEL, "aicraft:item/shovel",
                 ExtensibleTemplateCatalog.RegistryKind.ITEM,
                 Set.of("minecraft:tool/shovel_mining"), false);
