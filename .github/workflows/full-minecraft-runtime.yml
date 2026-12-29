@@ -262,7 +262,7 @@ jobs:
               wait "$server_pid" || true
               return 1
             fi
-            if ! grep -Fq 'Resource audit: 47/47 FOUND' "$server_log"; then
+            if ! grep -Fq 'Resource audit: 48/48 FOUND' "$server_log"; then
               echo "[FULL_MINECRAFT_RUNTIME] AICRAFT_RESOURCE_AUDIT_FAIL pass=$pass"
               tail -n 260 "$server_log" || true
               printf 'stop\n' >&3
@@ -370,7 +370,7 @@ jobs:
 
           printf 'aicraft debug resourceaudit\n' >&4
           sleep 3
-          grep -Fq 'Resource audit: 47/47 FOUND' "$client_server_log"
+          grep -Fq 'Resource audit: 48/48 FOUND' "$client_server_log"
           if ! grep -Eq '\[AICRAFT_LIVE_REGISTRY\] PASS items=[1-9][0-9]* blocks=[1-9][0-9]* searchable=[1-9][0-9]*' "$client_server_log"; then
             echo "[FULL_MINECRAFT_CLIENT] LIVE_ITEM_BLOCK_REGISTRY_SCAN_FAIL"
             tail -n 260 "$client_server_log" || true
