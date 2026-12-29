@@ -123,6 +123,30 @@ def capture_window_title(path: Path) -> None:
         print(f"[FULL_MINECRAFT_CLIENT] WINDOW_TITLE={result.stdout.strip()}")
 
 
+def dismiss_first_run_welcome() -> bool:
+    """Click the first-run Continue button that blocks Quick Play in a fresh profile."""
+    if shutil.which("xdotool") is None:
+        print("[FULL_MINECRAFT_CLIENT] FIRST_RUN_DISMISS_UNAVAILABLE: xdotool missing")
+        return False
+    try:
+        result = subprocess.run(
+            ["xdotool", "mousemove", "--sync", "640", "672", "click", "1"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"[FULL_MINECRAFT_CLIENT] FIRST_RUN_DISMISS_ERROR: {exc}")
+        return False
+    if result.returncode != 0:
+        details = (result.stderr or result.stdout).strip()
+        print(f"[FULL_MINECRAFT_CLIENT] FIRST_RUN_DISMISS_ERROR: {details}")
+        return False
+    print("[FULL_MINECRAFT_CLIENT] FIRST_RUN_CONTINUE_CLICK_SENT")
+    return True
+
+
 def launch_and_join(
     minecraft_directory: Path,
     version_marker: str,
@@ -192,10 +216,22 @@ def launch_and_join(
         deadline = started + timeout_seconds
         screenshot_marks = (15, 45, 90, 130)
         captured_marks: set[int] = set()
+        welcome_click_attempts: set[int] = set()
         joined = False
         try:
             while time.monotonic() < deadline:
                 elapsed = int(time.monotonic() - started)
+                for click_mark in (25, 35):
+                    if elapsed >= click_mark and click_mark not in welcome_click_attempts:
+                        dismiss_first_run_welcome()
+                        welcome_click_attempts.add(click_mark)
+                        if screenshot_prefix is not None:
+                            shot = screenshot_prefix.with_name(
+                                f"{screenshot_prefix.stem}-after-welcome-{click_mark}s.png"
+                            )
+                            time.sleep(2)
+                            capture_screenshot(shot)
+                            capture_window_title(shot.with_suffix(".window.txt"))
                 for mark in screenshot_marks:
                     if screenshot_prefix is not None and elapsed >= mark and mark not in captured_marks:
                         shot = screenshot_prefix.with_name(
