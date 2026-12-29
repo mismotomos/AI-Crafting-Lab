@@ -401,8 +401,12 @@ public final class VerificationSuite {
         }
         if (!packet.contains("createContext(")
                 || !packet.contains("variationContext.isRepeat()")
-                || !packet.contains("selectedID + \"-v\" + variationContext.variationIndex()")
+                || !packet.contains("buildVariationId(")
                 || !packet.contains("playerVariationKey")
+                || !packet.contains("safeVariationId")
+                || !packet.contains("blockOutput")
+                || !packet.contains("return ItemIdSanitizer.sanitize(source + suffix)")
+                || !packet.contains("return base + safeSuffix")
                 || !packet.contains("!variationContext.isRepeat()")
                 || !packet.contains("attachVariationMetadata(itemStack, variationContext)")
                 || !packet.contains("recordAcceptedVariant(")
