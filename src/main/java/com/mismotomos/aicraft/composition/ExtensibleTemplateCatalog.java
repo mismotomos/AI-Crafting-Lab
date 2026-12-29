@@ -189,9 +189,15 @@ public final class ExtensibleTemplateCatalog {
     public ExtensibleTemplateCatalog(Collection<Template> templates, Collection<Adapter> adapters) {
         List<Template> templateCopy = new ArrayList<>(templates == null ? List.of() : templates);
         List<Adapter> adapterCopy = new ArrayList<>(adapters == null ? List.of() : adapters);
-        templateCopy.sort(Comparator.comparing(Template::registryId));
+        // ITEM and BLOCK registries are separate namespaces. The same
+        // namespaced ID (for example minecraft:stone) may validly exist in
+        // both, so catalogue identity is the pair (registry kind, registry ID).
+        templateCopy.sort(Comparator.comparing(Template::registryId)
+                .thenComparing(value -> value.kind().name()));
         adapterCopy.sort(Comparator.comparing(Adapter::id));
-        ensureUnique(templateCopy.stream().map(Template::registryId).toList(), "template registry ID");
+        ensureUnique(templateCopy.stream()
+                .map(value -> value.kind().name() + ":" + value.registryId())
+                .toList(), "template kind/registry ID");
         ensureUnique(adapterCopy.stream().map(Adapter::id).toList(), "adapter ID");
         this.templates = List.copyOf(templateCopy);
         this.adapters = List.copyOf(adapterCopy);
@@ -508,6 +514,22 @@ public final class ExtensibleTemplateCatalog {
                 Set.of("minecraft:utility/archaeology_brushing", "examplemod:stored_energy"),
                 Set.of(), Set.of(), false));
         if (noFusion.selected().isPresent()) return false;
+
+        // ITEM and BLOCK registries may contain the same ResourceLocation.
+        // Both must remain discoverable rather than colliding in the catalogue.
+        Template stoneItem = template("minecraft:stone", RegistryKind.ITEM,
+                Set.of("net.minecraft.world.item.BlockItem"), Set.of("minecraft:stone"),
+                Set.of(), Set.of(), Set.of(), Set.of(), false);
+        Template stoneBlock = template("minecraft:stone", RegistryKind.BLOCK,
+                Set.of("net.minecraft.world.level.block.Block"), Set.of("minecraft:stone"),
+                Set.of(), Set.of(), Set.of(), Set.of(), true);
+        ExtensibleTemplateCatalog separateRegistries =
+                new ExtensibleTemplateCatalog(List.of(stoneItem, stoneBlock), List.of());
+        if (separateRegistries.itemCount() != 1
+                || separateRegistries.blockCount() != 1
+                || separateRegistries.search("minecraft:stone", null, 0, 10).total() != 2) {
+            return false;
+        }
 
         return true;
     }
