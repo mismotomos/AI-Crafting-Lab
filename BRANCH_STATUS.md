@@ -258,3 +258,27 @@ This closes the focused server-side native BrushItem CREATE/VERIFY test. It does
 - Full original 2.0.0 parity, remaining state-transfer fields/foreign capabilities, complete template-search UI, provider-neutral layer, large craft corpus/training/evaluation, and clean-room removal/provenance of inherited source/resources remain open.
 
 **Whole Stage 1 estimate: approximately 60%.** This is an evidence-backed whole-list estimate after accepting the specific feature packages above; it is not the 41/41 test ratio. Stage 1 remains **INCOMPLETE**; Stage 2 is not authorized. Canonical checklist and engineering notebook are updated on `archive/project-memory`. `main`, PR #14 and preservation branches remain untouched.
+
+## Q-05 NORMAL ITEM RESULT INTEGRATION — VERIFIED (2026-12-29)
+
+**Exact tested code HEAD:** f318c610944d35df585ecc32a26cf3ca442637a7
+**Exact tested environment:** Minecraft 1.21.1 / NeoForge 21.1.268 / Java 21.
+
+### Implementation
+- SSelectIdeaPacket.applyGeneratedResult now calls Stage1UtilityAttributeTransfer.applyGeneratedOutput for newly generated ordinary item outputs after the generated stack has received its server-authored AICraft identity and before the output is registered/armed in the crafting table.
+- The adapter reads the selected template registry ID from the generated stack's aicraft.templateRegistryId; it does not trust a client-supplied template ID. The selected ID must resolve to exactly one of the nine authoritative recipe slots.
+- Generated block outputs and identity-preserving special-book operations are excluded. Armor outputs keep their dedicated armor adapter.
+- The existing native GeneratedItem attribute-state path is preserved. When an exact allowlisted utility modifier is already present on the fresh output, Q-05 reads it back and records APPLIED without appending a duplicate. Missing allowlisted values can be added by Q-05. Non-allowlisted entries remain outside Q-05's own transfer allowlist; this does not remove existing legacy attribute behavior.
+- Acceptance covers the normal AICraft result-stack identity contract, independent Stage 1 output, exact existing-modifier/no-duplicate, absent/ambiguous source and unsupported combat modifier cases. First server process saves both result forms; second server process reloads and verifies them.
+
+### Exact-head gates
+| Gate | Run | Result |
+|---|---:|---|
+| Java 21 / NeoForge build | [52575763136](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763136) | PASS |
+| Real dedicated-server runtime smoke, 41/41 debug audit, block shape CREATE/RELOAD | [52575763103](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763103) | PASS |
+| Representative third-party mod server compatibility + reload | [52575763134](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763134) | PASS |
+| Full Minecraft 1.21.1 / NeoForge 21.1.268 install, server CREATE/RELOAD, graphical client join/save/stop | [52575763119](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763119) | PASS |
+
+Full-runtime logs require both NORMAL_FLOW_CREATE_PASS and NORMAL_FLOW_RELOAD_PASS before the run can pass. The graphical client joined the isolated localhost server using a synthetic offline CI identity. Microsoft authentication and manual AICraft table GUI / player-driven crafting remain NOT TESTED. Third-party compatibility is a pinned representative set, not the owner's complete modpack. The archaeology-brush server diagnostic still uses FakePlayer, not a real graphical player.
+
+**Whole Stage 1 estimate remains approximately 60%.** This remains an evidence-backed whole-checklist estimate, not the 41/41 test ratio. The Q-05 normal result adapter is now wired and server-verified; this evidence does not close manual GUI acceptance, original 2.0.0 parity, remaining state-transfer work or clean-room provenance. Stage 1 remains INCOMPLETE; Stage 2 is not authorized. main, PR #14, preservation branches and the owner's source testing world/configs/mods/archives remain untouched.
