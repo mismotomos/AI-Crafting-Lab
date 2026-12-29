@@ -3,6 +3,7 @@ package com.mismotomos.aicraft.verification;
 import com.mismotomos.aicraft.composition.CraftIntentAnalyzer;
 import com.mismotomos.aicraft.composition.ExtensibleTemplateCatalog;
 import com.mismotomos.aicraft.composition.FreshOutputProof;
+import com.mismotomos.aicraft.composition.LiveBlockTemplateBridge;
 import com.mismotomos.aicraft.composition.Stage1DecisionPlanner;
 
 /**
@@ -40,6 +41,12 @@ public final class Stage1ExtensionSuite {
 
         BlockScannerContractSuite.run();
         System.out.println("[AICraft clean-room verification] Live BLOCK registry scanner contract: PASS");
+
+        if (!LiveBlockTemplateBridge.selfTest()) {
+            throw new AssertionError(
+                    "Live block template bridge failed: complete BLOCK discovery, source evidence or UNKNOWN tag preservation.");
+        }
+        System.out.println("[AICraft clean-room verification] Live BLOCK registry to catalogue bridge: PASS");
 
         System.out.println("[AICraft clean-room verification] Stage 1 extension suite: ALL PASS");
     }
