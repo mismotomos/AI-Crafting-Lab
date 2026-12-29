@@ -38,6 +38,7 @@ public class IdeaGenerator {
                 // The legacy endpoint does not return output_kinds. AUTO uses
                 // its historic name inference; an explicit UI selection wins.
                 ideas.inferLegacyOutputKinds();
+                if (!forced) ideas.enforceRecipeSupportedOutputFamilies(recipe);
                 if (forced) {
                     ideas.applyOutputKindOverride(outputKind);
                 }
