@@ -306,9 +306,13 @@ public final class LiveItemRegistrySnapshotScanner {
         Snapshot snapshot = new Snapshot(List.of(normal, blockItem, unknownItem));
         if (snapshot.size() != 3
                 || !"example:a_item".equals(snapshot.items().get(0).registryId())
-                || !snapshot.items().get(1).hasValidBlockLink()
-                || snapshot.items().get(2).hasValidBlockLink()) return false;
-        if (snapshot.items().get(0).tags().status() != TagReadStatus.UNKNOWN) return false;
+                || !"example:z_item".equals(snapshot.items().get(1).registryId())
+                || !"minecraft:stone".equals(snapshot.items().get(2).registryId())
+                || snapshot.items().get(1).hasValidBlockLink()
+                || !snapshot.items().get(2).hasValidBlockLink()) return false;
+        if (snapshot.items().get(0).tags().status() != TagReadStatus.UNKNOWN
+                || snapshot.items().get(1).tags().status() != TagReadStatus.EMPTY
+                || snapshot.items().get(2).tags().status() != TagReadStatus.PRESENT) return false;
 
         try {
             snapshot.items().clear();
