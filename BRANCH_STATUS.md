@@ -232,3 +232,29 @@ This closes the focused server-side native BrushItem CREATE/VERIFY test. It does
 - User config files tracked under `minecraft/config/` are copied into the disposable server config before boot.
 - User world datapacks may be tracked under `minecraft/saves/testing/datapacks/`; the runtime copies the testing world to a disposable server world.
 - Do not delete these folders or any supplied archive/config/world/mod content during branch cleanup.
+
+## ACCEPTANCE UPDATE — 60% Stage 1 checkpoint (2026-12-29)
+
+**Exact tested HEAD:** `6857d9d2a65ba3dd39d172e2b6a447b4ca6edbeb`
+
+| Gate | Workflow | Result |
+|---|---:|---|
+| Java 21 / NeoForge build | [52513688344](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688344) | PASS |
+| Dedicated-server CREATE + second-process VERIFY, 41/41 debug audit, six block shapes | [52513688555](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688555) | PASS |
+| Representative third-party compatibility set | [52513688258](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688258) | PASS |
+| Full MC 1.21.1 / NeoForge 21.1.268 install + dedicated server + graphical client join | [52513688377](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688377) | PASS |
+
+### Stage 1 features accepted at this checkpoint
+- The six previously red runtime-audit areas now pass: arbitrary untagged distinct material acceptance; correct BlockItem/BLOCK/legacy/TNT handling; enchanted-book Efficiency transfer; correct UNKNOWN Lore for unsupported Elytra; staff/wand focus + shaft/handle roles; fresh trusted output adapter with unknown-template rejection.
+- Live debug audit: **41/41 PASS** and `DEBUG AUDIT PASSED` in both CREATE and second-process VERIFY.
+- All six generated block shapes (cube/slab/stairs/fence/wall/cross) use real `ItemStack.useOn`, create exact `AIBlockEntity` metadata and survive second-process reload.
+- Q-05 independent utility-attribute adapter added: unique exact source slot, non-combat allowlist, APPLIED read-back, explicit field ledger, fail-closed ambiguity/unknown handling, and no generic CustomData copy. First process emitted `CREATE_PASS` with movement-speed modifier amount 0.05 from `minecraft:paper` slot 4; second process emitted `RELOAD_PASS` after saved-world reload.
+
+### Honest boundaries
+- The full graphical client launched and joined the localhost server using a synthetic offline test identity. Microsoft authentication and manual AICraft table/idea-selection/player crafting are still NOT TESTED.
+- Mod compatibility used a representative pinned set, not the owner's full 172-mod pack.
+- Real external provider response/image and visual review in a real player session remain NOT TESTED.
+- Brush archaeology use through an actual graphical player remains NOT TESTED; the current brush runtime diagnostic uses FakePlayer.
+- Full original 2.0.0 parity, remaining state-transfer fields/foreign capabilities, complete template-search UI, provider-neutral layer, large craft corpus/training/evaluation, and clean-room removal/provenance of inherited source/resources remain open.
+
+**Whole Stage 1 estimate: approximately 60%.** This is an evidence-backed whole-list estimate after accepting the specific feature packages above; it is not the 41/41 test ratio. Stage 1 remains **INCOMPLETE**; Stage 2 is not authorized. Canonical checklist and engineering notebook are updated on `archive/project-memory`. `main`, PR #14 and preservation branches remain untouched.
