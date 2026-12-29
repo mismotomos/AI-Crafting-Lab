@@ -2,7 +2,7 @@ name: Extended-output Elytra NeoForge runtime smoke
 
 on:
   push:
-    branches: [ chief/extended-output-routing-unlimited, chief/stage1-output-family-fix-2026-12-29 ]
+    branches: [ chief/extended-output-routing-unlimited, chief/stage1-output-family-fix-2026-12-29, chief/stage1-auto-family-discovery-2026-12-29 ]
   workflow_dispatch:
 
 permissions:
@@ -245,9 +245,13 @@ jobs:
           run_feature_pass verify
           test -f primary-verify.log
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_KIND_ROUTES_PASS count=7' primary-create.log
+          grep -Fq '[AICRAFT_WORKBENCH] AUTO_FAMILY_REJECTION_PASS unsupported=armor,tool,brush result=item' primary-create.log
+          grep -Fq '[AICRAFT_WORKBENCH] DECORATIVE_FIREWORK_TEMPLATE_PASS template=minecraft:firework_rocket adapter=aicraft:decorative_firework' primary-create.log
+          grep -Fq '[AICRAFT_PRIMARY_RUNTIME] DECORATIVE_FIREWORK_USE_PASS template=minecraft:firework_rocket projectile=false damage=false' primary-create.log
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_KIND_ROUTES_PASS count=7' primary-verify.log
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_TAKE_PASS count=7' primary-create.log
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_RELOAD_PASS count=7' primary-verify.log
+          grep -Fq '[AICRAFT_PRIMARY_RUNTIME] DECORATIVE_FIREWORK_RELOAD_PASS slot=17 template=minecraft:firework_rocket' primary-verify.log
           echo "[EXTENDED_OUTPUT_RUNTIME] BLOCK_AND_ALL_WORKBENCH_OUTPUT_FAMILIES_CREATE_VERIFY_PASS"
 
       - name: Enforce the primary baseline audit as a separate hard acceptance gate
@@ -267,6 +271,7 @@ jobs:
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_KIND_ROUTES_PASS count=7' run/primary-server/primary-verify.log
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_TAKE_PASS count=7' run/primary-server/primary-create.log
           grep -Fq '[AICRAFT_WORKBENCH] ALL_OUTPUT_FAMILIES_RELOAD_PASS count=7' run/primary-server/primary-verify.log
+          grep -Fq '[AICRAFT_PRIMARY_RUNTIME] DECORATIVE_FIREWORK_RELOAD_PASS slot=17 template=minecraft:firework_rocket' run/primary-server/primary-verify.log
           echo "[PRIMARY_RUNTIME] FINAL_ACCEPTANCE_PASS: both feature CREATE/VERIFY, seven real result-slot output families and primary baseline debug audit passed."
 
       - name: Write an evidence-derived scope and test-limit report
