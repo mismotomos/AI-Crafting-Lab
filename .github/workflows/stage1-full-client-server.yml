@@ -1,0 +1,409 @@
+name: Stage 1 full Minecraft client + dedicated server login
+
+on:
+  push:
+    branches: [ chief/stage1-60pct-cik-2026-12-29 ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage1-full-client-server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-client-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MINECRAFT_VERSION: "1.21.1"
+      NEOFORGE_VERSION: "21.1.268"
+    steps:
+      - name: Check out exact Stage 1 source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Python 3.12 and Minecraft launcher helper
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build exact Stage 1 source for the player's NeoForge version
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew build -Pneo_version="$NEOFORGE_VERSION" --no-daemon --stacktrace
+          test -f build/libs/aicraft-2.0.0.jar
+          sha256sum build/libs/aicraft-2.0.0.jar | tee stage1-aicraft-jar.sha256
+          echo "[STAGE1_FULL_CLIENT_SERVER] EXACT_HEAD_BUILD_PASS sha=$GITHUB_SHA"
+
+      - name: Install complete official Minecraft 1.21.1 client files and assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "minecraft-launcher-lib==8.0"
+          python - <<'PY'
+          from pathlib import Path
+          import minecraft_launcher_lib
+
+          root = Path("run/full-minecraft-client").resolve()
+          root.mkdir(parents=True, exist_ok=True)
+          minecraft_launcher_lib.install.install_minecraft_version("1.21.1", str(root))
+          version_dir = root / "versions" / "1.21.1"
+          assets = root / "assets"
+          objects = assets / "objects"
+          indexes = assets / "indexes"
+          libraries = root / "libraries"
+          asset_count = sum(1 for path in objects.rglob("*") if path.is_file()) if objects.exists() else 0
+          index_count = sum(1 for path in indexes.glob("*.json")) if indexes.exists() else 0
+          checks = {
+              "vanilla_client_jar": (version_dir / "1.21.1.jar").is_file(),
+              "vanilla_version_metadata": (version_dir / "1.21.1.json").is_file(),
+              "asset_indexes": index_count > 0,
+              "asset_objects": asset_count > 1000,
+              "libraries": libraries.is_dir() and any(libraries.rglob("*.jar")),
+          }
+          for name, passed in checks.items():
+              print(f"[STAGE1_FULL_CLIENT_SERVER] client_{name}={'PASS' if passed else 'FAIL'}")
+          print(f"[STAGE1_FULL_CLIENT_SERVER] asset_indexes={index_count} asset_objects={asset_count}")
+          if not all(checks.values()):
+              raise SystemExit("Full vanilla Minecraft client installation is incomplete.")
+          PY
+
+      - name: Download and verify official NeoForge 21.1.268 installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          installer_url="https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE_VERSION/neoforge-$NEOFORGE_VERSION-installer.jar"
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url" -o neoforge-installer.jar
+          curl --fail --location --retry 4 --retry-all-errors "$installer_url.sha256" -o neoforge-installer.jar.sha256
+          expected="$(awk '{print $1}' neoforge-installer.jar.sha256)"
+          actual="$(sha256sum neoforge-installer.jar | awk '{print $1}')"
+          test -n "$expected"
+          test "$actual" = "$expected"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --help | tee neoforge-installer-help.txt
+          grep -q -- '--installClient' neoforge-installer-help.txt
+          grep -q -- '--installServer' neoforge-installer-help.txt
+          echo "[STAGE1_FULL_CLIENT_SERVER] OFFICIAL_NEOFORGE_INSTALLER_SHA256_PASS version=$NEOFORGE_VERSION sha=$actual"
+
+      - name: Install NeoForge client profile and stage the same AICraft JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          client_root="$GITHUB_WORKSPACE/run/full-minecraft-client"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --installClient "$client_root"
+          profile_dir="$(find "$client_root/versions" -mindepth 1 -maxdepth 1 -type d -iname "*$NEOFORGE_VERSION*" -print -quit)"
+          test -n "$profile_dir"
+          profile_json="$profile_dir/$(basename "$profile_dir").json"
+          test -f "$profile_json"
+          python - "$profile_json" <<'PY'
+          import json, sys
+          profile = json.load(open(sys.argv[1], encoding="utf-8"))
+          if profile.get("inheritsFrom") != "1.21.1":
+              raise SystemExit(f"NeoForge profile does not inherit Minecraft 1.21.1: {profile!r}")
+          print("[STAGE1_FULL_CLIENT_SERVER] NEOFORGE_CLIENT_PROFILE_PASS")
+          PY
+          mkdir -p "$client_root/mods"
+          install -m 0644 build/libs/aicraft-2.0.0.jar "$client_root/mods/aicraft-2.0.0.jar"
+          cmp build/libs/aicraft-2.0.0.jar "$client_root/mods/aicraft-2.0.0.jar"
+          sha256sum "$client_root/mods/aicraft-2.0.0.jar" | tee stage1-client-jar.sha256
+          echo "[STAGE1_FULL_CLIENT_SERVER] CLIENT_AICRAFT_JAR_STAGE_PASS"
+
+      - name: Install matching standalone NeoForge dedicated server and stage the same AICraft JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          server_root="$GITHUB_WORKSPACE/run/installed-server"
+          mkdir -p "$server_root"
+          java -Djava.awt.headless=true -jar neoforge-installer.jar --installServer "$server_root"
+          test -f "$server_root/run.sh"
+          mkdir -p "$server_root/mods" "$server_root/logs"
+          install -m 0644 build/libs/aicraft-2.0.0.jar "$server_root/mods/aicraft-2.0.0.jar"
+          cmp build/libs/aicraft-2.0.0.jar "$server_root/mods/aicraft-2.0.0.jar"
+          printf 'eula=true\n' > "$server_root/eula.txt"
+          cat > "$server_root/server.properties" <<'EOF'
+          level-name=stage1-full-client-server
+          online-mode=false
+          server-port=25565
+          gamemode=creative
+          force-gamemode=true
+          difficulty=peaceful
+          spawn-protection=0
+          view-distance=5
+          simulation-distance=5
+          motd=AI Crafting Lab Stage 1 full client/server acceptance
+          EOF
+          printf '%s\n' '-Xms512M' '-Xmx2G' > "$server_root/user_jvm_args.txt"
+          sha256sum "$server_root/mods/aicraft-2.0.0.jar" | tee stage1-server-jar.sha256
+          diff -u stage1-client-jar.sha256 stage1-server-jar.sha256
+          echo "[STAGE1_FULL_CLIENT_SERVER] DEDICATED_SERVER_AND_IDENTICAL_MOD_JAR_PASS"
+
+      - name: Install Xvfb, software OpenGL, screenshot and input utilities
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          if apt-cache show libasound2t64 >/dev/null 2>&1; then
+            audio_package=libasound2t64
+          else
+            audio_package=libasound2
+          fi
+          sudo apt-get install -y xvfb imagemagick xdotool libgl1-mesa-dri libglx-mesa0 libxrandr2 libxinerama1 libxcursor1 libxi6 "$audio_package"
+          command -v xvfb-run
+          command -v import
+          command -v xdotool
+          echo "[STAGE1_FULL_CLIENT_SERVER] VIRTUAL_DISPLAY_AND_SOFTWARE_OPENGL_READY"
+
+      - name: Launch dedicated server, graphical NeoForge client, and verify player login
+        shell: bash
+        run: |
+          set -euo pipefail
+          server_root="$GITHUB_WORKSPACE/run/installed-server"
+          server_log="$server_root/stage1-client-server.log"
+          console_fifo="$RUNNER_TEMP/stage1-client-server-console"
+          rm -f "$console_fifo"
+          mkfifo "$console_fifo"
+
+          (
+            cd "$server_root"
+            timeout --signal=TERM --kill-after=20s 360s ./run.sh nogui < "$console_fifo" > "$server_log" 2>&1
+          ) &
+          server_pid=$!
+          exec 4> "$console_fifo"
+
+          ready=0
+          for attempt in $(seq 1 180); do
+            if grep -Fq 'Done (' "$server_log" 2>/dev/null; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            echo "[STAGE1_FULL_CLIENT_SERVER] SERVER_READY_FAIL"
+            tail -n 260 "$server_log" || true
+            printf 'stop\n' >&4 || true
+            exec 4>&-
+            wait "$server_pid" || true
+            exit 1
+          fi
+          if ! grep -Eq 'aicraft@2.0.0|Found mod file.*aicraft-2.0.0.jar|AI Crafting Table' "$server_log"; then
+            echo "[STAGE1_FULL_CLIENT_SERVER] SERVER_AICRAFT_LOAD_FAIL"
+            tail -n 260 "$server_log" || true
+            printf 'stop\n' >&4 || true
+            exec 4>&-
+            wait "$server_pid" || true
+            exit 1
+          fi
+          echo "[STAGE1_FULL_CLIENT_SERVER] DEDICATED_SERVER_READY_AND_MOD_LOADED"
+
+          export MC_CLIENT_ROOT="$GITHUB_WORKSPACE/run/full-minecraft-client"
+          export MC_SERVER_LOG="$server_log"
+          export MC_CLIENT_LOG="$GITHUB_WORKSPACE/run/full-minecraft-client/stage1-client.log"
+          export MC_SCREEN_PREFIX="$GITHUB_WORKSPACE/run/full-minecraft-client/stage1-client-screen"
+
+          xvfb-run -a -s '-screen 0 1280x720x24' env LIBGL_ALWAYS_SOFTWARE=1 python - <<'PY'
+          from __future__ import annotations
+          import json
+          import os
+          import shutil
+          import subprocess
+          import time
+          from pathlib import Path
+
+          import minecraft_launcher_lib
+
+          client_root = Path(os.environ["MC_CLIENT_ROOT"]).resolve()
+          server_log = Path(os.environ["MC_SERVER_LOG"]).resolve()
+          client_log = Path(os.environ["MC_CLIENT_LOG"]).resolve()
+          screenshot_prefix = Path(os.environ["MC_SCREEN_PREFIX"]).resolve()
+          minecraft_launcher_lib.install.install_minecraft_version("1.21.1", str(client_root))
+
+          versions_dir = client_root / "versions"
+          profiles = []
+          for folder in sorted(versions_dir.iterdir()):
+              if "21.1.268" not in folder.name or not folder.is_dir():
+                  continue
+              descriptor = folder / f"{folder.name}.json"
+              if descriptor.is_file():
+                  data = json.loads(descriptor.read_text(encoding="utf-8"))
+                  if data.get("inheritsFrom") == "1.21.1":
+                      profiles.append(folder.name)
+          if len(profiles) != 1:
+              raise SystemExit(f"Expected one NeoForge 1.21.1 profile, found {profiles!r}")
+          profile_id = profiles[0]
+
+          options = minecraft_launcher_lib.utils.generate_test_options()
+          username = str(options.get("username", "")).strip()
+          if not username:
+              raise SystemExit("The local Minecraft test identity has an empty username.")
+          target = "127.0.0.1:25565"
+          options.update({
+              "server": "127.0.0.1",
+              "port": "25565",
+              "quickPlayMultiplayer": target,
+              "quickPlayPath": "quickPlay/aicraft-stage1-ci-login.json",
+              "customResolution": True,
+              "resolutionWidth": "1280",
+              "resolutionHeight": "720",
+              "jvmArguments": ["-Xms512M", "-Xmx2G"],
+          })
+          command = minecraft_launcher_lib.command.get_minecraft_command(
+              profile_id, str(client_root), options
+          )
+          if "--quickPlayMultiplayer" not in command:
+              raise SystemExit("Generated client command has no Quick Play server target.")
+          index = command.index("--quickPlayMultiplayer")
+          if index + 1 >= len(command) or command[index + 1] != target:
+              raise SystemExit("Generated client command points at the wrong server.")
+          if not command or (not Path(command[0]).exists() and shutil.which(command[0]) is None):
+              raise SystemExit("Generated Minecraft command has no available Java executable.")
+
+          client_log.parent.mkdir(parents=True, exist_ok=True)
+          screenshot_prefix.parent.mkdir(parents=True, exist_ok=True)
+          env = os.environ.copy()
+          env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+          env.setdefault("MESA_GL_VERSION_OVERRIDE", "4.5")
+
+          def screenshot(suffix: str) -> None:
+              output = screenshot_prefix.with_name(screenshot_prefix.name + suffix + ".png")
+              result = subprocess.run(
+                  ["import", "-window", "root", str(output)],
+                  capture_output=True, text=True, timeout=15, check=False
+              )
+              if result.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
+                  raise SystemExit(f"Could not capture graphical Minecraft screen: {result.stderr or result.stdout}")
+              print(f"[STAGE1_FULL_CLIENT_SERVER] SCREENSHOT_PASS path={output}")
+
+          joined = False
+          started = time.monotonic()
+          captured_marks: set[int] = set()
+          welcome_dismissals: set[int] = set()
+          with client_log.open("w", encoding="utf-8", errors="replace") as output:
+              process = subprocess.Popen(
+                  command, cwd=client_root, stdout=output, stderr=subprocess.STDOUT, env=env
+              )
+              try:
+                  deadline = started + 180
+                  while time.monotonic() < deadline:
+                      elapsed = int(time.monotonic() - started)
+                      for mark in (25, 40):
+                          if elapsed >= mark and mark not in welcome_dismissals:
+                              subprocess.run(
+                                  ["xdotool", "mousemove", "--sync", "640", "672", "click", "1"],
+                                  capture_output=True, text=True, timeout=10, check=False
+                              )
+                              welcome_dismissals.add(mark)
+                      for mark in (15, 45, 90, 130):
+                          if elapsed >= mark and mark not in captured_marks:
+                              screenshot(f"-t{mark}s")
+                              captured_marks.add(mark)
+                      text = server_log.read_text(encoding="utf-8", errors="replace").casefold() if server_log.exists() else ""
+                      if username.casefold() in text and "joined the game" in text:
+                          screenshot("-joined")
+                          joined = True
+                          print(f"[STAGE1_FULL_CLIENT_SERVER] TEST_PLAYER_JOINED username={username}")
+                          break
+                      return_code = process.poll()
+                      if return_code is not None:
+                          raise SystemExit(
+                              f"Minecraft client exited before login (exit={return_code}); "
+                              f"last log lines: {client_log.read_text(encoding='utf-8', errors='replace').splitlines()[-80:]}"
+                          )
+                      time.sleep(1)
+                  if not joined:
+                      raise SystemExit(
+                          f"Test player {username!r} did not join {target}; "
+                          f"client log tail={client_log.read_text(encoding='utf-8', errors='replace').splitlines()[-100:]}; "
+                          f"server log tail={server_log.read_text(encoding='utf-8', errors='replace').splitlines()[-100:]}"
+                      )
+              finally:
+                  if process.poll() is None:
+                      process.terminate()
+                      try:
+                          process.wait(timeout=15)
+                      except subprocess.TimeoutExpired:
+                          process.kill()
+                          process.wait(timeout=10)
+
+          client_text = client_log.read_text(encoding="utf-8", errors="replace")
+          if "aicraft-2.0.0.jar" not in client_text and "AI Crafting Table" not in client_text:
+              raise SystemExit("Client log does not prove that the AICraft mod was discovered.")
+          print(f"[STAGE1_FULL_CLIENT_SERVER] CLIENT_PROFILE={profile_id}")
+          print(f"[STAGE1_FULL_CLIENT_SERVER] LOCAL_OFFLINE_TEST_USERNAME={username}")
+          print("[STAGE1_FULL_CLIENT_SERVER] GRAPHICAL_CLIENT_LOGIN_PASS")
+          PY
+
+          grep -Fq 'joined the game' "$server_log"
+          printf 'save-all flush\n' >&4
+          sleep 3
+          printf 'stop\n' >&4
+          exec 4>&-
+
+          set +e
+          wait "$server_pid"
+          server_exit=$?
+          set -e
+          if [ "$server_exit" -ne 0 ]; then
+            echo "[STAGE1_FULL_CLIENT_SERVER] SERVER_STOP_FAIL exit=$server_exit"
+            tail -n 260 "$server_log" || true
+            exit 1
+          fi
+          grep -Fq 'Saved the game' "$server_log"
+          grep -Fq 'Stopping the server' "$server_log"
+          grep -Fq 'joined the game' "$server_log"
+          echo "[STAGE1_FULL_CLIENT_SERVER] CLIENT_AND_DEDICATED_SERVER_LOGIN_SAVE_STOP_PASS"
+
+      - name: Write full client/server evidence report
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "source_head=$GITHUB_SHA"
+            echo "minecraft=$MINECRAFT_VERSION"
+            echo "neoforge=$NEOFORGE_VERSION"
+            echo "java=21"
+            echo "aicraft_jar_sha256=$(awk '{print $1}' stage1-aicraft-jar.sha256 2>/dev/null || echo NOT_BUILT)"
+            for marker in EXACT_HEAD_BUILD_PASS DEDICATED_SERVER_AND_IDENTICAL_MOD_JAR_PASS DEDICATED_SERVER_READY_AND_MOD_LOADED GRAPHICAL_CLIENT_LOGIN_PASS CLIENT_AND_DEDICATED_SERVER_LOGIN_SAVE_STOP_PASS; do
+              if grep -R -Fq "[STAGE1_FULL_CLIENT_SERVER] $marker" . run/installed-server/stage1-client-server.log run/full-minecraft-client/stage1-client.log 2>/dev/null; then
+                echo "$marker=PASS"
+              else
+                echo "$marker=NOT_PROVEN"
+              fi
+            done
+            echo "login=local synthetic offline test identity; Microsoft authentication NOT_TESTED"
+            echo "scope=Full official vanilla client/assets + NeoForge client profile, standalone NeoForge server, identical AICraft JAR on both sides, graphical client join and server save/stop."
+            echo "not_tested=Player opening the AICraft table and manually completing a recipe, external AI provider response, exact owner 172-mod pack, authenticated Microsoft account."
+          } | tee stage1-full-client-server-report.txt
+
+      - name: Upload full client/server logs, screenshots and provenance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage1-full-client-server-evidence
+          path: |
+            stage1-aicraft-jar.sha256
+            stage1-client-jar.sha256
+            stage1-server-jar.sha256
+            neoforge-installer.jar.sha256
+            stage1-full-client-server-report.txt
+            run/installed-server/stage1-client-server.log
+            run/full-minecraft-client/stage1-client.log
+            run/full-minecraft-client/stage1-client-screen*.png
+          if-no-files-found: warn
+          retention-days: 14
