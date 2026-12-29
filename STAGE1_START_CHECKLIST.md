@@ -630,11 +630,12 @@ Still NOT TESTED: authenticated graphical client/main menu, player GUI/rendering
 - Build run [51940409214](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51940409214); runtime run [51940409249](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/51940409249); runtime artifact 17908089926; build artifact 17909181425; exact tested HEAD `11f1c828b68a993129b4ce3d32bfa48f10c892a7`.
 - **Whole-list estimate: ~54%** (previous accepted ~53%); this uplift reflects the newly implemented and server-runtime-verified native Elytra feature, not the debug test ratio. The owner target **>=60% remains OPEN**, Stage 1 NOT COMPLETE.
 
-## Q-05 — utility attribute transfer adapter (partial: server verified, table integration open)
+## Q-05 — utility attribute transfer adapter (normal server result path integrated; manual GUI acceptance open)
 
-- [~] **Q-05 IMPLEMENTED / SERVER VERIFIED — NORMAL CRAFT INTEGRATION OPEN** — the independent adapter transfers approved non-combat utility modifiers from an exact unique template ingredient to a fresh registered AICraft output and reads back APPLIED. Movement-speed fixture: source `minecraft:paper` in slot 4; output `aicraft:stage1_utility_output`. The adapter is currently exercised by the opt-in server acceptance fixture; it is **not yet called by the normal AI Crafting Table result-selection path**, so do not mark the complete player-facing transfer path closed.
-- [x] **Q-05 VERIFIED** — unsupported attributes are not operationally copied; ambiguous/missing source stays UNKNOWN; duplicate modifier keys are not replaced; no generic CustomData transfer.
-- [x] **Q-05 VERIFIED** — deterministic policy regression plus real dedicated-server CREATE / save-stop / second-process RELOAD verification. Exact run [52513688377](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52513688377); logs contain `CREATE_PASS` and `RELOAD_PASS`.
+- [x] **Q-05 NORMAL ITEM RESULT PATH WIRED** — SSelectIdeaPacket.applyGeneratedResult invokes Stage1UtilityAttributeTransfer.applyGeneratedOutput on a fresh ordinary item output after server-generated identity metadata is initialized. The adapter reads aicraft.templateRegistryId from that output and requires exactly one match across the nine authoritative recipe slots. Blocks and identity-preserving special-book operations are excluded; armor remains on its dedicated adapter.
+- [x] **Q-05 DUPLICATE-SAFE ATTRIBUTE VERIFICATION** — the exact allowed utility modifier is either added to the output or, when the legacy native transfer already placed the exact value there, read back and recorded APPLIED without adding a duplicate. The existing GeneratedItem native attribute path is preserved; Q-05's own non-combat allowlist does not rewrite legacy behavior. Unsupported Q-05 entries remain PRESERVED_NOT_APPLIED; missing/ambiguous source stays UNKNOWN; no generic CustomData transfer.
+- [x] **Q-05 SERVER ACCEPTANCE** — independent Stage 1 output and normal AICraft result-stack contract are both checked; includes exact pre-existing modifier/no-duplicate, absent/ambiguous source and unsupported combat-attribute cases. First process CREATE/save and second-process RELOAD are required by the full-runtime workflow: [52575763119](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763119). Logs gate NORMAL_FLOW_CREATE_PASS and NORMAL_FLOW_RELOAD_PASS.
+- [~] **MANUAL GUI / PLAYER-DRIVEN CRAFT OPEN** — graphical client startup and local server join are verified, but no automated or owner-driven AICraftingTable GUI click, idea selection or real player craft is claimed. Microsoft authentication is not tested.
 
 
 ## DEC-20261228-001 — owner differentiator: easy installation + flexibility
@@ -707,3 +708,21 @@ Q-05 exact server evidence from full-runtime logs:
 - Same-concept repeat history and prompt/context survive server restart, but the explicit multi-variation user selector and real AI response behaviour remain subject to owner GUI acceptance.
 
 `main`, PR #14 and preservation branches remain untouched. Only `start-testing` was used for Minecraft execution.
+
+## ACCEPTANCE ADDENDUM — Q-05 normal item result integration (2026-12-29)
+
+**Verified code HEAD:** f318c610944d35df585ecc32a26cf3ca442637a7 on start-testing.
+
+The ordinary server result path now calls the Q-05 adapter after the normal generator creates and initializes its fresh AICraft item stack. The adapter obtains the selected template ID from server-authored output metadata and verifies a unique exact identity match within the nine real recipe slots. It runs before SpecialItemManager registration and result arming. Blocks and identity-preserving book operations are skipped; armor uses its dedicated adapter.
+
+The adapter merges with the current output component. If an exact allowlisted utility modifier was already transferred by the retained legacy native attribute path, Q-05 verifies the existing modifier on the output and records APPLIED without duplication. If an allowlisted utility modifier is absent, Q-05 applies it and reads it back. Non-allowlisted fields are not added by Q-05. The legacy native attribute path itself remains unchanged because existing generated-tool runtime tests assert its behavior.
+
+Acceptance evidence on the same code HEAD:
+- Build [52575763136](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763136): PASS.
+- Runtime smoke [52575763103](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763103): PASS; 41/41 self-test and debug audit passed in both server processes; block self-test 8/8; six block shapes passed CREATE and RELOAD.
+- Representative compatibility [52575763134](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763134): PASS with pinned JEI, Curios API, Waystones, Balm and mezz_config; this is not the owner's full modpack.
+- Full client/server [52575763119](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763119): PASS; the workflow required Q-05 NORMAL_FLOW_CREATE_PASS and NORMAL_FLOW_RELOAD_PASS from separate server processes, then confirmed graphical client join, save and stop.
+
+The full-runtime test uses a synthetic offline CI identity. It does not test Microsoft authentication, manual AICraftingTable GUI use, idea selection or owner-driven player crafting. The normal-output acceptance fixture exercises the exact Q-05 result-stack adapter contract; it is not represented as a manual GUI acceptance test.
+
+The whole Stage 1 estimate remains approximately 60%. The previously accepted checkpoint is now backed by this additional normal-result path integration, but this update does not award percentage for documentation or CI setup alone. Stage 1 remains NOT COMPLETE; Stage 2 is not authorized. main, PR #14, preservation branches and user world/config/mod/archive data remain untouched.

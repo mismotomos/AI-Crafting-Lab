@@ -1571,3 +1571,28 @@ Therefore:
 - The owner GUI/manual crafting, authenticated login, full owner modpack and original 2.0.0 parity remain open.
 
 Canonical checklist updated in `STAGE1_START_CHECKLIST.md` at commit `7201806a4cd71a890ff6236c046e37536d89c8ef`.
+
+## Q-05 NORMAL RESULT PATH INTEGRATION — VERIFIED FOLLOW-UP (2026-12-29)
+
+**Exact code HEAD tested:** f318c610944d35df585ecc32a26cf3ca442637a7 on start-testing.
+
+The earlier CORRECTION-20261229-Q05 accurately recorded the original 60% checkpoint boundary: at that earlier HEAD the adapter existed only in the opt-in server fixture and was not wired into the normal output path. This follow-up supersedes that open status for the current code.
+
+- SSelectIdeaPacket.applyGeneratedResult now calls Stage1UtilityAttributeTransfer.applyGeneratedOutput for ordinary generated item results after their server-side identity metadata has been initialized and before the item is registered with SpecialItemManager and armed in the table result.
+- The adapter reads the selected template registry ID from the generated output's server-authored aicraft.templateRegistryId value. It requires the exact template identity to occur exactly once in the nine authoritative recipe slots; absent and ambiguous source cases fail closed.
+- Block results and identity-preserving special-book operations are excluded. Armor outputs remain under the dedicated armor adapter.
+- Existing native GeneratedItem attribute-state behavior is intentionally preserved. Q-05 adds allowed utility modifiers when absent; exact pre-existing values are verified from the output component and logged APPLIED without duplicate insertion. The exact existing-value case is part of the server acceptance fixture. Non-allowlisted entries are not applied by Q-05; this does not claim that all older attribute behavior has been removed.
+- The acceptance fixture checks independent Stage 1 output, ordinary AICraft result-stack contract, absent/ambiguous source, unsupported combat modifier rejection by Q-05, and exact already-present modifier/no-duplicate. First server process saves both outputs; a second server process reloads and verifies the normal output identity, selected template, modifier and APPLIED ledger.
+
+### Exact-head evidence
+
+- Build [52575763136](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763136) — PASS.
+- Runtime smoke [52575763103](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763103) — PASS; 41/41 self-test and DEBUG AUDIT PASSED in both server processes; block self-test 8/8; six block shapes have CREATE and RELOAD markers.
+- Representative third-party compatibility [52575763134](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763134) — PASS; pinned representative set only, not the owner's complete modpack.
+- Full MC 1.21.1 / NeoForge 21.1.268 client + dedicated server [52575763119](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52575763119) — PASS. The workflow explicitly requires NORMAL_FLOW_CREATE_PASS and NORMAL_FLOW_RELOAD_PASS before final success, then verifies graphical client join/save/stop.
+
+### Remaining boundary
+
+The normal result adapter is wired in source and its normal-stack acceptance fixture passes server CREATE/RELOAD. However, the full graphical client test does not click through the AICraftingTable GUI, select an idea, call a real external AI provider or execute a user-driven craft. Microsoft authentication remains NOT TESTED. The representative mod fixture is not the owner's full modpack. Brush archaeology still uses a FakePlayer server diagnostic rather than a real graphical player. Original 2.0.0 parity, remaining foreign capability/state adapters and clean-room provenance remain open.
+
+The whole-list Stage 1 estimate remains approximately 60%, with stronger evidence for Q-05 normal result-path integration. This is a package-level judgment, not a percentage derived from the 41/41 suite. Stage 1 remains NOT COMPLETE; Stage 2 is not authorized. main, PR #14, preservation branches and the owner's test world/config/mod/archive contents remain untouched.
