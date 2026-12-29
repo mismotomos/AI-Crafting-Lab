@@ -105,6 +105,35 @@ public class ItemIdeas {
     }
 
     /**
+     * Automatic mode must not promise a specialized crafting family unless the
+     * live 3x3 grid proves that recipe shape. Unsupported AI labels are safely
+     * reduced to an ordinary generated item; valid shapes remain unchanged.
+     */
+    public void enforceRecipeSupportedOutputFamilies(ItemStackArray recipe) {
+        var shape = recipe == null ? null
+                : com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher.match(recipe);
+        boolean miningTool = shape != null && java.util.Set.of(
+                "Pickaxe", "Axe", "Shovel", "Hoe").contains(shape.shapeName());
+        boolean armor = shape != null && java.util.Set.of(
+                "Helmet", "Chestplate", "Leggings", "Boots").contains(shape.shapeName());
+        boolean brush = shape != null && "Brush".equals(shape.shapeName());
+
+        for (int i = 0; i < 3; i++) {
+            String kind = normalizeOutputKind(outputKinds[i]);
+            if (("tool".equals(kind) && !miningTool)
+                    || ("armor".equals(kind) && !armor)
+                    || ("brush".equals(kind) && !brush)) {
+                outputKinds[i] = "item";
+                mechanicRequired[i] = false;
+                mechanicVerified[i] = true;
+                mechanicDescriptions[i] = "Automatic recipe check: no matching 3x3 "
+                        + kind + " pattern was found; kept this as a normal AICraft item.";
+                candidateImplementationIds[i] = "";
+            }
+        }
+    }
+
+    /**
      * Applies the output family explicitly selected in the workbench before
      * the idea list is returned to the client. This keeps the server's pending
      * selection and the later generation request on the same typed contract.
