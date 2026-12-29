@@ -135,6 +135,7 @@ public record LiveRecipeSnapshot(
         List<String> unknown = new ArrayList<>();
         if (energy.state() == EnergyState.UNKNOWN) {
             unknown.add("slot " + slot + ": energy capability exists but its state could not be read");
+        }
         return new SlotSnapshot(slot, stack, fact, energy.stored(), energy.capacity(),
                 energy.state(), safeComponentSummary(stack), unknown);
     }
