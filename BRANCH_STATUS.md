@@ -213,3 +213,13 @@ The live AICraft debug audit reported **41/41 PASS** and `DEBUG AUDIT PASSED` in
 - Graphical client launch, authenticated player login, GUI/table interaction, external AI provider response/image, actual owner modpack, multiplayer/reconnect, client rendering/sync and full original AICraftingTable 2.0.0 behavior parity: **NOT TESTED / OPEN**.
 
 This closes the focused server-side native BrushItem CREATE/VERIFY test. It does not prove graphical-client or real-player GUI acceptance. This was a test-harness/verification correction, so the full Stage 1 estimate remains **approximately 53%** and the owner's 60% target remains open. `main` is untouched; PR #14 remains Draft.
+
+
+## DEC-20261229-CLIENT-001 — canonical full client + server test lane
+
+- Minecraft launch is restricted to this branch: `start-testing`. Feature/development branches may build, but must not boot a Minecraft client or server.
+- The full-runtime workflow now includes the real graphical NeoForge 1.21.1 client, NeoForge 21.1.268 client profile, and standalone dedicated server. The same freshly built AICraft JAR is copied to both and compared byte-for-byte.
+- The workflow launches the client under Xvfb/software OpenGL, Quick-Play connects to the dedicated server at `127.0.0.1:25565`, waits for the generated test username to appear in the server's `joined the game` log, captures screenshots, then flushes the world save and stops the server.
+- The first server boot/reload tests keep `online-mode=true`. Only the final disposable local CI server pass switches to `online-mode=false` and binds to `127.0.0.1` for the synthetic launcher test identity; no Microsoft account token or password is used.
+- Microsoft account authentication and manual AICraft table/recipe GUI interaction remain separate NOT_TESTED checks.
+- Exact-head Build and full client/server runtime evidence for the commit containing this change must be checked before recording PASS.
