@@ -39,6 +39,7 @@ public final class CraftIntentAnalyzer {
         BLOCK_CUSTOM,
         ANVIL_BLOCK,
         TOOL_PICKAXE,
+        TOOL_AXE,
         TOOL_SHOVEL,
         TOOL_HOE,
         STAFF,
@@ -203,6 +204,8 @@ public final class CraftIntentAnalyzer {
     }
 
     private static final Set<Integer> PICKAXE = Set.of(0, 1, 2, 4, 7);
+    private static final Set<Integer> AXE_LEFT = Set.of(0, 1, 3, 4, 7);
+    private static final Set<Integer> AXE_RIGHT = Set.of(1, 2, 4, 5, 7);
     private static final Set<Integer> SHOVEL = Set.of(1, 4, 7);
     private static final Set<Integer> STAFF = Set.of(0, 4, 8);
     private static final Set<Integer> WAND = Set.of(1, 4);
@@ -314,6 +317,14 @@ public final class CraftIntentAnalyzer {
                 && hasHandles(grid, 4, 7)) {
             matches.add(tool(Intent.TOOL_PICKAXE, "pickaxe-three-head-two-handle",
                     List.of(0, 1, 2), 5));
+        }
+        if (occupied.equals(AXE_LEFT) && isToolHead(grid, List.of(0, 1, 3))
+                && hasHandles(grid, 4, 7)) {
+            matches.add(tool(Intent.TOOL_AXE, "axe-head-left-two-handle", List.of(0, 1, 3), 5));
+        }
+        if (occupied.equals(AXE_RIGHT) && isToolHead(grid, List.of(1, 2, 5))
+                && hasHandles(grid, 4, 7)) {
+            matches.add(tool(Intent.TOOL_AXE, "axe-head-right-two-handle", List.of(1, 2, 5), 5));
         }
         if (occupied.equals(SHOVEL) && isToolHead(grid, List.of(1))
                 && hasHandles(grid, 4, 7)) {
@@ -649,6 +660,7 @@ public final class CraftIntentAnalyzer {
                     || containsNameToken(value, "нажимн");
             case BLOCK_CUSTOM -> isCustomBlockConcept(value);
             case TOOL_PICKAXE -> containsNameToken(value, "pickaxe") || containsNameToken(value, "кирк");
+            case TOOL_AXE -> containsNameToken(value, "axe") || containsNameToken(value, "топор");
             case TOOL_SHOVEL -> containsNameToken(value, "shovel") || containsNameToken(value, "лопат");
             case TOOL_HOE -> containsNameToken(value, "hoe") || containsNameToken(value, "мотыг");
             case STAFF -> magicIntentForName(value) == Intent.STAFF;
@@ -723,6 +735,34 @@ public final class CraftIntentAnalyzer {
                 || mixedPickaxe.confidence() != Confidence.HIGH
                 || mixedPickaxe.ingredientRoles().get(0) != Role.TOOL_HEAD_MATERIAL
                 || mixedPickaxe.ingredientRoles().get(4) != Role.HANDLE) return false;
+
+        Decision leftAxe = analyze(grid("Mixed Alloy Axe",
+                slot(0, "example:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(1, "example:copper_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "copper", 2),
+                slot(3, "minecraft:diamond", false, Set.of(), Set.of(), Set.of(), false, false, false, "diamond", 4),
+                slot(4, "minecraft:stick", false, Set.of("forge:tool_handles"), Set.of(), Set.of(), false, false, false, "wood", 1),
+                slot(7, "minecraft:stick", false, Set.of("forge:tool_handles"), Set.of(), Set.of(), false, false, false, "wood", 1)));
+        if (leftAxe.intent() != Intent.TOOL_AXE
+                || leftAxe.ingredientRoles().get(0) != Role.TOOL_HEAD_MATERIAL
+                || leftAxe.ingredientRoles().get(4) != Role.HANDLE) return false;
+
+        Decision rightAxe = analyze(grid("Mixed Alloy Axe",
+                slot(1, "example:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(2, "example:copper_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "copper", 2),
+                slot(5, "minecraft:diamond", false, Set.of(), Set.of(), Set.of(), false, false, false, "diamond", 4),
+                slot(4, "minecraft:stick", false, Set.of("forge:tool_handles"), Set.of(), Set.of(), false, false, false, "wood", 1),
+                slot(7, "minecraft:stick", false, Set.of("forge:tool_handles"), Set.of(), Set.of(), false, false, false, "wood", 1)));
+        if (rightAxe.intent() != Intent.TOOL_AXE
+                || rightAxe.ingredientRoles().get(5) != Role.TOOL_HEAD_MATERIAL) return false;
+
+        Decision wrongAxe = analyze(grid("Mixed Alloy Axe",
+                slot(0, "example:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
+                slot(1, "example:copper_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "copper", 2),
+                slot(2, "minecraft:diamond", false, Set.of(), Set.of(), Set.of(), false, false, false, "diamond", 4),
+                slot(4, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1),
+                slot(7, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1)));
+        if (wrongAxe.intent() != Intent.AMBIGUOUS
+                || !"tool-pattern-mismatch".equals(wrongAxe.matchedPattern())) return false;
 
         Decision mismatchedName = analyze(grid("Iron Shovel",
                 slot(0, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
