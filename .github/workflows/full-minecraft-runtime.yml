@@ -72,7 +72,7 @@ jobs:
           import os
           from pathlib import Path
 
-          manifest = json.loads((Path("1.21.1 NeoForge") / "mmc-pack.json").read_text(encoding="utf-8"))
+          manifest = json.loads((Path(os.environ["INSTANCE_ROOT"]) / "mmc-pack.json").read_text(encoding="utf-8"))
           versions = {
               component["uid"]: component["version"]
               for component in manifest["components"]
