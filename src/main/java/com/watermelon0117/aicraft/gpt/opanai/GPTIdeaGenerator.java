@@ -114,7 +114,7 @@ public class GPTIdeaGenerator {
                 });
     }
 
-    private static ItemIdeas ensureRequiredToolIdea(ItemIdeas ideas, RecipeShapeMatcher.Match match, String lang) {
+    public static ItemIdeas ensureRequiredToolIdea(ItemIdeas ideas, RecipeShapeMatcher.Match match, String lang) {
         if (ideas == null) ideas = new ItemIdeas();
         if (match == null) return ideas;
         String shape = match.shapeName();

@@ -64,6 +64,12 @@ public final class Stage1ExtensionSuite {
         }
         System.out.println("[AICraft clean-room verification] Combined ITEM + BLOCK registry catalogue: PASS");
 
+        if (!com.watermelon0117.aicraft.gpt.delegate.IdeaGenerator.selfTestRecipeBlockIdeaInference()) {
+            throw new AssertionError(
+                    "Legacy idea provider failed to expose a supported block result for shaped block and block-material recipes.");
+        }
+        System.out.println("[AICraft clean-room verification] Legacy provider block output-family recovery: PASS");
+
         System.out.println("[AICraft clean-room verification] Stage 1 extension suite: ALL PASS");
     }
 }

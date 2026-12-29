@@ -16,6 +16,7 @@ import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
 import com.watermelon0117.aicraft.items.AICraftElytraItem;
 import com.watermelon0117.aicraft.items.MainItem;
+import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -30,6 +31,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -211,6 +213,15 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] TABLE_RESULT_CREATE_PASS task={} output={} slots={}",
                 taskId, BLOCK_ID, recipe.items.length);
 
+        // Exercise the same server-side container click path as a real player.
+        // Earlier smoke coverage only armed the result slot and then tested
+        // BlockItem.useOn separately; this now proves a block can be picked up.
+        verifyResultTakeThroughMenu(level, 36, BLOCK_ID, output);
+
+        ItemStack genericMenuOutput = createGenericMenuOutput();
+        verifyResultTakeThroughMenu(
+                level, 52, "primary_runtime_smoke_generic_menu", genericMenuOutput);
+
         FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
         fakePlayer.setPos(supportPos.getX() + 0.5, supportPos.getY() + 1.0, supportPos.getZ() + 0.5);
         ItemStack placementStack = output.copy();
@@ -250,6 +261,7 @@ public final class RuntimeSmokeTest {
         verifyBlockData(MainItem.getAICraftData(storedOutput), "chest-stored generated block immediately after creation");
         ItemStack generatedElytra = createElytraOutput();
         verifyElytraOutput(generatedElytra, level, true);
+        verifyResultTakeThroughMenu(level, 68, ELYTRA_ID, generatedElytra);
         chest.setItem(1, generatedElytra.copy());
         chest.setChanged();
         ItemStack storedElytra = chest.getItem(1);
@@ -717,6 +729,72 @@ public final class RuntimeSmokeTest {
             }
         }
         return false;
+    }
+
+    /**
+     * Opens the production crafting-table menu around a real server FakePlayer,
+     * clicks RESULT_SLOT with the normal PICKUP action and verifies that the
+     * exact generated output reaches the cursor while each occupied ingredient
+     * is consumed once. The test deliberately runs for BLOCK, generic ITEM and
+     * native Elytra outputs; all are expected to use the same result contract.
+     */
+    private static void verifyResultTakeThroughMenu(
+            ServerLevel level, int offsetX, String expectedId, ItemStack expectedOutput) {
+        BlockPos tablePos = testPosition(level, offsetX, 0, 44);
+        level.getChunkAt(tablePos);
+        level.setBlock(tablePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(tablePos, BlockInit.AI_CRAFTING_TABLE.get().defaultBlockState(), Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(tablePos) instanceof AICraftingTableBlockEntity table)) {
+            throw new IllegalStateException("Could not create a result-take test crafting table at " + tablePos);
+        }
+
+        ItemStack[] ingredients = new ItemStack[9];
+        java.util.Arrays.fill(ingredients, ItemStack.EMPTY);
+        ingredients[4] = new ItemStack(Items.STONE, 2);
+        ItemStackArray recipe = new ItemStackArray(ingredients);
+        for (int i = 0; i < ingredients.length; i++) {
+            table.getInventory().setStackInSlot(i + 1, ingredients[i].copy());
+        }
+        int taskId = table.beginGeneration(recipe);
+        if (taskId < 0 || !table.armGeneratedResult(taskId, expectedOutput.copy(), recipe)) {
+            throw new IllegalStateException("Could not arm output for actual menu interaction: " + expectedId);
+        }
+
+        FakePlayer crafter = FakePlayerFactory.getMinecraft(level);
+        crafter.setPos(tablePos.getX() + 0.5, tablePos.getY() + 0.5, tablePos.getZ() + 0.5);
+        AICraftingTableMenu menu = new AICraftingTableMenu(
+                700 + offsetX, crafter.getInventory(), table);
+        crafter.containerMenu = menu;
+        if (!menu.getSlot(AICraftingTableMenu.RESULT_SLOT).mayPickup(crafter)) {
+            throw new IllegalStateException("ResultSlotItemHandler rejected a valid generated output: " + expectedId);
+        }
+
+        menu.clicked(AICraftingTableMenu.RESULT_SLOT, 0, ClickType.PICKUP, crafter);
+        ItemStack taken = menu.getCarried();
+        if (taken.isEmpty() || !MainItem.isMainItem(taken)
+                || !expectedId.equals(MainItem.getID(taken))) {
+            throw new IllegalStateException("Actual crafting-menu click did not return the exact fresh AICraft output: "
+                    + expectedId + "; carried=" + taken);
+        }
+        ItemStack remainingIngredient = table.getInventory().getStackInSlot(5);
+        if (!table.getInventory().getStackInSlot(0).isEmpty()
+                || table.isGeneratedResultReady()
+                || !remainingIngredient.is(Items.STONE)
+                || remainingIngredient.getCount() != 1) {
+            throw new IllegalStateException("Crafting-menu click did not clear the result and consume exactly one ingredient: "
+                    + expectedId + "; remaining=" + remainingIngredient);
+        }
+        LOGGER.info("[AICRAFT_TABLE_MENU] RESULT_TAKE_PASS output={} class={} carried={} ingredientsConsumed=1",
+                expectedId, taken.getItem().getClass().getName(), taken.getCount());
+    }
+
+    private static ItemStack createGenericMenuOutput() {
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:paper";
+        design.output_kind = "item";
+        return GeneratedItem.makeItem(
+                design, "primary_runtime_smoke_generic_menu", "Primary Runtime Generic Menu Item", null);
     }
 
     private static ItemStack createElytraOutput() {

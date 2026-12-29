@@ -2,7 +2,7 @@ name: Integration branch Minecraft 1.21.1 world + ten-second client captures
 
 on:
   push:
-    branches: [ chief/stage1-integration-2026-12-29 ]
+    branches: [ chief/stage1-integration-2026-12-29, chief/stage1-all-output-routes-2026-12-29 ]
   workflow_dispatch:
 
 permissions:

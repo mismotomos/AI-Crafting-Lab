@@ -124,6 +124,15 @@ public record ShapedBlockRecipe(AIBlockShape shape, ItemStack material) {
     }
 
     public static Optional<ShapedBlockRecipe> match(ItemStack[] grid, String id) {
+        return matchAny(grid).filter(recipe -> names(recipe.shape(), id));
+    }
+
+    /**
+     * Detects a supported block-shape ingredient layout without requiring an
+     * AI-generated result name. This lets the legacy idea provider offer the
+     * correct block family instead of silently turning every choice into ITEM.
+     */
+    public static Optional<ShapedBlockRecipe> matchAny(ItemStack[] grid) {
         if (grid == null || grid.length != 9) {
             return Optional.empty();
         }
@@ -146,7 +155,6 @@ public record ShapedBlockRecipe(AIBlockShape shape, ItemStack material) {
         }
         ItemStack found = material;
         return layoutOf(cells.toString())
-                .filter(shape -> names(shape, id))
                 .map(shape -> new ShapedBlockRecipe(shape, found));
     }
 
