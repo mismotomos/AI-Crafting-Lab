@@ -7,6 +7,7 @@ import com.mismotomos.aicraft.composition.RecipeBatchSampler;
 import com.mismotomos.aicraft.runtime.LiveRecipeSnapshot;
 import com.mismotomos.aicraft.runtime.LiveTemplateCatalogBridge;
 import com.mismotomos.aicraft.runtime.Stage1CraftingDesignService;
+import com.mismotomos.aicraft.runtime.Stage1RuntimeBootstrap;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
@@ -14,6 +15,7 @@ import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.init.ItemInit;
@@ -145,6 +147,37 @@ public final class RuntimeSmokeTest {
             LOGGER.info("[AICRAFT_STAGE1_RUNTIME] LIVE_TEMPLATE_CATALOG_PASS items={} blocks={} searchable={} genericOutputTemplates={} modNamespaces={} generation={}",
                     registry.itemCount(), registry.blockCount(), registry.searchableTemplateCount(),
                     registry.genericItemTemplateIds().size(), registry.modNamespaces().size(), registry.generation());
+
+            Item stage1NeutralTemplate = Stage1RuntimeBootstrap.GENERIC_BASE_TEMPLATE.get();
+            String stage1NeutralId = BuiltInRegistries.ITEM.getKey(stage1NeutralTemplate).toString();
+            if (!registry.genericItemTemplateIds().contains(stage1NeutralId)
+                    || !LiveTemplateCatalogBridge.supportsGenericItemAdapter(stage1NeutralTemplate)
+                    || !GeneratedItemClassRegistry.templateOutputAdapterIdsFor(stage1NeutralTemplate)
+                            .contains("aicraft:stage1_generic_item")) {
+                throw new IllegalStateException(
+                        "The neutral Stage 1 source template is not wired to its trusted Visual Architect output adapter.");
+            }
+            ItemResult stage1Design = new ItemResult();
+            stage1Design.implementation_type = "item";
+            stage1Design.implementation_id = stage1NeutralId;
+            stage1Design.output_adapter_id = "aicraft:stage1_generic_item";
+            stage1Design.output_kind = "item";
+            stage1Design.special_book_operation = "none";
+            ItemStack stage1AdapterOutput = GeneratedItem.makeItem(
+                    stage1Design, "stage1_trusted_adapter_smoke", "Stage1 Trusted Adapter Smoke", null);
+            CompoundTag stage1AdapterData = MainItem.getAICraftData(stage1AdapterOutput);
+            if (stage1AdapterOutput.getItem() != ItemInit.MAIN_ITEM.get()
+                    || !MainItem.isMainItem(stage1AdapterOutput)
+                    || !"stage1_trusted_adapter_smoke".equals(MainItem.getID(stage1AdapterOutput))
+                    || !stage1NeutralId.equals(stage1AdapterData.getString("templateRegistryId"))
+                    || !"trusted_output:aicraft:stage1_generic_item".equals(
+                            stage1AdapterData.getString("outputAdapterId"))) {
+                throw new IllegalStateException(
+                        "The exact Stage 1 trusted adapter did not produce a fresh, registered AICraft MainItem.");
+            }
+            LOGGER.info("[AICRAFT_STAGE1_RUNTIME] TRUSTED_VISUAL_OUTPUT_ADAPTER_PASS template={} adapter={} output={}",
+                    stage1NeutralId, stage1AdapterData.getString("outputAdapterId"),
+                    BuiltInRegistries.ITEM.getKey(stage1AdapterOutput.getItem()));
 
             RecipeBatchSampler.Batch sampled = RecipeBatchSampler.sample(
                     server.overworld(), 10, 0x41494352414654L);
