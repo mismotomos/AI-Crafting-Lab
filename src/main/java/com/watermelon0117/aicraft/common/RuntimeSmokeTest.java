@@ -10,6 +10,7 @@ import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.delegate.IdeaGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.init.ItemInit;
@@ -118,6 +119,11 @@ public final class RuntimeSmokeTest {
                 throw new IllegalStateException("The existing AICraft block self-test failed; see its individual checks above.");
             }
             LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] BLOCK_SELFTEST_PASS");
+
+            if (!IdeaGenerator.selfTestRecipeBlockIdeaInference()) {
+                throw new IllegalStateException("Legacy idea provider did not expose block output families for valid block recipes.");
+            }
+            LOGGER.info("[AICRAFT_PRIMARY_RUNTIME] LEGACY_BLOCK_OUTPUT_FAMILY_INFERENCE_PASS");
 
             if ("create".equals(mode)) {
                 create(server);
