@@ -290,10 +290,11 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
 
             ItemStackArray recipeSnapshot = ItemStackArray.deepCopy(serverRecipe);
 
-            // Clean-room Stage 1 handles safe ordinary-item cases through the
-            // exact live snapshot/catalogue/adapter path. More specialized
-            // families remain on their established routes until their
-            // independent adapters pass Stage 1 acceptance tests.
+            // Stage 1 first classifies the exact live grid and chooses one
+            // evidence-backed generic template. The original Visual Architect
+            // then generates the actual PNG and fresh AICraft MainItem using
+            // that exact template. The clean-room proof is stamped onto the
+            // same output before the normal texture/result-slot installation.
             if (!override && "item".equals(selectedOutputKind)
                     && !serverRecipe.hasBookModifierWithTarget()) {
                 try {
@@ -302,32 +303,45 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
                     Stage1CraftingDesignService.DesignResult stage1 =
                             Stage1CraftingDesignService.design(liveSnapshot, selectedName);
                     if (stage1.status() == Stage1CraftingDesignService.Status.READY) {
-                        ItemStack stage1Output = stage1.output();
-                        CraftVariationHistorySavedData.attachVariationMetadata(
-                                stage1Output, variationContext);
-                        SpecialItemManager.get(level).put(stage1Output);
-                        ItemStack canonical = SpecialItemManager.get(level).getItem(stage1.generatedId());
-                        RecipeManager.get().addRecipe(canonical, recipeSnapshot.items, false);
-                        if (!be.armGeneratedResult(taskID, canonical, recipeSnapshot)) {
-                            SpecialItemManager.get(level).remove(stage1.generatedId());
-                            RecipeManager.get().removeItem(stage1.generatedId());
-                            throw new IllegalStateException(
-                                    "The crafting table rejected the verified clean-room Stage 1 output.");
-                        }
-                        if (variationContext.enabled()) {
-                            try {
-                                CraftVariationHistorySavedData.get(server).recordAcceptedVariant(
-                                        player.getUUID(), variationConceptName, recipeSnapshot,
-                                        canonical, variationContext);
-                            } catch (RuntimeException historyError) {
-                                java.util.logging.Logger.getLogger("aicraft").warning(
-                                        "Could not persist accepted Stage 1 variation: "
-                                                + historyError.getMessage());
-                            }
-                        }
-                        if (player.containerMenu == menu && menu.blockEntity == be) {
-                            menu.syncResultSlot(player);
-                        }
+                        String requiredTemplateId = stage1.plan().templateDecision()
+                                .selected().orElseThrow().registryId();
+                        String resultID = selectedID;
+                        String resultName = selectedName;
+                        new ItemGenerator().generate(
+                                resultID, resultName, recipeSnapshot, player.getStringUUID(),
+                                requiredTemplateId, "item", variationContext)
+                                .whenComplete((generatedItem, generationError) -> server.execute(() -> {
+                                    if (generationError != null) {
+                                        applyGeneratedFailure(
+                                                level, player, pos, recipeSnapshot, taskID, generationError);
+                                        return;
+                                    }
+                                    try {
+                                        if (generatedItem == null || generatedItem.generatedBlock() != null
+                                                || generatedItem.itemStack() == null
+                                                || generatedItem.itemStack().isEmpty()
+                                                || generatedItem.rawTexture() == null
+                                                || generatedItem.rawTexture().length == 0) {
+                                            throw new IllegalStateException(
+                                                    "Stage 1 requires the Visual Architect to return a fresh item and a real PNG texture.");
+                                        }
+                                        Stage1CraftingDesignService.StampResult stamped =
+                                                Stage1CraftingDesignService.stampVisualArchitectOutput(
+                                                        liveSnapshot, stage1.plan(), requiredTemplateId,
+                                                        generatedItem.itemStack());
+                                        if (!stamped.accepted()) {
+                                            throw new IllegalStateException(
+                                                    "Stage 1 rejected the Visual Architect result: "
+                                                            + stamped.explanation());
+                                        }
+                                        applyGeneratedResult(level, player, menu, pos,
+                                                resultID, resultName, variationConceptName,
+                                                recipeSnapshot, taskID, generatedItem, variationContext);
+                                    } catch (Throwable applyError) {
+                                        applyGeneratedFailure(
+                                                level, player, pos, recipeSnapshot, taskID, applyError);
+                                    }
+                                }));
                         return;
                     }
                 } catch (RuntimeException stage1Error) {
