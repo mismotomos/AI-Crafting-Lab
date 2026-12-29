@@ -6,6 +6,7 @@ import com.watermelon0117.aicraft.AICraftingTable;
 import com.mismotomos.aicraft.composition.RecipeBatchSampler;
 import com.mismotomos.aicraft.runtime.LiveRecipeSnapshot;
 import com.mismotomos.aicraft.runtime.LiveTemplateCatalogBridge;
+import com.mismotomos.aicraft.runtime.Stage1CraftingDesignService;
 import com.watermelon0117.aicraft.blockentities.AIBlockEntity;
 import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
@@ -158,6 +159,26 @@ public final class RuntimeSmokeTest {
             LOGGER.info("[AICRAFT_STAGE1_RUNTIME] LIVE_RECIPE_SNAPSHOT_PASS slots={} fingerprint={} unknownFacts={}",
                     liveSnapshot.slots().size(), liveSnapshot.fingerprint(),
                     liveSnapshot.unknownFacts().size());
+
+            if (!com.mismotomos.aicraft.debug.DegCraftingCommand.isVerifierInstalled()) {
+                throw new IllegalStateException("Stage 1 did not connect its verifier to /degcrafting on server start.");
+            }
+            ItemStack[] basicFixtureGrid = new ItemStack[9];
+            java.util.Arrays.fill(basicFixtureGrid, ItemStack.EMPTY);
+            basicFixtureGrid[4] = new ItemStack(Items.STICK);
+            var basicFixtureCase = new RecipeBatchSampler.RecipeCase(
+                    "aicraft:stage1_generic_item_fixture",
+                    java.util.Arrays.asList(basicFixtureGrid),
+                    new ItemStack(Items.PAPER), "minecraft:paper",
+                    "Plain Material Token", RecipeBatchSampler.ExpectedFamily.ITEM);
+            var basicVerification = Stage1CraftingDesignService.verifySample(
+                    server.overworld(), basicFixtureCase);
+            if (basicVerification.status() != com.mismotomos.aicraft.debug.DegCraftingCommand.Status.PASS) {
+                throw new IllegalStateException("The live fresh-item verifier failed: "
+                        + basicVerification.summary());
+            }
+            LOGGER.info("[AICRAFT_STAGE1_RUNTIME] FRESH_GENERAL_ITEM_OUTPUT_PASS {}",
+                    basicVerification.summary());
             LOGGER.info("[AICRAFT_STAGE1_RUNTIME] BATCH_SAMPLER_PASS requested=10 selected={} loaded={} rejected={} seed={}",
                     sampled.selectedCount(), sampled.availableCraftingRecipes(),
                     sampled.rejectedRecipeCount(), sampled.seed());
@@ -202,6 +223,41 @@ public final class RuntimeSmokeTest {
             } catch (Throwable stopError) {
                 LOGGER.error("[AICRAFT_PRIMARY_RUNTIME] Graceful stop request failed", stopError);
             }
+        }
+    }
+
+    private static ItemStack createStage1SmokeOutput(ServerLevel level) {
+        ItemStack[] grid = new ItemStack[9];
+        java.util.Arrays.fill(grid, ItemStack.EMPTY);
+        grid[4] = new ItemStack(Items.STICK);
+        LiveRecipeSnapshot snapshot = LiveRecipeSnapshot.capture(
+                level, grid, "Plain Material Token");
+        Stage1CraftingDesignService.DesignResult result =
+                Stage1CraftingDesignService.design(snapshot, "Plain Material Token");
+        if (result.status() != Stage1CraftingDesignService.Status.READY) {
+            throw new IllegalStateException("Stage 1 could not create the basic-item smoke output: "
+                    + result.status() + " — " + result.explanation());
+        }
+        return result.output();
+    }
+
+    private static void verifyStage1SmokeOutput(ItemStack stack, String context) {
+        if (stack == null || stack.isEmpty()
+                || !(stack.getItem() instanceof com.mismotomos.aicraft.runtime.Stage1GeneratedItem)
+                || !"Plain Material Token".equals(stack.getHoverName().getString())) {
+            throw new IllegalStateException("The clean-room generated item is missing or changed " + context + ": " + stack);
+        }
+        CompoundTag data = stack.getOrDefault(
+                DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY)
+                .copyTag().getCompound("stage1");
+        if (data.getString("id").isBlank()
+                || data.getString("templateRegistryId").isBlank()
+                || !"aicraft:adapter/basic_item".equals(data.getString("adapterId"))
+                || data.getString("recipeFingerprint").isBlank()
+                || !"ordinary".equals(data.getString("mechanicStatus"))
+                || data.getList("ingredients", net.minecraft.nbt.Tag.TAG_COMPOUND).size() != 9) {
+            throw new IllegalStateException("The generated item lost its exact template/adapter/ingredient provenance "
+                    + context + ": " + data);
         }
     }
 
@@ -296,6 +352,21 @@ public final class RuntimeSmokeTest {
         }
         chest.setItem(0, output.copy());
         chest.setChanged();
+
+        ItemStack stage1Generated = createStage1SmokeOutput(level);
+        verifyStage1SmokeOutput(stage1Generated, "immediately after creation");
+        chest.setItem(26, stage1Generated.copy());
+        chest.setChanged();
+        verifyStage1SmokeOutput(chest.getItem(26), "immediately after chest insertion");
+        LOGGER.info("[AICRAFT_STAGE1_RUNTIME] FRESH_ITEM_PERSISTENCE_CREATE_PASS slot=26 id={}",
+                stage1Generated.getOrDefault(DataComponents.CUSTOM_DATA,
+                        net.minecraft.world.item.component.CustomData.EMPTY)
+                        .copyTag().getCompound("stage1").getString("id"));
+        verifyStage1SmokeOutput(chest.getItem(26), "after second-process world reload");
+        LOGGER.info("[AICRAFT_STAGE1_RUNTIME] FRESH_ITEM_PERSISTENCE_RELOAD_PASS slot=26 id={}",
+                chest.getItem(26).getOrDefault(DataComponents.CUSTOM_DATA,
+                        net.minecraft.world.item.component.CustomData.EMPTY)
+                        .copyTag().getCompound("stage1").getString("id"));
         ItemStack storedOutput = chest.getItem(0);
         if (!BLOCK_ID.equals(AIBlockItem.getGeneratedId(storedOutput))
                 || !MainItem.isMainItem(storedOutput)) {

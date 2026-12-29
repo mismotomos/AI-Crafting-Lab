@@ -52,6 +52,10 @@ public final class DegCraftingCommand {
         verifier = Objects.requireNonNull(batchVerifier, "batchVerifier");
     }
 
+    public static boolean isVerifierInstalled() {
+        return verifier != null;
+    }
+
     public static void clearVerifier(BatchVerifier expectedVerifier) {
         if (verifier == expectedVerifier) verifier = null;
     }

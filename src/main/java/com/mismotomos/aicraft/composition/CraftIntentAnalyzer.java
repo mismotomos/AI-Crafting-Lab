@@ -639,6 +639,10 @@ public final class CraftIntentAnalyzer {
                 if (component.contains("container") || component.contains("bundle_contents")) {
                     result.add("contained_item_state");
                 }
+                if (component.contains("attribute_modifiers")) result.add("attribute_modifiers");
+                if (component.contains("custom_data")) result.add("custom_data");
+                if (component.contains("potion_contents")) result.add("potion_contents");
+                if (component.contains("fireworks")) result.add("firework_effects");
             }
         }
         return Set.copyOf(result);
@@ -706,6 +710,13 @@ public final class CraftIntentAnalyzer {
                         Set.of("minecraft:enchantments"), false, false, true, "iron", 3)));
         if (!powered.requiredStateTransfers().contains("energy_storage_state")
                 || !powered.requiredStateTransfers().contains("enchantments")) return false;
+
+        Decision componentState = analyze(grid("Plain Material Token",
+                slot(0, "minecraft:stick", false, Set.of(), Set.of(),
+                        Set.of("minecraft:attribute_modifiers", "minecraft:custom_data"),
+                        false, false, false, "wood", 1)));
+        if (!componentState.requiredStateTransfers().contains("attribute_modifiers")
+                || !componentState.requiredStateTransfers().contains("custom_data")) return false;
 
         Decision stairs = analyze(grid("Netherite Stairs",
                 slot(0, "minecraft:netherite_block", false, Set.of(), Set.of(), Set.of(), true, false, false, "netherite", 5),

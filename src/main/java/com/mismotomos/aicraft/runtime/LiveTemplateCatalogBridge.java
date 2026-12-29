@@ -80,6 +80,7 @@ public final class LiveTemplateCatalogBridge {
         List<ItemEvidence> items = new ArrayList<>();
         List<BlockEvidence> blocks = new ArrayList<>();
         Set<String> namespaces = new LinkedHashSet<>();
+        List<String> basicVanillaItemTemplates = new ArrayList<>();
 
         for (Item item : BuiltInRegistries.ITEM) {
             ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
@@ -90,6 +91,11 @@ public final class LiveTemplateCatalogBridge {
             Set<String> verified = itemSourceEvidence(item, probe);
             Set<String> unknown = itemUnknownEvidence(item, verified, tags);
             Set<String> roles = ingredientRoles(tags, id, item instanceof BlockItem);
+            if ("minecraft".equals(id.getNamespace())
+                    && item.getClass() == Item.class
+                    && verified.isEmpty() && unknown.isEmpty()) {
+                basicVanillaItemTemplates.add(id.toString());
+            }
             boolean placeable = item instanceof BlockItem blockItem
                     && blockItem.getBlock() != null
                     && blockItem.getBlock() != Blocks.AIR;
@@ -136,15 +142,20 @@ public final class LiveTemplateCatalogBridge {
         // This is the first deliberately narrow output route: an exact base
         // Item template has no specialized subclass behavior to reproduce.
         // Modded subclasses remain searchable but do not inherit this adapter.
-        adapters.add(new ExtensibleTemplateCatalog.Adapter(
-                "aicraft:adapter/basic_item",
-                ExtensibleTemplateCatalog.RegistryKind.ITEM,
-                Set.of(),
-                Set.of("exact:net.minecraft.world.item.Item"),
-                Set.of("aicraft:item/standard"),
-                Set.of(), Set.of(), Set.of(),
-                Set.of(), Set.of(),
-                true, false));
+        // Only vanilla entries with the exact base Item class and no detected
+        // specialized facts use this first generic output route. All modded and
+        // subclassed entries remain discoverable until an exact adapter exists.
+        if (!basicVanillaItemTemplates.isEmpty()) {
+            adapters.add(new ExtensibleTemplateCatalog.Adapter(
+                    "aicraft:adapter/basic_item",
+                    ExtensibleTemplateCatalog.RegistryKind.ITEM,
+                    Set.copyOf(basicVanillaItemTemplates),
+                    Set.of(),
+                    Set.of("aicraft:item/standard"),
+                    Set.of(), Set.of(), Set.of(),
+                    Set.of(), Set.of(),
+                    true, false));
+        }
 
         templates.sort(Comparator.comparing(ExtensibleTemplateCatalog.Template::kind)
                 .thenComparing(ExtensibleTemplateCatalog.Template::registryId));
@@ -172,6 +183,17 @@ public final class LiveTemplateCatalogBridge {
         }
         if (probe.has(DataComponents.FOOD)) result.add("minecraft:consumable/eat");
         if (probe.has(DataComponents.ENCHANTMENTS)) result.add("minecraft:item/enchantable");
+        if (probe.has(DataComponents.STORED_ENCHANTMENTS)) result.add("minecraft:item/stored_enchantments");
+        if (probe.has(DataComponents.CUSTOM_DATA)) result.add("minecraft:item/custom_data_state");
+        if (probe.has(DataComponents.CONTAINER)) result.add("minecraft:item/container_state");
+        try {
+            var modifiers = probe.get(DataComponents.ATTRIBUTE_MODIFIERS);
+            if (modifiers != null && !modifiers.modifiers().isEmpty()) {
+                result.add("minecraft:item/attribute_modifiers");
+            }
+        } catch (RuntimeException error) {
+            result.add("aicraft:inspection/attribute_modifiers_unknown");
+        }
         try {
             if (probe.getCapability(net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.ITEM) != null) {
                 result.add("neoforge:energy/storage_source");
@@ -194,6 +216,9 @@ public final class LiveTemplateCatalogBridge {
         }
         if (verified.contains("aicraft:inspection/energy_unknown")) {
             unknown.add("neoforge:energy/storage_source");
+        }
+        if (verified.contains("aicraft:inspection/attribute_modifiers_unknown")) {
+            unknown.add("minecraft:item/attribute_modifiers");
         }
         return Set.copyOf(unknown);
     }
