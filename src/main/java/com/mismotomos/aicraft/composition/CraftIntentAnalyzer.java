@@ -762,7 +762,7 @@ public final class CraftIntentAnalyzer {
                 slot(4, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1),
                 slot(7, "minecraft:stick", false, Set.of(), Set.of(), Set.of(), false, false, false, "wood", 1)));
         if (wrongAxe.intent() != Intent.AMBIGUOUS
-                || !"tool-pattern-mismatch".equals(wrongAxe.matchedPattern())) return false;
+                || !"conflicting-patterns".equals(wrongAxe.matchedPattern())) return false;
 
         Decision mismatchedName = analyze(grid("Iron Shovel",
                 slot(0, "minecraft:iron_ingot", false, Set.of(), Set.of(), Set.of(), false, false, false, "iron", 3),
