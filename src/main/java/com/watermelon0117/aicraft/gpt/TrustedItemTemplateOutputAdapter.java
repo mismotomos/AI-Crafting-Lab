@@ -50,4 +50,13 @@ public interface TrustedItemTemplateOutputAdapter {
     default boolean usesGeneratedTexture() {
         return true;
     }
+
+    /**
+     * Allows a compatibility-only generic fallback when an older response omits
+     * output_adapter_id. The fallback must remain mechanic UNKNOWN and must never
+     * be treated as this adapter's native output. Defaults to false.
+     */
+    default boolean allowUnselectedLegacyFallback() {
+        return false;
+    }
 }

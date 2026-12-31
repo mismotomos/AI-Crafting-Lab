@@ -145,7 +145,15 @@ public final class Stage1ElytraTransferAcceptance {
                 || GeneratedItemClassRegistry.isAllowedItemImplementation(ItemInit.MAIN_ELYTRA_ITEM.get())) {
             throw new IllegalStateException("Elytra template/output separation is not enforced.");
         }
-        expectResolverReject(design("minecraft:elytra", ""));
+        GeneratedItemClassRegistry.ResolvedImplementation legacyFallback =
+                GeneratedItemClassRegistry.resolve(design("minecraft:elytra", ""));
+        if (!(legacyFallback.stack().getItem() instanceof MainItem)
+                || legacyFallback.stack().getItem() instanceof ElytraItem
+                || legacyFallback.adapterMechanicsVerified()
+                || !"aicraft:dynamic_item_unverified_template".equals(legacyFallback.adapterId())) {
+            throw new IllegalStateException(
+                    "A legacy Elytra response without output_adapter_id must remain a generic UNKNOWN output, never a native Elytra.");
+        }
         expectResolverReject(design("minecraft:elytra", "aicraft:not_registered"));
         expectResolverReject(design("minecraft:paper", ADAPTER_ID));
     }

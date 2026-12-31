@@ -94,6 +94,11 @@ public final class GeneratedItemClassRegistry {
             public String description() {
                 return "Fresh AICraft ElytraItem output. Preserves vanilla chest equipment, gliding activation, flight tick and durability behavior.";
             }
+
+            @Override
+            public boolean allowUnselectedLegacyFallback() {
+                return true;
+            }
         });
     }
 
@@ -518,7 +523,9 @@ public final class GeneratedItemClassRegistry {
                             "AI selected an unregistered or incompatible trusted output adapter: "
                                     + requestedOutputAdapterId + " for " + requestedId);
                 }
-            } else if (!matchingOutputAdapters.isEmpty()) {
+            } else if (!matchingOutputAdapters.isEmpty()
+                    && (matchingOutputAdapters.size() != 1
+                    || !matchingOutputAdapters.get(0).allowUnselectedLegacyFallback())) {
                 throw new IllegalArgumentException(
                         "This template has trusted output adapters; AI must explicitly select one exact output_adapter_id: "
                                 + matchingOutputAdapters.stream().map(TrustedItemTemplateOutputAdapter::id).toList());
