@@ -378,3 +378,56 @@ Whole Stage 1 estimate remains approximately 70%; Stage 1 INCOMPLETE; Stage 2 no
 - The owner's complete 172-mod pack, manual AICraftingTable GUI clicks/player-driven production-provider craft, Microsoft authentication, multiplayer/reconnect, external-provider output and image quality, full original 2.0.0 behavior parity, and remaining state-transfer/adapters remain NOT TESTED or OPEN.
 
 **Whole Stage 1 estimate: approximately 72%** after live confirmation of cross-mod registry indexing and bounded item/block retrieval. This is not a test pass ratio. Stage 1 is **INCOMPLETE**; the requested 80% checkpoint is not claimed while the gaps above remain. Stage 2 is not authorized. Owner world/config/mod/archive data, `main`, PR #14 and preservation branches remain untouched.
+
+
+
+## STAGE 1 — 80% CHECKPOINT / NATIVE MECHANICS ACCEPTANCE — 2026-12-31
+
+**Exact tested code HEAD:** `ae10806a02063aa294212c1f5cecd84220d3bd75`
+**Branch:** `start-testing` (this section is a documentation-only append after the tested code head).
+
+All four workflows passed on the exact code HEAD:
+
+| Acceptance gate | Run | Result |
+|---|---:|---|
+| Java 21 / NeoForge 21.1.268 build | [53033536840](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53033536840) | PASS |
+| Dedicated-server runtime CREATE + distinct-process RELOAD | [53033536687](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53033536687) | PASS |
+| Five-mod third-party compatibility CREATE + RELOAD | [53033536749](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53033536749) | PASS |
+| Full Minecraft 1.21.1 / NeoForge 21.1.268 graphical client + dedicated server | [53033536665](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53033536665) | PASS |
+
+### Newly implemented and live-verified Stage 1 packages
+
+- **Native written and writable books:** fresh AICraft outputs inherit `WrittenBookItem` / `WritableBookItem`; native written-book title, author, generation and pages and writable-book pages are transferred only to matching outputs. CREATE and second-process RELOAD verified component equality and AICraft identity.
+- **Native spyglass:** fresh AICraft output inherits `SpyglassItem`; real use started on a server FakePlayer. Native animation and 1,200-tick use duration matched vanilla, and the saved item retained its identity/mechanics after reload.
+- **Native axis-aware pillar block:** fresh AICraft output uses `AIPillarBlock extends RotatedPillarBlock`; actual placement on top/side/end faces produced axis Y/X/Z. Its AICraft BlockEntity, template ID, mechanic status and axis state survived second-process reload. The block entity type, registry item, blockstate/model and planner recognition are registered.
+- **Native fishing rod:** fresh AICraft output inherits `FishingRodItem`; the actual server test cast a live `FishingHook`, then retrieved it with the second use. Native `FISHING_ROD_CAST` evidence and source damage 19/64 were preserved; after world save and a second server process, the rod again cast/retrieved a live hook and retained 19/64 durability.
+- **Three-option GUI hitboxes:** the actual graphical client instantiated the suggestion component and sent real mouse clicks to all three hitboxes; callback indices were exactly `[0, 1, 2]`. This verifies the three clickable choice regions and index routing, not a complete player-driven AI craft through the production provider.
+- The expanded block matrix now covers seven supported forms, including the new pillar. The pillar's X/Y/Z axes are independently checked in CREATE and RELOAD.
+- Existing runtime coverage remains green: 41/41 general self-tests, 8/8 block self-tests, full debug audit, energy, enchantments/durability, food/drink, brush, examples, variations and texture persistence.
+
+### Cross-mod discovery / persistence remains verified
+
+- The pinned compatibility fixture loaded JEI, Curios API, Waystones, Balm and mezz_config.
+- CREATE and RELOAD found `waystones:return_scroll` as ITEM and `waystones:waystone` as BLOCK, including namespace/class hierarchy and explicit UNKNOWN mechanics.
+- Bounded search showed 408 generation-allowed ITEM entries and 1,110 generation-allowed BLOCK entries after adding the pillar. These are allowed candidate totals, not raw registry counts.
+- Both compatibility passes saved cleanly and returned 41/41 + 8/8.
+
+### Graphical-client scope and limits
+
+- Client joined its localhost dedicated server, sent an in-world marker observed by the server, captured an in-world screenshot, saved/stopped cleanly and synchronized 16x16 / 24x24 / 32x32 textures.
+- The three suggestion hitboxes were click-tested in that graphical client.
+- The workflow logged `EXTRA_MOD_JAR_COUNT=0`: this does **not** test the owner's complete ~172-mod pack. The five-mod fixture is representative only.
+- CI uses a synthetic offline identity; Microsoft authentication was not tested.
+
+### Remaining Stage 1 work — still OPEN
+
+- Full owner-provided 172-mod pack compatibility and owner-world retest.
+- A complete player-driven AICraftingTable craft from the UI through the configured production AI provider. The three click regions are verified; the actual idea response/selection/result flow still needs owner/provider acceptance.
+- Original AICraftingTable 2.0.0 observable behavior parity (reference JAR checksum/inventory is not behavioral parity).
+- Provider response/image quality and owner visual review.
+- Authenticated Microsoft login, multiplayer and reconnect.
+- Explicit same-concept multi-variation selection UI.
+- Remaining native item/block mechanic adapters and state-transfer families, including broader CustomData/NBT, fluids and arbitrary mod capabilities.
+- Vanilla firework rocket remains intentionally OPEN: the allow filter excludes `minecraft:firework_rocket` / `FireworkRocketItem` and there is no dedicated AICraft native FireworkRocketItem adapter. Do not mark this as supported.
+
+**Whole Stage 1 estimate: approximately 80%.** This is a conservative weighted estimate of accepted feature packages, not the percentage of tests passing or a ratio of checklist checkboxes. Five further functional acceptance packages (book data, spyglass lifecycle, fishing rod lifecycle, axis-aware pillar and actual three-hitbox GUI clicks) were implemented and verified on a real NeoForge server/client. Stage 1 is **INCOMPLETE**; Stage 2 is not authorized. Keep `main`, PR #14, preservation branches, original reference binary and owner test data untouched.
