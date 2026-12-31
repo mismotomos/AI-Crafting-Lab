@@ -26,6 +26,7 @@ public final class VerificationSuite {
     }
 
     public static void main(String[] args) throws Exception {
+        verifyNoArtificialCraftingLimits();
         verifyRepairDurabilityFormula();
         verifyAdaptiveTextureResolutions();
         verifyVisualArchitectResponseCompatibility();
@@ -66,6 +67,36 @@ public final class VerificationSuite {
         verifyModernHandlerIsNotRewritten();
         verifyOriginalBaselineArchive();
         System.out.println("[AICraft verification] All focused regression checks passed.");
+    }
+
+    /**
+     * The owner requires unlimited AI crafting: no daily idea-request quota,
+     * no completed-craft quota and no cooldown setting. The one in-flight
+     * request guard is intentionally retained to avoid overlapping writes.
+     */
+    private static void verifyNoArtificialCraftingLimits() throws Exception {
+        String ideaPacket = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/network/SGenIdeaPacket.java"));
+        String selectPacket = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/network/SSelectIdeaPacket.java"));
+        String modEntrypoint = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/AICraftingTable.java"));
+
+        if (ideaPacket.contains("RateLimitManager")
+                || ideaPacket.contains("tryConsumeIdea")
+                || selectPacket.contains("RateLimitManager")
+                || selectPacket.contains("checkCraft")
+                || modEntrypoint.contains("AICraftingTableServerConfigs")
+                || modEntrypoint.contains("ModConfig.Type.SERVER")) {
+            throw new AssertionError(
+                    "AI crafting must not impose idea-request/craft quotas or cooldown config.");
+        }
+        if (!ideaPacket.contains("ACTIVE_REQUESTS")
+                || !ideaPacket.contains("A generation request is already running")) {
+            throw new AssertionError(
+                    "The concurrency guard against overlapping in-flight requests must remain.");
+        }
+        System.out.println("[AICraft verification] No artificial idea/craft quotas or cooldowns: PASS");
     }
 
     private static void verifyAdaptiveTextureResolutions() {

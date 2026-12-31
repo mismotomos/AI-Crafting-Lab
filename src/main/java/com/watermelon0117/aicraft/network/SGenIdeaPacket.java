@@ -4,7 +4,6 @@ import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData;
 import com.watermelon0117.aicraft.common.CraftVariationHistorySavedData.CraftExampleContext;
-import com.watermelon0117.aicraft.common.RateLimitManager;
 import com.watermelon0117.aicraft.gpt.ItemIdeas;
 import com.watermelon0117.aicraft.gpt.delegate.IdeaGenerator;
 import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
@@ -82,15 +81,6 @@ public class SGenIdeaPacket implements CustomPacketPayload {
             if (!ACTIVE_REQUESTS.add(playerID)) {
                 menu.failIdeaRequest(requestID, serverRecipe);
                 sendRequestError(player, pos, serverRecipe, "A generation request is already running.");
-                return;
-            }
-
-            var limitResult = RateLimitManager.tryConsumeIdea(player);
-            if (!limitResult.allowed()) {
-                ACTIVE_REQUESTS.remove(playerID);
-                menu.failIdeaRequest(requestID, serverRecipe);
-                PacketHandler.sendToPlayer(CGenIdeaPacket.ideaRateLimit(
-                        pos, serverRecipe.items, limitResult.retryAfterMillis()), player);
                 return;
             }
 

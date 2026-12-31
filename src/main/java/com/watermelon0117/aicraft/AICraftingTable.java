@@ -3,7 +3,6 @@ package com.watermelon0117.aicraft;
 import com.watermelon0117.aicraft.common.AICraftingTableCommonConfigs;
 import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
 import com.watermelon0117.aicraft.common.MisspelledConfigKey;
-import com.watermelon0117.aicraft.config.AICraftingTableServerConfigs;
 import com.mismotomos.aicraft.runtime.Stage1UtilityRuntimeBootstrap;
 import com.watermelon0117.aicraft.init.*;
 import net.neoforged.bus.api.IEventBus;
@@ -38,7 +37,6 @@ public class AICraftingTable {
         // and discards unknown config entries.
         MisspelledConfigKey.fix(FMLPaths.CONFIGDIR.get());
         container.registerConfig(ModConfig.Type.COMMON, AICraftingTableCommonConfigs.SPEC);
-        container.registerConfig(ModConfig.Type.SERVER, AICraftingTableServerConfigs.SPEC, "aicraft-server.toml");
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {

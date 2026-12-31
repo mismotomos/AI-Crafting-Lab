@@ -14,7 +14,6 @@ import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.GenerationException;
 import com.watermelon0117.aicraft.gpt.ItemIdSanitizer;
 import com.watermelon0117.aicraft.common.AIBlockInstaller;
-import com.watermelon0117.aicraft.common.RateLimitManager;
 import com.watermelon0117.aicraft.common.RecipeManager;
 import com.watermelon0117.aicraft.common.SpecialItemManager;
 import com.watermelon0117.aicraft.common.TextureManager;
@@ -207,12 +206,6 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
 
             AICraftingTableBlockEntity be = menu.blockEntity;
             ItemStackArray serverRecipe = menu.copyInputGrid();
-            var craftLimit = RateLimitManager.checkCraft(player);
-            if (!craftLimit.allowed()) {
-                PacketHandler.sendToPlayer(CGenIdeaPacket.craftRateLimit(
-                        pos, serverRecipe.items, craftLimit.retryAfterMillis()), player);
-                return;
-            }
             String selectedID;
             String selectedName;
             String selectedCandidateImplementationId = "";

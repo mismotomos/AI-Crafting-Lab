@@ -302,3 +302,13 @@ Newly verified on this exact code HEAD:
 Full client/server was a synthetic offline CI login, not Microsoft authentication or owner GUI acceptance. Compatibility used a pinned representative mod fixture, not the owner's complete modpack. Brush is still a FakePlayer server diagnostic. Owner visual review/external AI provider, manual AICraftingTable UI/player craft, original 2.0.0 parity, remaining state/capability adapters, reconnect/multiplayer, and explicit multi-variation selection remain open.
 
 **Whole Stage 1 estimate: approximately 70%.** Package-level whole-list estimate; not the 41/41 ratio. Stage 1 INCOMPLETE; Stage 2 not authorized. `main`, PR #14, preservation branches and user world/config/mod/archive data remain untouched.
+
+## OWNER REQUIREMENT — UNLIMITED AI CRAFTING (2026-12-31)
+
+- Removed the per-player AI idea-generation quota from the active generation request path.
+- Removed the per-player AI-item craft quota from the active result-selection path.
+- Stopped registering the obsolete `aicraft-server.toml` quota/cooldown config, so the former 50 requests / 24h and 5 crafts / 24h defaults are no longer active controls.
+- Retained only the in-flight concurrency guard: one simultaneous generation request per player is allowed to avoid overlapping writes; once it completes/fails, the player may request another immediately. This is not a request-count limit or cooldown.
+- Added `verifyNoArtificialCraftingLimits` to the permanent verification suite. Exact-head build/runtime workflows are required before marking this requirement fully verified.
+- Existing rate-limit helper/data classes remain inert for compatibility with old source/save data; they are no longer called by the active crafting handlers or server config registration.
+- Stage 1 percentage is not increased by removing a restriction; this is restoration of the owner's required unlimited crafting behavior.
