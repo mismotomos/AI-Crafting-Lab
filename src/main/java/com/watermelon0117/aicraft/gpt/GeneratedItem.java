@@ -27,6 +27,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BrushItem;
+import net.minecraft.world.item.WrittenBookItem;
+import net.minecraft.world.item.WritableBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.Tiers;
@@ -1021,6 +1023,8 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                         "aicraft:state_transfer");
             }
 
+            transferNativeBookContent(target, ingredients, source);
+
             if (!(target.getItem() instanceof ArmorItem)) {
                 try {
                     ItemAttributeModifiers effectiveModifiers = source.getAttributeModifiers();
@@ -1086,6 +1090,63 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         }
 
         transferEnergyState(target, ingredients, templateRegistryId);
+    }
+
+    /**
+     * Copies native written/writable book components only to the matching fresh
+     * AICraft book implementation. Other output families keep exact book data
+     * as provenance rather than pretending they can open or edit it.
+     */
+    private static void transferNativeBookContent(
+            ItemStack target, ItemStackArray ingredients, ItemStack source) {
+        var writtenContent = source.get(DataComponents.WRITTEN_BOOK_CONTENT);
+        if (writtenContent != null) {
+            if (target.getItem() instanceof WrittenBookItem) {
+                target.set(DataComponents.WRITTEN_BOOK_CONTENT, writtenContent);
+                boolean applied = writtenContent.equals(target.get(DataComponents.WRITTEN_BOOK_CONTENT));
+                recordTransferOutcome(target, ingredients, "written_book_content",
+                        applied ? "APPLIED" : "UNKNOWN", source,
+                        "title=" + writtenContent.title().raw()
+                                + "; author=" + writtenContent.author()
+                                + "; generation=" + writtenContent.generation()
+                                + "; pages=" + writtenContent.pages().size(),
+                        applied ? "Native WRITTEN_BOOK_CONTENT installed and read back"
+                                : "Native WRITTEN_BOOK_CONTENT read-back mismatch",
+                        applied
+                                ? "The exact written-book title, author, generation, filtered pages and resolved state were installed on a fresh AICraft WrittenBookItem."
+                                : "The written-book component could not be verified after installation.",
+                        "aicraft:book_state");
+            } else {
+                recordTransferOutcome(target, ingredients, "written_book_content",
+                        "PRESERVED_NOT_APPLIED", source,
+                        "Written-book component present", "Stored in recipe provenance only",
+                        "This output is not a WrittenBookItem; native page-opening behavior cannot be claimed.",
+                        "aicraft:book_state");
+            }
+        }
+
+        var writableContent = source.get(DataComponents.WRITABLE_BOOK_CONTENT);
+        if (writableContent != null) {
+            if (target.getItem() instanceof WritableBookItem) {
+                target.set(DataComponents.WRITABLE_BOOK_CONTENT, writableContent);
+                boolean applied = writableContent.equals(target.get(DataComponents.WRITABLE_BOOK_CONTENT));
+                recordTransferOutcome(target, ingredients, "writable_book_content",
+                        applied ? "APPLIED" : "UNKNOWN", source,
+                        "pages=" + writableContent.pages().size(),
+                        applied ? "Native WRITABLE_BOOK_CONTENT installed and read back"
+                                : "Native WRITABLE_BOOK_CONTENT read-back mismatch",
+                        applied
+                                ? "The exact editable book pages were installed on a fresh AICraft WritableBookItem."
+                                : "The writable-book component could not be verified after installation.",
+                        "aicraft:book_state");
+            } else {
+                recordTransferOutcome(target, ingredients, "writable_book_content",
+                        "PRESERVED_NOT_APPLIED", source,
+                        "Writable-book component present", "Stored in recipe provenance only",
+                        "This output is not a WritableBookItem; native book-editing behavior cannot be claimed.",
+                        "aicraft:book_state");
+            }
+        }
     }
 
     /**
