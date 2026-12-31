@@ -469,6 +469,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/blocks/AIPillarBlock.java"));
         String init = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/init/BlockInit.java"));
+        String blockEntityInit = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/init/BlockEntityInit.java"));
         String renderer = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/client/block/ClientBlockModelEvents.java"));
         String intent = Files.readString(Path.of(
@@ -487,6 +489,7 @@ public final class VerificationSuite {
                 || !init.contains("register(\"ai_pillar\"")
                 || !init.contains("registerBlockItem(\"ai_pillar\"")
                 || !init.contains("case PILLAR -> AI_PILLAR_ITEM.get()")
+                || !blockEntityInit.contains("BlockInit.AI_PILLAR.get()")
                 || !renderer.contains("shapeLike(models, BlockInit.AI_PILLAR.get(), Blocks.OAK_LOG")
                 || !intent.contains("RotatedPillarBlock && outputShape == AIBlockShape.PILLAR")
                 || !intent.contains("PILLAR_WORD")
