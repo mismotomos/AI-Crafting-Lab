@@ -1270,3 +1270,35 @@ New source-confirmed blocker: vanilla `minecraft:firework_rocket` is excluded by
 Other OPEN Stage 1 gates: complete owner 172-mod test; manual AICraftingTable GUI/player selection/provider craft; full original 2.0.0 gameplay parity; authenticated Microsoft login; multiplayer/reconnect; external-provider image quality and owner visual approval; remaining item/block mechanic adapters and state-transfer families; explicit multi-variation selection UI.
 
 Whole Stage 1 estimate updated conservatively from ~70% to **~72%** because registry discovery and paging now have live third-party evidence. Stage 1 remains **INCOMPLETE**, 80% is not accepted yet, and Stage 2 is not authorized. Preserve `main`, PR #14, original binaries, protected test world/mods/configs and archive text.
+
+
+### 2026-12-31 — Stage 1 80% checkpoint: native outputs, pillar and client choices
+
+**Exact tested source HEAD:** `ae10806a02063aa294212c1f5cecd84220d3bd75` on `start-testing`. A later documentation-only commit updated the branch status; the four runs below tested the exact source SHA above.
+
+All four exact-head workflows passed:
+- Build #53033536840 — PASS.
+- NeoForge runtime CREATE + distinct-process RELOAD #53033536687 — PASS.
+- Pinned five-mod compatibility CREATE/RELOAD #53033536749 — PASS.
+- Full MC 1.21.1 / NeoForge 21.1.268 graphical client + dedicated server #53033536665 — PASS.
+
+Newly completed native AICraft output packages:
+- Fresh AICraft WrittenBookItem and WritableBookItem outputs. Written title/author/generation/pages and writable pages are copied only to matching native output classes; component read-back and persistence in a second server process pass.
+- Fresh AICraft SpyglassItem output. Real server use begins; animation and 1,200-tick duration match vanilla; output remains usable after second-process reload.
+- Fresh AICraft FishingRodItem output. Native FISHING_ROD_CAST action is verified; runtime FakePlayer casts an actual FishingHook and retrieves it on second use. Source damage 19/64 is preserved and verified after world reload; the restored rod also casts/retrieves its hook.
+- New axis-aware AIPillarBlock extends RotatedPillarBlock. Real placement on top/side/end support faces produces axis Y/X/Z. Its AICraft BlockEntity, template evidence, generated identity and axis state survive a distinct server-process reload.
+- The existing block-shape matrix now tests seven families including the pillar. General self-tests remain 41/41 and block checks 8/8.
+
+Client GUI acceptance:
+- A true graphical NeoForge client runs mouse-click events against all three suggestion button hitboxes. Callbacks return exact indices [0,1,2], with the client log gated on THREE_BUTTON_CLICK_PASS.
+- The complete client/server test also confirms in-world chat probe, screenshot, client/server JAR identity, texture sync 16x16 / 24x24 / 32x32, and clean save/stop.
+- This is not a manual owner-driven full AICraftingTable provider craft; production AI request/response and final output selection remain open.
+
+Cross-mod registry proof continues:
+- Five pinned third-party JARs: JEI, Curios API, Waystones, Balm and mezz_config.
+- CREATE and RELOAD find `waystones:return_scroll` as ITEM and `waystones:waystone` as BLOCK; unknown mechanics remain UNKNOWN.
+- Search totals after registering the pillar: 408 generation-allowed ITEM entries and 1,110 generation-allowed BLOCK entries.
+
+Current whole Stage 1 estimate: **approximately 80%**. This is a conservative weighted checklist/feature-package estimate, not the percentage of tests passing or checkbox ratio. Stage 1 is still **INCOMPLETE**; Stage 2 is not authorized.
+
+Remaining OPEN: complete owner 172-mod pack; manual full AICraftingTable/production provider craft; authenticated Microsoft login; original 2.0.0 observable behavior parity; owner visual/image-quality review; multiplayer/reconnect; explicit same-concept variation picker; remaining adapter and broader CustomData/NBT/fluid/arbitrary mod capability transfer; full owner retest corpus. Vanilla fireworks remain excluded and unsupported: no dedicated native AICraft FireworkRocketItem adapter. Preserve main, PR #14, original binaries, protected world/mods/configs and archive text.
