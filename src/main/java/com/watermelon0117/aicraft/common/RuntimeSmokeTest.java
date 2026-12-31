@@ -182,6 +182,7 @@ public final class RuntimeSmokeTest {
                         auditResult);
             }
             runCommand(server, "aicraft debug blockselftest", "Block self-test:");
+            verifyFullRegistryUnselectableAudit(server);
             if ("verify".equals(mode)) {
                 verifySavedWorld(server);
             } else if ("create".equals(mode)) {
@@ -208,6 +209,47 @@ public final class RuntimeSmokeTest {
                 LOGGER.error("[AICRAFT_RUNTIME_SMOKE] Could not request graceful server stop", stopError);
             }
         }
+    }
+
+    /**
+     * Confirms that the admin audit can inspect raw registered entries which
+     * the AI-safe search must not expose as selectable generation templates.
+     * The diagnostic command is permission-gated; it never changes the
+     * generationAllowed filter or returns a selectable candidate to the AI.
+     */
+    private static void verifyFullRegistryUnselectableAudit(MinecraftServer server) {
+        runCommand(server,
+                "aicraft debug catalogaudit item 0 minecraft:stone",
+                "FULL REGISTRY AUDIT");
+        runCommand(server,
+                "aicraft debug catalogaudit block 0 minecraft:air",
+                "FULL REGISTRY AUDIT");
+
+        boolean rawStoneItemPresent = RuntimeImplementationCatalog.descriptors().stream()
+                .anyMatch(descriptor -> descriptor.kind() == ImplementationDescriptor.Kind.ITEM
+                        && "minecraft:stone".equals(descriptor.registryId())
+                        && !descriptor.generationAllowed());
+        boolean rawAirBlockPresent = RuntimeImplementationCatalog.descriptors().stream()
+                .anyMatch(descriptor -> descriptor.kind() == ImplementationDescriptor.Kind.BLOCK
+                        && "minecraft:air".equals(descriptor.registryId())
+                        && !descriptor.generationAllowed());
+        boolean stoneItemSelectable = RuntimeImplementationCatalog.searchItems(
+                        "minecraft:stone", 0, 100).entries().stream()
+                .anyMatch(item -> "minecraft:stone".equals(item.registryId()));
+        boolean airBlockSelectable = RuntimeImplementationCatalog.searchBlocks(
+                        "minecraft:air", 0, 100).entries().stream()
+                .anyMatch(block -> "minecraft:air".equals(block.registryId()));
+
+        if (!rawStoneItemPresent || !rawAirBlockPresent
+                || stoneItemSelectable || airBlockSelectable) {
+            throw new IllegalStateException(
+                    "The full registry audit must retain unselectable raw registrations while the AI-safe catalogue excludes them: "
+                            + "stoneItemPresent=" + rawStoneItemPresent
+                            + " airBlockPresent=" + rawAirBlockPresent
+                            + " stoneItemSelectable=" + stoneItemSelectable
+                            + " airBlockSelectable=" + airBlockSelectable);
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FULL_REGISTRY_UNSELECTABLE_AUDIT_PASS item=minecraft:stone block=minecraft:air aiSafeSearchExcludesBoth=true");
     }
 
     private static void createCraftAndPlaceBlock(MinecraftServer server) throws Exception {
