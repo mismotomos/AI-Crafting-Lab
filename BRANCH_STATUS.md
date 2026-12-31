@@ -341,3 +341,40 @@ Compatibility passed with the pinned representative JEI, Curios API, Waystones, 
 Still OPEN: manual owner GUI interaction/three-choice selection and an actual external AI-provider craft; Microsoft's authenticated login; full owner modpack; full original 2.0.0 gameplay parity; external AI response/art quality and owner visual review; reconnect/multiplayer, explicit multi-variation UI, remaining mechanic/state-transfer families and full owner retest corpus.
 
 Whole Stage 1 estimate remains approximately 70%; Stage 1 INCOMPLETE; Stage 2 not authorized. No percentage uplift is claimed for removing quotas or correcting the test harness.
+
+
+
+## REGISTRY DISCOVERY + PERSISTENCE AUDIT — 2026-12-31
+
+**Test-only branch HEAD:** `9d78a2f3378e0c3be80add2fde53d48993a46adf`.
+**Production source baseline for this exact test:** `c59aa60b685549bde157251827053c49121488b0`; the intervening `f67f235` and `9d78a2f` commits changed documentation/workflow only, not mod runtime source.
+
+| Exact-head gate | Run | Result |
+|---|---:|---|
+| Java 21 / NeoForge build | [53017558401](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53017558401) | PASS |
+| Real dedicated-server CREATE + second-process VERIFY | [53017558407](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53017558407) | PASS |
+| Third-party registry discovery + CREATE/RELOAD | [53017558426](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53017558426) | PASS |
+| Full MC 1.21.1 / NeoForge 21.1.268 graphical client + dedicated server | [53017558404](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53017558404) | PASS |
+
+### Live template catalogue evidence
+
+- The catalogue source walks both `BuiltInRegistries.ITEM` and `BuiltInRegistries.BLOCK`; it does not depend on a manually maintained mod-ID list.
+- The combined compatibility server loaded a pinned set of five third-party JARs: JEI, Curios API, Waystones, Balm and mezz_config.
+- In both CREATE and second-process RELOAD, the live AICraft search found `waystones:return_scroll` in the ITEM catalogue and `waystones:waystone` in the separate BLOCK catalogue. The log showed namespace, Java class hierarchy and mechanic evidence. Unknown Waystones hooks remained explicitly `UNKNOWN`, not falsely VERIFIED.
+- That runtime's searchable, generation-allowed catalog totals were 408 item entries and 1,109 block entries. These are allowed search counts, not counts of every raw registered entry.
+- Each pass also emitted `Self-test result: 41/41 PASS` and `Block self-test: 8/8 PASS`, then saved the world cleanly.
+
+### Save/reload and UI audit
+
+- The real server CREATE → `save-all` → second-process VERIFY run passed for energy transfer, enchanted pickaxe state, six block shapes, food/drink, brush, craft examples, gold+gold+rails example, variation history, recipe/template metadata and block output.
+- Energy output read-back survived reload at 785/1200; Efficiency III, Unbreaking II and Mending I plus source damage survived; variation history preserved both variants and next index 3.
+- The GUI source path is wired for exactly three suggestions: parser requires three names and translations; each button dispatches index 0/1/2; the server checks the selected name/ID/implementation ID against the pending server-side choices. This is SOURCE CONFIRMED, not a manual player click test.
+- The graphical client joined a localhost server, sent an in-world marker observed by the server, captured an in-world screenshot, synchronized 16x16 / 24x24 / 32x32 textures, and saved/stopped cleanly.
+- That full graphical run logged `EXTRA_MOD_JAR_COUNT=0`: it verified the client and base mod, not the owner's 172-mod pack. The five-mod compatibility fixture is representative, not the complete owner pack.
+
+### Confirmed remaining defect / limitations
+
+- **FIREWORK ROCKET — OPEN, SOURCE CONFIRMED:** `minecraft:firework_rocket` is excluded by the current broad `rocket` ID fragment and the `FireworkRocketItem` class blocklist. No fresh AICraft-native FireworkRocketItem output adapter is registered. Thus the current catalogue cannot select the vanilla rocket template, and a generic MainItem would not preserve its native launch behavior. Do not mark the fireworks use case as working until a dedicated fresh-output adapter and runtime test exist.
+- The owner's complete 172-mod pack, manual AICraftingTable GUI clicks/player-driven production-provider craft, Microsoft authentication, multiplayer/reconnect, external-provider output and image quality, full original 2.0.0 behavior parity, and remaining state-transfer/adapters remain NOT TESTED or OPEN.
+
+**Whole Stage 1 estimate: approximately 72%** after live confirmation of cross-mod registry indexing and bounded item/block retrieval. This is not a test pass ratio. Stage 1 is **INCOMPLETE**; the requested 80% checkpoint is not claimed while the gaps above remain. Stage 2 is not authorized. Owner world/config/mod/archive data, `main`, PR #14 and preservation branches remain untouched.
