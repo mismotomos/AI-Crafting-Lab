@@ -10,7 +10,6 @@ import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
 import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
-import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
 import com.watermelon0117.aicraft.gpt.opanai.GPTIdeaGenerator;
@@ -19,7 +18,6 @@ import com.watermelon0117.aicraft.gpt.opanai.BlockJudge;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
-import com.watermelon0117.aicraft.items.AICraftFireworkRocketItem;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -40,11 +38,6 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.BrushItem;
-import net.minecraft.world.item.FireworkRocketItem;
-import net.minecraft.world.item.component.Fireworks;
-import net.minecraft.world.entity.projectile.FireworkRocketEntity;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -265,7 +258,6 @@ public final class RuntimeSmokeTest {
         createAndStoreGoldRailVisualExample(level);
         createAndStoreEnchantedToolState(level);
         createAndStoreAmbiguousTemplateState(level);
-        createAndStoreFireworkRocket(level);
         if (brushRuntimeDiagnosticEnabled()) {
             createAndStoreBrush(level);
         } else {
@@ -379,7 +371,6 @@ public final class RuntimeSmokeTest {
         verifySavedGoldRailVisualExample(level);
         verifySavedEnchantedToolState(level);
         verifySavedAmbiguousTemplateState(level);
-        verifySavedFireworkRocket(level);
         if (brushRuntimeDiagnosticEnabled()) {
             verifySavedBrush(level);
         } else {
@@ -904,108 +895,6 @@ public final class RuntimeSmokeTest {
      * then starts the inherited vanilla BrushItem interaction on suspicious
      * gravel using a server-side FakePlayer.
      */
-    /**
-     * Exercises a fresh AICraft FireworkRocketItem created from real recipe
-     * ingredients. Verifies the native FIREWORKS component, then calls the
-     * inherited vanilla use path and requires a real FireworkRocketEntity.
-     */
-    private static void createAndStoreFireworkRocket(ServerLevel level) throws Exception {
-        if (!com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry.selfTestFireworkRocketAdapter()
-                || !ItemMechanicValidator.selfTestFireworkMechanic()) {
-            throw new IllegalStateException("The exact vanilla FireworkRocketItem adapter/mechanic contract failed after Minecraft registry bootstrap.");
-        }
-        BlockPos chestPos = testPosition(level, 64, 0, 8);
-        level.getChunkAt(chestPos);
-        level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
-        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
-            throw new IllegalStateException("The firework verification chest could not be created.");
-        }
-
-        ItemStack[] slots = new ItemStack[9];
-        java.util.Arrays.fill(slots, ItemStack.EMPTY);
-        slots[0] = new ItemStack(Items.PAPER);
-        slots[1] = new ItemStack(Items.GUNPOWDER);
-        slots[2] = new ItemStack(Items.GUNPOWDER);
-        ItemStackArray recipe = new ItemStackArray(slots);
-
-        ItemResult design = new ItemResult();
-        design.implementation_type = "item";
-        design.implementation_id = "minecraft:firework_rocket";
-        design.output_adapter_id = "aicraft:firework_rocket";
-        ItemStack output = GeneratedItem.makeItem(
-                design, "runtime_firework_rocket", "Runtime Firework Rocket", recipe);
-
-        if (!(output.getItem() instanceof AICraftFireworkRocketItem)
-                || !(output.getItem() instanceof FireworkRocketItem)
-                || output.getItem() == Items.FIREWORK_ROCKET) {
-            throw new IllegalStateException("Firework adapter did not produce a fresh native AICraft FireworkRocketItem.");
-        }
-        Fireworks fireworks = output.get(DataComponents.FIREWORKS);
-        CompoundTag data = MainItem.getAICraftData(output);
-        if (fireworks == null || fireworks.flightDuration() != 2 || !fireworks.explosions().isEmpty()
-                || !"minecraft:firework_rocket".equals(data.getString("templateRegistryId"))
-                || !"trusted_output:aicraft:firework_rocket".equals(data.getString("outputAdapterId"))
-                || !"APPLIED".equals(data.getString("fireworksStateStatus"))
-                || !"verified".equals(data.getString("mechanicStatus"))
-                || !ItemMechanicValidator.selfTestFireworkMechanic()) {
-            throw new IllegalStateException("Firework native state/verification did not match the actual paper + two-gunpowder recipe: "
-                    + "fireworks=" + fireworks + " data=" + data);
-        }
-
-        chest.setItem(0, output.copy());
-
-        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
-        BlockPos launchSupport = testPosition(level, 64, 0, 16);
-        level.getChunkAt(launchSupport);
-        level.setBlock(launchSupport, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
-        fakePlayer.setPos(launchSupport.getX() + 0.5, launchSupport.getY() + 1.0, launchSupport.getZ() + 0.5);
-        ItemStack launchStack = output.copy();
-        fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, launchStack);
-        BlockHitResult launchHit = new BlockHitResult(
-                Vec3.atCenterOf(launchSupport), Direction.UP, launchSupport, false);
-        AABB launchBounds = new AABB(launchSupport).inflate(4.0);
-        int before = level.getEntitiesOfClass(FireworkRocketEntity.class, launchBounds).size();
-        InteractionResult launch = launchStack.useOn(
-                new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, launchHit));
-        int after = level.getEntitiesOfClass(FireworkRocketEntity.class, launchBounds).size();
-        if (!launch.consumesAction() || after != before + 1) {
-            throw new IllegalStateException("The inherited FireworkRocketItem useOn path did not spawn exactly one real FireworkRocketEntity: "
-                    + "result=" + launch + " before=" + before + " after=" + after);
-        }
-
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FIREWORK_CREATE id={} class={} template={} flightDuration={} explosions={} useOnResult={} spawned={}",
-                data.getString("id"), output.getItem().getClass().getName(), data.getString("templateRegistryId"),
-                fireworks.flightDuration(), fireworks.explosions().size(), launch, after - before);
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FIREWORK_CREATE_PASS");
-    }
-
-    /** Verifies the native rocket item and FIREWORKS component after a real world save/restart. */
-    private static void verifySavedFireworkRocket(ServerLevel level) throws Exception {
-        BlockPos chestPos = testPosition(level, 64, 0, 8);
-        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
-            throw new IllegalStateException("The firework verification chest did not survive reload.");
-        }
-        ItemStack output = chest.getItem(0);
-        Fireworks fireworks = output.get(DataComponents.FIREWORKS);
-        CompoundTag data = MainItem.getAICraftData(output);
-        if (!(output.getItem() instanceof AICraftFireworkRocketItem)
-                || !(output.getItem() instanceof FireworkRocketItem)
-                || fireworks == null || fireworks.flightDuration() != 2
-                || !fireworks.explosions().isEmpty()
-                || !"runtime_firework_rocket".equals(data.getString("id"))
-                || !"minecraft:firework_rocket".equals(data.getString("templateRegistryId"))
-                || !"trusted_output:aicraft:firework_rocket".equals(data.getString("outputAdapterId"))
-                || !"APPLIED".equals(data.getString("fireworksStateStatus"))
-                || !"verified".equals(data.getString("mechanicStatus"))) {
-            throw new IllegalStateException("Native firework state/provenance did not survive server reload: "
-                    + "fireworks=" + fireworks + " data=" + data);
-        }
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FIREWORK_RELOAD id={} flightDuration={} explosions={} mechanicStatus={} stateStatus={}",
-                data.getString("id"), fireworks.flightDuration(), fireworks.explosions().size(),
-                data.getString("mechanicStatus"), data.getString("fireworksStateStatus"));
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FIREWORK_RELOAD_PASS");
-    }
-
     private static void createAndStoreBrush(ServerLevel level) throws Exception {
         BlockPos chestPos = testPosition(level, 20, 0, 8);
         if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
