@@ -25,7 +25,8 @@ public class BlockEntityInit {
             BLOCK_ENTITIES.register("ai_block", () -> BlockEntityType.Builder.of(
                     AIBlockEntity::new,
                     BlockInit.AI_BLOCK.get(), BlockInit.AI_SLAB.get(), BlockInit.AI_STAIRS.get(),
-                    BlockInit.AI_FENCE.get(), BlockInit.AI_WALL.get(), BlockInit.AI_CROSS.get()
+                    BlockInit.AI_FENCE.get(), BlockInit.AI_WALL.get(),
+                    BlockInit.AI_PILLAR.get(), BlockInit.AI_CROSS.get()
             ).build(null));
 
     @SubscribeEvent
