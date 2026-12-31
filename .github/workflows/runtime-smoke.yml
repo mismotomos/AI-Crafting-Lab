@@ -117,6 +117,12 @@ jobs:
             run/server/aicraft-supplied-world-create.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_RELOAD_PASS' \
             run/server/aicraft-supplied-world-reload.log
+          # Four distinct ArmorItem templates must be mapped to the correct
+          # AICraft equipment slot and retain attributes/durability on reload.
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_CREATE_PASS' \
+            run/server/aicraft-supplied-world-create.log
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_RELOAD_PASS' \
+            run/server/aicraft-supplied-world-reload.log
           # The core runtime now exercises the inherited vanilla BrushItem
           # action at its real fifth-tick cadence and verifies the reload state.
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS' \
