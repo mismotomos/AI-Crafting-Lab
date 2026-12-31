@@ -34,14 +34,10 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.FireworkRocketItem;
-import net.minecraft.world.item.component.FireworkExplosion;
-import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.item.component.ItemLore;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shapeless,
@@ -306,8 +302,6 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
         if (ingredients != null) {
             transferEnchantments(itemStack, ingredients);
         }
-        boolean fireworkStateVerified = !(itemStack.getItem() instanceof FireworkRocketItem)
-                || applyFireworkRocketState(itemStack, ingredients, resolved.templateRegistryId());
 
         if (!(itemStack.getItem() instanceof AICraftGeneratedOutput generatedOutput)) {
             throw new IllegalStateException(
@@ -341,11 +335,6 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                 ? armorAdapter.verified() : resolved.adapterMechanicsVerified();
         String adapterFailureReason = armorTemplate
                 ? armorAdapter.failureReason() : resolved.adapterFailureReason();
-        if (itemStack.getItem() instanceof FireworkRocketItem && !fireworkStateVerified) {
-            adapterMechanicsVerified = false;
-            adapterFailureReason =
-                    "MISSING — native firework output requires a valid paper/gunpowder recipe or one exact firework-rocket source stack with Fireworks state.";
-        }
         if (brushShape && !(itemStack.getItem() instanceof net.minecraft.world.item.BrushItem)) {
             adapterMechanicsVerified = false;
             adapterFailureReason = "MISSING — the recognized brush recipe requires a fresh output that inherits Minecraft BrushItem behavior.";
@@ -458,83 +447,6 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             itemStack.set(DataComponents.LORE, lore);
         }
         return itemStack;
-    }
-
-    /**
-     * Builds the native Minecraft FIREWORKS component for a fresh AICraft
-     * FireworkRocketItem. A unique exact rocket stack keeps its own component;
-     * otherwise the flight duration and star effects are derived from the
-     * actual 3x3 recipe ingredients. No foreign CustomData or capabilities are
-     * copied onto the new item.
-     */
-    private static boolean applyFireworkRocketState(
-            ItemStack target, ItemStackArray ingredients, String templateRegistryId) {
-        if (target == null || target.isEmpty()
-                || !(target.getItem() instanceof FireworkRocketItem)) return true;
-
-        ItemStack exactSource = ItemStack.EMPTY;
-        if ("minecraft:firework_rocket".equals(templateRegistryId)
-                && countTemplateIngredients(ingredients, templateRegistryId) == 1) {
-            exactSource = findTemplateIngredient(ingredients, templateRegistryId);
-        }
-
-        Fireworks fireworks = exactSource.isEmpty()
-                ? null : exactSource.get(DataComponents.FIREWORKS);
-        String sourceDescription;
-        String sourceValue;
-        boolean recipeValid;
-
-        if (fireworks != null) {
-            sourceDescription = "EXACT_FIREWORK_ROCKET_STACK";
-            sourceValue = fireworks.toString();
-            recipeValid = true;
-        } else {
-            int gunpowderSlots = 0;
-            boolean paperPresent = false;
-            List<FireworkExplosion> explosions = new ArrayList<>();
-            if (ingredients != null) {
-                for (ItemStack ingredient : ingredients.items) {
-                    if (ingredient == null || ingredient.isEmpty()) continue;
-                    if (ingredient.is(Items.PAPER)) paperPresent = true;
-                    if (ingredient.is(Items.GUNPOWDER)) gunpowderSlots++;
-                    if (ingredient.is(Items.FIREWORK_STAR)
-                            && ingredient.has(DataComponents.FIREWORK_EXPLOSION)) {
-                        FireworkExplosion explosion = ingredient.get(DataComponents.FIREWORK_EXPLOSION);
-                        if (explosion != null && explosions.size() < 7) explosions.add(explosion);
-                    }
-                }
-            }
-            int flightDuration = Math.max(1, Math.min(3, gunpowderSlots));
-            recipeValid = paperPresent && gunpowderSlots >= 1 && gunpowderSlots <= 3;
-            fireworks = new Fireworks(flightDuration, List.copyOf(explosions));
-            sourceDescription = "CRAFTING_GRID";
-            sourceValue = "paper=" + paperPresent + ", gunpowderSlots=" + gunpowderSlots
-                    + ", fireworkStars=" + explosions.size();
-        }
-
-        target.set(DataComponents.FIREWORKS, fireworks);
-        Fireworks installed = target.get(DataComponents.FIREWORKS);
-        boolean applied = installed != null && installed.equals(fireworks);
-        boolean verified = applied && recipeValid;
-        String outputValue = installed == null ? "missing" : installed.toString();
-
-        CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        CompoundTag aicraft = root.getCompound("aicraft").copy();
-        aicraft.putString("fireworksStateSource", sourceDescription);
-        aicraft.putString("fireworksStateStatus", verified ? "APPLIED" : "MISSING");
-        aicraft.putInt("fireworksFlightDuration", installed == null ? 0 : installed.flightDuration());
-        aicraft.putInt("fireworksExplosionCount", installed == null ? 0 : installed.explosions().size());
-        root.put("aicraft", aicraft);
-        target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
-
-        recordTransferOutcome(target, ingredients, "fireworks_state",
-                verified ? "APPLIED" : applied ? "MISSING" : "UNKNOWN",
-                exactSource, sourceValue, outputValue,
-                verified
-                        ? "Native Fireworks state was read back from the fresh AICraft FireworkRocketItem."
-                        : "The component was configured, but the recipe did not contain one paper and one to three gunpowder slots, or the component did not read back.",
-                "aicraft:firework_rocket");
-        return verified;
     }
 
     /**
