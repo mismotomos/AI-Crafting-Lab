@@ -60,6 +60,7 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
@@ -167,6 +168,7 @@ public final class RuntimeSmokeTest {
             new ShapeTemplateCase("minecraft:oak_stairs", AIBlockShape.STAIRS, "stairs"),
             new ShapeTemplateCase("minecraft:oak_fence", AIBlockShape.FENCE, "fence"),
             new ShapeTemplateCase("minecraft:cobblestone_wall", AIBlockShape.WALL, "wall"),
+            new ShapeTemplateCase("minecraft:oak_log", AIBlockShape.PILLAR, "pillar"),
             new ShapeTemplateCase("minecraft:tall_grass", AIBlockShape.CROSS, "cross")
     };
 
@@ -346,6 +348,7 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BLOCK_CRAFT_EXAMPLE_CREATE_PASS");
 
         createAndStoreSafeShapeTemplates(level);
+        createAndStorePillarAxisMatrix(level);
         createAndStoreFoodDrink(level);
         createAndStoreBookData(level);
         createAndStoreEnergyTransfer(level);
@@ -463,6 +466,7 @@ public final class RuntimeSmokeTest {
         BlockFaces restoredFaces = BlockTextureStore.load(FileUtil.getBlockTextureFolder(), BLOCK_ID);
         restoredFaces.validated();
         verifySavedSafeShapeTemplates(level);
+        verifySavedPillarAxisMatrix(level);
         verifySavedFoodDrink(level);
         verifySavedBookData(level);
         verifySavedEnergyTransfer(level);
@@ -814,6 +818,120 @@ public final class RuntimeSmokeTest {
             LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SHAPE_TEMPLATE_RELOAD id={} expectedShape={} output={} placed={} status=verified",
                     testCase.registryId(), testCase.shape(), expectedId, placedPos);
         }
+    }
+
+    /**
+     * Places one fresh AICraft pillar on its top, side and end faces. The
+     * RotatedPillarBlock implementation must derive native Y, X and Z axis
+     * states from the actual placement face, then preserve them across reload.
+     */
+    private static void createAndStorePillarAxisMatrix(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 112, 0, 8);
+        level.getChunkAt(chestPos);
+        level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The pillar-axis verification chest could not be created.");
+        }
+
+        GeneratedBlock generated = BlockOutputIntent.fromProxyImage(
+                "AICraft axis pillar", createTextureFixture(), false, "minecraft:oak_log");
+        if (generated.shape() != AIBlockShape.PILLAR
+                || !"minecraft:oak_log".equals(generated.templateRegistryId())) {
+            throw new IllegalStateException("Oak log did not resolve to the axis-aware pillar family: " + generated);
+        }
+        ItemStack output = AIBlockInstaller.install(
+                "runtime_pillar_axis_matrix", "Runtime Axis Pillar", generated);
+        if (!(output.getItem() instanceof AIBlockItem blockItem)
+                || !(blockItem.getBlock() instanceof RotatedPillarBlock)) {
+            throw new IllegalStateException("The pillar result is not a fresh AICraft RotatedPillarBlock item.");
+        }
+        chest.setItem(0, output.copy());
+
+        Direction[] clickedFaces = {Direction.UP, Direction.EAST, Direction.SOUTH};
+        Direction.Axis[] expectedAxes = {
+                Direction.Axis.Y, Direction.Axis.X, Direction.Axis.Z
+        };
+        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+        for (int i = 0; i < clickedFaces.length; i++) {
+            BlockPos supportPos = testPosition(level, 120 + i * 4, 0, 20);
+            level.getChunkAt(supportPos);
+            level.setBlock(supportPos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            Direction face = clickedFaces[i];
+            BlockPos placedPos = supportPos.relative(face);
+            level.setBlock(placedPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+
+            fakePlayer.stopUsingItem();
+            fakePlayer.setPos(supportPos.getX() + 0.5, supportPos.getY() + 0.5,
+                    supportPos.getZ() + 0.5);
+            ItemStack placementStack = output.copy();
+            fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, placementStack);
+            BlockHitResult hit = new BlockHitResult(
+                    Vec3.atCenterOf(supportPos), face, supportPos, false);
+            InteractionResult placement = placementStack.useOn(
+                    new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, hit));
+            BlockState placedState = level.getBlockState(placedPos);
+            if (!placement.consumesAction()
+                    || placedState.getBlock() != blockItem.getBlock()
+                    || !placedState.hasProperty(RotatedPillarBlock.AXIS)
+                    || placedState.getValue(RotatedPillarBlock.AXIS) != expectedAxes[i]) {
+                throw new IllegalStateException("Pillar placement face did not create its native axis state: face="
+                        + face + " expected=" + expectedAxes[i] + " state=" + placedState
+                        + " result=" + placement);
+            }
+            if (!(level.getBlockEntity(placedPos) instanceof AIBlockEntity blockEntity)) {
+                throw new IllegalStateException("Placed pillar has no AICraft BlockEntity: " + placedPos);
+            }
+            CompoundTag data = blockEntity.getAicraftTag();
+            if (!"runtime_pillar_axis_matrix".equals(data.getString("id"))
+                    || !"minecraft:oak_log".equals(data.getString("templateRegistryId"))
+                    || !"verified".equals(data.getString("mechanicStatus"))) {
+                throw new IllegalStateException("Pillar placement lost its AICraft provenance: " + data);
+            }
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] PILLAR_AXIS_CREATE face={} axis={} position={}",
+                    face, expectedAxes[i], placedPos);
+        }
+        fakePlayer.stopUsingItem();
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] PILLAR_AXIS_CREATE_PASS axes=X,Y,Z");
+    }
+
+    private static void verifySavedPillarAxisMatrix(ServerLevel level) {
+        BlockPos chestPos = testPosition(level, 112, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The pillar-axis verification chest did not survive reload.");
+        }
+        ItemStack output = chest.getItem(0);
+        if (!(output.getItem() instanceof AIBlockItem blockItem)
+                || !(blockItem.getBlock() instanceof RotatedPillarBlock)
+                || !"runtime_pillar_axis_matrix".equals(AIBlockItem.getGeneratedId(output))) {
+            throw new IllegalStateException("The AICraft axis-pillar item did not survive reload: " + output);
+        }
+
+        Direction[] clickedFaces = {Direction.UP, Direction.EAST, Direction.SOUTH};
+        Direction.Axis[] expectedAxes = {
+                Direction.Axis.Y, Direction.Axis.X, Direction.Axis.Z
+        };
+        for (int i = 0; i < clickedFaces.length; i++) {
+            BlockPos placedPos = testPosition(level, 120 + i * 4, 0, 20).relative(clickedFaces[i]);
+            BlockState state = level.getBlockState(placedPos);
+            if (state.getBlock() != blockItem.getBlock()
+                    || !state.hasProperty(RotatedPillarBlock.AXIS)
+                    || state.getValue(RotatedPillarBlock.AXIS) != expectedAxes[i]) {
+                throw new IllegalStateException("Pillar axis state did not survive server reload: position="
+                        + placedPos + " expected=" + expectedAxes[i] + " state=" + state);
+            }
+            if (!(level.getBlockEntity(placedPos) instanceof AIBlockEntity blockEntity)) {
+                throw new IllegalStateException("Reloaded pillar has no AICraft BlockEntity: " + placedPos);
+            }
+            CompoundTag data = blockEntity.getAicraftTag();
+            if (!"runtime_pillar_axis_matrix".equals(data.getString("id"))
+                    || !"minecraft:oak_log".equals(data.getString("templateRegistryId"))
+                    || !"verified".equals(data.getString("mechanicStatus"))) {
+                throw new IllegalStateException("Reloaded pillar lost generated identity/template evidence: " + data);
+            }
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] PILLAR_AXIS_RELOAD face={} axis={} position={}",
+                    clickedFaces[i], expectedAxes[i], placedPos);
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] PILLAR_AXIS_RELOAD_PASS axes=X,Y,Z");
     }
 
     /**
