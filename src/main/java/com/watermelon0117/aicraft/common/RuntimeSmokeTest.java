@@ -344,6 +344,7 @@ public final class RuntimeSmokeTest {
         createAndStoreVariationHistory(level);
         createAndStoreGoldRailVisualExample(level);
         createAndStoreEnchantedToolState(level);
+        createAndStoreMixedMaterialPickaxe(level);
         createAndStoreArmorMatrix(level);
         createAndStoreMiningToolMatrix(level);
         createAndStoreAmbiguousTemplateState(level);
@@ -459,6 +460,7 @@ public final class RuntimeSmokeTest {
         verifySavedVariationHistory(level);
         verifySavedGoldRailVisualExample(level);
         verifySavedEnchantedToolState(level);
+        verifySavedMixedMaterialPickaxe(level);
         verifySavedArmorMatrix(level);
         verifySavedMiningToolMatrix(level);
         verifySavedAmbiguousTemplateState(level);
@@ -874,6 +876,164 @@ public final class RuntimeSmokeTest {
                 transferred.getLevel(efficiency), transferred.getLevel(unbreaking),
                 transferred.getLevel(mending), durabilityOutcome.getInt("sourceSlot"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_RELOAD_PASS");
+    }
+
+    /**
+     * Exercises the stack-aware mixed-material pickaxe path using three
+     * distinct registered head materials and two exact handle slots. The
+     * nine-slot semantic roles and material identities must survive reload.
+     */
+    private static void createAndStoreMixedMaterialPickaxe(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The mixed-material pickaxe verification chest is missing.");
+        }
+
+        ItemStack[] grid = new ItemStack[9];
+        java.util.Arrays.fill(grid, ItemStack.EMPTY);
+        grid[0] = new ItemStack(Items.DIAMOND);
+        grid[1] = new ItemStack(Items.GOLD_INGOT);
+        grid[2] = new ItemStack(Items.IRON_INGOT);
+        grid[4] = new ItemStack(Items.STICK);
+        grid[7] = new ItemStack(Items.STICK);
+        ItemStackArray recipe = new ItemStackArray(grid);
+        RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe, "Mixed Alloy Pickaxe");
+
+        ItemStack[] duplicateHead = grid.clone();
+        duplicateHead[1] = duplicateHead[0].copy();
+        ItemStack[] invalidHandle = grid.clone();
+        invalidHandle[4] = new ItemStack(Items.OAK_PLANKS);
+        boolean rejectsDuplicateHead = RecipeShapeMatcher.match(
+                new ItemStackArray(duplicateHead), "Mixed Alloy Pickaxe") == null;
+        boolean rejectsInvalidHandle = RecipeShapeMatcher.match(
+                new ItemStackArray(invalidHandle), "Mixed Alloy Pickaxe") == null;
+        boolean rejectsWrongIntent = RecipeShapeMatcher.match(recipe, "Turquoise Book") == null;
+
+        if (match == null || !"Pickaxe".equals(match.shapeName())
+                || !("minecraft:diamond + minecraft:gold_ingot + minecraft:iron_ingot")
+                    .equals(match.material())
+                || !rejectsDuplicateHead || !rejectsInvalidHandle || !rejectsWrongIntent) {
+            throw new IllegalStateException("The stack-aware mixed-material pickaxe matcher failed: match="
+                    + match + " duplicateHead=" + rejectsDuplicateHead
+                    + " invalidHandle=" + rejectsInvalidHandle
+                    + " wrongIntent=" + rejectsWrongIntent);
+        }
+
+        for (int slot : new int[]{0, 1, 2}) {
+            if (!"TOOL_HEAD_MATERIAL".equals(RecipeShapeMatcher.roleForSlot(recipe, match, slot))) {
+                throw new IllegalStateException("Mixed pickaxe head ingredient role was not retained at slot " + slot);
+            }
+        }
+        if (!"HANDLE".equals(RecipeShapeMatcher.roleForSlot(recipe, match, 4))
+                || !"HANDLE".equals(RecipeShapeMatcher.roleForSlot(recipe, match, 7))
+                || !"EMPTY".equals(RecipeShapeMatcher.roleForSlot(recipe, match, 3))) {
+            throw new IllegalStateException("Mixed pickaxe handle/empty slot semantics were not retained.");
+        }
+
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = "minecraft:diamond_pickaxe";
+        design.item_class = "minecraft:diamond_pickaxe";
+        design.tier = "diamond";
+        ItemStack output = GeneratedItem.makeItem(
+                design, "runtime_mixed_material_pickaxe", "Mixed Alloy Pickaxe", recipe);
+        CompoundTag data = MainItem.getAICraftData(output);
+        ListTag slots = data.getList("recipeSlots", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        String[] expectedIds = {
+                "minecraft:diamond", "minecraft:gold_ingot", "minecraft:iron_ingot"
+        };
+        for (int slot = 0; slot < 9; slot++) {
+            CompoundTag slotData = slots.getCompound(slot);
+            if (slotData.getInt("slot") != slot) {
+                throw new IllegalStateException("Mixed-pickaxe recipe snapshot lost row-major slot " + slot);
+            }
+            if (slot < 3) {
+                if (!expectedIds[slot].equals(slotData.getString("registryId"))
+                        || !"TOOL_HEAD_MATERIAL".equals(slotData.getString("role"))) {
+                    throw new IllegalStateException("Mixed-pickaxe head identity/role was not captured at slot "
+                            + slot + ": " + slotData);
+                }
+            } else if (slot == 4 || slot == 7) {
+                if (!"minecraft:stick".equals(slotData.getString("registryId"))
+                        || !"HANDLE".equals(slotData.getString("role"))) {
+                    throw new IllegalStateException("Mixed-pickaxe handle identity/role was not captured at slot "
+                            + slot + ": " + slotData);
+                }
+            }
+        }
+
+        if (!MainItem.isMainItem(output)
+                || output.getItem() == Items.DIAMOND_PICKAXE
+                || !"runtime_mixed_material_pickaxe".equals(data.getString("id"))
+                || !"minecraft:diamond_pickaxe".equals(data.getString("templateRegistryId"))
+                || !"Pickaxe".equals(data.getString("recipeShape"))
+                || !"minecraft:diamond + minecraft:gold_ingot + minecraft:iron_ingot"
+                    .equals(data.getString("recipeMaterialSummary"))
+                || !data.getBoolean("isPickaxe")
+                || !"verified".equals(data.getString("mechanicStatus"))
+                || data.getInt("recipeSnapshotVersion") != 2
+                || !"CAPTURED".equals(data.getString("recipeSnapshotStatus"))
+                || slots.size() != 9 || data.getInt("recipeOccupiedSlots") != 5
+                || !output.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                || output.getMaxDamage() <= 0) {
+            throw new IllegalStateException("The fresh AICraft mixed-material pickaxe lost identity, native mechanic or slot snapshot: "
+                    + "output=" + output + " data=" + data);
+        }
+
+        chest.setItem(25, output.copy());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] MIXED_PICKAXE_CREATE id={} materials={} roles=HEAD,HEAD,HEAD,HANDLE,HANDLE duplicateRejected={} invalidHandleRejected={} wrongIntentRejected={}",
+                data.getString("id"), data.getString("recipeMaterialSummary"),
+                rejectsDuplicateHead, rejectsInvalidHandle, rejectsWrongIntent);
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] MIXED_PICKAXE_CREATE_PASS");
+    }
+
+    /** Verifies mixed head materials and all nine row-major slot roles after a second server process reload. */
+    private static void verifySavedMixedMaterialPickaxe(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The mixed-material pickaxe chest did not survive world reload.");
+        }
+        ItemStack output = chest.getItem(25);
+        CompoundTag data = MainItem.getAICraftData(output);
+        ListTag slots = data.getList("recipeSlots", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        String[] expectedIds = {
+                "minecraft:diamond", "minecraft:gold_ingot", "minecraft:iron_ingot"
+        };
+        if (!MainItem.isMainItem(output)
+                || !"runtime_mixed_material_pickaxe".equals(data.getString("id"))
+                || !"minecraft:diamond_pickaxe".equals(data.getString("templateRegistryId"))
+                || !"Pickaxe".equals(data.getString("recipeShape"))
+                || !"minecraft:diamond + minecraft:gold_ingot + minecraft:iron_ingot"
+                    .equals(data.getString("recipeMaterialSummary"))
+                || !data.getBoolean("isPickaxe")
+                || !"verified".equals(data.getString("mechanicStatus"))
+                || data.getInt("recipeSnapshotVersion") != 2
+                || !"CAPTURED".equals(data.getString("recipeSnapshotStatus"))
+                || slots.size() != 9 || data.getInt("recipeOccupiedSlots") != 5
+                || !output.canPerformAction(ItemAbilities.PICKAXE_DIG)
+                || output.getDamageValue() != 0) {
+            throw new IllegalStateException("Mixed-material pickaxe failed to retain recipe identity and native action after reload: "
+                    + "output=" + output + " data=" + data);
+        }
+        for (int slot = 0; slot < 9; slot++) {
+            CompoundTag slotData = slots.getCompound(slot);
+            if (slotData.getInt("slot") != slot) {
+                throw new IllegalStateException("Reloaded mixed-pickaxe row-major slot mismatch at " + slot);
+            }
+            if (slot < 3 && (!expectedIds[slot].equals(slotData.getString("registryId"))
+                    || !"TOOL_HEAD_MATERIAL".equals(slotData.getString("role")))) {
+                throw new IllegalStateException("Reloaded mixed-pickaxe head slot changed: " + slotData);
+            }
+            if ((slot == 4 || slot == 7)
+                    && (!"minecraft:stick".equals(slotData.getString("registryId"))
+                    || !"HANDLE".equals(slotData.getString("role")))) {
+                throw new IllegalStateException("Reloaded mixed-pickaxe handle slot changed: " + slotData);
+            }
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] MIXED_PICKAXE_RELOAD id={} materials={} occupied={} slots={}",
+                data.getString("id"), data.getString("recipeMaterialSummary"),
+                data.getInt("recipeOccupiedSlots"), slots.size());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] MIXED_PICKAXE_RELOAD_PASS");
     }
 
     /**
