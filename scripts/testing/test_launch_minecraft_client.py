@@ -74,13 +74,13 @@ class NeoForgeClientLaunchTests(unittest.TestCase):
         server_log = Path(self.temp.name) / "server.log"
         marker = "AICRAFT_INWORLD_PROBE_abc123"
         server_log.write_text(
-            "[Server thread/INFO]: <OtherUser> " + marker + "\\n"
-            "[Server thread/INFO]: <AICraftTest> unrelated message\\n",
+            "[Server thread/INFO]: <OtherUser> " + marker + "\n"
+            "[Server thread/INFO]: <AICraftTest> unrelated message\n",
             encoding="utf-8",
         )
         self.assertFalse(server_has_chat_probe(server_log, "AICraftTest", marker))
         with server_log.open("a", encoding="utf-8") as output:
-            output.write("[Server thread/INFO]: <AICraftTest> " + marker + "\\n")
+            output.write("[Server thread/INFO]: <AICraftTest> " + marker + "\n")
         self.assertTrue(server_has_chat_probe(server_log, "AICraftTest", marker))
 
 

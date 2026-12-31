@@ -314,8 +314,8 @@ def launch_and_join(
                 return_code = process.poll()
                 if return_code is not None:
                     raise ClientLaunchError(
-                        f"Minecraft exited before an in-world chat probe (exit={return_code}).\\n"
-                        f"Client log tail:\\n{tail(client_log)}"
+                        f"Minecraft exited before an in-world chat probe (exit={return_code}).\n"
+                        f"Client log tail:\n{tail(client_log)}"
                     )
                 time.sleep(1)
 
@@ -326,9 +326,9 @@ def launch_and_join(
                     capture_window_title(shot.with_suffix(".window.txt"))
                 raise ClientLaunchError(
                     f"Test player {username!r} did not complete an in-world chat probe on {server}:{port} "
-                    f"within {timeout_seconds}s (joined={joined}, probe_attempts={probe_attempts}).\\n"
-                    f"Client log tail:\\n{tail(client_log)}\\n"
-                    f"Server log tail:\\n{tail(server_log)}"
+                    f"within {timeout_seconds}s (joined={joined}, probe_attempts={probe_attempts}).\n"
+                    f"Client log tail:\n{tail(client_log)}\n"
+                    f"Server log tail:\n{tail(server_log)}"
                 )
 
             if process.poll() is not None:
