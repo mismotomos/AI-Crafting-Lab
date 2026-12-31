@@ -129,6 +129,12 @@ jobs:
             run/server/aicraft-supplied-world-create.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] TOOL_MATRIX_RELOAD_PASS' \
             run/server/aicraft-supplied-world-reload.log
+          # The raw admin registry audit must show unselectable entries while
+          # the AI-safe search continues to exclude them, in both server processes.
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] FULL_REGISTRY_UNSELECTABLE_AUDIT_PASS' \
+            run/server/aicraft-supplied-world-create.log
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] FULL_REGISTRY_UNSELECTABLE_AUDIT_PASS' \
+            run/server/aicraft-supplied-world-reload.log
           # The core runtime now exercises the inherited vanilla BrushItem
           # action at its real fifth-tick cadence and verifies the reload state.
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS' \
