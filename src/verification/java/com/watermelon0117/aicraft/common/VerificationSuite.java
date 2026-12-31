@@ -306,7 +306,7 @@ public final class VerificationSuite {
         }
         if (!source.contains("Can till hoe-compatible blocks")
                 || !generated.contains("Can till hoe-compatible blocks")
-                || generated.contains("Can mine with hoe-compatible blocks")) {
+                || generated.contains("Can till hoe-compatible blocks")) {
             throw new AssertionError(
                     "The hoe output validator must use the exact native tilling feature evidence; a phrasing mismatch must not leave the generated hoe MISSING.");
         }
