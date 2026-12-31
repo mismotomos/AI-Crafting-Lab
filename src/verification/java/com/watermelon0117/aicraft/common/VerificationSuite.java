@@ -1217,6 +1217,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
         String debug = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
         String planner = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/gpt/opanai/GPTItemGenerator.java"));
         String response = Files.readString(Path.of(
