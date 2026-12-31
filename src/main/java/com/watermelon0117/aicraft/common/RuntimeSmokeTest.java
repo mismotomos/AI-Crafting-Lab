@@ -895,6 +895,18 @@ public final class RuntimeSmokeTest {
                 if (test.pattern().charAt(slot) == 'I') grid[slot] = new ItemStack(Items.DIAMOND);
             }
             ItemStackArray recipe = new ItemStackArray(grid);
+            ItemStack[] incompleteGrid = grid.clone();
+            for (int slot = 0; slot < incompleteGrid.length; slot++) {
+                if (!incompleteGrid[slot].isEmpty()) {
+                    incompleteGrid[slot] = ItemStack.EMPTY;
+                    break;
+                }
+            }
+            if (RecipeShapeMatcher.match(
+                    new ItemStackArray(incompleteGrid), test.generatedName()) != null) {
+                throw new IllegalStateException("An armor pattern with one mandatory ingredient removed was still accepted: "
+                        + test.generatedName());
+            }
             RecipeShapeMatcher.Match shape = RecipeShapeMatcher.match(recipe, test.generatedName());
             if (shape == null || !test.shapeName().equals(shape.shapeName())) {
                 throw new IllegalStateException("Armor recipe did not match its exact 3x3 family: "
@@ -959,6 +971,7 @@ public final class RuntimeSmokeTest {
                     outputArmor.isValidRepairItem(output, new ItemStack(Items.DIAMOND)),
                     data.getString("equipmentVisualStatus"));
         }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ARMOR_PATTERN_NEGATIVE_FIXTURES_PASS pieces={}", ARMOR_MATRIX_CASES.length);
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_CREATE_PASS pieces={}", ARMOR_MATRIX_CASES.length);
     }
 
@@ -1034,6 +1047,18 @@ public final class RuntimeSmokeTest {
             }
 
             ItemStackArray recipe = new ItemStackArray(grid);
+            ItemStack[] incompleteGrid = grid.clone();
+            for (int slot = 0; slot < incompleteGrid.length; slot++) {
+                if (!incompleteGrid[slot].isEmpty()) {
+                    incompleteGrid[slot] = ItemStack.EMPTY;
+                    break;
+                }
+            }
+            if (RecipeShapeMatcher.match(
+                    new ItemStackArray(incompleteGrid), test.generatedName()) != null) {
+                throw new IllegalStateException("A " + test.shapeName()
+                        + " pattern with one mandatory ingredient removed was still accepted.");
+            }
             RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe, test.generatedName());
             if (match == null || !test.shapeName().equals(match.shapeName())) {
                 throw new IllegalStateException("The exact 3x3 mining-tool pattern did not match "
@@ -1107,6 +1132,8 @@ public final class RuntimeSmokeTest {
                     BuiltInRegistries.BLOCK.getKey(level.getBlockState(interactionPos).getBlock()),
                     actionStack.getDamageValue(), actionStack.getMaxDamage());
         }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] TOOL_PATTERN_NEGATIVE_FIXTURES_PASS tools={}",
+                MINING_TOOL_MATRIX_CASES.length);
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] TOOL_MATRIX_CREATE_PASS tools={}",
                 MINING_TOOL_MATRIX_CASES.length);
     }
