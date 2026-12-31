@@ -133,7 +133,7 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             case "Pickaxe" -> "Can mine with pickaxe rules";
             case "Axe" -> "Can mine with axe rules";
             case "Shovel" -> "Can mine with shovel rules";
-            case "Hoe" -> "Can mine with hoe-compatible blocks";
+            case "Hoe" -> "Can till hoe-compatible blocks";
             default -> null;
         };
         String requiredBrushFeature = recipeShape != null && "Brush".equals(recipeShape.shapeName())
