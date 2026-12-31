@@ -1751,3 +1751,68 @@ This verifies the registry's cross-mod discovery foundation against live third-p
 - Explicit multi-variation selection UI and complete owner retest corpus.
 
 Whole Stage 1 estimate: **~72%**. This is a conservative checklist-level estimate, not the percentage of tests passing. Stage 1 remains **INCOMPLETE**; do not claim 80% or begin Stage 2.
+
+
+## 2026-12-31 — Stage 1 80% checkpoint / native mechanics CREATE-RELOAD acceptance
+
+**Exact code HEAD tested:** `ae10806a02063aa294212c1f5cecd84220d3bd75` on `start-testing`.
+
+Exact-head CI gates:
+- Build #53033536840 — PASS.
+- Dedicated-server runtime smoke CREATE + second-process RELOAD #53033536687 — PASS.
+- Pinned five-mod compatibility CREATE/RELOAD #53033536749 — PASS.
+- Full graphical Minecraft 1.21.1 / NeoForge 21.1.268 client + dedicated server #53033536665 — PASS.
+
+### New native item outputs
+
+**Written/writable books**
+- `AICraftWrittenBookItem extends WrittenBookItem`; `AICraftWritableBookItem extends WritableBookItem`.
+- Registry routes exact template subtypes to corresponding fresh AICraft stacks.
+- GeneratedItem copies native `WRITTEN_BOOK_CONTENT` only to a WrittenBookItem output and `WRITABLE_BOOK_CONTENT` only to a WritableBookItem output.
+- CREATE and second-process RELOAD verify exact title, author, generation, written pages and writable pages; each field is read back and records `APPLIED` only on equality.
+
+**Spyglass**
+- `AICraftSpyglassItem extends SpyglassItem`.
+- A real server use begins; animation and 1,200-tick use duration match vanilla. The saved output remains usable after second-process reload.
+
+**Fishing rod**
+- `AICraftFishingRodItem extends FishingRodItem`.
+- ItemMechanicValidator now has a distinct FISHING requirement, verified only where the exact output exposes `FISHING_ROD_CAST`.
+- Runtime smoke starts from a real vanilla fishing rod source at damage 19, generates a fresh AICraft output, confirms native cast action and mechanics, invokes native `use` to spawn a live `FishingHook`, then calls `use` again to retrieve/remove the hook.
+- CREATE result: `castStarted=true hookRetrieved=true durability=19/64 ability=true mechanic=true`.
+- Second-process RELOAD repeats live cast/retrieve and confirms `durability=19/64` after reload.
+
+### New native block shape: axis-aware pillar
+
+- `AIPillarBlock extends RotatedPillarBlock` and uses the native Axis property.
+- Registered as `aicraft:ai_pillar`, has an AICraft BlockItem, BlockEntity validity, log-based model, blockstate variants for axis=x/y/z and prompt/intent recognition from English/Russian pillar/log/column concepts.
+- Actual server placement against UP/EAST/SOUTH support faces produced Y/X/Z axis states.
+- The AICraft BlockEntity's generated ID, template registry ID and verified mechanic status survived; each axis and output survived distinct-process world reload.
+- Shape matrix now includes seven shapes including the pillar. The matrix chest was separated from shared food/state fixtures, and the original shared chest is created explicitly to keep tests order-independent.
+
+### Client GUI choices
+
+- In the actual graphical Minecraft client, the smoke flag creates the real OptionsComponent and sends left-click mouse events to the center of each of the three button hitboxes.
+- The client requires callbacks to return exactly indices `[0, 1, 2]` and logs `THREE_BUTTON_CLICK_PASS`.
+- The same full client workflow confirms join, in-world chat probe, screenshot, same AICraft client/server JAR, login texture sync 16/24/32 and graceful save/stop.
+- Scope boundary: this validates the three clickable choice hitboxes and index routing, not a complete owner/manual AICraftingTable craft through the production AI provider.
+
+### Compatibility / search / runtime totals
+
+- Pinned fixture: JEI, Curios API, Waystones, Balm and mezz_config.
+- CREATE and second-process RELOAD both find Waystones `return_scroll` as ITEM and `waystone` as BLOCK, including namespace/class hierarchy and evidence. Unclassified hooks remain UNKNOWN.
+- Search reports 408 generation-allowed ITEM records and 1,110 generation-allowed BLOCK records after pillar registration.
+- Runtime general checks 41/41 PASS and block checks 8/8 PASS; full previous energy, enchantment, brush, food/drink, accepted examples and variation persistence remain green.
+
+### Still OPEN — do not close these from this test
+
+- The owner full ~172-mod modpack was not staged: full graphical workflow logged `EXTRA_MOD_JAR_COUNT=0`; pinned five-mod fixture is representative only.
+- Manual full AICraftingTable idea selection/craft through the production AI provider, external response/image quality and owner visual approval.
+- Original AICraftingTable 2.0.0 behavioral parity.
+- Microsoft authenticated login, multiplayer/reconnect.
+- Explicit same-concept variation selection UI.
+- Broader remaining adapters and CustomData/NBT, fluids and arbitrary mod capability state transfer.
+- Full owner retest corpus.
+- Vanilla fireworks remain excluded by the current safe filter; no dedicated fresh AICraft-native FireworkRocketItem adapter exists. Keep this explicit OPEN.
+
+**Whole Stage 1 estimate: approximately 80%.** This is a conservative weighted estimate of accepted feature packages, not the percentage of tests passing or checklist checkbox ratio. Stage 1 remains **INCOMPLETE**; Stage 2 is not authorized.
