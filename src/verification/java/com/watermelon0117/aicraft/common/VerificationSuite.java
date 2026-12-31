@@ -877,7 +877,7 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/gpt/BlockOutputIntent.java"));
         for (String required : new String[]{
                 "minecraft:stone", "minecraft:stone_slab", "minecraft:oak_stairs",
-                "minecraft:oak_fence", "minecraft:cobblestone_wall", "minecraft:tall_grass"}) {
+                "minecraft:oak_fence", "minecraft:cobblestone_wall", "minecraft:oak_log", "minecraft:tall_grass"}) {
             if (!smoke.contains(required)) {
                 throw new AssertionError("The live block-shape matrix is missing safe template " + required);
             }
@@ -889,10 +889,16 @@ public final class VerificationSuite {
                 || !smoke.contains("Placed shape did not survive save and server restart")
                 || !smoke.contains("SHAPE_MATRIX_CREATE_PASS")
                 || !smoke.contains("SHAPE_MATRIX_RELOAD_PASS")
-                || !blockIntent.contains("public static AIBlockShape shapeFor(String concept, BlockDescriptor template)")) {
+                || !smoke.contains("createAndStorePillarAxisMatrix(level)")
+                || !smoke.contains("verifySavedPillarAxisMatrix(level)")
+                || !smoke.contains("PILLAR_AXIS_CREATE_PASS axes=X,Y,Z")
+                || !smoke.contains("PILLAR_AXIS_RELOAD_PASS axes=X,Y,Z")
+                || !smoke.contains("RotatedPillarBlock.AXIS")
+                || !blockIntent.contains("public static AIBlockShape shapeFor(String concept, BlockDescriptor template)")
+                || !blockIntent.contains("RotatedPillarBlock && outputShape == AIBlockShape.PILLAR")) {
             throw new AssertionError("The live shape matrix does not validate template-driven shapes across save/reload.");
         }
-        System.out.println("[AICraft verification] Safe block template shape matrix covers cube/slab/stairs/fence/wall/cross through save/reload: PASS");
+        System.out.println("[AICraft verification] Safe block template shape matrix covers cube/slab/stairs/fence/wall/pillar/cross; pillar axis X/Y/Z survives save/reload: PASS");
     }
 
     /**
