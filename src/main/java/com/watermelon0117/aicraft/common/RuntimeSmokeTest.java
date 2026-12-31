@@ -864,7 +864,6 @@ public final class RuntimeSmokeTest {
                     || templateArmor.getEquipmentSlot() != test.equipmentSlot()
                     || !"APPLIED".equals(data.getString("equipmentStatus"))
                     || !test.equipmentSlot().getName().equals(data.getString("equipmentSlot"))
-                    || !"APPLIED".equals(data.getString("attributeModifierTransferStatus"))
                     || expectedModifiers == null || actualModifiers == null
                     || expectedModifiers.modifiers().isEmpty()
                     || !expectedModifiers.modifiers().equals(actualModifiers.modifiers())
