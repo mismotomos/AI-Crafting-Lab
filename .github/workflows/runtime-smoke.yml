@@ -123,6 +123,12 @@ jobs:
             run/server/aicraft-supplied-world-create.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_RELOAD_PASS' \
             run/server/aicraft-supplied-world-reload.log
+          # Verify the remaining non-pickaxe mining tools through native block-use
+          # behavior and then through the saved ItemStack in a second server process.
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] TOOL_MATRIX_CREATE_PASS' \
+            run/server/aicraft-supplied-world-create.log
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] TOOL_MATRIX_RELOAD_PASS' \
+            run/server/aicraft-supplied-world-reload.log
           # The core runtime now exercises the inherited vanilla BrushItem
           # action at its real fifth-tick cadence and verifies the reload state.
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] BRUSH_CREATE_PASS' \
