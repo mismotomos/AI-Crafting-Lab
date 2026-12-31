@@ -910,6 +910,10 @@ public final class RuntimeSmokeTest {
      * inherited vanilla use path and requires a real FireworkRocketEntity.
      */
     private static void createAndStoreFireworkRocket(ServerLevel level) throws Exception {
+        if (!com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry.selfTestFireworkRocketAdapter()
+                || !ItemMechanicValidator.selfTestFireworkMechanic()) {
+            throw new IllegalStateException("The exact vanilla FireworkRocketItem adapter/mechanic contract failed after Minecraft registry bootstrap.");
+        }
         BlockPos chestPos = testPosition(level, 64, 0, 8);
         level.getChunkAt(chestPos);
         level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
