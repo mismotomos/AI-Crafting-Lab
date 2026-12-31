@@ -958,6 +958,11 @@ public final class RuntimeSmokeTest {
         BlockPos launchPos = testPosition(level, 64, 0, 16);
         level.getChunkAt(launchPos);
         fakePlayer.setPos(launchPos.getX() + 0.5, launchPos.getY() + 2.0, launchPos.getZ() + 0.5);
+        fakePlayer.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+        fakePlayer.startFallFlying();
+        if (!fakePlayer.isFallFlying()) {
+            throw new IllegalStateException("The firework runtime test player did not enter vanilla fall-flying state.");
+        }
         ItemStack launchStack = output.copy();
         fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, launchStack);
         AABB launchBounds = fakePlayer.getBoundingBox().inflate(16.0);
