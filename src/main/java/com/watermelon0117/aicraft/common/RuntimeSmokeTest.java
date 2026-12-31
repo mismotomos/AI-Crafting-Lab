@@ -944,7 +944,7 @@ public final class RuntimeSmokeTest {
         CompoundTag data = MainItem.getAICraftData(output);
         if (fireworks == null || fireworks.flightDuration() != 2 || !fireworks.explosions().isEmpty()
                 || !"minecraft:firework_rocket".equals(data.getString("templateRegistryId"))
-                || !"aicraft:firework_rocket".equals(data.getString("outputAdapterId"))
+                || !"trusted_output:aicraft:firework_rocket".equals(data.getString("outputAdapterId"))
                 || !"APPLIED".equals(data.getString("fireworksStateStatus"))
                 || !"verified".equals(data.getString("mechanicStatus"))
                 || !ItemMechanicValidator.selfTestFireworkMechanic()) {
@@ -956,6 +956,7 @@ public final class RuntimeSmokeTest {
 
         FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
         BlockPos launchPos = testPosition(level, 64, 0, 16);
+        level.getChunkAt(launchPos);
         fakePlayer.setPos(launchPos.getX() + 0.5, launchPos.getY() + 2.0, launchPos.getZ() + 0.5);
         ItemStack launchStack = output.copy();
         fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, launchStack);
@@ -990,7 +991,7 @@ public final class RuntimeSmokeTest {
                 || !fireworks.explosions().isEmpty()
                 || !"runtime_firework_rocket".equals(data.getString("id"))
                 || !"minecraft:firework_rocket".equals(data.getString("templateRegistryId"))
-                || !"aicraft:firework_rocket".equals(data.getString("outputAdapterId"))
+                || !"trusted_output:aicraft:firework_rocket".equals(data.getString("outputAdapterId"))
                 || !"APPLIED".equals(data.getString("fireworksStateStatus"))
                 || !"verified".equals(data.getString("mechanicStatus"))) {
             throw new IllegalStateException("Native firework state/provenance did not survive server reload: "
