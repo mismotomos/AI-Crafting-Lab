@@ -312,3 +312,32 @@ Full client/server was a synthetic offline CI login, not Microsoft authenticatio
 - Added `verifyNoArtificialCraftingLimits` to the permanent verification suite. Exact-head build/runtime workflows are required before marking this requirement fully verified.
 - Existing rate-limit helper/data classes remain inert for compatibility with old source/save data; they are no longer called by the active crafting handlers or server config registration.
 - Stage 1 percentage is not increased by removing a restriction; this is restoration of the owner's required unlimited crafting behavior.
+
+
+## FINAL EXACT-HEAD ACCEPTANCE — 2026-12-31
+
+**Exact tested code HEAD:** `c59aa60b685549bde157251827053c49121488b0`
+
+| Gate | Exact-head workflow | Result |
+|---|---:|---|
+| Java 21 / NeoForge build | [53014602621](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602621) | PASS |
+| NeoForge runtime smoke, 41/41 debug audit, CREATE/second-process VERIFY | [53014602619](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602619) | PASS |
+| Representative third-party compatibility CREATE/RELOAD | [53014602553](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602553) | PASS |
+| Full MC 1.21.1 / NeoForge 21.1.268 graphical client + dedicated server | [53014602608](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602608) | PASS |
+
+Unlimited AI crafting is active: no idea-request quota, no AI-craft count quota, no post-completion cooldown; the only retained guard prevents two overlapping in-flight requests from one player. Permanent VerificationSuite emits `No artificial idea/craft quotas or cooldowns: PASS`.
+
+The full graphical run confirmed:
+- Same AICraft JAR on client and server.
+- Client joined a localhost dedicated server with a synthetic offline identity.
+- Visible Minecraft X11 window was found and a unique in-world chat probe was received by the server.
+- In-world screenshot captured while connected.
+- Texture login sync 16x16, 24x24 and 32x32 all PASS.
+- Q05 attributes, energy transfer, Visual Architect texture persistence and native Elytra CREATE/RELOAD all PASS.
+- Server saved and stopped cleanly; source testing world remained preserved (disposable copy used).
+
+Compatibility passed with the pinned representative JEI, Curios API, Waystones, Balm and mezz_config set; this is not the owner's full 172-mod pack. The full runtime uses a synthetic offline CI identity, not Microsoft account authentication.
+
+Still OPEN: manual owner GUI interaction/three-choice selection and an actual external AI-provider craft; Microsoft's authenticated login; full owner modpack; full original 2.0.0 gameplay parity; external AI response/art quality and owner visual review; reconnect/multiplayer, explicit multi-variation UI, remaining mechanic/state-transfer families and full owner retest corpus.
+
+Whole Stage 1 estimate remains approximately 70%; Stage 1 INCOMPLETE; Stage 2 not authorized. No percentage uplift is claimed for removing quotas or correcting the test harness.
