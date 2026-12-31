@@ -34,6 +34,8 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -49,6 +51,10 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.WrittenBookItem;
+import net.minecraft.world.item.WritableBookItem;
+import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.item.component.WritableBookContent;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
@@ -340,6 +346,7 @@ public final class RuntimeSmokeTest {
 
         createAndStoreSafeShapeTemplates(level);
         createAndStoreFoodDrink(level);
+        createAndStoreBookData(level);
         createAndStoreEnergyTransfer(level);
         createAndStoreVariationHistory(level);
         createAndStoreGoldRailVisualExample(level);
@@ -456,6 +463,7 @@ public final class RuntimeSmokeTest {
         restoredFaces.validated();
         verifySavedSafeShapeTemplates(level);
         verifySavedFoodDrink(level);
+        verifySavedBookData(level);
         verifySavedEnergyTransfer(level);
         verifySavedVariationHistory(level);
         verifySavedGoldRailVisualExample(level);
@@ -479,6 +487,132 @@ public final class RuntimeSmokeTest {
                 SAFE_FOOD_TEMPLATES.length);
         runCommand(server, "aicraft debug blockselftest", "Block self-test:");
         runCommand(server, "save-all flush", "Saved the game");
+    }
+
+    /**
+     * Creates fresh AICraft WrittenBookItem and WritableBookItem outputs from
+     * exact vanilla templates, transfers their native book components, and
+     * persists both in a chest for a second-process reload assertion.
+     */
+    private static void createAndStoreBookData(ServerLevel level) {
+        BlockPos chestPos = testPosition(level, 80, 0, 8);
+        level.getChunkAt(chestPos);
+        level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The native-book verification chest could not be created.");
+        }
+
+        WrittenBookContent writtenContent = new WrittenBookContent(
+                Filterable.passThrough("AICraft Runtime Journal"),
+                "AICraft Runtime Test", 0,
+                List.of(
+                        Filterable.passThrough(Component.literal("Written page one survives AICraft generation.")),
+                        Filterable.passThrough(Component.literal("Written page two survives save and reload."))),
+                true);
+        ItemStack writtenSource = new ItemStack(Items.WRITTEN_BOOK);
+        writtenSource.set(DataComponents.WRITTEN_BOOK_CONTENT, writtenContent);
+        ItemStack writtenOutput = createNativeBookOutput(
+                writtenSource, "runtime_written_book", "Runtime Written Book");
+        CompoundTag writtenData = MainItem.getAICraftData(writtenOutput);
+        CompoundTag writtenOutcome = findTransferOutcome(writtenData, "written_book_content");
+
+        WritableBookContent writableContent = new WritableBookContent(List.of(
+                Filterable.passThrough("Editable page one remains editable."),
+                Filterable.passThrough("Editable page two remains editable after restart.")));
+        ItemStack writableSource = new ItemStack(Items.WRITABLE_BOOK);
+        writableSource.set(DataComponents.WRITABLE_BOOK_CONTENT, writableContent);
+        ItemStack writableOutput = createNativeBookOutput(
+                writableSource, "runtime_writable_book", "Runtime Writable Book");
+        CompoundTag writableData = MainItem.getAICraftData(writableOutput);
+        CompoundTag writableOutcome = findTransferOutcome(writableData, "writable_book_content");
+
+        if (!(writtenOutput.getItem() instanceof WrittenBookItem)
+                || writtenOutput.getItem() == Items.WRITTEN_BOOK
+                || !MainItem.isMainItem(writtenOutput)
+                || !writtenContent.equals(writtenOutput.get(DataComponents.WRITTEN_BOOK_CONTENT))
+                || writtenOutcome == null
+                || !"APPLIED".equals(writtenOutcome.getString("status"))
+                || !"aicraft:written_book".equals(writtenData.getString("outputAdapterId"))) {
+            throw new IllegalStateException("Native written-book data or fresh AICraft output adapter failed: "
+                    + writtenOutput + " data=" + writtenData);
+        }
+        if (!(writableOutput.getItem() instanceof WritableBookItem)
+                || writableOutput.getItem() == Items.WRITABLE_BOOK
+                || !MainItem.isMainItem(writableOutput)
+                || !writableContent.equals(writableOutput.get(DataComponents.WRITABLE_BOOK_CONTENT))
+                || writableOutcome == null
+                || !"APPLIED".equals(writableOutcome.getString("status"))
+                || !"aicraft:writable_book".equals(writableData.getString("outputAdapterId"))) {
+            throw new IllegalStateException("Native writable-book data or fresh AICraft output adapter failed: "
+                    + writableOutput + " data=" + writableData);
+        }
+
+        chest.setItem(0, writtenOutput.copy());
+        chest.setItem(1, writableOutput.copy());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BOOK_DATA_CREATE writtenPages={} writtenAuthor={} writablePages={} writtenAdapter={} writableAdapter={}",
+                writtenContent.pages().size(), writtenContent.author(), writableContent.pages().size(),
+                writtenData.getString("outputAdapterId"), writableData.getString("outputAdapterId"));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BOOK_DATA_CREATE_PASS");
+    }
+
+    private static ItemStack createNativeBookOutput(
+            ItemStack source, String generatedId, String generatedName) {
+        ItemStack[] slots = new ItemStack[9];
+        java.util.Arrays.fill(slots, ItemStack.EMPTY);
+        slots[4] = source;
+        ItemResult design = new ItemResult();
+        design.implementation_type = "item";
+        design.implementation_id = BuiltInRegistries.ITEM.getKey(source.getItem()).toString();
+        design.item_class = design.implementation_id;
+        return GeneratedItem.makeItem(
+                design, generatedId, generatedName, new ItemStackArray(slots));
+    }
+
+    private static void verifySavedBookData(ServerLevel level) {
+        BlockPos chestPos = testPosition(level, 80, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The native-book verification chest did not survive reload.");
+        }
+
+        ItemStack writtenOutput = chest.getItem(0);
+        WrittenBookContent expectedWritten = new WrittenBookContent(
+                Filterable.passThrough("AICraft Runtime Journal"),
+                "AICraft Runtime Test", 0,
+                List.of(
+                        Filterable.passThrough(Component.literal("Written page one survives AICraft generation.")),
+                        Filterable.passThrough(Component.literal("Written page two survives save and reload."))),
+                true);
+        CompoundTag writtenData = MainItem.getAICraftData(writtenOutput);
+        CompoundTag writtenOutcome = findTransferOutcome(writtenData, "written_book_content");
+        if (!(writtenOutput.getItem() instanceof WrittenBookItem)
+                || !MainItem.isMainItem(writtenOutput)
+                || !"runtime_written_book".equals(writtenData.getString("id"))
+                || !expectedWritten.equals(writtenOutput.get(DataComponents.WRITTEN_BOOK_CONTENT))
+                || writtenOutcome == null
+                || !"APPLIED".equals(writtenOutcome.getString("status"))) {
+            throw new IllegalStateException("Written-book pages/author/title did not survive server reload: "
+                    + writtenOutput + " data=" + writtenData);
+        }
+
+        ItemStack writableOutput = chest.getItem(1);
+        WritableBookContent expectedWritable = new WritableBookContent(List.of(
+                Filterable.passThrough("Editable page one remains editable."),
+                Filterable.passThrough("Editable page two remains editable after restart.")));
+        CompoundTag writableData = MainItem.getAICraftData(writableOutput);
+        CompoundTag writableOutcome = findTransferOutcome(writableData, "writable_book_content");
+        if (!(writableOutput.getItem() instanceof WritableBookItem)
+                || !MainItem.isMainItem(writableOutput)
+                || !"runtime_writable_book".equals(writableData.getString("id"))
+                || !expectedWritable.equals(writableOutput.get(DataComponents.WRITABLE_BOOK_CONTENT))
+                || writableOutcome == null
+                || !"APPLIED".equals(writableOutcome.getString("status"))) {
+            throw new IllegalStateException("Writable-book pages did not survive server reload: "
+                    + writableOutput + " data=" + writableData);
+        }
+
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BOOK_DATA_RELOAD writtenPages={} writtenAuthor={} writablePages={} saved=true",
+                expectedWritten.pages().size(), expectedWritten.author(), expectedWritable.pages().size());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BOOK_DATA_RELOAD_PASS");
     }
 
     /**
