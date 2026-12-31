@@ -54,6 +54,8 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.WrittenBookItem;
 import net.minecraft.world.item.WritableBookItem;
 import net.minecraft.world.item.SpyglassItem;
+import net.minecraft.world.item.FishingRodItem;
+import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.item.component.WritableBookContent;
 import net.minecraft.world.food.FoodProperties;
@@ -361,6 +363,7 @@ public final class RuntimeSmokeTest {
         createAndStorePillarAxisMatrix(level);
         createAndStoreFoodDrink(level);
         createAndStoreBookData(level);
+        createAndStoreFishingRod(level);
         createAndStoreEnergyTransfer(level);
         createAndStoreVariationHistory(level);
         createAndStoreGoldRailVisualExample(level);
@@ -479,6 +482,7 @@ public final class RuntimeSmokeTest {
         verifySavedPillarAxisMatrix(level);
         verifySavedFoodDrink(level);
         verifySavedBookData(level);
+        verifySavedFishingRod(level);
         verifySavedEnergyTransfer(level);
         verifySavedVariationHistory(level);
         verifySavedGoldRailVisualExample(level);
@@ -526,7 +530,7 @@ public final class RuntimeSmokeTest {
                 true);
         ItemStack writtenSource = new ItemStack(Items.WRITTEN_BOOK);
         writtenSource.set(DataComponents.WRITTEN_BOOK_CONTENT, writtenContent);
-        ItemStack writtenOutput = createNativeBookOutput(
+        ItemStack writtenOutput = createNativeTemplateOutput(
                 writtenSource, "runtime_written_book", "Runtime Written Book");
         CompoundTag writtenData = MainItem.getAICraftData(writtenOutput);
         CompoundTag writtenOutcome = findTransferOutcome(writtenData, "written_book_content");
@@ -536,7 +540,7 @@ public final class RuntimeSmokeTest {
                 Filterable.passThrough("Editable page two remains editable after restart.")));
         ItemStack writableSource = new ItemStack(Items.WRITABLE_BOOK);
         writableSource.set(DataComponents.WRITABLE_BOOK_CONTENT, writableContent);
-        ItemStack writableOutput = createNativeBookOutput(
+        ItemStack writableOutput = createNativeTemplateOutput(
                 writableSource, "runtime_writable_book", "Runtime Writable Book");
         CompoundTag writableData = MainItem.getAICraftData(writableOutput);
         CompoundTag writableOutcome = findTransferOutcome(writableData, "writable_book_content");
@@ -562,7 +566,7 @@ public final class RuntimeSmokeTest {
                     + writableOutput + " data=" + writableData);
         }
 
-        ItemStack spyglassOutput = createNativeBookOutput(
+        ItemStack spyglassOutput = createNativeTemplateOutput(
                 new ItemStack(Items.SPYGLASS), "runtime_spyglass", "Runtime Spyglass");
         FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
         fakePlayer.stopUsingItem();
@@ -604,7 +608,136 @@ public final class RuntimeSmokeTest {
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BOOK_DATA_CREATE_PASS");
     }
 
-    private static ItemStack createNativeBookOutput(
+    /**
+     * Exercises the native FishingRodItem lifecycle on a fresh generated AICraft
+     * output: first use must spawn the real hook entity; second use must reel it
+     * back. The used rod is then persisted for a second-process reload test.
+     */
+    private static void createAndStoreFishingRod(ServerLevel level) {
+        BlockPos chestPos = testPosition(level, 96, 0, 8);
+        level.getChunkAt(chestPos);
+        level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The fishing-rod verification chest could not be created.");
+        }
+
+        ItemStack source = new ItemStack(Items.FISHING_ROD);
+        source.set(DataComponents.DAMAGE, 19);
+        ItemStack output = createNativeTemplateOutput(
+                source, "runtime_fishing_rod", "Runtime Fishing Rod");
+        CompoundTag data = MainItem.getAICraftData(output);
+        ItemMechanicValidator.IdeaInspection inspection =
+                ItemMechanicValidator.inspectIdeaOnStack("Runtime Fishing Rod", output);
+        if (!(output.getItem() instanceof FishingRodItem)
+                || output.getItem() == Items.FISHING_ROD
+                || !MainItem.isMainItem(output)
+                || output.getMaxDamage() != source.getMaxDamage()
+                || output.getDamageValue() != source.getDamageValue()
+                || !output.canPerformAction(ItemAbilities.FISHING_ROD_CAST)
+                || !"aicraft:fishing_rod".equals(data.getString("outputAdapterId"))
+                || !inspection.mechanicRequired()
+                || !inspection.mechanicVerified()) {
+            throw new IllegalStateException("Fresh AICraft fishing rod did not preserve native template behavior/state: "
+                    + "output=" + output + " mechanic=" + inspection + " data=" + data);
+        }
+
+        FakePlayer player = FakePlayerFactory.getMinecraft(level);
+        player.stopUsingItem();
+        if (player.fishing != null) {
+            player.fishing.discard();
+            player.fishing = null;
+        }
+        player.setPos(chestPos.getX() + 0.5, chestPos.getY() + 2.0, chestPos.getZ() + 0.5);
+        player.setYRot(0.0F);
+        player.setXRot(0.0F);
+        player.setItemInHand(InteractionHand.MAIN_HAND, output);
+        FishingRodItem fishingRod = (FishingRodItem) output.getItem();
+
+        var castResult = fishingRod.use(level, player, InteractionHand.MAIN_HAND);
+        FishingHook hook = player.fishing;
+        boolean castStarted = castResult.getResult().consumesAction()
+                && hook != null && hook.isAlive() && hook.level() == level;
+        if (!castStarted) {
+            throw new IllegalStateException("Native AICraft fishing rod failed to spawn its FishingHook: "
+                    + "result=" + castResult.getResult() + " hook=" + hook);
+        }
+
+        var retrieveResult = fishingRod.use(level, player, InteractionHand.MAIN_HAND);
+        boolean hookRetrieved = !hook.isAlive()
+                && (player.fishing == null || player.fishing == hook && !player.fishing.isAlive());
+        if (!retrieveResult.getResult().consumesAction() || !hookRetrieved) {
+            throw new IllegalStateException("Native AICraft fishing rod failed to retrieve its hook: "
+                    + "result=" + retrieveResult.getResult()
+                    + " oldHookAlive=" + hook.isAlive()
+                    + " currentHook=" + player.fishing);
+        }
+        player.fishing = null;
+        player.stopUsingItem();
+
+        int finalDamage = output.getDamageValue();
+        if (finalDamage < source.getDamageValue() || finalDamage >= output.getMaxDamage()) {
+            throw new IllegalStateException("Fishing rod durability changed outside its valid state after cast/retrieve: "
+                    + finalDamage + "/" + output.getMaxDamage());
+        }
+        chest.setItem(0, output.copy());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FISHING_ROD_CREATE castStarted={} hookRetrieved={} durability={}/{} ability={} mechanic={}",
+                castStarted, hookRetrieved, finalDamage, output.getMaxDamage(),
+                output.canPerformAction(ItemAbilities.FISHING_ROD_CAST), inspection.mechanicVerified());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FISHING_ROD_CREATE_PASS");
+    }
+
+    private static void verifySavedFishingRod(ServerLevel level) {
+        BlockPos chestPos = testPosition(level, 96, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The fishing-rod verification chest did not survive reload.");
+        }
+        ItemStack output = chest.getItem(0);
+        CompoundTag data = MainItem.getAICraftData(output);
+        if (!(output.getItem() instanceof FishingRodItem)
+                || output.getItem() == Items.FISHING_ROD
+                || !MainItem.isMainItem(output)
+                || !"runtime_fishing_rod".equals(data.getString("id"))
+                || !"aicraft:fishing_rod".equals(data.getString("outputAdapterId"))
+                || output.getMaxDamage() != Items.FISHING_ROD.getMaxDamage()
+                || output.getDamageValue() < 19
+                || !output.canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
+            throw new IllegalStateException("AICraft fishing rod identity, durability or cast ability did not survive reload: "
+                    + "output=" + output + " data=" + data);
+        }
+
+        FakePlayer player = FakePlayerFactory.getMinecraft(level);
+        player.stopUsingItem();
+        if (player.fishing != null) {
+            player.fishing.discard();
+            player.fishing = null;
+        }
+        player.setPos(chestPos.getX() + 0.5, chestPos.getY() + 2.0, chestPos.getZ() + 0.5);
+        player.setYRot(0.0F);
+        player.setXRot(0.0F);
+        player.setItemInHand(InteractionHand.MAIN_HAND, output);
+        FishingRodItem fishingRod = (FishingRodItem) output.getItem();
+        var castResult = fishingRod.use(level, player, InteractionHand.MAIN_HAND);
+        FishingHook hook = player.fishing;
+        boolean castStarted = castResult.getResult().consumesAction()
+                && hook != null && hook.isAlive() && hook.level() == level;
+        if (!castStarted) {
+            throw new IllegalStateException("Restored AICraft fishing rod did not spawn a FishingHook: " + hook);
+        }
+        var retrieveResult = fishingRod.use(level, player, InteractionHand.MAIN_HAND);
+        boolean hookRetrieved = !hook.isAlive()
+                && (player.fishing == null || player.fishing == hook && !player.fishing.isAlive());
+        if (!retrieveResult.getResult().consumesAction() || !hookRetrieved) {
+            throw new IllegalStateException("Restored AICraft fishing rod could not retrieve its hook.");
+        }
+        player.fishing = null;
+        player.stopUsingItem();
+
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FISHING_ROD_RELOAD castStarted={} hookRetrieved={} durability={}/{} ability=true",
+                castStarted, hookRetrieved, output.getDamageValue(), output.getMaxDamage());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FISHING_ROD_RELOAD_PASS");
+    }
+
+    private static ItemStack createNativeTemplateOutput(
             ItemStack source, String generatedId, String generatedName) {
         ItemStack[] slots = new ItemStack[9];
         java.util.Arrays.fill(slots, ItemStack.EMPTY);
