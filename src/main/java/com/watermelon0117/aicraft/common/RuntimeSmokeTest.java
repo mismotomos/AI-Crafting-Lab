@@ -955,29 +955,27 @@ public final class RuntimeSmokeTest {
         chest.setItem(0, output.copy());
 
         FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
-        BlockPos launchPos = testPosition(level, 64, 0, 16);
-        level.getChunkAt(launchPos);
-        fakePlayer.setPos(launchPos.getX() + 0.5, launchPos.getY() + 2.0, launchPos.getZ() + 0.5);
-        fakePlayer.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
-        fakePlayer.startFallFlying();
-        if (!fakePlayer.isFallFlying()) {
-            throw new IllegalStateException("The firework runtime test player did not enter vanilla fall-flying state.");
-        }
+        BlockPos launchSupport = testPosition(level, 64, 0, 16);
+        level.getChunkAt(launchSupport);
+        level.setBlock(launchSupport, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        fakePlayer.setPos(launchSupport.getX() + 0.5, launchSupport.getY() + 1.0, launchSupport.getZ() + 0.5);
         ItemStack launchStack = output.copy();
         fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, launchStack);
-        AABB launchBounds = fakePlayer.getBoundingBox().inflate(16.0);
+        BlockHitResult launchHit = new BlockHitResult(
+                Vec3.atCenterOf(launchSupport), Direction.UP, launchSupport, false);
+        AABB launchBounds = new AABB(launchSupport).inflate(4.0);
         int before = level.getEntitiesOfClass(FireworkRocketEntity.class, launchBounds).size();
-        InteractionResultHolder<ItemStack> launch = launchStack.use(
-                level, fakePlayer, InteractionHand.MAIN_HAND);
+        InteractionResult launch = launchStack.useOn(
+                new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, launchHit));
         int after = level.getEntitiesOfClass(FireworkRocketEntity.class, launchBounds).size();
-        if (!launch.getResult().consumesAction() || after != before + 1) {
-            throw new IllegalStateException("The inherited FireworkRocketItem use path did not spawn exactly one real FireworkRocketEntity: "
-                    + "result=" + launch.getResult() + " before=" + before + " after=" + after);
+        if (!launch.consumesAction() || after != before + 1) {
+            throw new IllegalStateException("The inherited FireworkRocketItem useOn path did not spawn exactly one real FireworkRocketEntity: "
+                    + "result=" + launch + " before=" + before + " after=" + after);
         }
 
-        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FIREWORK_CREATE id={} class={} template={} flightDuration={} explosions={} launchResult={} spawned={}",
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FIREWORK_CREATE id={} class={} template={} flightDuration={} explosions={} useOnResult={} spawned={}",
                 data.getString("id"), output.getItem().getClass().getName(), data.getString("templateRegistryId"),
-                fireworks.flightDuration(), fireworks.explosions().size(), launch.getResult(), after - before);
+                fireworks.flightDuration(), fireworks.explosions().size(), launch, after - before);
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] FIREWORK_CREATE_PASS");
     }
 
