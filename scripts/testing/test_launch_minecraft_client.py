@@ -9,6 +9,7 @@ from launch_minecraft_client import (
     ClientLaunchError,
     configure_quick_play_options,
     find_neoforge_profile,
+    server_has_chat_probe,
     server_has_player_joined,
 )
 
@@ -68,6 +69,19 @@ class NeoForgeClientLaunchTests(unittest.TestCase):
         with server_log.open("a", encoding="utf-8") as output:
             output.write("[Server thread/INFO]: AICraftTest joined the game\n")
         self.assertTrue(server_has_player_joined(server_log, "AICraftTest"))
+
+    def test_requires_matching_username_and_in_world_chat_probe(self) -> None:
+        server_log = Path(self.temp.name) / "server.log"
+        marker = "AICRAFT_INWORLD_PROBE_abc123"
+        server_log.write_text(
+            "[Server thread/INFO]: <OtherUser> " + marker + "\\n"
+            "[Server thread/INFO]: <AICraftTest> unrelated message\\n",
+            encoding="utf-8",
+        )
+        self.assertFalse(server_has_chat_probe(server_log, "AICraftTest", marker))
+        with server_log.open("a", encoding="utf-8") as output:
+            output.write("[Server thread/INFO]: <AICraftTest> " + marker + "\\n")
+        self.assertTrue(server_has_chat_probe(server_log, "AICraftTest", marker))
 
 
 if __name__ == "__main__":

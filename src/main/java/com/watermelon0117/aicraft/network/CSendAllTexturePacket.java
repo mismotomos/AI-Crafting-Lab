@@ -30,7 +30,28 @@ public class CSendAllTexturePacket implements CustomPacketPayload {
     }
 
     public void handle(IPayloadContext context) {
+        if (MainItem.renderer == null) {
+            throw new io.netty.handler.codec.DecoderException(
+                    "AICraft dynamic item renderer is not initialized for bulk texture sync.");
+        }
         MainItem.renderer.loadFromPacket(payload);
+        String fixturePrefix = "stage1_texture_resolution_";
+        int[] expectedSizes = {16, 24, 32};
+        for (int expectedSize : expectedSizes) {
+            String id = fixturePrefix + expectedSize;
+            if (!payload.containsKey(id)) {
+                throw new io.netty.handler.codec.DecoderException(
+                        "Bulk login texture payload is missing the Stage 1 Visual Architect fixture: " + id);
+            }
+            int actualSize = MainItem.renderer.getSpriteSize(id);
+            if (actualSize != expectedSize) {
+                throw new io.netty.handler.codec.DecoderException(
+                        "Bulk login texture size mismatch for " + id + ": expected "
+                                + expectedSize + " but loaded " + actualSize);
+            }
+            System.out.println("[AICRAFT_STAGE1_TEXTURE_SYNC] CLIENT_LOAD_PASS id="
+                    + id + " size=" + actualSize + " via=bulk_login");
+        }
     }
 
     @Override

@@ -13,6 +13,7 @@ import subprocess
 import sys
 import shutil
 import time
+import secrets
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +74,58 @@ def server_has_player_joined(server_log: Path, username: str) -> bool:
     except OSError:
         return False
     return username.casefold() in log_text and "joined the game" in log_text
+
+def server_has_chat_probe(server_log: Path, username: str, marker: str) -> bool:
+    """Require the exact synthetic player to send a message from the in-world chat UI."""
+    if not server_log.is_file():
+        return False
+    try:
+        lines = server_log.read_text(encoding="utf-8", errors="replace").casefold().splitlines()
+    except OSError:
+        return False
+    expected_user = username.casefold()
+    expected_marker = marker.casefold()
+    return any(expected_user in line and expected_marker in line for line in lines)
+
+
+def send_in_world_chat_probe(marker: str) -> bool:
+    """Type a harmless unique chat message into the focused Minecraft client."""
+    if shutil.which("xdotool") is None:
+        print("[FULL_MINECRAFT_CLIENT] CHAT_PROBE_UNAVAILABLE: xdotool missing", file=sys.stderr)
+        return False
+    try:
+        active = subprocess.run(
+            ["xdotool", "getactivewindow"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        window_id = active.stdout.strip()
+        if active.returncode != 0 or not window_id.isdigit():
+            print("[FULL_MINECRAFT_CLIENT] CHAT_PROBE_NO_ACTIVE_WINDOW", file=sys.stderr)
+            return False
+        result = subprocess.run(
+            [
+                "xdotool", "windowactivate", "--sync", window_id,
+                "key", "--clearmodifiers", "t",
+                "type", "--clearmodifiers", "--delay", "35", marker,
+                "key", "--clearmodifiers", "Return",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=12,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"[FULL_MINECRAFT_CLIENT] CHAT_PROBE_SEND_ERROR: {exc}", file=sys.stderr)
+        return False
+    if result.returncode != 0:
+        details = (result.stderr or result.stdout).strip()
+        print(f"[FULL_MINECRAFT_CLIENT] CHAT_PROBE_SEND_ERROR: {details}", file=sys.stderr)
+        return False
+    print(f"[FULL_MINECRAFT_CLIENT] CHAT_PROBE_SENT={marker}")
+    return True
 
 
 def tail(path: Path, lines: int = 45) -> str:
@@ -218,11 +271,18 @@ def launch_and_join(
         captured_marks: set[int] = set()
         welcome_click_attempts: set[int] = set()
         joined = False
+        probe_verified = False
+        probe_marker = "AICRAFT_INWORLD_PROBE_" + secrets.token_hex(6)
+        probe_attempts = 0
+        last_probe_at = 0.0
         try:
             while time.monotonic() < deadline:
-                elapsed = int(time.monotonic() - started)
+                now = time.monotonic()
+                elapsed = int(now - started)
                 for click_mark in (25, 35):
-                    if elapsed >= click_mark and click_mark not in welcome_click_attempts:
+                    # Only dismiss a first-run welcome overlay before joining.
+                    # Never click the game window after it may have entered a world.
+                    if not joined and elapsed >= click_mark and click_mark not in welcome_click_attempts:
                         dismiss_first_run_welcome()
                         welcome_click_attempts.add(click_mark)
                         if screenshot_prefix is not None:
@@ -240,32 +300,48 @@ def launch_and_join(
                         capture_screenshot(shot)
                         capture_window_title(shot.with_suffix(".window.txt"))
                         captured_marks.add(mark)
+
                 if server_has_player_joined(server_log, username):
                     joined = True
-                    if screenshot_prefix is not None:
-                        shot = screenshot_prefix.with_name(f"{screenshot_prefix.stem}-joined.png")
-                        capture_screenshot(shot)
-                        capture_window_title(shot.with_suffix(".window.txt"))
-                    break
+                    if server_has_chat_probe(server_log, username, probe_marker):
+                        probe_verified = True
+                        break
+                    if probe_attempts < 10 and (probe_attempts == 0 or now - last_probe_at >= 4):
+                        send_in_world_chat_probe(probe_marker)
+                        probe_attempts += 1
+                        last_probe_at = now
+
                 return_code = process.poll()
                 if return_code is not None:
                     raise ClientLaunchError(
-                        f"Minecraft exited before joining the server (exit={return_code}).\n"
-                        f"Client log tail:\n{tail(client_log)}"
+                        f"Minecraft exited before an in-world chat probe (exit={return_code}).\\n"
+                        f"Client log tail:\\n{tail(client_log)}"
                     )
                 time.sleep(1)
 
-            if not joined:
-                if screenshot_prefix is not None and not captured_marks:
-                    shot = screenshot_prefix.with_name(f"{screenshot_prefix.stem}-timeout.png")
+            if not joined or not probe_verified:
+                if screenshot_prefix is not None:
+                    shot = screenshot_prefix.with_name(f"{screenshot_prefix.stem}-in-world-timeout.png")
                     capture_screenshot(shot)
                     capture_window_title(shot.with_suffix(".window.txt"))
                 raise ClientLaunchError(
-                    f"Test player {username!r} did not join {server}:{port} "
-                    f"within {timeout_seconds}s. Screenshots captured at {sorted(captured_marks)}.\n"
-                    f"Client log tail:\n{tail(client_log)}\n"
-                    f"Server log tail:\n{tail(server_log)}"
+                    f"Test player {username!r} did not complete an in-world chat probe on {server}:{port} "
+                    f"within {timeout_seconds}s (joined={joined}, probe_attempts={probe_attempts}).\\n"
+                    f"Client log tail:\\n{tail(client_log)}\\n"
+                    f"Server log tail:\\n{tail(server_log)}"
                 )
+
+            if process.poll() is not None:
+                raise ClientLaunchError("Minecraft exited immediately after the in-world chat probe.")
+            if screenshot_prefix is not None:
+                time.sleep(2)
+                shot = screenshot_prefix.with_name(f"{screenshot_prefix.stem}-in-world.png")
+                if not capture_screenshot(shot):
+                    raise ClientLaunchError("Could not capture the verified in-world Minecraft screenshot.")
+                capture_window_title(shot.with_suffix(".window.txt"))
+            if not server_has_chat_probe(server_log, username, probe_marker):
+                raise ClientLaunchError("The in-world chat probe disappeared from the dedicated-server log.")
+            print(f"[FULL_MINECRAFT_CLIENT] IN_WORLD_CHAT_PROBE_PASS={probe_marker}")
         finally:
             if process.poll() is None:
                 process.terminate()

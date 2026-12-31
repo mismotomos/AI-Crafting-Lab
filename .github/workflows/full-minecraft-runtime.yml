@@ -404,9 +404,9 @@ jobs:
           fi
 
           grep -Fq 'joined the game' "$client_server_log"
-          screenshot_count="$(find "$client_root" -maxdepth 1 -type f -name 'aicraft-client-screen*.png' | wc -l)"
-          test "$screenshot_count" -ge 1
-          echo "[FULL_MINECRAFT_CLIENT] SCREENSHOT_COUNT=$screenshot_count"
+          grep -Fq 'AICRAFT_INWORLD_PROBE_' "$client_server_log"
+          test -s "$client_root/aicraft-client-screen-in-world.png"
+          echo "[FULL_MINECRAFT_CLIENT] IN_WORLD_CHAT_PROBE_AND_SCREENSHOT_PASS"
 
           printf 'save-all flush\n' >&4
           sleep 3
@@ -450,8 +450,8 @@ jobs:
               f"NeoForge AICraft mod installed: {client_mod.is_file()}",
               f"Owner testing world preserved: {world.is_file()}",
               "Dedicated server boot: see installed-server/aicraft-full-server-boot.log",
-              "Graphical NeoForge client launch: PASS only when the exact test player joins the dedicated server and screenshots are captured.",
-              "Local synthetic offline player join: PASS only when that username appears in the server joined-the-game log.",
+              "Graphical NeoForge client in-world acceptance: PASS only after the synthetic player sends a unique chat probe recorded by the dedicated server and an in-world screenshot is captured.",
+              "Local synthetic offline player join: server login is necessary but not sufficient; the in-world chat probe is the GUI readiness gate.",
               "Microsoft account authentication: NOT_TESTED (CI uses no account tokens).",
               "AICraft table GUI/manual crafting interaction: NOT_TESTED.",
               "Q-05 exact-template utility transfer CREATE: see CREATE_PASS in first server process log.",
@@ -466,11 +466,12 @@ jobs:
           print("\n".join(report))
           client_log = root / "aicraft-client.log"
           server_client_log = Path("run/installed-server/aicraft-server-client.log")
-          screenshots = list(root.glob("aicraft-client-screen*.png"))
+          screenshots = list(root.glob("aicraft-client-screen-in-world.png"))
           client_checks = {
               "graphical_client_log": client_log.is_file(),
               "client_server_join_log": server_client_log.is_file() and "joined the game" in server_client_log.read_text(encoding="utf-8", errors="replace"),
-              "graphical_client_screenshots": bool(screenshots),
+              "client_in_world_chat_probe": server_client_log.is_file() and "AICRAFT_INWORLD_PROBE_" in server_client_log.read_text(encoding="utf-8", errors="replace"),
+              "graphical_client_in_world_screenshot": bool(screenshots),
               "same_aicraft_client_server_jar": Path("aicraft-client-server-jar.sha256").is_file(),
               "q05_attribute_create_pass": Path("run/installed-server/aicraft-full-server-boot.log").is_file() and "[AICRAFT_STAGE1_ATTRIBUTE] CREATE_PASS" in Path("run/installed-server/aicraft-full-server-boot.log").read_text(encoding="utf-8", errors="replace"),
               "q05_attribute_reload_pass": server_client_log.is_file() and "[AICRAFT_STAGE1_ATTRIBUTE] RELOAD_PASS" in server_client_log.read_text(encoding="utf-8", errors="replace"),
