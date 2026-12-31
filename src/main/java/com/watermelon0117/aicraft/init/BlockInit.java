@@ -9,6 +9,7 @@ import com.watermelon0117.aicraft.blocks.AIFenceBlock;
 import com.watermelon0117.aicraft.blocks.AISlabBlock;
 import com.watermelon0117.aicraft.blocks.AIStairBlock;
 import com.watermelon0117.aicraft.blocks.AIWallBlock;
+import com.watermelon0117.aicraft.blocks.AIPillarBlock;
 import com.watermelon0117.aicraft.items.AIBlockItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -42,6 +43,7 @@ public class BlockInit {
     public static final DeferredHolder<Block, AIStairBlock> AI_STAIRS = BLOCKS.register("ai_stairs", AIStairBlock::new);
     public static final DeferredHolder<Block, AIFenceBlock> AI_FENCE = BLOCKS.register("ai_fence", AIFenceBlock::new);
     public static final DeferredHolder<Block, AIWallBlock> AI_WALL = BLOCKS.register("ai_wall", AIWallBlock::new);
+    public static final DeferredHolder<Block, AIPillarBlock> AI_PILLAR = BLOCKS.register("ai_pillar", AIPillarBlock::new);
     public static final DeferredHolder<Block, AICrossBlock> AI_CROSS = BLOCKS.register("ai_cross", AICrossBlock::new);
 
     public static final DeferredHolder<Item, AIBlockItem> AI_BLOCK_ITEM = registerBlockItem("ai_block", AI_BLOCK);
@@ -49,6 +51,7 @@ public class BlockInit {
     public static final DeferredHolder<Item, AIBlockItem> AI_STAIRS_ITEM = registerBlockItem("ai_stairs", AI_STAIRS);
     public static final DeferredHolder<Item, AIBlockItem> AI_FENCE_ITEM = registerBlockItem("ai_fence", AI_FENCE);
     public static final DeferredHolder<Item, AIBlockItem> AI_WALL_ITEM = registerBlockItem("ai_wall", AI_WALL);
+    public static final DeferredHolder<Item, AIBlockItem> AI_PILLAR_ITEM = registerBlockItem("ai_pillar", AI_PILLAR);
     public static final DeferredHolder<Item, AIBlockItem> AI_CROSS_ITEM = registerBlockItem("ai_cross", AI_CROSS);
 
     // Keep the original public handles without replacing entries in the minecraft namespace.
@@ -69,6 +72,7 @@ public class BlockInit {
             case STAIRS -> AI_STAIRS_ITEM.get();
             case FENCE -> AI_FENCE_ITEM.get();
             case WALL -> AI_WALL_ITEM.get();
+            case PILLAR -> AI_PILLAR_ITEM.get();
             case CROSS -> AI_CROSS_ITEM.get();
         };
     }
