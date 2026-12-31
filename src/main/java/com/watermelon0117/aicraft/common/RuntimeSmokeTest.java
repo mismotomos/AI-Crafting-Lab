@@ -9,6 +9,7 @@ import com.watermelon0117.aicraft.blockentities.AICraftingTableBlockEntity;
 import com.watermelon0117.aicraft.blocks.AIPlacedBlock;
 import com.watermelon0117.aicraft.blocks.AIBlockShape;
 import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
+import com.watermelon0117.aicraft.gpt.ItemMechanicValidator;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.ImplementationDescriptor;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
@@ -698,7 +699,7 @@ public final class RuntimeSmokeTest {
                 || !MainItem.isMainItem(output)
                 || !"runtime_fishing_rod".equals(data.getString("id"))
                 || !"aicraft:fishing_rod".equals(data.getString("outputAdapterId"))
-                || output.getMaxDamage() != Items.FISHING_ROD.getMaxDamage()
+                || output.getMaxDamage() != new ItemStack(Items.FISHING_ROD).getMaxDamage()
                 || output.getDamageValue() < 19
                 || !output.canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
             throw new IllegalStateException("AICraft fishing rod identity, durability or cast ability did not survive reload: "
