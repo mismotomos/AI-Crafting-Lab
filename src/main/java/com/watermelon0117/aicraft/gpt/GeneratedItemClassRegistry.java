@@ -70,6 +70,31 @@ public final class GeneratedItemClassRegistry {
         register(BRUSH,
                 "A genuine brush item. Preserves Minecraft archaeology brushing behavior.",
                 result -> new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get()));
+
+        registerTemplateOutputAdapter(new TrustedItemTemplateOutputAdapter() {
+            @Override
+            public String id() {
+                return "aicraft:elytra_gliding";
+            }
+
+            @Override
+            public boolean supports(Item template) {
+                return template == Items.ELYTRA;
+            }
+
+            @Override
+            public ItemStack createOutput(Item template, ItemResult design) {
+                if (template != Items.ELYTRA) {
+                    throw new IllegalArgumentException("The native AICraft Elytra adapter accepts only minecraft:elytra.");
+                }
+                return new ItemStack(ItemInit.MAIN_ELYTRA_ITEM.get());
+            }
+
+            @Override
+            public String description() {
+                return "Fresh AICraft ElytraItem output. Preserves vanilla chest equipment, gliding activation, flight tick and durability behavior.";
+            }
+        });
     }
 
     private GeneratedItemClassRegistry() {
@@ -160,7 +185,8 @@ public final class GeneratedItemClassRegistry {
         // AICraft's own dynamic output bases are adapters, not templates.
         // Excluding them prevents the model from selecting an adapter as its
         // own implementation template on later crafts.
-        if (item instanceof MainItem || item instanceof MainFoodItem
+        if (item instanceof AICraftGeneratedOutput
+                || item instanceof MainItem || item instanceof MainFoodItem
                 || item instanceof MainBrushItem || item instanceof AICraftArmorItem) return false;
         // BlockItem entries belong exclusively to the BLOCK template catalogue.
         // Their separate registered Block identity is the source of truth.

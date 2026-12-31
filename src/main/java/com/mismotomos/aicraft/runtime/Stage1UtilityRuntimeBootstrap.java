@@ -36,5 +36,6 @@ public final class Stage1UtilityRuntimeBootstrap {
         Stage1UtilityAttributeAcceptance.run(event.getServer().overworld());
         Stage1EnergyTransferAcceptance.run(event.getServer().overworld());
         Stage1TextureResolutionAcceptance.run(event.getServer().overworld());
+        Stage1ElytraTransferAcceptance.run(event.getServer().overworld());
     }
 }
