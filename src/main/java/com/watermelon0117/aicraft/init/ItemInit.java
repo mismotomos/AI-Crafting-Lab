@@ -25,7 +25,7 @@ public class ItemInit {
             ITEMS.register("meta_brush_item", () -> new MainBrushItem(new Item.Properties()));
     public static final DeferredHolder<Item, AICraftElytraItem> MAIN_ELYTRA_ITEM =
             ITEMS.register("meta_elytra_item", () -> new AICraftElytraItem(
-                    new Item.Properties().durability(432)));
+                    new Item.Properties().stacksTo(1).durability(432)));
 
     public static final DeferredHolder<Item, AICraftArmorItem> MAIN_HELMET =
             ITEMS.register("meta_helmet_item", () -> new AICraftArmorItem(

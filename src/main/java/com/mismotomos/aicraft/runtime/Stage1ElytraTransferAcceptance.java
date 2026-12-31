@@ -110,6 +110,7 @@ public final class Stage1ElytraTransferAcceptance {
                 || !nativeOutput.getClass().getName().equals(data.getString("implementationJavaClass"))
                 || !"verified".equals(data.getString("mechanicStatus"))
                 || output.getMaxDamage() != MAX_DAMAGE
+                || output.getMaxStackSize() != 1
                 || output.getDamageValue() != SOURCE_DAMAGE
                 || nativeOutput.getEquipmentSlot() != EquipmentSlot.CHEST) {
             throw new IllegalStateException(
