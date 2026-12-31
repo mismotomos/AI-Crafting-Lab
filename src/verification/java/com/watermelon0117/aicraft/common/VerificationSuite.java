@@ -494,6 +494,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/items/AICraftWrittenBookItem.java"));
         String writable = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/items/AICraftWritableBookItem.java"));
+        String spyglass = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/AICraftSpyglassItem.java"));
 
         String[] requiredSmoke = {
                 "createAndStoreBookData(level)", "verifySavedBookData(level)",
@@ -501,7 +503,11 @@ public final class VerificationSuite {
                 "DataComponents.WRITTEN_BOOK_CONTENT", "DataComponents.WRITABLE_BOOK_CONTENT",
                 "new WrittenBookContent(", "new WritableBookContent(",
                 "writtenContent.equals(writtenOutput.get(DataComponents.WRITTEN_BOOK_CONTENT))",
-                "writableContent.equals(writableOutput.get(DataComponents.WRITABLE_BOOK_CONTENT))"
+                "writableContent.equals(writableOutput.get(DataComponents.WRITABLE_BOOK_CONTENT))",
+                "spyglass.use(level, fakePlayer, InteractionHand.MAIN_HAND)",
+                "SpyglassItem spyglass = (SpyglassItem) spyglassOutput.getItem()",
+                "generatedSpyglassDuration != vanillaSpyglassDuration",
+                "SPYGLASS_CREATE", "SPYGLASS_RELOAD", "NATIVE_ITEM_MECHANICS_RELOAD_PASS"
         };
         for (String required : requiredSmoke) {
             if (!smoke.contains(required)) {
@@ -517,8 +523,10 @@ public final class VerificationSuite {
         }
         if (!registry.contains("item instanceof WrittenBookItem")
                 || !registry.contains("item instanceof WritableBookItem")
+                || !registry.contains("item instanceof SpyglassItem")
                 || !registry.contains("MAIN_WRITTEN_BOOK_ITEM")
-                || !registry.contains("MAIN_WRITABLE_BOOK_ITEM")) {
+                || !registry.contains("MAIN_WRITABLE_BOOK_ITEM")
+                || !registry.contains("MAIN_SPYGLASS_ITEM")) {
             throw new AssertionError("Written/writable book templates are not routed to separate native AICraft outputs.");
         }
         if (!itemInit.contains("meta_written_book_item")
@@ -526,10 +534,13 @@ public final class VerificationSuite {
                 || !written.contains("extends WrittenBookItem")
                 || !writable.contains("extends WritableBookItem")
                 || !written.contains("implements AICraftGeneratedOutput")
-                || !writable.contains("implements AICraftGeneratedOutput")) {
-            throw new AssertionError("Native AICraft WrittenBookItem/WritableBookItem output classes are incomplete.");
+                || !writable.contains("implements AICraftGeneratedOutput")
+                || !spyglass.contains("extends SpyglassItem")
+                || !spyglass.contains("implements AICraftGeneratedOutput")
+                || !itemInit.contains("meta_spyglass_item")) {
+            throw new AssertionError("Native AICraft WrittenBookItem/WritableBookItem/SpyglassItem output classes are incomplete.");
         }
-        System.out.println("[AICraft verification] Native written/writable book outputs and page-data save/reload contract: PASS");
+        System.out.println("[AICraft verification] Native written/writable book outputs, book-page state and spyglass use/save/reload contract: PASS");
     }
 
     private static void verifyRuntimeSmokeEnergyTransfer() throws Exception {
