@@ -276,6 +276,15 @@ public final class RuntimeSmokeTest {
             throw new IllegalStateException("The real AICraft crafting-table BlockEntity was not created.");
         }
 
+        // This shared chest holds the legacy item/food/tool/state fixtures.
+        // The expanded seven-shape matrix has its own isolated chest at x=60.
+        BlockPos sharedChestPos = testPosition(level, 20, 0, 8);
+        level.getChunkAt(sharedChestPos);
+        level.setBlock(sharedChestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(sharedChestPos) instanceof ChestBlockEntity)) {
+            throw new IllegalStateException("The shared runtime fixture chest could not be created.");
+        }
+
         // Fill the table's exact nine ingredient slots with a real 3x3 stack
         // snapshot. This exercises the table's own validation and generation
         // authorization, without calling an external AI service.
