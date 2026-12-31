@@ -16,5 +16,6 @@
   "time.aicraft.days_short": "%s д.",
   "time.aicraft.hours_short": "%s ч.",
   "time.aicraft.minutes_short": "%s мин.",
-  "time.aicraft.seconds_short": "%s с."
+  "time.aicraft.seconds_short": "%s с.",
+  "item.aicraft.meta_firework_rocket": "Ракета-фейерверк AICraft"
 }
