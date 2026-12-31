@@ -2,7 +2,7 @@ package com.watermelon0117.aicraft.blocks;
 
 /** The shapes the texture server can name. It names no block, so that reading a server's answer does not start up the game's blocks. */
 public enum AIBlockShape {
-    CUBE, SLAB, STAIRS, FENCE, WALL, CROSS;
+    CUBE, SLAB, STAIRS, FENCE, WALL, PILLAR, CROSS;
 
     /** @throws IllegalArgumentException if the texture server's answer does not name a shape */
     public static AIBlockShape fromModel(String model) {
@@ -15,6 +15,7 @@ public enum AIBlockShape {
             case "stairs" -> STAIRS;
             case "fence" -> FENCE;
             case "wall" -> WALL;
+            case "pillar" -> PILLAR;
             case "cross" -> CROSS;
             default -> throw new IllegalArgumentException("The texture server's answer has an unknown model: " + model);
         };
