@@ -121,7 +121,16 @@ public final class AICraftDebugCommand {
                                                         StringArgumentType.getString(context, "kind"),
                                                         IntegerArgumentType.getInteger(context, "offset"),
                                                         StringArgumentType.getString(context, "query")))))))
-                .then(literal("stackmechanic")
+                .then(literal("catalogaudit")
+                        .then(argument("kind", StringArgumentType.word())
+                                .then(argument("offset", IntegerArgumentType.integer(0))
+                                        .then(argument("query", StringArgumentType.greedyString())
+                                                .executes(context -> auditFullTemplateCatalogue(
+                                                        context.getSource(),
+                                                        StringArgumentType.getString(context, "kind"),
+                                                        IntegerArgumentType.getInteger(context, "offset"),
+                                                        StringArgumentType.getString(context, "query")))))))
+                                .then(literal("stackmechanic")
                         .then(argument("concept", StringArgumentType.greedyString())
                                 .executes(context -> inspectHeldMechanic(
                                         context.getSource().getPlayerOrException(),
@@ -342,6 +351,79 @@ public final class AICraftDebugCommand {
         source.sendFailure(Component.literal(
                 "Catalogue kind must be item/items or block/blocks. Use /aicraft debug catalogsearch item 0 *"));
         return 0;
+    }
+
+    /**
+     * Admin-only diagnostic over every raw registered Item/Block descriptor.
+     * Unlike AI search, this view deliberately retains entries whose
+     * generationAllowed flag is false so unsupported registrations remain
+     * inspectable without becoming selectable AI templates.
+     */
+    private static int auditFullTemplateCatalogue(
+            CommandSourceStack source, String rawKind, int offset, String query) {
+        String kind = rawKind == null ? "" : rawKind.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!kind.equals("item") && !kind.equals("items")
+                && !kind.equals("block") && !kind.equals("blocks")
+                && !kind.equals("all")) {
+            source.sendFailure(Component.literal(
+                    "Catalogue audit kind must be item, block or all."));
+            return 0;
+        }
+
+        String normalizedQuery = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        if (normalizedQuery.equals("*")) normalizedQuery = "";
+        final String search = normalizedQuery;
+        List<ImplementationDescriptor> matches = RuntimeImplementationCatalog.descriptors().stream()
+                .filter(descriptor -> kind.equals("all")
+                        || ((kind.equals("item") || kind.equals("items"))
+                            && descriptor.kind() == ImplementationDescriptor.Kind.ITEM)
+                        || ((kind.equals("block") || kind.equals("blocks"))
+                            && descriptor.kind() == ImplementationDescriptor.Kind.BLOCK))
+                .filter(descriptor -> search.isBlank()
+                        || descriptor.registryId().toLowerCase(java.util.Locale.ROOT).contains(search)
+                        || descriptor.modId().toLowerCase(java.util.Locale.ROOT).contains(search)
+                        || descriptor.javaClass().toLowerCase(java.util.Locale.ROOT).contains(search))
+                .sorted(java.util.Comparator
+                        .<ImplementationDescriptor>comparingInt(descriptor ->
+                                descriptor.registryId().equalsIgnoreCase(search) ? 0 : 1)
+                        .thenComparing(ImplementationDescriptor::registryId)
+                        .thenComparing(descriptor -> descriptor.kind().name()))
+                .toList();
+
+        int safeOffset = Math.max(0, Math.min(offset, 1_000_000));
+        int pageSize = 20;
+        int end = Math.min(matches.size(), safeOffset + pageSize);
+        List<ImplementationDescriptor> page = safeOffset >= matches.size()
+                ? List.of() : matches.subList(safeOffset, end);
+        source.sendSuccess(() -> Component.literal(
+                "FULL REGISTRY AUDIT | kind=" + kind
+                        + " | query=" + (search.isBlank() ? "*" : search)
+                        + " | total=" + matches.size()
+                        + " | page=" + (page.isEmpty() ? "empty"
+                            : (safeOffset + 1) + "-" + end)
+                        + " | generation=" + RuntimeImplementationCatalog.generation()
+                        + " | hasMore=" + (end < matches.size()))
+                .withStyle(ChatFormatting.AQUA), false);
+
+        for (ImplementationDescriptor descriptor : page) {
+            String hierarchy = String.join(">", descriptor.classHierarchy());
+            if (hierarchy.length() > 260) hierarchy = hierarchy.substring(0, 260) + "…";
+            String evidence = descriptor.staticEvidence().stream()
+                    .map(value -> value.mechanic() + "=" + value.state())
+                    .limit(6)
+                    .collect(java.util.stream.Collectors.joining(","));
+            String finalHierarchy = hierarchy;
+            source.sendSuccess(() -> Component.literal(
+                    descriptor.kind() + " " + descriptor.registryId()
+                            + " | mod=" + descriptor.modId()
+                            + " | generationAllowed=" + descriptor.generationAllowed()
+                            + " | class=" + descriptor.javaClass()
+                            + " | hierarchy=" + finalHierarchy
+                            + " | evidence=" + evidence)
+                    .withStyle(descriptor.generationAllowed()
+                            ? ChatFormatting.GRAY : ChatFormatting.YELLOW), false);
+        }
+        return page.isEmpty() ? 0 : 1;
     }
 
     private static int listImplementationDescriptors(CommandSourceStack source) {
