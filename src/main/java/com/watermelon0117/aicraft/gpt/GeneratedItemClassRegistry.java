@@ -20,6 +20,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.WrittenBookItem;
 import net.minecraft.world.item.WritableBookItem;
 import net.minecraft.world.item.SpyglassItem;
+import net.minecraft.world.item.FishingRodItem;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -563,6 +564,9 @@ public final class GeneratedItemClassRegistry {
             } else if (item instanceof SpyglassItem) {
                 output = new ItemStack(ItemInit.MAIN_SPYGLASS_ITEM.get());
                 adapterId = "aicraft:spyglass";
+            } else if (item instanceof FishingRodItem) {
+                output = new ItemStack(ItemInit.MAIN_FISHING_ROD_ITEM.get());
+                adapterId = "aicraft:fishing_rod";
             } else if (item instanceof ArmorItem armorTemplate) {
                 EquipmentSlot slot = armorTemplate.getEquipmentSlot();
                 output = switch (slot) {
