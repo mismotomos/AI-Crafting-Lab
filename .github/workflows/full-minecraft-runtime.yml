@@ -380,6 +380,11 @@ jobs:
 
           echo "[FULL_MINECRAFT_CLIENT] LOCAL_SERVER_READY_AND_AICRAFT_LOADED"
 
+          if [ -n "${JAVA_TOOL_OPTIONS:-}" ]; then
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS} -Daicraft.guiOptionsSmokeTest=true"
+          else
+            export JAVA_TOOL_OPTIONS="-Daicraft.guiOptionsSmokeTest=true"
+          fi
           set +e
           xvfb-run -a -s '-screen 0 1280x720x24' env LIBGL_ALWAYS_SOFTWARE=1 \
             python scripts/testing/launch_minecraft_client.py \
@@ -402,6 +407,9 @@ jobs:
             wait "$server_pid" || true
             exit "$client_exit"
           fi
+
+          grep -Fq '[AICRAFT_GUI_OPTIONS] THREE_BUTTON_CLICK_PASS indices=[0, 1, 2] hitboxes=PASS' "$client_root/aicraft-client.log"
+          echo "[FULL_MINECRAFT_CLIENT] GUI_OPTIONS_MOUSECLICK_PASS indices=0,1,2"
 
           grep -Fq 'joined the game' "$client_server_log"
           grep -Fq 'AICRAFT_INWORLD_PROBE_' "$client_server_log"
@@ -453,6 +461,7 @@ jobs:
               "Graphical NeoForge client in-world acceptance: PASS only after the synthetic player sends a unique chat probe recorded by the dedicated server and an in-world screenshot is captured.",
               "Local synthetic offline player join: server login is necessary but not sufficient; the in-world chat probe is the GUI readiness gate.",
               "Microsoft account authentication: NOT_TESTED (CI uses no account tokens).",
+              "Three-option AICraft choice component mouse clicks: PASS (indices 0, 1, 2). The full AICraft table/provider workflow remains NOT_TESTED.",
               "AICraft table GUI/manual crafting interaction: NOT_TESTED.",
               "Q-05 exact-template utility transfer CREATE: see CREATE_PASS in first server process log.",
               "Q-05 SavedData second-process transfer verification: see RELOAD_PASS in second server process log.",
@@ -472,6 +481,7 @@ jobs:
               "client_server_join_log": server_client_log.is_file() and "joined the game" in server_client_log.read_text(encoding="utf-8", errors="replace"),
               "client_in_world_chat_probe": server_client_log.is_file() and "AICRAFT_INWORLD_PROBE_" in server_client_log.read_text(encoding="utf-8", errors="replace"),
               "graphical_client_in_world_screenshot": bool(screenshots),
+              "gui_three_button_click_pass": client_log.is_file() and "[AICRAFT_GUI_OPTIONS] THREE_BUTTON_CLICK_PASS indices=[0, 1, 2] hitboxes=PASS" in client_log.read_text(encoding="utf-8", errors="replace"),
               "same_aicraft_client_server_jar": Path("aicraft-client-server-jar.sha256").is_file(),
               "q05_attribute_create_pass": Path("run/installed-server/aicraft-full-server-boot.log").is_file() and "[AICRAFT_STAGE1_ATTRIBUTE] CREATE_PASS" in Path("run/installed-server/aicraft-full-server-boot.log").read_text(encoding="utf-8", errors="replace"),
               "q05_attribute_reload_pass": server_client_log.is_file() and "[AICRAFT_STAGE1_ATTRIBUTE] RELOAD_PASS" in server_client_log.read_text(encoding="utf-8", errors="replace"),
