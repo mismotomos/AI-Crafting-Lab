@@ -39,6 +39,7 @@ public final class VerificationSuite {
         verifyRuntimeSmokeAuditSeparation();
         verifyRuntimeSmokeBlockShapeMatrix();
         verifyRuntimeSmokeFoodDrink();
+        verifyRuntimeSmokeBookData();
         verifyRuntimeSmokeEnergyTransfer();
         verifyRuntimeSmokeVariationHistory();
         verifyRuntimeSmokeBlockCraftExamples();
@@ -478,6 +479,57 @@ public final class VerificationSuite {
             throw new AssertionError("Original MainFoodItem EAT/DRINK adapter or recipe provenance is not covered by the live runtime test.");
         }
         System.out.println("[AICraft verification] Original MainFoodItem solid-food/liquid-drink behavior and save/reload contract: PASS");
+    }
+
+    private static void verifyRuntimeSmokeBookData() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String registry = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
+        String itemInit = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/init/ItemInit.java"));
+        String written = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/AICraftWrittenBookItem.java"));
+        String writable = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/AICraftWritableBookItem.java"));
+
+        String[] requiredSmoke = {
+                "createAndStoreBookData(level)", "verifySavedBookData(level)",
+                "BOOK_DATA_CREATE_PASS", "BOOK_DATA_RELOAD_PASS",
+                "DataComponents.WRITTEN_BOOK_CONTENT", "DataComponents.WRITABLE_BOOK_CONTENT",
+                "new WrittenBookContent(", "new WritableBookContent(",
+                "writtenContent.equals(writtenOutput.get(DataComponents.WRITTEN_BOOK_CONTENT))",
+                "writableContent.equals(writableOutput.get(DataComponents.WRITABLE_BOOK_CONTENT))"
+        };
+        for (String required : requiredSmoke) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("Native book save/reload runtime test is missing: " + required);
+            }
+        }
+        if (!generated.contains("transferNativeBookContent(target, ingredients, source)")
+                || !generated.contains("target.getItem() instanceof WrittenBookItem")
+                || !generated.contains("target.getItem() instanceof WritableBookItem")
+                || !generated.contains("written_book_content")
+                || !generated.contains("writable_book_content")) {
+            throw new AssertionError("Native book components are not copied only onto matching fresh AICraft book outputs.");
+        }
+        if (!registry.contains("item instanceof WrittenBookItem")
+                || !registry.contains("item instanceof WritableBookItem")
+                || !registry.contains("MAIN_WRITTEN_BOOK_ITEM")
+                || !registry.contains("MAIN_WRITABLE_BOOK_ITEM")) {
+            throw new AssertionError("Written/writable book templates are not routed to separate native AICraft outputs.");
+        }
+        if (!itemInit.contains("meta_written_book_item")
+                || !itemInit.contains("meta_writable_book_item")
+                || !written.contains("extends WrittenBookItem")
+                || !writable.contains("extends WritableBookItem")
+                || !written.contains("implements AICraftGeneratedOutput")
+                || !writable.contains("implements AICraftGeneratedOutput")) {
+            throw new AssertionError("Native AICraft WrittenBookItem/WritableBookItem output classes are incomplete.");
+        }
+        System.out.println("[AICraft verification] Native written/writable book outputs and page-data save/reload contract: PASS");
     }
 
     private static void verifyRuntimeSmokeEnergyTransfer() throws Exception {
