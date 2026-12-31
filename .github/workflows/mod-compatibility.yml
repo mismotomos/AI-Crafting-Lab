@@ -265,6 +265,12 @@ jobs:
             sleep 7
             printf 'aicraft debug blockselftest\n' >&3
             sleep 5
+            # Prove that the real AI candidate search can discover a third-party
+            # item and block from the loaded Waystones registry, not only vanilla IDs.
+            printf 'aicraft debug catalogsearch item 0 waystones:return_scroll\n' >&3
+            sleep 3
+            printf 'aicraft debug catalogsearch block 0 waystones:waystone\n' >&3
+            sleep 3
             printf 'save-all flush\n' >&3
             sleep 3
             printf 'stop\n' >&3
@@ -276,12 +282,14 @@ jobs:
 
             if [ "$exit_code" -ne 0 ] || ! grep -Fq "$expected_marker" "$logfile" \
                 || ! grep -Fq 'Block self-test: 8/8 PASS' "$logfile" \
+                || ! grep -Fq 'waystones:return_scroll | mod=waystones' "$logfile" \
+                || ! grep -Fq 'waystones:waystone | mod=waystones' "$logfile" \
                 || ! grep -Fq 'Saved the game' "$logfile"; then
               echo "[MOD_COMPAT] AICRAFT_DIAGNOSTIC_FAIL pass=$pass exit=$exit_code"
               tail -n 260 "$logfile" || true
               return 1
             fi
-            grep -E 'Mod List:|AI Crafting Table 2.0.0 \\(aicraft\\)|jei|curios|waystones|balm|Self-test result:|Block self-test:|Done \\(\\)|Stopping the server|Saved the game' "$logfile" | tail -n 160
+            grep -E 'Mod List:|AI Crafting Table 2.0.0 \\(aicraft\\)|jei|curios|waystones|balm|Self-test result:|Block self-test:|waystones:return_scroll|waystones:waystone|Done \\(\\)|Stopping the server|Saved the game' "$logfile" | tail -n 180
             echo "[MOD_COMPAT] PASS pass=$pass"
           }
 
