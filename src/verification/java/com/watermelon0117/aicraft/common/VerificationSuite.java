@@ -1254,8 +1254,10 @@ public final class VerificationSuite {
                 || !smoke.contains("aicraft debug catalogaudit block 0 minecraft:air")
                 || !smoke.contains("FULL_REGISTRY_UNSELECTABLE_AUDIT_PASS")
                 || !smoke.contains("!descriptor.generationAllowed()")
-                || !smoke.contains("searchItems(\"minecraft:stone\"")
-                || !smoke.contains("searchBlocks(\"minecraft:air\"")) {
+                || !smoke.contains("RuntimeImplementationCatalog.searchItems(")
+                || !smoke.contains("RuntimeImplementationCatalog.searchBlocks(")
+                || !smoke.contains("\"minecraft:stone\"")
+                || !smoke.contains("\"minecraft:air\"")) {
             throw new AssertionError("The admin-only full-registry audit must reveal unselectable entries while the AI-safe search continues to exclude them.");
         }
         if (!planner.contains("implementation_type=catalogue_search")
