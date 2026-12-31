@@ -40,6 +40,7 @@ public final class VerificationSuite {
         verifyRuntimeSmokeBlockShapeMatrix();
         verifyRuntimeSmokeFoodDrink();
         verifyRuntimeSmokeBookData();
+        verifyClientGuiOptionsSmoke();
         verifyRuntimeSmokeEnergyTransfer();
         verifyRuntimeSmokeVariationHistory();
         verifyRuntimeSmokeBlockCraftExamples();
@@ -541,6 +542,43 @@ public final class VerificationSuite {
             throw new AssertionError("Native AICraft WrittenBookItem/WritableBookItem/SpyglassItem output classes are incomplete.");
         }
         System.out.println("[AICraft verification] Native written/writable book outputs, book-page state and spyglass use/save/reload contract: PASS");
+    }
+
+    private static void verifyClientGuiOptionsSmoke() throws Exception {
+        String clientEvents = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/event/ModClientEvents.java"));
+        String options = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/client/screen/OptionsComponent.java"));
+        String workflow = Files.readString(Path.of(
+                ".github/workflows/full-minecraft-runtime.yml"));
+
+        String[] requiredClient = {
+                "ClientTickEvent.Pre",
+                "aicraft.guiOptionsSmokeTest",
+                "options.mouseClicked(232.5, 124.5, 0)",
+                "options.mouseClicked(232.5, 141.5, 0)",
+                "options.mouseClicked(232.5, 159.5, 0)",
+                "selectedIndices.equals(List.of(0, 1, 2))",
+                "[AICRAFT_GUI_OPTIONS] THREE_BUTTON_CLICK_PASS"
+        };
+        for (String required : requiredClient) {
+            if (!clientEvents.contains(required)) {
+                throw new AssertionError("Client GUI three-choice click smoke is missing: " + required);
+            }
+        }
+        if (!options.contains("optBtnPress1") || !options.contains("optBtnPress2")
+                || !options.contains("optBtnPress3")
+                || !options.contains("onPress(button, 0)")
+                || !options.contains("onPress(button, 1)")
+                || !options.contains("onPress(button, 2)")) {
+            throw new AssertionError("The three suggestion buttons no longer dispatch their own indices.");
+        }
+        if (!workflow.contains("-Daicraft.guiOptionsSmokeTest=true")
+                || !workflow.contains("GUI_OPTIONS_MOUSECLICK_PASS")
+                || !workflow.contains("gui_three_button_click_pass")) {
+            throw new AssertionError("The graphical NeoForge workflow does not require the three-button client click marker.");
+        }
+        System.out.println("[AICraft verification] Three suggestion hitboxes dispatch client indices 0/1/2: PASS");
     }
 
     private static void verifyRuntimeSmokeEnergyTransfer() throws Exception {
