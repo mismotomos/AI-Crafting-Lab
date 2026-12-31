@@ -119,6 +119,10 @@ jobs:
             run/server/aicraft-supplied-world-reload.log
           # Four distinct ArmorItem templates must be mapped to the correct
           # AICraft equipment slot and retain attributes/durability on reload.
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] ARMOR_PATTERN_NEGATIVE_FIXTURES_PASS' \
+            run/server/aicraft-supplied-world-create.log
+          grep -Fq '[AICRAFT_RUNTIME_SMOKE] TOOL_PATTERN_NEGATIVE_FIXTURES_PASS' \
+            run/server/aicraft-supplied-world-create.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_CREATE_PASS' \
             run/server/aicraft-supplied-world-create.log
           grep -Fq '[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_RELOAD_PASS' \
