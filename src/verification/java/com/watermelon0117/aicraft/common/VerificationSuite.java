@@ -1447,6 +1447,9 @@ public final class VerificationSuite {
         String debug = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
         String build = Files.readString(Path.of("build.gradle"));
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String workflow = Files.readString(Path.of(".github/workflows/runtime-smoke.yml"));
 
         String[] outputIds = {
                 "meta_helmet_item", "meta_chestplate_item",
@@ -1507,6 +1510,29 @@ public final class VerificationSuite {
             if (!Files.isRegularFile(Path.of(path))) {
                 throw new AssertionError("Vanilla armor slot item tag extension is missing: " + path);
             }
+        }
+        String[] runtimeArmorContracts = {
+                "createAndStoreArmorMatrix(level)",
+                "verifySavedArmorMatrix(level)",
+                "ARMOR_MATRIX_CREATE_PASS",
+                "ARMOR_MATRIX_RELOAD_PASS",
+                "new ArmorMatrixCase(\"minecraft:diamond_helmet\"",
+                "new ArmorMatrixCase(\"minecraft:diamond_chestplate\"",
+                "new ArmorMatrixCase(\"minecraft:diamond_leggings\"",
+                "new ArmorMatrixCase(\"minecraft:diamond_boots\"",
+                "equipmentSlot",
+                "equipmentStatus",
+                "armor_attributes",
+                "armor_max_durability"
+        };
+        for (String required : runtimeArmorContracts) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live armor CREATE/RELOAD matrix is missing " + required);
+            }
+        }
+        if (!workflow.contains("ARMOR_MATRIX_CREATE_PASS")
+                || !workflow.contains("ARMOR_MATRIX_RELOAD_PASS")) {
+            throw new AssertionError("The real-server workflow must require both armor matrix CREATE and RELOAD markers.");
         }
         System.out.println("[AICraft verification] AICraft armor source/resource contract: PASS");
     }
