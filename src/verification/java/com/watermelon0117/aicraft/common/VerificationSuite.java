@@ -306,7 +306,7 @@ public final class VerificationSuite {
         }
         if (!source.contains("Can till hoe-compatible blocks")
                 || !generated.contains("Can till hoe-compatible blocks")
-                || generated.contains("Can till hoe-compatible blocks")) {
+                || generated.contains("Can mine with hoe-compatible blocks")) {
             throw new AssertionError(
                     "The hoe output validator must use the exact native tilling feature evidence; a phrasing mismatch must not leave the generated hoe MISSING.");
         }
@@ -1499,7 +1499,7 @@ public final class VerificationSuite {
         }
         if (!generated.contains("case \"Axe\" -> \"Can mine with axe rules\"")
                 || !generated.contains("case \"Shovel\" -> \"Can mine with shovel rules\"")
-                || !generated.contains("case \"Hoe\" -> \"Can mine with hoe-compatible blocks\"")) {
+                || !generated.contains("case \"Hoe\" -> \"Can till hoe-compatible blocks\"")) {
             throw new AssertionError("Mining tool mechanic status must remain tied to the exact matched recipe family.");
         }
         if (!workflow.contains("TOOL_MATRIX_CREATE_PASS")
