@@ -1247,3 +1247,26 @@ Full graphical client/server evidence on the exact HEAD:
 - Actual external AI provider response/image quality, owner visual review, reconnect/multiplayer, the explicit multi-variation UI, remaining mechanic/state-transfer families and full owner retest corpus remain open.
 
 **Whole Stage 1 estimate remains approximately 70%.** It remains an evidence-backed package-level estimate; no percentage uplift is claimed for removing quotas or improving the test harness. Stage 1 is **INCOMPLETE**; Stage 2 is not authorized. Keep `main`, PR #14, preservation branches and owner world/config/mod/archive data untouched.
+
+
+### 2026-12-31 — Live cross-mod registry and persistence audit (test HEAD 9d78a2f)
+
+The test-only branch HEAD is `9d78a2f3378e0c3be80add2fde53d48993a46adf`. Production mod source at this head is unchanged from `c59aa60b685549bde157251827053c49121488b0`; the new commit adds the live registry assertions to the compatibility workflow. Do not confuse this workflow-only head with a new gameplay implementation.
+
+All four exact-head workflows passed:
+- Build #53017558401.
+- NeoForge runtime smoke #53017558407.
+- Third-party compatibility #53017558426.
+- Full MC 1.21.1 / NeoForge 21.1.268 graphical client + dedicated server #53017558404.
+
+The compatibility fixture loads pinned JEI, Curios API, Waystones, Balm and mezz_config. Both CREATE and second-process RELOAD found `waystones:return_scroll` in the item catalogue and `waystones:waystone` in the block catalogue. Logs included mod namespace, class hierarchy and mechanic evidence. Unknown Waystones hooks/facts remained UNKNOWN. Search reported 408 generation-allowed ITEM entries and 1,109 generation-allowed BLOCK entries; those are safe searchable totals, not raw registry totals. Each pass also printed 41/41 general self-tests and 8/8 block self-tests and saved cleanly.
+
+The source catalogue enumerates both BuiltInRegistries and uses bounded search/pagination. This now has live proof on one representative third-party registry. It does NOT prove the full owner 172-mod pack; pinned compatibility only. The full graphical client/server workflow logged `EXTRA_MOD_JAR_COUNT=0`, used a synthetic offline CI identity and tested client/server startup, in-world probe, screenshot and texture sync 16/24/32, not every owner mod or Microsoft login.
+
+Real save/reload verification still passes for energy 785/1200, enchanted pickaxe damage and Efficiency III / Unbreaking II / Mending I, six block shapes, food/drink, brush, variation history, accepted item/block craft examples and gold+gold+rails example. The GUI's three suggestions are source-wired as three clickable buttons dispatching indices 0/1/2, but manual player GUI clicking and an actual production-provider craft remain untested.
+
+New source-confirmed blocker: vanilla `minecraft:firework_rocket` is excluded by the current `rocket` ID-fragment and `FireworkRocketItem` class filter. No dedicated fresh AICraft FireworkRocketItem output adapter exists, so native in-game rocket behavior is not available from the current AI template catalogue. Keep this explicit OPEN task; do not mark fireworks as working.
+
+Other OPEN Stage 1 gates: complete owner 172-mod test; manual AICraftingTable GUI/player selection/provider craft; full original 2.0.0 gameplay parity; authenticated Microsoft login; multiplayer/reconnect; external-provider image quality and owner visual approval; remaining item/block mechanic adapters and state-transfer families; explicit multi-variation selection UI.
+
+Whole Stage 1 estimate updated conservatively from ~70% to **~72%** because registry discovery and paging now have live third-party evidence. Stage 1 remains **INCOMPLETE**, 80% is not accepted yet, and Stage 2 is not authorized. Preserve `main`, PR #14, original binaries, protected test world/mods/configs and archive text.
