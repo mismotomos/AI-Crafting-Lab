@@ -3,6 +3,8 @@ package com.watermelon0117.aicraft.init;
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.items.AICraftArmorItem;
 import com.watermelon0117.aicraft.items.AICraftElytraItem;
+import com.watermelon0117.aicraft.items.AICraftWrittenBookItem;
+import com.watermelon0117.aicraft.items.AICraftWritableBookItem;
 import com.watermelon0117.aicraft.items.MainBrushItem;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.MainItem;
@@ -26,6 +28,12 @@ public class ItemInit {
     public static final DeferredHolder<Item, AICraftElytraItem> MAIN_ELYTRA_ITEM =
             ITEMS.register("meta_elytra_item", () -> new AICraftElytraItem(
                     new Item.Properties().stacksTo(1).durability(432)));
+    public static final DeferredHolder<Item, AICraftWrittenBookItem> MAIN_WRITTEN_BOOK_ITEM =
+            ITEMS.register("meta_written_book_item", () -> new AICraftWrittenBookItem(
+                    new Item.Properties().stacksTo(16)));
+    public static final DeferredHolder<Item, AICraftWritableBookItem> MAIN_WRITABLE_BOOK_ITEM =
+            ITEMS.register("meta_writable_book_item", () -> new AICraftWritableBookItem(
+                    new Item.Properties().stacksTo(1)));
 
     public static final DeferredHolder<Item, AICraftArmorItem> MAIN_HELMET =
             ITEMS.register("meta_helmet_item", () -> new AICraftArmorItem(
