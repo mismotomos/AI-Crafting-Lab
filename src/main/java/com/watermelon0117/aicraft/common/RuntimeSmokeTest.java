@@ -12,18 +12,21 @@ import com.watermelon0117.aicraft.gpt.BlockOutputIntent;
 import com.watermelon0117.aicraft.gpt.RuntimeImplementationCatalog;
 import com.watermelon0117.aicraft.gpt.GeneratedBlock;
 import com.watermelon0117.aicraft.gpt.GeneratedItem;
+import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.gpt.opanai.GPTIdeaGenerator;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.gpt.opanai.BlockJudge;
 import com.watermelon0117.aicraft.init.BlockInit;
 import com.watermelon0117.aicraft.init.ItemInit;
 import com.watermelon0117.aicraft.items.AIBlockItem;
+import com.watermelon0117.aicraft.items.AICraftArmorItem;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.MainItem;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -38,6 +41,7 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.BrushItem;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -91,6 +95,22 @@ public final class RuntimeSmokeTest {
     private static final String BRUSH_TEST_NAME = "Runtime Turquoise Brush";
     private static final String ENCHANTED_TOOL_ID = "runtime_enchanted_pickaxe";
     private static final String AMBIGUOUS_TEMPLATE_STATE_ID = "runtime_ambiguous_template_state";
+
+    private record ArmorMatrixCase(
+            String templateRegistryId, String generatedId, String generatedName,
+            String shapeName, EquipmentSlot equipmentSlot, String pattern, int chestSlot) {
+    }
+
+    private static final ArmorMatrixCase[] ARMOR_MATRIX_CASES = {
+            new ArmorMatrixCase("minecraft:diamond_helmet", "runtime_armor_helmet",
+                    "Runtime Diamond Helmet", "Helmet", EquipmentSlot.HEAD, "IIII I   ", 18),
+            new ArmorMatrixCase("minecraft:diamond_chestplate", "runtime_armor_chestplate",
+                    "Runtime Diamond Chestplate", "Chestplate", EquipmentSlot.CHEST, "I IIIIIII", 19),
+            new ArmorMatrixCase("minecraft:diamond_leggings", "runtime_armor_leggings",
+                    "Runtime Diamond Leggings", "Leggings", EquipmentSlot.LEGS, "IIII II I", 20),
+            new ArmorMatrixCase("minecraft:diamond_boots", "runtime_armor_boots",
+                    "Runtime Diamond Boots", "Boots", EquipmentSlot.FEET, "I II I   ", 21)
+    };
     private static final UUID VARIATION_TEST_PLAYER = UUID.fromString("1b8746e4-4d8c-4bd5-a72e-4b7014b9c521");
     private static final String VARIATION_TEST_CONCEPT = "Runtime Repeated Item";
     private static final UUID GOLD_RAIL_EXAMPLE_PLAYER =
@@ -257,6 +277,7 @@ public final class RuntimeSmokeTest {
         createAndStoreVariationHistory(level);
         createAndStoreGoldRailVisualExample(level);
         createAndStoreEnchantedToolState(level);
+        createAndStoreArmorMatrix(level);
         createAndStoreAmbiguousTemplateState(level);
         if (brushRuntimeDiagnosticEnabled()) {
             createAndStoreBrush(level);
@@ -370,6 +391,7 @@ public final class RuntimeSmokeTest {
         verifySavedVariationHistory(level);
         verifySavedGoldRailVisualExample(level);
         verifySavedEnchantedToolState(level);
+        verifySavedArmorMatrix(level);
         verifySavedAmbiguousTemplateState(level);
         if (brushRuntimeDiagnosticEnabled()) {
             verifySavedBrush(level);
@@ -783,6 +805,142 @@ public final class RuntimeSmokeTest {
                 transferred.getLevel(efficiency), transferred.getLevel(unbreaking),
                 transferred.getLevel(mending), durabilityOutcome.getInt("sourceSlot"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ENCHANT_STATE_RELOAD_PASS");
+    }
+
+    /**
+     * Generates all four native armor slots through the real template resolver
+     * and slot-aware AICraft armor adapter. The 3x3 fixtures use diamond
+     * material stacks; armor item state is read from the exact selected
+     * template and written to a fresh AICraftArmorItem.
+     */
+    private static void createAndStoreArmorMatrix(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The armor matrix verification chest is missing.");
+        }
+
+        for (ArmorMatrixCase test : ARMOR_MATRIX_CASES) {
+            ItemStack[] grid = new ItemStack[9];
+            java.util.Arrays.fill(grid, ItemStack.EMPTY);
+            for (int slot = 0; slot < 9; slot++) {
+                if (test.pattern().charAt(slot) == 'I') grid[slot] = new ItemStack(Items.DIAMOND);
+            }
+            ItemStackArray recipe = new ItemStackArray(grid);
+            RecipeShapeMatcher.Match shape = RecipeShapeMatcher.match(recipe, test.generatedName());
+            if (shape == null || !test.shapeName().equals(shape.shapeName())) {
+                throw new IllegalStateException("Armor recipe did not match its exact 3x3 family: "
+                        + test.generatedName() + " expected=" + test.shapeName() + " actual=" + shape);
+            }
+
+            ItemResult design = new ItemResult();
+            design.implementation_type = "item";
+            design.implementation_id = test.templateRegistryId();
+            design.item_class = test.templateRegistryId();
+            design.tier = "diamond";
+            ItemStack output = GeneratedItem.makeItem(
+                    design, test.generatedId(), test.generatedName(), recipe);
+
+            var templateItem = BuiltInRegistries.ITEM.getOptional(
+                    ResourceLocation.parse(test.templateRegistryId())).orElseThrow();
+            if (!(templateItem instanceof ArmorItem templateArmor)
+                    || !(output.getItem() instanceof AICraftArmorItem outputArmor)) {
+                throw new IllegalStateException("Armor template must resolve to a fresh AICraftArmorItem: "
+                        + test.templateRegistryId() + " -> " + output.getItem());
+            }
+
+            ItemStack templateStack = new ItemStack(templateArmor);
+            ItemAttributeModifiers expectedModifiers = templateStack.getAttributeModifiers();
+            ItemAttributeModifiers actualModifiers = output.getAttributeModifiers();
+            CompoundTag data = MainItem.getAICraftData(output);
+            CompoundTag armorAttributes = findTransferOutcome(data, "armor_attributes");
+            CompoundTag armorDurability = findTransferOutcome(data, "armor_max_durability");
+
+            if (!MainItem.isMainItem(output)
+                    || output.getItem() == templateItem
+                    || !test.generatedId().equals(data.getString("id"))
+                    || !test.templateRegistryId().equals(data.getString("templateRegistryId"))
+                    || !test.shapeName().equals(shape.shapeName())
+                    || outputArmor.getEquipmentSlot() != test.equipmentSlot()
+                    || templateArmor.getEquipmentSlot() != test.equipmentSlot()
+                    || !"APPLIED".equals(data.getString("equipmentStatus"))
+                    || !test.equipmentSlot().getName().equals(data.getString("equipmentSlot"))
+                    || !"APPLIED".equals(data.getString("attributeModifierTransferStatus"))
+                    || expectedModifiers == null || actualModifiers == null
+                    || expectedModifiers.modifiers().isEmpty()
+                    || !expectedModifiers.modifiers().equals(actualModifiers.modifiers())
+                    || output.getMaxDamage() != templateStack.getMaxDamage()
+                    || output.getMaxStackSize() != 1
+                    || output.getDamageValue() != 0
+                    || outputArmor.getEnchantmentValue(output) != templateArmor.getEnchantmentValue()
+                    || !outputArmor.isValidRepairItem(output, new ItemStack(Items.DIAMOND))
+                    || armorAttributes == null || !"APPLIED".equals(armorAttributes.getString("status"))
+                    || armorDurability == null || !"APPLIED".equals(armorDurability.getString("status"))
+                    || !data.getString("equipmentStateSource").equals("TEMPLATE_DEFAULT_STACK")
+                    || !"verified".equals(data.getString("mechanicStatus"))) {
+                throw new IllegalStateException("AICraft armor adapter did not preserve the exact "
+                        + test.shapeName() + " slot/attributes/durability contract: output=" + output
+                        + " templateModifiers=" + expectedModifiers + " actualModifiers=" + actualModifiers
+                        + " data=" + data);
+            }
+
+            chest.setItem(test.chestSlot(), output.copy());
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_CREATE id={} template={} shape={} slot={} maxDamage={} attributes={} repairRule={} visualStatus={}",
+                    data.getString("id"), test.templateRegistryId(), shape.shapeName(),
+                    outputArmor.getEquipmentSlot(), output.getMaxDamage(),
+                    actualModifiers.modifiers().size(),
+                    outputArmor.isValidRepairItem(output, new ItemStack(Items.DIAMOND)),
+                    data.getString("equipmentVisualStatus"));
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_CREATE_PASS pieces={}", ARMOR_MATRIX_CASES.length);
+    }
+
+    /** Verifies all four slot-specific armor adapters after a second server process reload. */
+    private static void verifySavedArmorMatrix(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The armor matrix chest did not survive world reload.");
+        }
+
+        for (ArmorMatrixCase test : ARMOR_MATRIX_CASES) {
+            ItemStack output = chest.getItem(test.chestSlot());
+            var templateItem = BuiltInRegistries.ITEM.getOptional(
+                    ResourceLocation.parse(test.templateRegistryId())).orElseThrow();
+            if (!(templateItem instanceof ArmorItem templateArmor)
+                    || !(output.getItem() instanceof AICraftArmorItem outputArmor)) {
+                throw new IllegalStateException("Saved armor output lost its registered AICraftArmorItem class: "
+                        + test.generatedId() + " -> " + output.getItem());
+            }
+            ItemStack templateStack = new ItemStack(templateArmor);
+            ItemAttributeModifiers expectedModifiers = templateStack.getAttributeModifiers();
+            ItemAttributeModifiers restoredModifiers = output.getAttributeModifiers();
+            CompoundTag data = MainItem.getAICraftData(output);
+            CompoundTag armorAttributes = findTransferOutcome(data, "armor_attributes");
+            CompoundTag armorDurability = findTransferOutcome(data, "armor_max_durability");
+
+            if (!test.generatedId().equals(data.getString("id"))
+                    || !test.templateRegistryId().equals(data.getString("templateRegistryId"))
+                    || outputArmor.getEquipmentSlot() != test.equipmentSlot()
+                    || !test.equipmentSlot().getName().equals(data.getString("equipmentSlot"))
+                    || !"APPLIED".equals(data.getString("equipmentStatus"))
+                    || expectedModifiers == null || restoredModifiers == null
+                    || !expectedModifiers.modifiers().equals(restoredModifiers.modifiers())
+                    || output.getMaxDamage() != templateStack.getMaxDamage()
+                    || output.getDamageValue() != 0
+                    || outputArmor.getEnchantmentValue(output) != templateArmor.getEnchantmentValue()
+                    || !outputArmor.isValidRepairItem(output, new ItemStack(Items.DIAMOND))
+                    || armorAttributes == null || !"APPLIED".equals(armorAttributes.getString("status"))
+                    || armorDurability == null || !"APPLIED".equals(armorDurability.getString("status"))
+                    || !"TEMPLATE_DEFAULT_STACK".equals(data.getString("equipmentStateSource"))
+                    || !"verified".equals(data.getString("mechanicStatus"))) {
+                throw new IllegalStateException("Saved armor output lost slot/attribute/durability provenance: "
+                        + test.generatedId() + " data=" + data + " modifiers=" + restoredModifiers);
+            }
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_RELOAD id={} template={} slot={} maxDamage={} attributes={} visualStatus={}",
+                    data.getString("id"), test.templateRegistryId(), outputArmor.getEquipmentSlot(),
+                    output.getMaxDamage(), restoredModifiers.modifiers().size(),
+                    data.getString("equipmentVisualStatus"));
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_RELOAD_PASS pieces={}", ARMOR_MATRIX_CASES.length);
     }
 
     /**
