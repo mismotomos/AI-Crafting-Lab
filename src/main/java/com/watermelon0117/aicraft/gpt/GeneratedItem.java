@@ -1340,7 +1340,9 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
 
             recordTransferOutcome(target, ingredients, "energy_capacity", "APPLIED", selectedStack,
                     String.valueOf(capacity), "Capacity " + capacity + " FE",
-                    "The output EnergyStorage capacity and permissions were configured and read back unchanged.",
+                    energyCameFromRecipeIngredient
+                            ? "The output EnergyStorage capacity and permissions were configured and read back unchanged."
+                            : "The selected template capability capacity was configured on the new output from a default probe only; no source charge was fabricated.",
                     "aicraft:energy_storage");
             recordTransferOutcome(target, ingredients, "energy_charge",
                     energyCameFromRecipeIngredient ? "APPLIED" : "MISSING",
