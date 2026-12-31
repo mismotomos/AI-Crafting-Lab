@@ -3,6 +3,7 @@ package com.watermelon0117.aicraft.init;
 import com.watermelon0117.aicraft.AICraftingTable;
 import com.watermelon0117.aicraft.items.AICraftArmorItem;
 import com.watermelon0117.aicraft.items.AICraftElytraItem;
+import com.watermelon0117.aicraft.items.AICraftFireworkRocketItem;
 import com.watermelon0117.aicraft.items.MainBrushItem;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.MainItem;
@@ -26,6 +27,10 @@ public class ItemInit {
     public static final DeferredHolder<Item, AICraftElytraItem> MAIN_ELYTRA_ITEM =
             ITEMS.register("meta_elytra_item", () -> new AICraftElytraItem(
                     new Item.Properties().stacksTo(1).durability(432)));
+
+    public static final DeferredHolder<Item, AICraftFireworkRocketItem> MAIN_FIREWORK_ROCKET =
+            ITEMS.register("meta_firework_rocket", () -> new AICraftFireworkRocketItem(
+                    new Item.Properties().stacksTo(64)));
 
     public static final DeferredHolder<Item, AICraftArmorItem> MAIN_HELMET =
             ITEMS.register("meta_helmet_item", () -> new AICraftArmorItem(
