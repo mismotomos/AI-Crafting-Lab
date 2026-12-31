@@ -55,6 +55,7 @@ public final class ClientBlockModelEvents {
         shapeLike(models, BlockInit.AI_STAIRS.get(), Blocks.OAK_STAIRS, ClientBlockModelEvents::layerOf);
         shapeLike(models, BlockInit.AI_FENCE.get(), Blocks.OAK_FENCE, ClientBlockModelEvents::layerOf);
         shapeLike(models, BlockInit.AI_WALL.get(), Blocks.COBBLESTONE_WALL, ClientBlockModelEvents::layerOf);
+        shapeLike(models, BlockInit.AI_PILLAR.get(), Blocks.OAK_LOG, ClientBlockModelEvents::layerOf);
         shapeLike(models, BlockInit.AI_CROSS.get(), Blocks.OAK_SAPLING, state -> CUTOUT);
         models.put(itemModelKey(BlockInit.AI_CROSS.get()), AICrossItemModel.forItem(models.get(itemModelKey(Blocks.OAK_SAPLING)), CUTOUT));
     }
