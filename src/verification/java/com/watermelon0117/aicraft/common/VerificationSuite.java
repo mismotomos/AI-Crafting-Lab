@@ -328,6 +328,8 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/gpt/RuntimeImplementationCatalog.java"));
         String debug = Files.readString(Path.of(
                 "src/main/java/com/watermelon0117/aicraft/commands/AICraftDebugCommand.java"));
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
         if (!brush.contains("extends BrushItem")
                 || !registry.contains("item instanceof net.minecraft.world.item.BrushItem")
                 || !registry.contains("new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get())")
@@ -1241,6 +1243,18 @@ public final class VerificationSuite {
                 || !debug.contains("RuntimeImplementationCatalog.searchBlocks")
                 || !debug.contains("IntegerArgumentType.integer(0)")) {
             throw new AssertionError("The permission-gated paginated template search command is not wired.");
+        }
+        if (!debug.contains("literal(\"catalogaudit\")")
+                || !debug.contains("RuntimeImplementationCatalog.descriptors()")
+                || !debug.contains("generationAllowed=")
+                || !debug.contains("sourceStack.hasPermission(2)")
+                || !smoke.contains("aicraft debug catalogaudit item 0 minecraft:stone")
+                || !smoke.contains("aicraft debug catalogaudit block 0 minecraft:air")
+                || !smoke.contains("FULL_REGISTRY_UNSELECTABLE_AUDIT_PASS")
+                || !smoke.contains("!descriptor.generationAllowed()")
+                || !smoke.contains("searchItems(\"minecraft:stone\"")
+                || !smoke.contains("searchBlocks(\"minecraft:air\"")) {
+            throw new AssertionError("The admin-only full-registry audit must reveal unselectable entries while the AI-safe search continues to exclude them.");
         }
         if (!planner.contains("implementation_type=catalogue_search")
                 || !planner.contains("catalogueSearchesRemaining")
