@@ -41,6 +41,7 @@ public final class VerificationSuite {
         verifyNativePillarAxisBlock();
         verifyRuntimeSmokeFoodDrink();
         verifyRuntimeSmokeBookData();
+        verifyNativeFishingRodAdapter();
         verifyClientGuiOptionsSmoke();
         verifyRuntimeSmokeEnergyTransfer();
         verifyRuntimeSmokeVariationHistory();
@@ -598,6 +599,47 @@ public final class VerificationSuite {
             throw new AssertionError("Native AICraft WrittenBookItem/WritableBookItem/SpyglassItem output classes are incomplete.");
         }
         System.out.println("[AICraft verification] Native written/writable book outputs, book-page state and spyglass use/save/reload contract: PASS");
+    }
+
+    private static void verifyNativeFishingRodAdapter() throws Exception {
+        String fishingRod = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/AICraftFishingRodItem.java"));
+        String itemInit = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/init/ItemInit.java"));
+        String registry = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
+        String validator = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java"));
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+
+        if (!fishingRod.contains("extends FishingRodItem")
+                || !fishingRod.contains("implements AICraftGeneratedOutput")
+                || !itemInit.contains("meta_fishing_rod_item")
+                || !itemInit.contains("MAIN_FISHING_ROD_ITEM")
+                || !registry.contains("item instanceof FishingRodItem")
+                || !registry.contains("MAIN_FISHING_ROD_ITEM")
+                || !registry.contains("aicraft:fishing_rod")
+                || !validator.contains("Mechanic.FISHING")
+                || !validator.contains("ItemAbilities.FISHING_ROD_CAST")
+                || !validator.contains("Can cast and retrieve a native fishing hook")) {
+            throw new AssertionError("Native AICraft fishing rod class, routing or mechanic validator is incomplete.");
+        }
+
+        for (String required : new String[]{
+                "createAndStoreFishingRod(level)", "verifySavedFishingRod(level)",
+                "DataComponents.DAMAGE, 19", "ItemAbilities.FISHING_ROD_CAST",
+                "FishingRodItem fishingRod = (FishingRodItem) output.getItem()",
+                "fishingRod.use(level, player, InteractionHand.MAIN_HAND)",
+                "FishingHook hook = player.fishing", "hook.isAlive()",
+                "player.fishing = null", "FISHING_ROD_CREATE_PASS",
+                "FISHING_ROD_RELOAD_PASS", "output.getDamageValue()"
+        }) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("Native fishing rod cast/retrieve and persistence test is missing: " + required);
+            }
+        }
+        System.out.println("[AICraft verification] Native FishingRodItem cast/retrieve, mechanic proof and save/reload contract: PASS");
     }
 
     private static void verifyClientGuiOptionsSmoke() throws Exception {
