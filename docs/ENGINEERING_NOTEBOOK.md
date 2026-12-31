@@ -1596,3 +1596,46 @@ The earlier CORRECTION-20261229-Q05 accurately recorded the original 60% checkpo
 The normal result adapter is wired in source and its normal-stack acceptance fixture passes server CREATE/RELOAD. However, the full graphical client test does not click through the AICraftingTable GUI, select an idea, call a real external AI provider or execute a user-driven craft. Microsoft authentication remains NOT TESTED. The representative mod fixture is not the owner's full modpack. Brush archaeology still uses a FakePlayer server diagnostic rather than a real graphical player. Original 2.0.0 parity, remaining foreign capability/state adapters and clean-room provenance remain open.
 
 The whole-list Stage 1 estimate remains approximately 60%, with stronger evidence for Q-05 normal result-path integration. This is a package-level judgment, not a percentage derived from the 41/41 suite. Stage 1 remains NOT COMPLETE; Stage 2 is not authorized. main, PR #14, preservation branches and the owner's test world/config/mod/archive contents remain untouched.
+## STAGE 1 — 70% CHECKPOINT: energy + Visual Architect + native Elytra (2026-12-31)
+
+**Exact tested code HEAD:** `bcb1bdd392da6cd817e7d6dbe002fdfc3094728f` on `start-testing`.
+
+The previous accepted estimate was approximately 60%. This checkpoint advances the package-level whole-list estimate to approximately 70% because three real functional areas were completed and tested at the same exact code HEAD.
+
+### Energy state semantics and output capability
+- `Stage1EnergySnapshot` provides CHARGED / EMPTY / NO_CAPABILITY / UNKNOWN. A null capability is never interpreted as an empty battery. Non-positive capacity, stored below zero, stored above capacity and throwing capability getters produce UNKNOWN; no charge is clamped or invented.
+- `GeneratedItem.transferEnergyState` uses the real selected ingredient stack where available. If capability inspection is incomplete, it refuses to choose a supposedly unique alternate source. The output capability is configured and read back for stored value, capacity, receive and extract.
+- The existing `sourceEnergyState=TRANSFERRED` contract remains preserved. More precise `sourceEnergyCondition` metadata and energy/energy_capacity/energy_charge transfer outcomes carry the distinct state.
+- Full-runtime CREATE and second-process RELOAD prove charged 735/1200, empty 0/1200 and NO_CAPABILITY cases as fresh AICraft output ItemStacks.
+
+### Visual Architect resolution end-to-end
+- `SSelectIdeaPacket.applyGeneratedTexture` is the shared production helper. It reads the selected Visual Architect resolution, calls the real TextureManager/SpritePixelizer path, verifies final PNG dimensions, writes the canonical PNG into the world texture folder, and records texture ID, applied width/height, reason and SHA-256 on the result ItemStack.
+- The full-runtime test creates three distinct fresh AICraft results at 16×16, 24×24 and 32×32; saves them to SavedData; stops the first server; reloads the three outputs and validates actual PNG file dimensions/hash against stack metadata.
+- The standard `CAddTexturePacket` login sync then creates client DynamicItemInstance entries and the workflow requires a client marker for each native size. Actual manual owner visual-quality review and an external AI provider response remain NOT TESTED.
+
+### Native AICraft Elytra output
+- The only trusted route is exact `minecraft:elytra` plus explicit `output_adapter_id=aicraft:elytra_gliding`. Other item families, wrong IDs and mismatched templates are not accepted by this adapter.
+- `AICraftElytraItem` is a fresh registered subclass of Minecraft `ElytraItem` and implements `AICraftGeneratedOutput`. It explicitly delegates `canElytraFly` and `elytraFlightTick` to vanilla. It is chest-equippable, uses vanilla 432 durability and single-stack limit, and inherits vanilla Elytra repair/gliding behaviour.
+- CREATE uses a real nine-slot recipe with the exact Elytra at slot 4 and damage 37. The acceptance verifies exact template/adapter metadata, source damage provenance, CHEST slot, 432 max durability, max stack size 1, positive native gliding checks on the undestroyed output and rejection of the fully damaged copy. SavedData second-process RELOAD checks the same output.
+- A backward-compatibility correction preserves older provider responses that omit `output_adapter_id`: those still use a generic fallback and remain UNKNOWN for flight; they do not get silently upgraded to native Elytra. Incorrect adapter ID or non-Elytra template remains rejected.
+
+### Exact-head CI evidence
+
+| Gate | Exact tested code HEAD | Run | Result |
+|---|---|---:|---|
+| Java 21 / NeoForge build | `bcb1bdd392da6cd817e7d6dbe002fdfc3094728f` | [52880775584](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775584) | PASS |
+| NeoForge runtime smoke, 41/41 debug audit, brush + six block shapes CREATE/RELOAD | same | [52880775596](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775596) | PASS |
+| Representative third-party mod server compatibility + reload | same | [52880775586](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775586) | PASS |
+| Full Minecraft 1.21.1 / NeoForge 21.1.268 install, server CREATE/RELOAD, graphical client join/save/stop | same | [52880775580](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775580) | PASS |
+
+The full client/server workflow additionally required Q-05 normal-result CREATE/RELOAD, energy CREATE/RELOAD, Visual Architect CREATE/RELOAD plus 16/24/32 client sync, and Elytra CREATE/RELOAD before success. It finished the graphical client local-server join/save/stop; the report says the owner test world file was preserved. Runtime smoke retained 41/41 PASS, DEBUG AUDIT PASSED in both processes, 8/8 block self-test and six-shape block CREATE/RELOAD. Compatibility passed on a representative pinned set, not the full owner's modpack.
+
+### Scope still not complete
+- Manual owner interaction with the AICraftingTable GUI, selecting the three suggestions, actual player crafting and real player gliding review.
+- Microsoft account authentication, full owner-provided modpack, actual external AI provider answer/image and visual review.
+- Full original 2.0.0 behaviour parity and completed clean-room provenance review.
+- Broad state/capability transfer to arbitrary modded items (fluids, containers, arbitrary NBT/CustomData); inventory movement/reconnect/multiplayer and full player client energy synchronization.
+- Simultaneous multi-variation selection UI; existing automatic repeat-variation history does not prove owner selector acceptance.
+- Other missing mechanic families and the full owner retest corpus.
+
+**Updated whole Stage 1 estimate: approximately 70%.** This is a package-level whole-list judgement. It is not derived from the runtime self-test ratio and does not award percentage for tests/docs alone. Stage 1 remains NOT COMPLETE; Stage 2 is not authorized. `main`, PR #14, preservation branches and owner world/config/mod/archive data remain untouched.

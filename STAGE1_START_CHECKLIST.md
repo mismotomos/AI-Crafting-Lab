@@ -80,40 +80,41 @@ Status labels are intentionally conservative:
 
 ### E. Template → trusted adapter → new AICraft output
 
-- [ ] **PARTIAL / VERIFY** — template descriptors must remain references/evidence only.
-- [ ] Build the result as a fresh AICraft custom Item/Block with its own stable identity and saved state.
-- [ ] Add real, compiled trusted adapters for supported mechanics (for example tool actions, brush behavior, equipment slots, energy storage, placeable block behavior) where source evidence supports them.
-- [ ] Add new adapter classes only when a real mechanic is implemented and testable; do not create empty placeholder classes.
-- [ ] If an item needs a mechanic with no adapter, report the exact missing mechanic and show the result RED.
+- [~] **PARTIAL** — template descriptors remain references/evidence; further item/block families and original 2.0.0 parity remain open.
+- [x] Supported item/block outputs are created as fresh AICraft stacks with their own stable identity and saved state in the verified feature paths.
+- [x] Real trusted adapters are present for the verified mechanics: block placement families, brush, armor/tool state, utility EnergyStorage, Visual Architect output, and native Elytra gliding.
+- [x] Native Elytra route is narrowly gated: exact `minecraft:elytra` plus explicit `output_adapter_id=aicraft:elytra_gliding`; output is a fresh `AICraftElytraItem extends ElytraItem`, not a renamed generic item.
+- [~] More item/Block families still need real, compiled, individually tested adapters; empty placeholder classes are not accepted.
+- [x] If the Elytra adapter is not explicitly selected, the legacy fallback remains generic and mechanic UNKNOWN; wrong/mismatched trusted adapter selections fail closed.
 
 ### F. Mechanic status contract
 
-- [ ] **PARTIAL / VERIFY** — RED means the requested or semantically implied mechanic is absent, unsupported, or incomplete, so the result would be a hollow placeholder for its intended purpose.
-- [ ] GREEN only when every required mechanic actually works on the same fresh AICraft output and is validated by the server.
-- [ ] UNKNOWN when evidence cannot be read or verified; UNKNOWN is never green.
-- [ ] ORDINARY / NEUTRAL for basic items where no special mechanic is requested or implied.
-- [ ] Require cumulative AND semantics on a single output implementation; never combine flight from one candidate and energy from another.
-- [ ] The tooltip must state precisely which mechanic is missing or unverified.
+- [~] **PARTIAL** — RED means the requested or semantically implied mechanic is absent, unsupported, or incomplete; remaining mechanic families still need their own output-level verification.
+- [x] GREEN/VERIFIED is gated on required mechanics working on the same fresh AICraft output and being validated against the server-side result; native Elytra activation and tick hooks are verified on the generated output itself.
+- [x] UNKNOWN remains distinct from VERIFIED and is never treated as green. The no-adapter legacy Elytra route stays generic/UNKNOWN; invalid adapter/template pairings are rejected.
+- [x] ORDINARY / NEUTRAL remains the basic-item state where no special mechanic is requested or implied.
+- [x] Cumulative AND semantics are used for the implemented mechanic checks; unverified mechanics are not made green by another successful adapter.
+- [x] Tooltips retain precise missing/unverified mechanic reasons; the unsupported-Elytra UNKNOWN regression contract remains green.
 
 ### G. Real ItemStack state transfer
 
-- [ ] **PARTIAL / VERIFY** — inspect the exact ingredient stack, not a default/new probe stack.
-- [ ] Charged batteries must produce a new AICraft output with compatible transferred charge/capacity semantics, not zero.
-- [ ] Distinguish CHARGED, EMPTY, NO_CAPABILITY and UNKNOWN. Missing capability is not the same as zero charge.
-- [ ] Register a real output energy capability/data implementation with correct stored energy, capacity, receive/extract behavior and per-stack persistence.
-- [ ] A pre-enchanted pickaxe used as an ingredient must transfer compatible enchantments to the new AICraft result.
-- [ ] Transfer compatible durability, damage, attributes, components, CustomData/NBT, fluid/container state and trusted mod-specific data where adapters exist.
-- [ ] Record each field as APPLIED / PRESERVED_NOT_APPLIED / MISSING / UNKNOWN, with source, values and reason.
-- [ ] Test copies/movement, save/load, restart, reconnect, server/client synchronization and multiplayer.
+- [x] Inspect the exact real ingredient ItemStack and its nine-slot source position for implemented transfer adapters; charge is never inferred from a default template probe.
+- [x] Charged EnergyStorage input transfers to a fresh AICraft output: dedicated-server acceptance uses 735/1200 FE and verifies output capability read-back.
+- [x] Distinguish CHARGED, EMPTY, NO_CAPABILITY and UNKNOWN. Missing capability is not zero charge; invalid capacity, out-of-range stored values and failed getters fail closed.
+- [x] Register a real output EnergyStorage capability with stored charge, capacity, receive/extract permissions and per-stack persistence; CREATE/save/second-process RELOAD verifies the values.
+- [x] Pre-enchanted pickaxe transfer remains covered by the accepted native enchantment runtime test (Efficiency III, Unbreaking II, Mending I).
+- [~] Durability, damage, native attributes and enchantments have verified adapters; broader CustomData/NBT, fluid/container and arbitrary trusted mod-capability transfer are still incomplete.
+- [x] Q-05 and EnergyStorage transfers record APPLIED / PRESERVED_NOT_APPLIED / MISSING / UNKNOWN with exact source slot, source values and reason; APPLIED requires output read-back.
+- [~] Save/load/restart and texture login synchronization are tested. Inventory move, reconnect, multiplayer and full client-side energy synchronization remain open.
 
 ### H. Visual Architect and textures
 
-- [ ] **STATIC BUG** — current source path forces item textures to 16×16: GPTImageGenerator prompt plus TextureManager → SpritePixelizer final fitter. See BUG-20261224-001 in the engineering notebook.
-- [ ] Keep 16×16 as the default so the result fits ordinary Minecraft inventory pixel art and does not look foreign.
-- [ ] A strict Visual Architect may choose 24×24 or another deliberately supported size only when it materially improves silhouette/readability/details; it must give a reason.
-- [ ] Preserve the selected final dimensions through prompt, validation, normalization, saved texture, resource/model registration, networking, reload and renderer.
-- [ ] Ensure centered full silhouette, transparent ARGB, crisp pixel clusters, nearest-neighbor and one deliberate pixel-art normalization pass.
-- [ ] Make the visual design reflect the recipe context, not a collage of ingredient icons.
+- [x] **STATIC 16×16 BUG CLOSED** — the selected output resolution is no longer unconditionally forced to 16×16 by the final TextureManager/SpritePixelizer path.
+- [x] Keep 16×16 as the default for ordinary inventory pixel art.
+- [~] The production data contract accepts a justified Visual Architect choice of 24×24 or 32×32 with an explicit reason; exact server acceptance verifies all three sizes. Actual external-AI decisions and owner visual approval remain untested.
+- [x] Preserve selected final dimensions through normalization, saved world PNG, output metadata/hash, login networking, client DynamicItemInstance creation and second-process reload. Exact client markers passed for 16×16, 24×24 and 32×32.
+- [~] Native pixelizer and alpha/nearest-neighbor handling are source/runtime tested; owner visual review of centered silhouette, pixel clusters and quality is still open.
+- [~] Recipe-aware visual composition is represented in the prompt/data contract but needs real external provider output and owner review before closing.
 
 ### I. Learn/retrieve craft examples
 
@@ -143,9 +144,9 @@ Status labels are intentionally conservative:
 
 ### K. Provenance and persistence
 
-- [ ] **PARTIAL / VERIFY** — save all nine ingredient IDs/counts/positions/roles, stack snapshots, material/class/tag/component evidence, detected intent/pattern, selected template and adapter, required/verified mechanics and every state-transfer outcome.
-- [ ] Save output ID/name, provider/model/profile/quality (never secrets), craft-example refs/dataset version, visual plan/rationale/dimensions/texture ID/hash, variation seed, generator/schema versions and timestamp.
-- [ ] Confirm data survives world save/load, restart, inventory moves, packet synchronization and reconnect.
+- [~] **PARTIAL** — recipe snapshots, selected template/adapter and field-level transfer outcomes are retained in the implemented server paths; full audit provenance for every future provider/model/profile/craft example is not complete.
+- [x] Generated output records stable ID/name, selected template/adapter, Visual Architect reason/dimensions/texture ID/SHA-256 and energy/Elytra source/result state for the accepted feature packages. Secrets are not written.
+- [~] World save/load, restart and second-process reload are verified for energy, 16/24/32 texture outputs and native Elytra; login texture packet synchronization is verified. Inventory moves, reconnect, multiplayer and the full set of future provider/craft-example provenance remain open.
 
 ### L. Full debug suite
 
@@ -726,3 +727,37 @@ Acceptance evidence on the same code HEAD:
 The full-runtime test uses a synthetic offline CI identity. It does not test Microsoft authentication, manual AICraftingTable GUI use, idea selection or owner-driven player crafting. The normal-output acceptance fixture exercises the exact Q-05 result-stack adapter contract; it is not represented as a manual GUI acceptance test.
 
 The whole Stage 1 estimate remains approximately 60%. The previously accepted checkpoint is now backed by this additional normal-result path integration, but this update does not award percentage for documentation or CI setup alone. Stage 1 remains NOT COMPLETE; Stage 2 is not authorized. main, PR #14, preservation branches and user world/config/mod/archive data remain untouched.
+## ACCEPTANCE UPDATE — 70% Stage 1 package checkpoint (2026-12-31)
+
+**Exact tested code HEAD:** `bcb1bdd392da6cd817e7d6dbe002fdfc3094728f` on `start-testing`.
+
+### Newly accepted functional packages
+
+**G — Real energy ingredient state transfer.** The production `GeneratedItem` path now distinguishes `CHARGED`, `EMPTY`, `NO_CAPABILITY` and `UNKNOWN`. Missing capability is not confused with an empty battery. Invalid capacity, stored values outside the reported range, getter exceptions and incomplete capability scans fail closed. A new AICraft output receives the real per-stack NeoForge EnergyStorage capability; stored energy/capacity/receive/extract are read back before APPLIED. The two-process server fixture verified 735/1200 FE, 0/1200 FE and no capability, with provenance/field ledger persisted to SavedData. The previous `sourceEnergyState=TRANSFERRED` compatibility contract remains intact.
+
+**H — Visual Architect native resolution end-to-end.** Ordinary generated item output and the acceptance fixture use one production helper to apply and verify the selected native output size. The canonical PNG is saved under the world texture folder, exact dimensions and SHA-256 are written to the output ItemStack, and a second server process verifies the file and metadata. The login texture packet/client DynamicItemInstance path was verified at 16×16, 24×24 and 32×32. Default remains 16×16. External AI provider art and owner visual-quality review remain separate open checks.
+
+**E/F — Native AICraft Elytra/gliding adapter.** Exact vanilla template `minecraft:elytra` is routed only by explicit `output_adapter_id=aicraft:elytra_gliding`. It creates a fresh `AICraftElytraItem extends ElytraItem implements AICraftGeneratedOutput`, retains chest equipment slot, vanilla 432 durability, single-stack limit, and source damage 37/432. The new class explicitly delegates `canElytraFly` and `elytraFlightTick` to vanilla and is verified as a native mechanic on the same output. A fully damaged output cannot glide. Missing adapter ID keeps the old generic fallback mechanic UNKNOWN; wrong adapter or mismatched template is rejected. First server process CREATE/SavedData and second-process RELOAD both pass.
+
+### Exact-head gates
+
+| Gate | Exact tested code HEAD | Run | Result |
+|---|---|---:|---|
+| Java 21 / NeoForge build | `bcb1bdd392da6cd817e7d6dbe002fdfc3094728f` | [52880775584](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775584) | PASS |
+| NeoForge runtime smoke, 41/41 debug audit, brush + six block shapes CREATE/RELOAD | same | [52880775596](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775596) | PASS |
+| Representative third-party mod server compatibility + reload | same | [52880775586](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775586) | PASS |
+| Full Minecraft 1.21.1 / NeoForge 21.1.268 install, server CREATE/RELOAD, graphical client join/save/stop | same | [52880775580](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775580) | PASS |
+
+Runtime smoke emitted 41/41 PASS and DEBUG AUDIT PASSED in both processes; block self-test 8/8; six block shapes and brush CREATE/RELOAD. Third-party compatibility passed on a pinned representative set (JEI, Curios API, Waystones, Balm and mezz_config), not the owner's full modpack. Full runtime passed the graphical client join/save/stop and reported `Owner testing world preserved: True`; the CI identity is synthetic/offline, not Microsoft-authenticated.
+
+### Remaining open / not counted
+
+- Owner-driven AICraftingTable GUI interaction, selection among all three ideas, an actual human-player craft and real player gliding/gameplay review.
+- Microsoft-account authentication and full owner-provided modpack compatibility.
+- Real external AI provider response/image generation and owner review of art quality/recipe context.
+- Full observable AICraftingTable 2.0.0 parity and clean-room provenance of all inherited implementation/resources.
+- Broad remaining modded capability, fluid/container and arbitrary CustomData/NBT state-transfer adapters; inventory movement, reconnect and multiplayer synchronization.
+- Explicit simultaneous multi-variation UI selector; auto-variation history persistence exists but the full owner selection experience is not accepted.
+- Remaining mechanic families and owner retest corpus.
+
+**Whole Stage 1 estimate: approximately 70%.** This is an evidence-backed package-level whole-list estimate after accepting energy-state semantics, native Visual Architect resolution through login sync, and native Elytra output mechanics. It is not derived from 41/41 and not a credit for CI or documentation. Stage 1 remains **INCOMPLETE**; Stage 2 is not authorized. `main`, PR #14, preservation branches and the owner's world/config/mod/archive assets remain untouched.
