@@ -64,6 +64,7 @@ public final class VerificationSuite {
         verifyTrustedOutputMechanicAdapterBridge();
         verifyAICraftArmorAdapterSourceContract();
         verifyRuntimeSmokeMiningToolMatrix();
+        verifyRuntimeSmokeMixedMaterialPickaxe();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
         verifyOriginalBaselineArchive();
@@ -1465,6 +1466,47 @@ public final class VerificationSuite {
             throw new AssertionError("The trusted output-mechanic bridge is not covered by the server debug selftest.");
         }
         System.out.println("[AICraft verification] Exact-output trusted mechanic adapter bridge: PASS");
+    }
+
+    /** Requires stack-aware mixed-material pickaxe creation, rejection fixtures and second-process persistence. */
+    private static void verifyRuntimeSmokeMixedMaterialPickaxe() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String matcher = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/RecipeShapeMatcher.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String workflow = Files.readString(Path.of(".github/workflows/runtime-smoke.yml"));
+        String[] contracts = {
+                "createAndStoreMixedMaterialPickaxe(level)",
+                "verifySavedMixedMaterialPickaxe(level)",
+                "MIXED_PICKAXE_CREATE_PASS",
+                "MIXED_PICKAXE_RELOAD_PASS",
+                "Items.DIAMOND",
+                "Items.GOLD_INGOT",
+                "Items.IRON_INGOT",
+                "Items.STICK",
+                "TOOL_HEAD_MATERIAL",
+                "recipeMaterialSummary",
+                "recipeSnapshotVersion",
+                "recipeSlots"
+        };
+        for (String required : contracts) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live mixed-material pickaxe test is missing " + required);
+            }
+        }
+        if (!matcher.contains("private static Match matchMixedMaterialPickaxe(ItemStack[] grid)")
+                || !matcher.contains("first == second || first == third || second == third")
+                || !matcher.contains("return new Match(\"Pickaxe\", materialLabel(grid[0])")
+                || !generated.contains("writeRecipeSnapshot(itemStack, ingredients, recipeShape")) {
+            throw new AssertionError("The production stack-aware mixed-material matcher or row-major snapshot path is missing.");
+        }
+        if (!workflow.contains("MIXED_PICKAXE_CREATE_PASS")
+                || !workflow.contains("MIXED_PICKAXE_RELOAD_PASS")) {
+            throw new AssertionError("The real-server workflow must require mixed-material pickaxe CREATE and RELOAD.");
+        }
+        System.out.println("[AICraft verification] Mixed-material stack-aware pickaxe + row-major save/reload contract: PASS");
     }
 
     /** Requires live native Axe/Shovel/Hoe use and state persistence coverage. */
