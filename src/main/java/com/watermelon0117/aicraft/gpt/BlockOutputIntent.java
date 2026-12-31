@@ -450,6 +450,8 @@ public final class BlockOutputIntent {
                     || requestsBlockOutput("Блокнот", "")
                     || shapeFor("Блок высокой травы") != AIBlockShape.CROSS
                     || shapeFor("Tall Grass Block") != AIBlockShape.CROSS
+                    || shapeFor("деревянная колонна") != AIBlockShape.PILLAR
+                    || shapeFor("oak log pillar") != AIBlockShape.PILLAR
                     || shapeFor("обычный предмет") != AIBlockShape.CUBE) {
                 return false;
             }
@@ -468,12 +470,18 @@ public final class BlockOutputIntent {
                     "Каменный блок", out.toByteArray(), false, "minecraft:stone");
             GeneratedBlock slab = fromProxyImage(
                     "Блок", out.toByteArray(), false, "minecraft:stone_slab");
+            GeneratedBlock pillar = fromProxyImage(
+                    "Деревянная колонна", out.toByteArray(), false, "minecraft:oak_log");
             ItemMechanicValidator.IdeaInspection grassIdea = inspectIdea("Блок высокой травы", null);
             BlockJudge.Plan texturePlan = new BlockJudge.Plan(
                     "cube_material", "material", "none", "normal", "none", "stone",
                     false, false, 1, false, "below", "stone texture", "", "", "");
             BlockJudge.Plan enforcedSlab = enforceTemplateShape(
                     "Block", "minecraft:stone_slab", texturePlan);
+            BlockJudge.Plan enforcedPillar = enforceTemplateShape(
+                    "Бревно-колонна", "minecraft:oak_log", texturePlan);
+            BlockDescriptor pillarTemplate = RuntimeImplementationCatalog.findBlock("minecraft:oak_log")
+                    .orElseThrow();
             GeneratedBlock mappedStone = applyTemplateProperties(
                     new GeneratedBlock(AIBlockShape.CUBE, AIBlockTool.NONE, AIBlockHardness.SOFT,
                             AIBlockLight.NONE, AIBlockSound.WOOD, null, false,
@@ -498,6 +506,11 @@ public final class BlockOutputIntent {
                     && "slab".equals(enforcedSlab.model())
                     && slab.shape() == AIBlockShape.SLAB
                     && "minecraft:stone_slab".equals(slab.templateRegistryId())
+                    && "pillar".equals(enforcedPillar.model())
+                    && "natural".equals(enforcedPillar.kind())
+                    && pillar.shape() == AIBlockShape.PILLAR
+                    && "minecraft:oak_log".equals(pillar.templateRegistryId())
+                    && templateCompatibilityFailure(pillarTemplate, AIBlockShape.PILLAR).isBlank()
                     && !templateCompatibilityFailure(
                             RuntimeImplementationCatalog.findBlock("minecraft:chest").orElseThrow(),
                             AIBlockShape.CUBE).isBlank();
