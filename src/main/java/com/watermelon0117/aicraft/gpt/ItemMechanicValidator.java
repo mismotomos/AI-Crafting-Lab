@@ -13,7 +13,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BrushItem;
-import net.minecraft.world.item.FireworkRocketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -54,13 +53,6 @@ public final class ItemMechanicValidator {
 
         if (item instanceof BrushItem) {
             features.add("Can perform archaeology brushing");
-        }
-        if (item instanceof FireworkRocketItem) {
-            if (stack.has(DataComponents.FIREWORKS)) {
-                features.add("Can launch a native firework rocket with saved flight and explosion data");
-            } else {
-                features.add("FireworkRocketItem native use path exists but FIREWORKS state is missing");
-            }
         }
         if (item instanceof BlockItem) {
             features.add("Can be placed as a block");
@@ -686,9 +678,6 @@ public final class ItemMechanicValidator {
         if (containsAny(concept, "brush", "archaeology", "кист", "щетк")) {
             requirements.add(Mechanic.BRUSHING);
         }
-        if (containsAny(concept, "firework", "fireworks", "фейерверк", "фейерверк")) {
-            requirements.add(Mechanic.FIREWORK_LAUNCH);
-        }
         if (containsAny(concept,
                 "food", "edible", "consumable", "eat", "drink",
                 "еда", "пищ", "съедоб", "есть", "куш", "пить")) {
@@ -766,20 +755,6 @@ public final class ItemMechanicValidator {
                 && !hoe.contains(Mechanic.AXE_MINING);
     }
 
-    /** Source-level runtime contract for real Minecraft firework outputs. */
-    public static boolean selfTestFireworkMechanic() {
-        ItemStack nativeRocket = new ItemStack(net.minecraft.world.item.Items.FIREWORK_ROCKET);
-        nativeRocket.set(DataComponents.FIREWORKS,
-                new net.minecraft.world.item.component.Fireworks(2, List.of()));
-        Inspection nativeInspection = inspect(nativeRocket);
-        Inspection genericInspection = inspect(new ItemStack(net.minecraft.world.item.Items.PAPER));
-        Set<Mechanic> requested = detectRequirements(
-                normalizeConcept("Generated Firework Rocket"), "Generated Firework Rocket");
-        return requested.contains(Mechanic.FIREWORK_LAUNCH)
-                && supports(Mechanic.FIREWORK_LAUNCH, nativeInspection)
-                && !supports(Mechanic.FIREWORK_LAUNCH, genericInspection);
-    }
-
     private static String removeNegatedMechanicPhrases(String concept) {
         return concept
                 .replace("withoutflight", "")
@@ -825,8 +800,6 @@ public final class ItemMechanicValidator {
                     .anyMatch(feature -> feature.startsWith("Has active gameplay attribute modifiers ("));
             case PLACEABLE -> features.contains("Can be placed as a block");
             case BRUSHING -> features.contains("Can perform archaeology brushing");
-            case FIREWORK_LAUNCH -> features.contains(
-                    "Can launch a native firework rocket with saved flight and explosion data");
         };
     }
 
@@ -857,8 +830,6 @@ public final class ItemMechanicValidator {
                     case ATTRIBUTE_MODIFIERS -> feature.startsWith("Has active gameplay attribute modifiers (");
                     case PLACEABLE -> feature.equals("Can be placed as a block");
                     case BRUSHING -> feature.equals("Can perform archaeology brushing");
-                    case FIREWORK_LAUNCH -> feature.equals(
-                            "Can launch a native firework rocket with saved flight and explosion data");
                 })
                 .findFirst()
                 .orElse("runtime behavior");
@@ -943,8 +914,7 @@ public final class ItemMechanicValidator {
         EQUIPMENT("Equipment"),
         ATTRIBUTE_MODIFIERS("Active attribute modifiers"),
         PLACEABLE("Block placement"),
-        BRUSHING("Archaeology brushing"),
-        FIREWORK_LAUNCH("Native firework launch");
+        BRUSHING("Archaeology brushing");
 
         private final String label;
 
