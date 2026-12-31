@@ -38,6 +38,7 @@ public final class VerificationSuite {
         verifyTemplateBoundEnchantmentSupport();
         verifyRuntimeSmokeAuditSeparation();
         verifyRuntimeSmokeBlockShapeMatrix();
+        verifyNativePillarAxisBlock();
         verifyRuntimeSmokeFoodDrink();
         verifyRuntimeSmokeBookData();
         verifyClientGuiOptionsSmoke();
@@ -457,6 +458,58 @@ public final class VerificationSuite {
             throw new AssertionError("The block lifecycle smoke test must remain independent from the wider item audit while recording both results.");
         }
         System.out.println("[AICraft verification] Independent full audit and block lifecycle runtime gates: PASS");
+    }
+
+    private static void verifyNativePillarAxisBlock() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String shape = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/blocks/AIBlockShape.java"));
+        String pillar = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/blocks/AIPillarBlock.java"));
+        String init = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/init/BlockInit.java"));
+        String renderer = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/client/block/ClientBlockModelEvents.java"));
+        String intent = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/BlockOutputIntent.java"));
+        String judge = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/BlockJudge.java"));
+        String blockstate = Files.readString(Path.of(
+                "src/main/resources/assets/aicraft/blockstates/ai_pillar.json"));
+        String model = Files.readString(Path.of(
+                "src/main/resources/assets/aicraft/models/block/ai_pillar.json"));
+
+        if (!shape.contains("PILLAR") || !shape.contains("case \"pillar\" -> PILLAR")
+                || !pillar.contains("extends RotatedPillarBlock")
+                || !pillar.contains("setValue(AXIS, Direction.Axis.Y)")
+                || !pillar.contains("AIPlacedBlock.withStateOfItem(super.getStateForPlacement(context), context)")
+                || !init.contains("register(\"ai_pillar\"")
+                || !init.contains("registerBlockItem(\"ai_pillar\"")
+                || !init.contains("case PILLAR -> AI_PILLAR_ITEM.get()")
+                || !renderer.contains("shapeLike(models, BlockInit.AI_PILLAR.get(), Blocks.OAK_LOG")
+                || !intent.contains("RotatedPillarBlock && outputShape == AIBlockShape.PILLAR")
+                || !intent.contains("PILLAR_WORD")
+                || !judge.contains("\"pillar\"")
+                || !judge.contains("end cap top")
+                || !blockstate.contains("\"axis=x\"")
+                || !blockstate.contains("\"axis=y\"")
+                || !blockstate.contains("\"axis=z\"")
+                || !model.contains("minecraft:block/cube_column")) {
+            throw new AssertionError("The AICraft pillar does not preserve a native axis-aware block model/template contract.");
+        }
+        for (String required : new String[]{
+                "\"minecraft:oak_log\"", "createAndStorePillarAxisMatrix(level)",
+                "verifySavedPillarAxisMatrix(level)", "clickedFaces = {Direction.UP, Direction.EAST, Direction.SOUTH}",
+                "expectedAxes = {", "Direction.Axis.Y, Direction.Axis.X, Direction.Axis.Z",
+                "PILLAR_AXIS_CREATE_PASS axes=X,Y,Z", "PILLAR_AXIS_RELOAD_PASS axes=X,Y,Z",
+                "state.getValue(RotatedPillarBlock.AXIS)", "save and server restart"
+        }) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live pillar X/Y/Z CREATE/RELOAD test is missing: " + required);
+            }
+        }
+        System.out.println("[AICraft verification] Native RotatedPillarBlock X/Y/Z placement and persistence contract: PASS");
     }
 
     private static void verifyRuntimeSmokeFoodDrink() throws Exception {
