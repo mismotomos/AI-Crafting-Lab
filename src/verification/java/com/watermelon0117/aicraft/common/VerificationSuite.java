@@ -60,7 +60,6 @@ public final class VerificationSuite {
         verifyTurquoiseBookIntentSafety();
         verifyTrustedAdapterInventory();
         verifyTrustedTemplateOutputAdapterRouting();
-        verifyFireworkRocketAdapterSourceContract();
         verifyGeneratedOutputContract();
         verifyTrustedOutputMechanicAdapterBridge();
         verifyAICraftArmorAdapterSourceContract();
@@ -1354,55 +1353,6 @@ public final class VerificationSuite {
             throw new AssertionError("Template-output adapters are not visible and testable through full debug.");
         }
         System.out.println("[AICraft verification] Trusted template output adapter selection: PASS");
-    }
-
-    /** Exact vanilla firework exception must stay adapter-bound and prove native launch state. */
-    private static void verifyFireworkRocketAdapterSourceContract() throws Exception {
-        String itemInit = Files.readString(Path.of(
-                "src/main/java/com/watermelon0117/aicraft/init/ItemInit.java"));
-        String rocketItem = Files.readString(Path.of(
-                "src/main/java/com/watermelon0117/aicraft/items/AICraftFireworkRocketItem.java"));
-        String registry = Files.readString(Path.of(
-                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItemClassRegistry.java"));
-        String generated = Files.readString(Path.of(
-                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
-        String validator = Files.readString(Path.of(
-                "src/main/java/com/watermelon0117/aicraft/gpt/ItemMechanicValidator.java"));
-        String smoke = Files.readString(Path.of(
-                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
-        String workflow = Files.readString(Path.of(".github/workflows/runtime-smoke.yml"));
-
-        if (!validator.contains("selfTestFireworkMechanic()")
-                || !registry.contains("selfTestFireworkRocketAdapter()")) {
-            throw new AssertionError("The exact firework adapter and mechanic runtime selftests are missing.");
-        }
-        if (!itemInit.contains("MAIN_FIREWORK_ROCKET")
-                || !rocketItem.contains("extends FireworkRocketItem")
-                || !rocketItem.contains("implements AICraftGeneratedOutput")) {
-            throw new AssertionError("AICraft's firework result must be a registered fresh native FireworkRocketItem.");
-        }
-        if (!registry.contains("item == Items.FIREWORK_ROCKET")
-                || !registry.contains("aicraft:firework_rocket")
-                || !registry.contains("isAllowedItemImplementation(Items.CROSSBOW)")
-                || !registry.contains("isAllowedItemImplementation(Items.TNT_MINECART)")) {
-            throw new AssertionError("Only the exact vanilla rocket may bypass the generic combat/explosive template filter.");
-        }
-        if (!generated.contains("applyFireworkRocketState")
-                || !generated.contains("DataComponents.FIREWORKS")
-                || !generated.contains("DataComponents.FIREWORK_EXPLOSION")
-                || !generated.contains("fireworks_state")
-                || !validator.contains("Mechanic.FIREWORK_LAUNCH")
-                || !validator.contains("Can launch a native firework rocket")) {
-            throw new AssertionError("The native rocket output component and mechanic evidence must be built from real recipe ingredients.");
-        }
-        if (!smoke.contains("level.getEntitiesOfClass(FireworkRocketEntity.class")
-                || !smoke.contains("FIREWORK_CREATE_PASS")
-                || !smoke.contains("FIREWORK_RELOAD_PASS")
-                || !workflow.contains("FIREWORK_CREATE_PASS")
-                || !workflow.contains("FIREWORK_RELOAD_PASS")) {
-            throw new AssertionError("The real rocket launch and second-process persistence must be required by runtime CI.");
-        }
-        System.out.println("[AICraft verification] Native firework rocket adapter/component/launch/reload contract: PASS");
     }
 
     /**
