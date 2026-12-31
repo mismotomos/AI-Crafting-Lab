@@ -63,6 +63,7 @@ public final class VerificationSuite {
         verifyGeneratedOutputContract();
         verifyTrustedOutputMechanicAdapterBridge();
         verifyAICraftArmorAdapterSourceContract();
+        verifyRuntimeSmokeMiningToolMatrix();
         verifyLegacyStackDetection();
         verifyModernHandlerIsNotRewritten();
         verifyOriginalBaselineArchive();
@@ -1433,6 +1434,66 @@ public final class VerificationSuite {
             throw new AssertionError("The trusted output-mechanic bridge is not covered by the server debug selftest.");
         }
         System.out.println("[AICraft verification] Exact-output trusted mechanic adapter bridge: PASS");
+    }
+
+    /** Requires live native Axe/Shovel/Hoe use and state persistence coverage. */
+    private static void verifyRuntimeSmokeMiningToolMatrix() throws Exception {
+        String smoke = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
+        String mainItem = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/items/MainItem.java"));
+        String generated = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        String matcher = Files.readString(Path.of(
+                "src/main/java/com/watermelon0117/aicraft/gpt/opanai/RecipeShapeMatcher.java"));
+        String workflow = Files.readString(Path.of(".github/workflows/runtime-smoke.yml"));
+
+        String[] smokeContracts = {
+                "createAndStoreMiningToolMatrix(level)",
+                "verifySavedMiningToolMatrix(level)",
+                "TOOL_MATRIX_CREATE_PASS",
+                "TOOL_MATRIX_RELOAD_PASS",
+                "minecraft:diamond_axe",
+                "minecraft:diamond_shovel",
+                "minecraft:diamond_hoe",
+                "ItemAbilities.AXE_STRIP",
+                "ItemAbilities.SHOVEL_FLATTEN",
+                "ItemAbilities.HOE_TILL",
+                "Blocks.OAK_LOG",
+                "Blocks.STRIPPED_OAK_LOG",
+                "Blocks.DIRT_PATH",
+                "Blocks.FARMLAND",
+                "actionStack.useOn(",
+                "actionStack.getDamageValue() != 1"
+        };
+        for (String required : smokeContracts) {
+            if (!smoke.contains(required)) {
+                throw new AssertionError("The live mining-tool matrix is missing " + required);
+            }
+        }
+        if (!matcher.contains("Map.entry(\"Axe\", \"II IS  S \")")
+                || !matcher.contains("Map.entry(\"Shovel\", \" I  S  S \")")
+                || !matcher.contains("Map.entry(\"Hoe\", \"II  S  S \")")) {
+            throw new AssertionError("Axe, shovel and hoe must retain their exact 3x3 patterns.");
+        }
+        if (!mainItem.contains("ItemAbilities.AXE_STRIP")
+                || !mainItem.contains("ItemAbilities.SHOVEL_FLATTEN")
+                || !mainItem.contains("ItemAbilities.HOE_TILL")
+                || !mainItem.contains("private InteractionResult axeUseOn")
+                || !mainItem.contains("private InteractionResult shovelUseOn")
+                || !mainItem.contains("private InteractionResult hoeUseOn")) {
+            throw new AssertionError("The generated mining-tool base must keep all three native block-use paths.");
+        }
+        if (!generated.contains("case \"Axe\" -> \"Can mine with axe rules\"")
+                || !generated.contains("case \"Shovel\" -> \"Can mine with shovel rules\"")
+                || !generated.contains("case \"Hoe\" -> \"Can mine with hoe-compatible blocks\"")) {
+            throw new AssertionError("Mining tool mechanic status must remain tied to the exact matched recipe family.");
+        }
+        if (!workflow.contains("TOOL_MATRIX_CREATE_PASS")
+                || !workflow.contains("TOOL_MATRIX_RELOAD_PASS")) {
+            throw new AssertionError("The real-server workflow must require the mining-tool CREATE and RELOAD markers.");
+        }
+        System.out.println("[AICraft verification] Axe/Shovel/Hoe native action and save/reload runtime contract: PASS");
     }
 
     private static void verifyAICraftArmorAdapterSourceContract() throws Exception {
