@@ -53,6 +53,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.WrittenBookItem;
 import net.minecraft.world.item.WritableBookItem;
+import net.minecraft.world.item.SpyglassItem;
 import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.item.component.WritableBookContent;
 import net.minecraft.world.food.FoodProperties;
@@ -547,11 +548,45 @@ public final class RuntimeSmokeTest {
                     + writableOutput + " data=" + writableData);
         }
 
+        ItemStack spyglassOutput = createNativeBookOutput(
+                new ItemStack(Items.SPYGLASS), "runtime_spyglass", "Runtime Spyglass");
+        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+        fakePlayer.stopUsingItem();
+        fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, spyglassOutput.copy());
+        SpyglassItem spyglass = (SpyglassItem) spyglassOutput.getItem();
+        int generatedSpyglassDuration = spyglass.getUseDuration(spyglassOutput, fakePlayer);
+        UseAnim generatedSpyglassAnimation = spyglass.getUseAnimation(spyglassOutput);
+        int vanillaSpyglassDuration = Items.SPYGLASS.getUseDuration(
+                new ItemStack(Items.SPYGLASS), fakePlayer);
+        UseAnim vanillaSpyglassAnimation = Items.SPYGLASS.getUseAnimation(
+                new ItemStack(Items.SPYGLASS));
+        spyglass.use(level, fakePlayer, InteractionHand.MAIN_HAND);
+        boolean spyglassUseStarted = fakePlayer.isUsingItem()
+                && fakePlayer.getUseItem().getItem() == spyglassOutput.getItem();
+        fakePlayer.stopUsingItem();
+        CompoundTag spyglassData = MainItem.getAICraftData(spyglassOutput);
+        if (!(spyglassOutput.getItem() instanceof SpyglassItem)
+                || spyglassOutput.getItem() == Items.SPYGLASS
+                || !MainItem.isMainItem(spyglassOutput)
+                || generatedSpyglassDuration != vanillaSpyglassDuration
+                || generatedSpyglassAnimation != vanillaSpyglassAnimation
+                || !spyglassUseStarted
+                || !"aicraft:spyglass".equals(spyglassData.getString("outputAdapterId"))) {
+            throw new IllegalStateException("Native spyglass use/zoom lifecycle did not reach the fresh AICraft output: "
+                    + "duration=" + generatedSpyglassDuration + "/" + vanillaSpyglassDuration
+                    + " animation=" + generatedSpyglassAnimation + "/" + vanillaSpyglassAnimation
+                    + " useStarted=" + spyglassUseStarted + " data=" + spyglassData);
+        }
+
         chest.setItem(0, writtenOutput.copy());
         chest.setItem(1, writableOutput.copy());
+        chest.setItem(2, spyglassOutput.copy());
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BOOK_DATA_CREATE writtenPages={} writtenAuthor={} writablePages={} writtenAdapter={} writableAdapter={}",
                 writtenContent.pages().size(), writtenContent.author(), writableContent.pages().size(),
                 writtenData.getString("outputAdapterId"), writableData.getString("outputAdapterId"));
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SPYGLASS_CREATE duration={} animation={} useStarted={} adapter={}",
+                generatedSpyglassDuration, generatedSpyglassAnimation, spyglassUseStarted,
+                spyglassData.getString("outputAdapterId"));
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BOOK_DATA_CREATE_PASS");
     }
 
@@ -610,9 +645,38 @@ public final class RuntimeSmokeTest {
                     + writableOutput + " data=" + writableData);
         }
 
+        ItemStack spyglassOutput = chest.getItem(2);
+        if (!(spyglassOutput.getItem() instanceof SpyglassItem)
+                || !MainItem.isMainItem(spyglassOutput)
+                || !"runtime_spyglass".equals(MainItem.getAICraftData(spyglassOutput).getString("id"))
+                || !"aicraft:spyglass".equals(MainItem.getAICraftData(spyglassOutput).getString("outputAdapterId"))) {
+            throw new IllegalStateException("Native AICraft spyglass output did not survive world reload: " + spyglassOutput);
+        }
+        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+        fakePlayer.stopUsingItem();
+        fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, spyglassOutput.copy());
+        SpyglassItem spyglass = (SpyglassItem) spyglassOutput.getItem();
+        int generatedDuration = spyglass.getUseDuration(spyglassOutput, fakePlayer);
+        UseAnim generatedAnimation = spyglass.getUseAnimation(spyglassOutput);
+        int vanillaDuration = Items.SPYGLASS.getUseDuration(new ItemStack(Items.SPYGLASS), fakePlayer);
+        UseAnim vanillaAnimation = Items.SPYGLASS.getUseAnimation(new ItemStack(Items.SPYGLASS));
+        spyglass.use(level, fakePlayer, InteractionHand.MAIN_HAND);
+        boolean useStarted = fakePlayer.isUsingItem()
+                && fakePlayer.getUseItem().getItem() == spyglassOutput.getItem();
+        fakePlayer.stopUsingItem();
+        if (generatedDuration != vanillaDuration || generatedAnimation != vanillaAnimation || !useStarted) {
+            throw new IllegalStateException("Restored spyglass no longer follows native use behavior: duration="
+                    + generatedDuration + "/" + vanillaDuration
+                    + " animation=" + generatedAnimation + "/" + vanillaAnimation
+                    + " useStarted=" + useStarted);
+        }
+
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BOOK_DATA_RELOAD writtenPages={} writtenAuthor={} writablePages={} saved=true",
                 expectedWritten.pages().size(), expectedWritten.author(), expectedWritable.pages().size());
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] SPYGLASS_RELOAD duration={} animation={} useStarted={}",
+                generatedDuration, generatedAnimation, useStarted);
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] BOOK_DATA_RELOAD_PASS");
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] NATIVE_ITEM_MECHANICS_RELOAD_PASS");
     }
 
     /**
