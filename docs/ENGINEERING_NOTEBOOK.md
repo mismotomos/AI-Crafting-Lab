@@ -1696,3 +1696,58 @@ Full graphical client/server evidence on the exact HEAD:
 - Actual external AI provider response/image quality, owner visual review, reconnect/multiplayer, the explicit multi-variation UI, remaining mechanic/state-transfer families and full owner retest corpus remain open.
 
 **Whole Stage 1 estimate remains approximately 70%.** It remains an evidence-backed package-level estimate; no percentage uplift is claimed for removing quotas or improving the test harness. Stage 1 is **INCOMPLETE**; Stage 2 is not authorized. Keep `main`, PR #14, preservation branches and owner world/config/mod/archive data untouched.
+
+
+## 2026-12-31 — Registry discovery and persistence audit
+
+**Branch / source identity**
+- Test-only branch: `start-testing`.
+- Test HEAD: `9d78a2f3378e0c3be80add2fde53d48993a46adf`.
+- Production source baseline: `c59aa60b685549bde157251827053c49121488b0`; test HEAD only added external registry assertions in the compatibility workflow.
+- No changes were made to `main`, PR #14, source testing world, original reference binary, or owner-provided mod/config/archive data.
+
+**Exact-head CI results**
+- Build #53017558401 — PASS.
+- Runtime smoke #53017558407 — PASS.
+- Third-party compatibility #53017558426 — PASS.
+- Full graphical Minecraft/NeoForge client + standalone server #53017558404 — PASS.
+
+**All-registry source and live proof**
+- `RuntimeImplementationCatalog.buildSnapshot()` walks `BuiltInRegistries.ITEM` and `BuiltInRegistries.BLOCK`; it does not depend on a small, manually curated mod-ID list.
+- The item and block descriptors retain full namespaced ID, mod owner, Java class hierarchy, tags/components/attributes or block state/tags/properties, plus reachable mechanic evidence.
+- Bounded search is offset/page-size based. Prompt serialization carries page offset, total, generation and hasMore so the AI can request another page rather than receiving the whole registry in one prompt.
+- The pinned five-mod compatibility server (JEI, Curios API, Waystones, Balm and mezz_config) performed real searches in both CREATE and second-process RELOAD:
+  - `waystones:return_scroll` → ITEM, mod namespace `waystones`, ReturnScrollItem class hierarchy.
+  - `waystones:waystone` → BLOCK, mod namespace `waystones`, WaystoneBlock hierarchy, placeable=true.
+  - Unknown Waystones hooks and block facts remained UNKNOWN, not VERIFIED.
+  - Search totals: 408 allowed ITEM records and 1,109 allowed BLOCK records, with page 1-20 and hasMore=true.
+- Each CREATE/RELOAD server pass also returned 41/41 general self-tests and 8/8 block tests, then saved cleanly.
+
+This verifies the registry's cross-mod discovery foundation against live third-party registrations. It does not mean every mod behavior is natively reproduced: arbitrary hidden helper classes/private systems require exposed APIs or trusted adapters, and the user's entire 172-mod pack was not present in the test fixture.
+
+**Persistence checks**
+- Runtime test uses two separate server processes with world save/stop between CREATE and VERIFY.
+- Verified reload: energy value/capacity 785/1200; enchanted pickaxe damage plus Efficiency III, Unbreaking II and Mending I; six block-shape outputs; food/drink; brush state; variation history and next index; accepted item/block examples and prompt evidence; owner gold+gold+rails example.
+- Ambiguous source custom data remains UNKNOWN rather than being copied as an assumed value.
+- Full graphical workflow confirms client/server both load the same AICraft jar, client joins dedicated server and emits in-world marker observed by the server, captures screenshot, receives 16x16 / 24x24 / 32x32 textures, and server saves/stops. It used synthetic offline identity and logged `EXTRA_MOD_JAR_COUNT=0`.
+
+**GUI source review**
+- Parser requires exactly three generated item names and three translations.
+- Client creates three distinct suggestion buttons; button 0/1/2 sends corresponding suggestion index and exact candidate implementation ID.
+- Server checks that selected ID/name/implementation match the pending server-side ideas.
+- This is source-level wiring confirmation only. Manual owner click through real AICraftingTable GUI and production AI-provider crafting remain NOT TESTED.
+
+**Confirmed open behavior: fireworks**
+- The current allow filter rejects `minecraft:firework_rocket`: path contains `rocket`, and vanilla class `FireworkRocketItem` is on the disallowed class list.
+- No trusted fresh AICraft FireworkRocketItem adapter is registered. An ordinary `MainItem` fallback would not reproduce native firework launch/boost behavior.
+- Keep this as an explicit Stage 1 task until there is a dedicated AICraft output adapter, relevant component/state transfer and an exact server runtime test. No real-world fireworks instructions are part of this game-only task.
+
+**Remaining acceptance gates**
+- Full owner 172-mod pack compatibility.
+- Manual AICraftingTable GUI and three-way player choice; actual external-provider craft and provider/image quality review.
+- Original 2.0.0 behavioral parity (binary hash/inventory is not parity).
+- Authenticated Microsoft login, multiplayer/reconnect.
+- Remaining native item/block mechanic adapters and broad state transfer (CustomData/NBT, fluids, arbitrary mod capabilities, etc.).
+- Explicit multi-variation selection UI and complete owner retest corpus.
+
+Whole Stage 1 estimate: **~72%**. This is a conservative checklist-level estimate, not the percentage of tests passing. Stage 1 remains **INCOMPLETE**; do not claim 80% or begin Stage 2.
