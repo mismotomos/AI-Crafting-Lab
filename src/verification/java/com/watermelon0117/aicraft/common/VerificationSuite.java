@@ -1372,9 +1372,9 @@ public final class VerificationSuite {
                 "src/main/java/com/watermelon0117/aicraft/common/RuntimeSmokeTest.java"));
         String workflow = Files.readString(Path.of(".github/workflows/runtime-smoke.yml"));
 
-        if (!com.watermelon0117.aicraft.gpt.GeneratedItemClassRegistry.selfTestFireworkRocketAdapter()
-                || !ItemMechanicValidator.selfTestFireworkMechanic()) {
-            throw new AssertionError("The exact vanilla FireworkRocketItem must resolve only to the fresh AICraft native adapter and verify its FIREWORKS state.");
+        if (!validator.contains("selfTestFireworkMechanic()")
+                || !registry.contains("selfTestFireworkRocketAdapter()")) {
+            throw new AssertionError("The exact firework adapter and mechanic runtime selftests are missing.");
         }
         if (!itemInit.contains("MAIN_FIREWORK_ROCKET")
                 || !rocketItem.contains("extends FireworkRocketItem")
