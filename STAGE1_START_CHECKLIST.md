@@ -811,3 +811,29 @@ Exact test-only branch HEAD: `9d78a2f3378e0c3be80add2fde53d48993a46adf`; runtime
 Known gaps preserved as OPEN: full 172-mod owner pack; manual three-option GUI/player click + external-provider craft; Microsoft authentication; multiplayer/reconnect; original 2.0.0 behavioral parity; external image quality/owner visual review; unimplemented adapters/state transfer; explicit multi-variation GUI; vanilla firework rocket adapter.
 
 **Whole Stage 1 estimate: approximately 72%.** This records the now-live-verified registry-discovery package, not the percentage of tests passing. Stage 1 remains **INCOMPLETE**; 80% is not accepted until the open Stage 1 gates are closed. Stage 2 is not authorized.
+
+
+## Package Q — native book, spyglass, fishing rod, axis pillar and GUI-choice acceptance (2026-12-31)
+
+**Exact tested code HEAD:** `ae10806a02063aa294212c1f5cecd84220d3bd75` on `start-testing`.
+
+- [x] **Native written book output** — fresh AICraft `WrittenBookItem`; exact written title, author, generation and pages are applied as `WRITTEN_BOOK_CONTENT`, read back, saved in the test world and verified in a distinct server process.
+- [x] **Native writable book output** — fresh AICraft `WritableBookItem`; exact editable pages are applied as `WRITABLE_BOOK_CONTENT`, read back and verified after world reload.
+- [x] **Native spyglass output** — fresh AICraft `SpyglassItem`; real use starts on the server test player; vanilla use animation and 1,200-tick duration match; the same output remains usable after reload.
+- [x] **Native fishing rod output** — fresh AICraft `FishingRodItem`; `FISHING_ROD_CAST` evidence is verified on the generated result; the live `FishingHook` is spawned then retrieved through native use; source durability 19/64 remains on the output and is re-verified after a distinct process reload.
+- [x] **Axis-aware pillar block** — fresh registered `AIPillarBlock extends RotatedPillarBlock`; placed on top/side/end support faces to obtain native `axis=Y/X/Z`; AICraft BlockEntity ID, oak-log template and verified mechanic status persist along with each axis after world save and second-process reload. BlockEntity validity, item registration, model and all axis blockstate variants are covered by regression checks.
+- [x] **Three-option GUI click test** — actual client-side `OptionsComponent.mouseClicked` events hit the three real button hitboxes; callbacks return exactly indices 0/1/2. This does not claim a complete manual owner-driven table craft through the production AI provider.
+- [x] Expanded block-shape CREATE/RELOAD matrix includes seven forms; 41/41 general self-tests and 8/8 block tests continue to pass.
+- [x] Exact-head Build, dedicated-server runtime, third-party compatibility and graphical-client workflows all pass on the same tested code SHA:
+  - Build [53033536840](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53033536840).
+  - Runtime CREATE/second-process RELOAD [53033536687](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53033536687).
+  - Five-mod compatibility CREATE/RELOAD [53033536749](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53033536749).
+  - Full Minecraft client + dedicated server [53033536665](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53033536665).
+- [x] GUI graphical evidence includes three-button mouse-click PASS, localhost player join, in-world chat probe, screenshot and 16x16 / 24x24 / 32x32 texture sync.
+- [x] Compatibility still finds `waystones:return_scroll` as ITEM and `waystones:waystone` as BLOCK in both CREATE and RELOAD. Search totals after pillar registration: 408 allowed ITEM entries and 1,110 allowed BLOCK entries.
+- [ ] **OPEN** — full owner ~172-mod pack; the full graphical run still has `EXTRA_MOD_JAR_COUNT=0`, and the 5-mod fixture is representative only.
+- [ ] **OPEN** — manual owner/provider-driven AICraftingTable idea selection and actual production-provider craft; three hitboxes are proven, full provider craft is not.
+- [ ] **OPEN** — Microsoft authenticated login, full 2.0.0 behavioral parity, owner visual/image quality review, multiplayer/reconnect, explicit multi-variation selector, remaining adapters/state families and owner retest corpus.
+- [ ] **OPEN** — vanilla fireworks: intentionally excluded from the current safe template filter; no dedicated fresh AICraft FireworkRocketItem adapter or native runtime acceptance exists.
+
+**Updated whole Stage 1 estimate: approximately 80%.** This is a conservative weighted estimate of accepted feature packages, not the percentage of tests passing or the checkbox count. Stage 1 remains **INCOMPLETE**; Stage 2 is not authorized.
