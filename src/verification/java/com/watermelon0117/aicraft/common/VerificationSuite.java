@@ -491,7 +491,7 @@ public final class VerificationSuite {
                 || !intent.contains("RotatedPillarBlock && outputShape == AIBlockShape.PILLAR")
                 || !intent.contains("PILLAR_WORD")
                 || !judge.contains("\"pillar\"")
-                || !judge.contains("end cap top")
+                || !judge.contains("end-cap top")
                 || !blockstate.contains("\"axis=x\"")
                 || !blockstate.contains("\"axis=y\"")
                 || !blockstate.contains("\"axis=z\"")
@@ -503,7 +503,7 @@ public final class VerificationSuite {
                 "verifySavedPillarAxisMatrix(level)", "clickedFaces = {Direction.UP, Direction.EAST, Direction.SOUTH}",
                 "expectedAxes = {", "Direction.Axis.Y, Direction.Axis.X, Direction.Axis.Z",
                 "PILLAR_AXIS_CREATE_PASS axes=X,Y,Z", "PILLAR_AXIS_RELOAD_PASS axes=X,Y,Z",
-                "state.getValue(RotatedPillarBlock.AXIS)", "save and server restart"
+                "state.getValue(RotatedPillarBlock.AXIS)", "Pillar axis state did not survive server reload"
         }) {
             if (!smoke.contains(required)) {
                 throw new AssertionError("The live pillar X/Y/Z CREATE/RELOAD test is missing: " + required);
