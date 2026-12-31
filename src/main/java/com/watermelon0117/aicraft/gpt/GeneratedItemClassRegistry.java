@@ -17,6 +17,8 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.WrittenBookItem;
+import net.minecraft.world.item.WritableBookItem;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -551,6 +553,12 @@ public final class GeneratedItemClassRegistry {
                 // mechanics are checked by ItemMechanicValidator below.
                 adapterVerified = true;
                 adapterFailureReason = "";
+            } else if (item instanceof WrittenBookItem) {
+                output = new ItemStack(ItemInit.MAIN_WRITTEN_BOOK_ITEM.get());
+                adapterId = "aicraft:written_book";
+            } else if (item instanceof WritableBookItem) {
+                output = new ItemStack(ItemInit.MAIN_WRITABLE_BOOK_ITEM.get());
+                adapterId = "aicraft:writable_book";
             } else if (item instanceof ArmorItem armorTemplate) {
                 EquipmentSlot slot = armorTemplate.getEquipmentSlot();
                 output = switch (slot) {
