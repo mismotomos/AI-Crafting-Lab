@@ -8,6 +8,7 @@ import com.watermelon0117.aicraft.items.AICraftGeneratedOutput;
 import com.watermelon0117.aicraft.items.MainBrushItem;
 import com.watermelon0117.aicraft.items.MainFoodItem;
 import com.watermelon0117.aicraft.items.AICraftArmorItem;
+import com.watermelon0117.aicraft.items.AICraftFireworkRocketItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
@@ -70,6 +71,32 @@ public final class GeneratedItemClassRegistry {
         register(BRUSH,
                 "A genuine brush item. Preserves Minecraft archaeology brushing behavior.",
                 result -> new ItemStack(ItemInit.MAIN_BRUSH_ITEM.get()));
+
+        registerTemplateOutputAdapter(new TrustedItemTemplateOutputAdapter() {
+            @Override
+            public String id() {
+                return "aicraft:firework_rocket";
+            }
+
+            @Override
+            public boolean supports(Item template) {
+                return template == Items.FIREWORK_ROCKET;
+            }
+
+            @Override
+            public ItemStack createOutput(Item template, ItemResult design) {
+                if (template != Items.FIREWORK_ROCKET) {
+                    throw new IllegalArgumentException(
+                            "The native AICraft FireworkRocketItem adapter accepts only minecraft:firework_rocket.");
+                }
+                return new ItemStack(ItemInit.MAIN_FIREWORK_ROCKET.get());
+            }
+
+            @Override
+            public String description() {
+                return "Fresh AICraft FireworkRocketItem output. Keeps Minecraft's native rocket use/useOn projectile path; flight and star-explosion state are derived from the actual recipe ingredients.";
+            }
+        });
 
         registerTemplateOutputAdapter(new TrustedItemTemplateOutputAdapter() {
             @Override
@@ -196,6 +223,13 @@ public final class GeneratedItemClassRegistry {
         // BlockItem entries belong exclusively to the BLOCK template catalogue.
         // Their separate registered Block identity is the source of truth.
         if (item instanceof BlockItem) return false;
+        // Exact vanilla Minecraft firework rockets are a narrowly trusted
+        // in-game template exception. Other IDs/classes containing "rocket"
+        // remain excluded by the general safety filter below.
+        if (item == Items.FIREWORK_ROCKET) {
+            return templateOutputAdaptersFor(item).size() == 1
+                    && "aicraft:firework_rocket".equals(templateOutputAdaptersFor(item).get(0).id());
+        }
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         if (id == null || containsDisallowedIdPart(id.getPath())) return false;
         try {
@@ -342,6 +376,26 @@ public final class GeneratedItemClassRegistry {
 
     public static boolean selfTestItemBlockTemplateSeparation() {
         return inspectItemBlockTemplateSeparation().passed();
+    }
+
+    /** The vanilla firework is allowed only through its exact fresh AICraft output adapter. */
+    public static boolean selfTestFireworkRocketAdapter() {
+        if (!isAllowedItemImplementation(Items.FIREWORK_ROCKET)
+                || isAllowedItemImplementation(Items.CROSSBOW)
+                || isAllowedItemImplementation(Items.TNT_MINECART)) {
+            return false;
+        }
+        ItemResult request = new ItemResult();
+        request.implementation_type = "item";
+        request.implementation_id = "minecraft:firework_rocket";
+        request.output_adapter_id = "aicraft:firework_rocket";
+        ResolvedImplementation resolved = resolve(request);
+        return resolved.stack() != null
+                && resolved.stack().getItem() instanceof AICraftFireworkRocketItem
+                && resolved.stack().getItem() instanceof net.minecraft.world.item.FireworkRocketItem
+                && resolved.stack().getItem() != Items.FIREWORK_ROCKET
+                && "minecraft:firework_rocket".equals(resolved.templateRegistryId())
+                && "trusted_output:aicraft:firework_rocket".equals(resolved.adapterId());
     }
 
     /**
