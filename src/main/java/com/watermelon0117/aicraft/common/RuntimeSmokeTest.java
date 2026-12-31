@@ -41,6 +41,8 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.BrushItem;
+import net.neoforged.neoforge.common.ItemAbility;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -110,6 +112,28 @@ public final class RuntimeSmokeTest {
                     "Runtime Diamond Leggings", "Leggings", EquipmentSlot.LEGS, "IIII II I", 20),
             new ArmorMatrixCase("minecraft:diamond_boots", "runtime_armor_boots",
                     "Runtime Diamond Boots", "Boots", EquipmentSlot.FEET, "I II I   ", 21)
+    };
+
+    private record MiningToolMatrixCase(
+            String shapeName, String templateRegistryId, String generatedId,
+            String generatedName, String pattern, ItemAbility primaryAbility,
+            ItemAbility secondaryAbility, ItemAbility forbiddenAbility,
+            Block sourceBlock, Block resultBlock, Block correctDropProbe, int chestSlot) {
+    }
+
+    private static final MiningToolMatrixCase[] MINING_TOOL_MATRIX_CASES = {
+            new MiningToolMatrixCase("Axe", "minecraft:diamond_axe",
+                    "runtime_tool_axe", "Runtime Diamond Axe", "II IS  S ",
+                    ItemAbilities.AXE_STRIP, ItemAbilities.AXE_DIG, ItemAbilities.HOE_TILL,
+                    Blocks.OAK_LOG, Blocks.STRIPPED_OAK_LOG, Blocks.OAK_LOG, 22),
+            new MiningToolMatrixCase("Shovel", "minecraft:diamond_shovel",
+                    "runtime_tool_shovel", "Runtime Diamond Shovel", " I  S  S ",
+                    ItemAbilities.SHOVEL_FLATTEN, ItemAbilities.SHOVEL_DIG, ItemAbilities.AXE_STRIP,
+                    Blocks.DIRT, Blocks.DIRT_PATH, Blocks.DIRT, 23),
+            new MiningToolMatrixCase("Hoe", "minecraft:diamond_hoe",
+                    "runtime_tool_hoe", "Runtime Diamond Hoe", "II  S  S ",
+                    ItemAbilities.HOE_TILL, ItemAbilities.HOE_DIG, ItemAbilities.SHOVEL_FLATTEN,
+                    Blocks.DIRT, Blocks.FARMLAND, Blocks.HAY_BLOCK, 24)
     };
     private static final UUID VARIATION_TEST_PLAYER = UUID.fromString("1b8746e4-4d8c-4bd5-a72e-4b7014b9c521");
     private static final String VARIATION_TEST_CONCEPT = "Runtime Repeated Item";
@@ -278,6 +302,7 @@ public final class RuntimeSmokeTest {
         createAndStoreGoldRailVisualExample(level);
         createAndStoreEnchantedToolState(level);
         createAndStoreArmorMatrix(level);
+        createAndStoreMiningToolMatrix(level);
         createAndStoreAmbiguousTemplateState(level);
         if (brushRuntimeDiagnosticEnabled()) {
             createAndStoreBrush(level);
@@ -392,6 +417,7 @@ public final class RuntimeSmokeTest {
         verifySavedGoldRailVisualExample(level);
         verifySavedEnchantedToolState(level);
         verifySavedArmorMatrix(level);
+        verifySavedMiningToolMatrix(level);
         verifySavedAmbiguousTemplateState(level);
         if (brushRuntimeDiagnosticEnabled()) {
             verifySavedBrush(level);
@@ -940,6 +966,147 @@ public final class RuntimeSmokeTest {
                     data.getString("equipmentVisualStatus"));
         }
         LOGGER.info("[AICRAFT_RUNTIME_SMOKE] ARMOR_MATRIX_RELOAD_PASS pieces={}", ARMOR_MATRIX_CASES.length);
+    }
+
+    /**
+     * Exercises the native AICraft Axe/Shovel/Hoe implementations from exact
+     * 3x3 patterns, checks their ItemAbility gates, and applies each tool to a
+     * compatible vanilla block through the real ItemStack.useOn path.
+     */
+    private static void createAndStoreMiningToolMatrix(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The mining-tool matrix verification chest is missing.");
+        }
+        FakePlayer fakePlayer = FakePlayerFactory.getMinecraft(level);
+
+        for (int index = 0; index < MINING_TOOL_MATRIX_CASES.length; index++) {
+            MiningToolMatrixCase test = MINING_TOOL_MATRIX_CASES[index];
+            ItemStack[] grid = new ItemStack[9];
+            java.util.Arrays.fill(grid, ItemStack.EMPTY);
+            for (int slot = 0; slot < test.pattern().length(); slot++) {
+                char character = test.pattern().charAt(slot);
+                if (character == 'I') grid[slot] = new ItemStack(Items.DIAMOND);
+                else if (character == 'S') grid[slot] = new ItemStack(Items.STICK);
+            }
+
+            ItemStackArray recipe = new ItemStackArray(grid);
+            RecipeShapeMatcher.Match match = RecipeShapeMatcher.match(recipe, test.generatedName());
+            if (match == null || !test.shapeName().equals(match.shapeName())) {
+                throw new IllegalStateException("The exact 3x3 mining-tool pattern did not match "
+                        + test.shapeName() + ": " + match);
+            }
+
+            ItemResult design = new ItemResult();
+            design.implementation_type = "item";
+            design.implementation_id = test.templateRegistryId();
+            design.item_class = test.templateRegistryId();
+            design.tier = "diamond";
+            design.is_tool = true;
+            ItemStack output = GeneratedItem.makeItem(
+                    design, test.generatedId(), test.generatedName(), recipe);
+
+            if (!(output.getItem() instanceof MainItem mainItem)) {
+                throw new IllegalStateException("A native mining tool must use a fresh AICraft MainItem output: "
+                        + test.shapeName() + " -> " + output.getItem());
+            }
+            CompoundTag data = MainItem.getAICraftData(output);
+            String expectedFlag = switch (test.shapeName()) {
+                case "Axe" -> "isAxe";
+                case "Shovel" -> "isShovel";
+                case "Hoe" -> "isHoe";
+                default -> throw new IllegalStateException("Unexpected mining tool shape: " + test.shapeName());
+            };
+
+            if (!MainItem.isMainItem(output)
+                    || !data.getBoolean(expectedFlag)
+                    || !"aicraft:dynamic_mining_tool".equals(data.getString("outputAdapterId"))
+                    || !test.templateRegistryId().equals(data.getString("templateRegistryId"))
+                    || !test.generatedId().equals(data.getString("id"))
+                    || !"verified".equals(data.getString("mechanicStatus"))
+                    || !mainItem.canPerformAction(output, test.primaryAbility())
+                    || !mainItem.canPerformAction(output, test.secondaryAbility())
+                    || mainItem.canPerformAction(output, test.forbiddenAbility())
+                    || output.getMaxDamage() <= 0
+                    || !mainItem.isCorrectToolForDrops(output, test.correctDropProbe().defaultBlockState())
+                    || mainItem.getDestroySpeed(output, test.correctDropProbe().defaultBlockState()) <= 1.0F) {
+                throw new IllegalStateException("The " + test.shapeName()
+                        + " adapter did not expose only its exact native actions/drop rules: " + data);
+            }
+
+            BlockPos interactionPos = testPosition(level, 72 + index * 4, 0, 12);
+            level.getChunkAt(interactionPos);
+            level.setBlock(interactionPos, test.sourceBlock().defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(interactionPos.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            fakePlayer.setPos(interactionPos.getX() + 0.5,
+                    interactionPos.getY() + 1.0, interactionPos.getZ() + 0.5);
+            ItemStack actionStack = output.copy();
+            fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, actionStack);
+            BlockHitResult hit = new BlockHitResult(
+                    Vec3.atCenterOf(interactionPos), Direction.UP, interactionPos, false);
+            InteractionResult action = actionStack.useOn(
+                    new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, hit));
+
+            if (!action.consumesAction()
+                    || level.getBlockState(interactionPos).getBlock() != test.resultBlock()
+                    || actionStack.getDamageValue() != 1
+                    || !"verified".equals(MainItem.getAICraftData(actionStack).getString("mechanicStatus"))) {
+                throw new IllegalStateException("The native AICraft " + test.shapeName()
+                        + " useOn action did not transform the expected block and consume one durability: "
+                        + "action=" + action + " block=" + level.getBlockState(interactionPos)
+                        + " damage=" + actionStack.getDamageValue() + " data=" + MainItem.getAICraftData(actionStack));
+            }
+
+            chest.setItem(test.chestSlot(), actionStack.copy());
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] TOOL_MATRIX_CREATE shape={} id={} template={} ability={} secondary={} useOn={} block={} damage={}/{}",
+                    test.shapeName(), test.generatedId(), test.templateRegistryId(),
+                    test.primaryAbility(), test.secondaryAbility(), action,
+                    BuiltInRegistries.BLOCK.getKey(level.getBlockState(interactionPos).getBlock()),
+                    actionStack.getDamageValue(), actionStack.getMaxDamage());
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] TOOL_MATRIX_CREATE_PASS tools={}",
+                MINING_TOOL_MATRIX_CASES.length);
+    }
+
+    /** Verifies the Axe/Shovel/Hoe mechanic flags and consumed durability after world reload. */
+    private static void verifySavedMiningToolMatrix(ServerLevel level) throws Exception {
+        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("The mining-tool matrix chest did not survive world reload.");
+        }
+
+        for (MiningToolMatrixCase test : MINING_TOOL_MATRIX_CASES) {
+            ItemStack output = chest.getItem(test.chestSlot());
+            if (!(output.getItem() instanceof MainItem mainItem)) {
+                throw new IllegalStateException("Saved " + test.shapeName()
+                        + " result lost the AICraft MainItem class: " + output);
+            }
+            CompoundTag data = MainItem.getAICraftData(output);
+            String expectedFlag = switch (test.shapeName()) {
+                case "Axe" -> "isAxe";
+                case "Shovel" -> "isShovel";
+                case "Hoe" -> "isHoe";
+                default -> throw new IllegalStateException("Unexpected mining tool shape: " + test.shapeName());
+            };
+            if (!test.generatedId().equals(data.getString("id"))
+                    || !test.templateRegistryId().equals(data.getString("templateRegistryId"))
+                    || !data.getBoolean(expectedFlag)
+                    || !"verified".equals(data.getString("mechanicStatus"))
+                    || !mainItem.canPerformAction(output, test.primaryAbility())
+                    || !mainItem.canPerformAction(output, test.secondaryAbility())
+                    || mainItem.canPerformAction(output, test.forbiddenAbility())
+                    || output.getMaxDamage() <= 0
+                    || output.getDamageValue() != 1) {
+                throw new IllegalStateException("Saved " + test.shapeName()
+                        + " result lost its native action/flag/durability state: " + data
+                        + " damage=" + output.getDamageValue());
+            }
+            LOGGER.info("[AICRAFT_RUNTIME_SMOKE] TOOL_MATRIX_RELOAD shape={} id={} template={} damage={}/{}",
+                    test.shapeName(), data.getString("id"), data.getString("templateRegistryId"),
+                    output.getDamageValue(), output.getMaxDamage());
+        }
+        LOGGER.info("[AICRAFT_RUNTIME_SMOKE] TOOL_MATRIX_RELOAD_PASS tools={}",
+                MINING_TOOL_MATRIX_CASES.length);
     }
 
     /**
