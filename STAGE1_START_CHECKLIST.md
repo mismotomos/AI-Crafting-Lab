@@ -761,3 +761,34 @@ Runtime smoke emitted 41/41 PASS and DEBUG AUDIT PASSED in both processes; block
 - Remaining mechanic families and owner retest corpus.
 
 **Whole Stage 1 estimate: approximately 70%.** This is an evidence-backed package-level whole-list estimate after accepting energy-state semantics, native Visual Architect resolution through login sync, and native Elytra output mechanics. It is not derived from 41/41 and not a credit for CI or documentation. Stage 1 remains **INCOMPLETE**; Stage 2 is not authorized. `main`, PR #14, preservation branches and the owner's world/config/mod/archive assets remain untouched.
+
+## ACCEPTANCE UPDATE — no crafting limits + strict GUI acceptance (2026-12-31)
+
+**Exact tested code HEAD:** `c59aa60b685549bde157251827053c49121488b0` on `start-testing`.
+
+### Owner requirement: unlimited AI crafting — implemented and verified
+
+- Removed the old idea request quota (50 requests per 24h) from the active `SGenIdeaPacket` handler.
+- Removed the old AI-item craft quota (5 crafts per 24h) from the active `SSelectIdeaPacket` handler.
+- Stopped registering the obsolete `aicraft-server.toml` quota/cooldown server config.
+- Kept only an in-flight per-player guard against overlapping simultaneous requests. It adds no cooldown after completion and no count/total craft cap.
+- Exact-head VerificationSuite emits `No artificial idea/craft quotas or cooldowns: PASS`.
+
+### Exact-head workflows — all PASS
+
+| Gate | Run | Result |
+|---|---:|---|
+| Build | [53014602621](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602621) | PASS |
+| NeoForge runtime smoke, 41/41, debug audit, CREATE/second-process VERIFY | [53014602619](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602619) | PASS |
+| Representative pinned third-party compatibility CREATE/RELOAD | [53014602553](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602553) | PASS |
+| Full Minecraft 1.21.1 / NeoForge 21.1.268 graphical client + dedicated server | [53014602608](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602608) | PASS |
+
+Full graphical test confirms client join, unique in-world chat probe observed by server, an in-world screenshot, same client/server JAR, login texture sync 16/24/32, Q-05/energy/texture/Elytra CREATE/RELOAD and graceful save/stop. The identity was synthetic/offline, not Microsoft-authenticated.
+
+### Still open / not counted
+
+- Manual player interaction with AICraftingTable GUI, selecting the three suggestions and executing an actual live AI-provider craft.
+- Microsoft's authenticated login, full owner-provided 172-mod pack, actual external provider response/image quality and owner visual review.
+- Full observable 2.0.0 gameplay parity, reconnect/multiplayer, explicit multi-variation selector, remaining mechanic/state-transfer families and owner retest corpus.
+
+**Whole Stage 1 estimate remains approximately 70%.** Stage 1 INCOMPLETE; Stage 2 not authorized. Removing the quota restriction and fixing CI acceptance do not independently increase the Stage 1 percentage.

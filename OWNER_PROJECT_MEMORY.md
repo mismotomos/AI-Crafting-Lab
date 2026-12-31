@@ -1189,3 +1189,61 @@ Latest archive content commit: `29d9869802ebf845c399b93f85c0fb9ea3f16323`
 Latest archive blob SHA: `934edd4c5fbad01b21d76954365a752a156b1e43`
 
 This archive already contains the long owner requirement message and the earlier block/anvil/`/degcrafting 10` request. Four additional actual owner messages from this conversation were appended verbatim in commit `29d9869802ebf845c399b93f85c0fb9ea3f16323`. No assistant-authored text was added to the archive.
+
+
+## DEC-20261231-UNLIMITED-CRAFTING-AND-EXACT-HEAD-GUI-ACCEPTANCE
+
+**Implementation branch:** `start-testing`  
+**Exact tested code HEAD:** `c59aa60b685549bde157251827053c49121488b0`  
+**Environment:** Minecraft 1.21.1 / NeoForge 21.1.268 / Java 21
+
+### Owner requirement: no artificial crafting limits
+
+The owner explicitly reiterated that AI Crafting must work without crafting limits. Source inspection found two active rolling-window quotas in the old implementation: 50 idea requests per 24 hours and 5 AI-item crafts per 24 hours. Those gates were removed from the production paths:
+
+- `SGenIdeaPacket` no longer calls `RateLimitManager.tryConsumeIdea`.
+- `SSelectIdeaPacket` no longer calls `RateLimitManager.checkCraft`.
+- The mod no longer registers `AICraftingTableServerConfigs` / `aicraft-server.toml`, so these obsolete quota/cooldown controls are no longer active.
+- A single in-flight request guard (`ACTIVE_REQUESTS`) remains per player to prevent overlapping simultaneous writes while a request is executing. It does not impose a count, post-completion cooldown, daily limit or lifetime crafting cap.
+- Old rate-limit helper/SavedData classes remain inert source/history; active crafting handlers do not call them.
+- Permanent verification method `verifyNoArtificialCraftingLimits` is part of `VerificationSuite` and emits `[AICraft verification] No artificial idea/craft quotas or cooldowns: PASS`.
+
+### Exact-head evidence — all four workflows PASS
+
+| Gate | Workflow | Exact tested HEAD | Result |
+|---|---:|---|---|
+| Java 21 / NeoForge build | [53014602621](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602621) | `c59aa60...` | PASS |
+| NeoForge server runtime smoke | [53014602619](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602619) | `c59aa60...` | PASS |
+| Representative third-party compatibility | [53014602553](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602553) | `c59aa60...` | PASS |
+| Full graphical client + dedicated server | [53014602608](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53014602608) | `c59aa60...` | PASS |
+
+Server smoke evidence on the exact HEAD:
+- Focused verification: `No artificial idea/craft quotas or cooldowns: PASS`; all focused regression checks passed.
+- Real NeoForge CREATE and second-process VERIFY: live self-test `41/41 PASS` and `DEBUG AUDIT PASSED` in both processes.
+- Block self-test `8/8 PASS`; six block shapes, food/drink, utility attribute transfer, energy state, variation history, craft examples/prompts, enchantment state, brush and save/reload fixture markers passed.
+- Original 2.0.0 reference archive integrity was checked by SHA-256 `6f7a31e119c04e46c694a18af91b38e21a78c1ccdd4489a95921432310e78971` and its inventory. This is archive integrity, not proof of full gameplay parity.
+
+Representative compatibility evidence on the exact HEAD:
+- Pinned JEI, Curios API, Waystones, Balm and mezz_config fixture set loaded together with AICraft.
+- Both the CREATE and second-process RELOAD phases emitted `41/41 PASS` and block self-test `8/8 PASS`.
+- This is not the owner's complete 172-mod pack.
+
+Full graphical client/server evidence on the exact HEAD:
+- Vanilla Minecraft 1.21.1 client + NeoForge 21.1.268 and dedicated server used the same AICraft JAR; exact client/server JAR SHA comparison passed.
+- Client joined a localhost disposable server using a synthetic offline CI identity (not Microsoft authentication).
+- The test helper found the visible X11 Minecraft window by title and sent unique chat marker `AICRAFT_INWORLD_PROBE_2d1c5eedf60b`; the dedicated-server log observed the player's chat message.
+- An in-world screenshot was captured while the player was connected.
+- Actual login texture sync passed for native 16x16, 24x24 and 32x32 client sprites.
+- Q-05 attribute, energy, Visual Architect texture and Elytra CREATE/RELOAD markers all passed.
+- Dedicated server saved the disposable world and stopped cleanly. The owner's source testing world remained preserved.
+- Evidence artifact: Actions artifact `18350732292`, `full-minecraft-runtime-evidence`.
+
+### Important limits remain OPEN
+
+- Manual owner-driven AICraftingTable GUI interaction, selection among all three AI suggestions, and an actual owner/player-driven craft through the production AI provider were not exercised by the synthetic GUI smoke.
+- Microsoft account authentication was not tested; CI uses an offline synthetic identity.
+- Compatibility tested a representative pinned fixture, not the owner's complete 172-mod pack.
+- Full original AICraftingTable 2.0.0 gameplay parity is still open; checking the original JAR's checksum/inventory is not a behavioral parity run.
+- Actual external AI provider response/image quality, owner visual review, reconnect/multiplayer, the explicit multi-variation UI, remaining mechanic/state-transfer families and full owner retest corpus remain open.
+
+**Whole Stage 1 estimate remains approximately 70%.** It remains an evidence-backed package-level estimate; no percentage uplift is claimed for removing quotas or improving the test harness. Stage 1 is **INCOMPLETE**; Stage 2 is not authorized. Keep `main`, PR #14, preservation branches and owner world/config/mod/archive data untouched.
