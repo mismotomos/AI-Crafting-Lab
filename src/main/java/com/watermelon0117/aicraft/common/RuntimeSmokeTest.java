@@ -691,7 +691,8 @@ public final class RuntimeSmokeTest {
      * reloads the disposable supplied world.
      */
     private static void createAndStoreSafeShapeTemplates(ServerLevel level) throws Exception {
-        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        // Keep the expanded seven-shape matrix isolated from food, armor and energy fixtures.
+        BlockPos chestPos = testPosition(level, 60, 0, 8);
         level.getChunkAt(chestPos);
         level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
         if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
@@ -781,7 +782,7 @@ public final class RuntimeSmokeTest {
     }
 
     private static void verifySavedSafeShapeTemplates(ServerLevel level) throws Exception {
-        BlockPos chestPos = testPosition(level, 20, 0, 8);
+        BlockPos chestPos = testPosition(level, 60, 0, 8);
         if (!(level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest)) {
             throw new IllegalStateException("The safe block-shape verification chest did not survive reload.");
         }
