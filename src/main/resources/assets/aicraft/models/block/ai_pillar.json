@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "aicraft:block/ai_pool",
+    "side": "aicraft:block/ai_pool",
+    "particle": "aicraft:block/ai_pool"
+  }
+}
