@@ -282,3 +282,23 @@ This closes the focused server-side native BrushItem CREATE/VERIFY test. It does
 Full-runtime logs require both NORMAL_FLOW_CREATE_PASS and NORMAL_FLOW_RELOAD_PASS before the run can pass. The graphical client joined the isolated localhost server using a synthetic offline CI identity. Microsoft authentication and manual AICraft table GUI / player-driven crafting remain NOT TESTED. Third-party compatibility is a pinned representative set, not the owner's complete modpack. The archaeology-brush server diagnostic still uses FakePlayer, not a real graphical player.
 
 **Whole Stage 1 estimate remains approximately 60%.** This remains an evidence-backed whole-checklist estimate, not the 41/41 test ratio. The Q-05 normal result adapter is now wired and server-verified; this evidence does not close manual GUI acceptance, original 2.0.0 parity, remaining state-transfer work or clean-room provenance. Stage 1 remains INCOMPLETE; Stage 2 is not authorized. main, PR #14, preservation branches and the owner's source testing world/configs/mods/archives remain untouched.
+## ACCEPTANCE UPDATE — Stage 1 approximately 70% (2026-12-31)
+
+**Exact tested code HEAD:** `bcb1bdd392da6cd817e7d6dbe002fdfc3094728f`.
+
+| Gate | Exact tested code HEAD | Run | Result |
+|---|---|---:|---|
+| Java 21 / NeoForge build | `bcb1bdd392da6cd817e7d6dbe002fdfc3094728f` | [52880775584](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775584) | PASS |
+| NeoForge runtime smoke, 41/41 debug audit, brush + six block shapes CREATE/RELOAD | same | [52880775596](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775596) | PASS |
+| Representative third-party mod server compatibility + reload | same | [52880775586](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775586) | PASS |
+| Full Minecraft 1.21.1 / NeoForge 21.1.268 install, server CREATE/RELOAD, graphical client join/save/stop | same | [52880775580](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/52880775580) | PASS |
+
+Newly verified on this exact code HEAD:
+- Real energy state transfer: CHARGED / EMPTY / NO_CAPABILITY / UNKNOWN, with fail-closed invalid reads, output EnergyStorage read-back and two-process SavedData verification (735/1200, 0/1200, no capability).
+- Visual Architect: native 16×16 / 24×24 / 32×32 PNGs saved in the world with dimension/reason/hash metadata, second-process file/metadata reload and graphical client login texture sync for all three sizes.
+- Native AICraft Elytra: explicit exact-template adapter, fresh `AICraftElytraItem` preserving vanilla Elytra class hooks, chest slot, 432 durability and single-stack semantics; partially damaged flight hooks verified, broken stack rejected; source template/damage provenance and second-process reload pass.
+- Existing checks remain green: 41/41 runtime self-test, DEBUG AUDIT PASSED, block self-test 8/8, six block-shape CREATE/RELOAD and brush CREATE/RELOAD.
+
+Full client/server was a synthetic offline CI login, not Microsoft authentication or owner GUI acceptance. Compatibility used a pinned representative mod fixture, not the owner's complete modpack. Brush is still a FakePlayer server diagnostic. Owner visual review/external AI provider, manual AICraftingTable UI/player craft, original 2.0.0 parity, remaining state/capability adapters, reconnect/multiplayer, and explicit multi-variation selection remain open.
+
+**Whole Stage 1 estimate: approximately 70%.** Package-level whole-list estimate; not the 41/41 ratio. Stage 1 INCOMPLETE; Stage 2 not authorized. `main`, PR #14, preservation branches and user world/config/mod/archive data remain untouched.
