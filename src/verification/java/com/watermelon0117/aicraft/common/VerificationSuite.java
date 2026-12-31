@@ -297,6 +297,19 @@ public final class VerificationSuite {
                 || !source.contains("selfTestToolMechanicNameBoundaries()")) {
             throw new AssertionError("The token-aware tool-name requirement contract is missing.");
         }
+        String generated;
+        try {
+            generated = Files.readString(Path.of(
+                    "src/main/java/com/watermelon0117/aicraft/gpt/GeneratedItem.java"));
+        } catch (IOException error) {
+            throw new AssertionError("Could not read GeneratedItem tool-verification source.", error);
+        }
+        if (!source.contains("Can till hoe-compatible blocks")
+                || !generated.contains("case \\"Hoe\\" -> \\"Can till hoe-compatible blocks\\"")
+                || generated.contains("Can mine with hoe-compatible blocks")) {
+            throw new AssertionError(
+                    "The hoe output validator must use the exact native tilling feature evidence; a phrasing mismatch must not leave the generated hoe MISSING.");
+        }
         System.out.println("[AICraft verification] Pickaxe/Axe/Hoe/Shovel intent token boundaries (English/Russian): PASS");
     }
 
