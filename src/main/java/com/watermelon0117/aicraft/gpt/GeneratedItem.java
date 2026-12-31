@@ -5,6 +5,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.watermelon0117.aicraft.common.ItemStackArray;
 import com.watermelon0117.aicraft.common.AICraftEnergyStorage;
+import com.mismotomos.aicraft.runtime.Stage1EnergySnapshot;
 import com.watermelon0117.aicraft.gpt.opanai.ItemResult;
 import com.watermelon0117.aicraft.gpt.opanai.RecipeShapeMatcher;
 import com.watermelon0117.aicraft.items.MainFoodItem;
@@ -1171,28 +1172,29 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
             ItemStack target, ItemStackArray ingredients, String templateRegistryId) {
         int templateMatchCount = countTemplateIngredients(ingredients, templateRegistryId);
         if (templateMatchCount > 1) {
-            String reason = "More than one recipe ingredient matches the exact selected template; energy source is ambiguous.";
-            AICraftEnergyStorage.markUnknown(target, reason);
-            writeEnergyProvenance(target, "UNKNOWN", reason, false);
-            recordTransferOutcome(target, ingredients, "energy", "UNKNOWN", null,
-                    "Template matches " + templateMatchCount + " recipe slots",
-                    "No charge applied", reason, "aicraft:energy_storage");
+            failUnknownEnergyTransfer(target, ingredients, null,
+                    "More than one recipe ingredient matches the exact selected template; energy source is ambiguous.");
             return;
         }
+
         ItemStack selectedStack = templateMatchCount == 1
                 ? findTemplateIngredient(ingredients, templateRegistryId) : ItemStack.EMPTY;
         IEnergyStorage selectedStorage = null;
         boolean inspectionUnknown = false;
+        ItemStack unreadableCandidate = ItemStack.EMPTY;
 
         if (!selectedStack.isEmpty()) {
             try {
                 selectedStorage = selectedStack.getCapability(Capabilities.EnergyStorage.ITEM);
             } catch (RuntimeException error) {
                 inspectionUnknown = true;
+                unreadableCandidate = selectedStack;
             }
         }
 
-        if (selectedStorage == null) {
+        // A selected, exact template with a readable capability is authoritative.
+        // Otherwise inspect the actual ingredient grid. Never guess from a partial scan.
+        if (selectedStorage == null && !inspectionUnknown) {
             ItemStack onlyStack = ItemStack.EMPTY;
             IEnergyStorage onlyStorage = null;
             int energySourceCount = 0;
@@ -1207,101 +1209,213 @@ public record GeneratedItem(ItemStack itemStack, byte[] rawTexture, boolean shap
                     }
                 } catch (RuntimeException error) {
                     inspectionUnknown = true;
+                    if (unreadableCandidate.isEmpty()) unreadableCandidate = candidate;
                 }
+            }
+
+            // One readable candidate is NOT unique when another candidate could not be inspected.
+            if (inspectionUnknown) {
+                failUnknownEnergyTransfer(target, ingredients, unreadableCandidate,
+                        "At least one ingredient EnergyStorage capability could not be inspected; source uniqueness is UNKNOWN.");
+                return;
             }
             if (energySourceCount == 1) {
                 selectedStack = onlyStack;
                 selectedStorage = onlyStorage;
             } else if (energySourceCount > 1) {
-                AICraftEnergyStorage.markUnknown(target,
+                failUnknownEnergyTransfer(target, ingredients, null,
                         "More than one energy-bearing ingredient was present and none matched the selected template.");
-                writeEnergyProvenance(target, "UNKNOWN", "Ambiguous multiple energy inputs.", false);
-                recordTransferOutcome(target, ingredients, "energy", "UNKNOWN", null,
-                        "Multiple energy-bearing ingredients", "No charge applied",
-                        "Multiple unrelated energy sources exist and none matches the selected template.",
-                        "aicraft:energy_storage");
                 return;
             }
+        } else if (inspectionUnknown) {
+            failUnknownEnergyTransfer(target, ingredients, unreadableCandidate,
+                    "The exact selected template's EnergyStorage capability could not be inspected.");
+            return;
         }
 
-        // If the selected template itself exposes EnergyStorage but is not in
-        // the recipe, use only its empty default capability to establish the
-        // adapter's capacity. It never supplies a fabricated charge.
+        boolean templateProbe = false;
+        // A default template probe may establish destination capacity only. It never supplies charge.
         if (selectedStorage == null && templateRegistryId != null && !templateRegistryId.isBlank()) {
             var templateKey = net.minecraft.resources.ResourceLocation.tryParse(templateRegistryId);
             var templateItem = templateKey == null ? null
                     : BuiltInRegistries.ITEM.getOptional(templateKey).orElse(null);
             if (templateItem != null) {
                 try {
-                    ItemStack templateProbe = new ItemStack(templateItem);
-                    selectedStorage = templateProbe.getCapability(Capabilities.EnergyStorage.ITEM);
-                    if (selectedStorage != null) selectedStack = templateProbe;
+                    ItemStack templateStack = new ItemStack(templateItem);
+                    selectedStorage = templateStack.getCapability(Capabilities.EnergyStorage.ITEM);
+                    if (selectedStorage != null) {
+                        selectedStack = templateStack;
+                        templateProbe = true;
+                    }
                 } catch (RuntimeException error) {
-                    inspectionUnknown = true;
+                    failUnknownEnergyTransfer(target, ingredients, null,
+                            "The selected template's default EnergyStorage capability could not be inspected.");
+                    return;
                 }
             }
         }
 
         if (selectedStorage == null) {
-            if (inspectionUnknown) {
-                AICraftEnergyStorage.markUnknown(target, "EnergyStorage capability inspection threw an exception.");
-                writeEnergyProvenance(target, "UNKNOWN", "EnergyStorage capability inspection failed.", false);
-                recordTransferOutcome(target, ingredients, "energy", "UNKNOWN", null,
-                        "Capability inspection failed", "No charge applied",
-                        "EnergyStorage capability inspection threw an exception.",
-                        "aicraft:energy_storage");
-            } else {
-                AICraftEnergyStorage.markMissing(target, "No selected template or unambiguous recipe ingredient exposes EnergyStorage.");
-                writeEnergyProvenance(target, "NO_CAPABILITY", "No EnergyStorage source was found.", false);
-                recordTransferOutcome(target, ingredients, "energy", "MISSING", null,
-                        "No EnergyStorage capability", "No energy capability",
-                        "Neither the selected template nor an unambiguous ingredient exposes EnergyStorage.",
-                        "aicraft:energy_storage");
-            }
+            AICraftEnergyStorage.markMissing(target,
+                    "No energy-bearing recipe ingredient or selected-template capability was found.");
+            writeEnergyProvenance(target, "NO_CAPABILITY",
+                    "No NeoForge EnergyStorage capability was available from the recipe or selected template.", false);
+            writeEnergyConditionDetails(target, Stage1EnergySnapshot.State.NO_CAPABILITY.name(),
+                    selectedStack, null, null, ingredients, true);
+            recordTransferOutcome(target, ingredients, "energy", "MISSING", selectedStack,
+                    "NO_CAPABILITY", "No energy capability",
+                    "Neither the selected template nor an unambiguous recipe ingredient exposes EnergyStorage.",
+                    "aicraft:energy_storage");
+            recordTransferOutcome(target, ingredients, "energy_capacity", "MISSING", selectedStack,
+                    "No source capability", "No destination capability",
+                    "No compatible EnergyStorage capability was available to configure the new output.",
+                    "aicraft:energy_storage");
+            recordTransferOutcome(target, ingredients, "energy_charge", "MISSING", selectedStack,
+                    "No source capability", "No charge",
+                    "Missing capability is not interpreted as an empty battery.",
+                    "aicraft:energy_storage");
             return;
         }
 
+        Stage1EnergySnapshot.Snapshot sourceSnapshot = Stage1EnergySnapshot.inspect(selectedStorage);
+        if (!sourceSnapshot.hasReadableCapacity()) {
+            failUnknownEnergyTransfer(target, ingredients, selectedStack,
+                    sourceSnapshot.reason().isBlank()
+                            ? "Source EnergyStorage values could not be validated."
+                            : sourceSnapshot.reason());
+            return;
+        }
+
+        int capacity = sourceSnapshot.capacity();
+        int stored = sourceSnapshot.stored();
+        boolean energyCameFromRecipeIngredient = !templateProbe
+                && findIngredientSlot(ingredients, selectedStack) >= 0;
+
         try {
-            int capacity = Math.max(0, selectedStorage.getMaxEnergyStored());
-            int stored = Math.max(0, Math.min(capacity, selectedStorage.getEnergyStored()));
-            if (capacity <= 0) {
-                AICraftEnergyStorage.markMissing(target, "The selected EnergyStorage reports zero capacity.");
-                writeEnergyProvenance(target, "MISSING", "EnergyStorage capacity is zero.", false);
-                recordTransferOutcome(target, ingredients, "energy", "MISSING", selectedStack,
-                        "Capacity 0", "No EnergyStorage configured",
-                        "The selected EnergyStorage reports zero capacity.",
+            AICraftEnergyStorage.configure(
+                    target, capacity, stored, sourceSnapshot.canReceive(), sourceSnapshot.canExtract());
+
+            IEnergyStorage outputStorage = target.getCapability(Capabilities.EnergyStorage.ITEM);
+            Stage1EnergySnapshot.Snapshot outputSnapshot = Stage1EnergySnapshot.inspect(outputStorage);
+            boolean outputVerified = outputSnapshot.hasReadableCapacity()
+                    && outputSnapshot.stored() == stored
+                    && outputSnapshot.capacity() == capacity
+                    && outputSnapshot.canReceive() == sourceSnapshot.canReceive()
+                    && outputSnapshot.canExtract() == sourceSnapshot.canExtract();
+            if (!outputVerified) {
+                AICraftEnergyStorage.markUnknown(target,
+                        "The new AICraft output capability did not read back the exact source charge/capacity/permissions.");
+                writeEnergyProvenance(target, "UNKNOWN",
+                        "Output EnergyStorage read-back did not match the selected source.", false);
+                writeEnergyConditionDetails(target, Stage1EnergySnapshot.State.UNKNOWN.name(),
+                        selectedStack, energyCameFromRecipeIngredient ? sourceSnapshot : null,
+                        outputSnapshot, ingredients, false);
+                recordTransferOutcome(target, ingredients, "energy", "UNKNOWN", selectedStack,
+                        stored + "/" + capacity + " FE", "Output EnergyStorage did not match",
+                        "Output read-back must exactly match stored energy, capacity and receive/extract permissions before APPLIED.",
+                        "aicraft:energy_storage");
+                recordTransferOutcome(target, ingredients, "energy_capacity", "UNKNOWN", selectedStack,
+                        String.valueOf(capacity), "Unverified output capacity",
+                        "The new AICraft EnergyStorage capacity did not pass read-back verification.",
+                        "aicraft:energy_storage");
+                recordTransferOutcome(target, ingredients, "energy_charge", "UNKNOWN", selectedStack,
+                        stored + "/" + capacity + " FE", "Unverified output charge",
+                        "The new AICraft EnergyStorage charge did not pass read-back verification.",
                         "aicraft:energy_storage");
                 return;
             }
-            AICraftEnergyStorage.configure(
-                    target, capacity, stored, selectedStorage.canReceive(), selectedStorage.canExtract());
-            writeEnergyProvenance(target, "TRANSFERRED",
-                    "Transferred from " + BuiltInRegistries.ITEM.getKey(selectedStack.getItem()),
-                    true);
-            boolean energyCameFromRecipeIngredient = findIngredientSlot(ingredients, selectedStack) >= 0;
+
+            String condition = energyCameFromRecipeIngredient
+                    ? sourceSnapshot.state().name()
+                    : Stage1EnergySnapshot.State.NO_CAPABILITY.name();
+            writeEnergyProvenance(target,
+                    energyCameFromRecipeIngredient ? "TRANSFERRED" : "NO_CAPABILITY",
+                    energyCameFromRecipeIngredient
+                            ? "Transferred from " + BuiltInRegistries.ITEM.getKey(selectedStack.getItem())
+                            : "The selected template's default capability establishes output capacity only; no energy-bearing ingredient supplied charge.",
+                    energyCameFromRecipeIngredient);
+            writeEnergyConditionDetails(target, condition, selectedStack,
+                    energyCameFromRecipeIngredient ? sourceSnapshot : null,
+                    outputSnapshot, ingredients, true);
+
             recordTransferOutcome(target, ingredients, "energy_capacity", "APPLIED", selectedStack,
                     String.valueOf(capacity), "Capacity " + capacity + " FE",
-                    "The selected template capability capacity was configured on the new output ItemStack.",
+                    "The output EnergyStorage capacity and permissions were configured and read back unchanged.",
                     "aicraft:energy_storage");
             recordTransferOutcome(target, ingredients, "energy_charge",
                     energyCameFromRecipeIngredient ? "APPLIED" : "MISSING",
-                    selectedStack, stored + "/" + capacity + " FE",
+                    energyCameFromRecipeIngredient ? selectedStack : null,
+                    energyCameFromRecipeIngredient ? stored + "/" + capacity + " FE" : "No energy-bearing ingredient",
                     energyCameFromRecipeIngredient ? "Stored " + stored + "/" + capacity + " FE"
-                            : "No energy-bearing ingredient charge was present; template capability only",
+                            : "No source charge applied; only the selected template's default output capacity was configured",
                     energyCameFromRecipeIngredient
-                            ? "Stored energy was copied from the exact selected recipe ingredient or sole unambiguous energy ingredient."
-                            : "No recipe ingredient supplied charge. The template's default capability configured capacity only; there was no source charge to transfer.",
+                            ? "The actual recipe ItemStack's exact stored value was installed on the new output and read back; EMPTY is a valid zero-charge transfer."
+                            : "No recipe ingredient supplied charge. The template's default capability provided destination capacity only; this is not reported as an empty battery.",
                     "aicraft:energy_storage");
         } catch (RuntimeException error) {
-            AICraftEnergyStorage.markUnknown(target,
-                    "EnergyStorage values could not be read: " + error.getClass().getSimpleName());
-            writeEnergyProvenance(target, "UNKNOWN",
-                    "Source capability value read failed.", false);
-            recordTransferOutcome(target, ingredients, "energy", "UNKNOWN", selectedStack,
-                    "Capability read failed", "No energy state applied",
-                    "EnergyStorage values could not be read from the selected source.",
-                    "aicraft:energy_storage");
+            failUnknownEnergyTransfer(target, ingredients, selectedStack,
+                    "EnergyStorage transfer or output read-back failed: " + error.getClass().getSimpleName());
         }
+    }
+
+    private static void failUnknownEnergyTransfer(
+            ItemStack target, ItemStackArray ingredients, ItemStack source, String reason) {
+        String safeReason = reason == null || reason.isBlank()
+                ? "EnergyStorage source or output state could not be verified."
+                : reason;
+        AICraftEnergyStorage.markUnknown(target, safeReason);
+        writeEnergyProvenance(target, "UNKNOWN", safeReason, false);
+        writeEnergyConditionDetails(target, Stage1EnergySnapshot.State.UNKNOWN.name(),
+                source, null, null, ingredients, false);
+        recordTransferOutcome(target, ingredients, "energy", "UNKNOWN", source,
+                "UNKNOWN", "No charge applied",
+                safeReason, "aicraft:energy_storage");
+        recordTransferOutcome(target, ingredients, "energy_capacity", "UNKNOWN", source,
+                "UNKNOWN", "No verified destination capacity",
+                "EnergyStorage could not be safely read or installed.", "aicraft:energy_storage");
+        recordTransferOutcome(target, ingredients, "energy_charge", "UNKNOWN", source,
+                "UNKNOWN", "No verified output charge",
+                "EnergyStorage could not be safely read or installed.", "aicraft:energy_storage");
+    }
+
+    private static void writeEnergyConditionDetails(
+            ItemStack target, String condition, ItemStack source,
+            Stage1EnergySnapshot.Snapshot sourceSnapshot,
+            Stage1EnergySnapshot.Snapshot outputSnapshot,
+            ItemStackArray ingredients, boolean outputVerified) {
+        if (target == null || target.isEmpty()) return;
+        CompoundTag root = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft").copy();
+
+        boolean sourceIsIngredient = source != null && !source.isEmpty()
+                && findIngredientSlot(ingredients, source) >= 0;
+        int sourceSlot = sourceIsIngredient ? findIngredientSlot(ingredients, source) : -1;
+        String sourceRegistryId = "";
+        if (sourceIsIngredient) {
+            var key = BuiltInRegistries.ITEM.getKey(source.getItem());
+            if (key != null) sourceRegistryId = key.toString();
+        }
+
+        aicraft.putString("sourceEnergyCondition", condition);
+        aicraft.putString("sourceEnergyCapability",
+                condition.equals(Stage1EnergySnapshot.State.CHARGED.name())
+                        || condition.equals(Stage1EnergySnapshot.State.EMPTY.name())
+                        ? "neoforge:energy_storage/item" : "none");
+        aicraft.putInt("sourceEnergySlot", sourceSlot);
+        aicraft.putString("sourceEnergyRegistryId", sourceRegistryId);
+        aicraft.putInt("sourceEnergyStored", sourceSnapshot == null ? 0 : sourceSnapshot.stored());
+        aicraft.putInt("sourceEnergyCapacity", sourceSnapshot == null ? 0 : sourceSnapshot.capacity());
+        aicraft.putBoolean("sourceEnergyCanReceive", sourceSnapshot != null && sourceSnapshot.canReceive());
+        aicraft.putBoolean("sourceEnergyCanExtract", sourceSnapshot != null && sourceSnapshot.canExtract());
+
+        boolean outputReadable = outputSnapshot != null && outputSnapshot.hasReadableCapacity();
+        aicraft.putInt("resultEnergyStored", outputReadable ? outputSnapshot.stored() : 0);
+        aicraft.putInt("resultEnergyCapacity", outputReadable ? outputSnapshot.capacity() : 0);
+        aicraft.putBoolean("resultEnergyCanReceive", outputReadable && outputSnapshot.canReceive());
+        aicraft.putBoolean("resultEnergyCanExtract", outputReadable && outputSnapshot.canExtract());
+        aicraft.putString("resultEnergyVerification", outputVerified ? "PASS" : "UNKNOWN");
+        root.put("aicraft", aicraft);
+        target.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
     }
 
     private static void writeEnergyProvenance(ItemStack target, String state, String source, boolean operational) {

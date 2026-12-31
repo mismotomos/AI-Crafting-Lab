@@ -34,5 +34,6 @@ public final class Stage1UtilityRuntimeBootstrap {
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         Stage1UtilityAttributeAcceptance.run(event.getServer().overworld());
+        Stage1EnergyTransferAcceptance.run(event.getServer().overworld());
     }
 }
