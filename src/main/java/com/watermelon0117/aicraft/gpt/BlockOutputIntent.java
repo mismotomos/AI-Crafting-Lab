@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -55,6 +56,8 @@ public final class BlockOutputIntent {
             "(?iu)(?<![\\p{L}\\p{N}])(?:fences?|забор|ограждени[еяе])(?![\\p{L}\\p{N}])");
     private static final Pattern WALL_WORD = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}])(?:walls?|стен[ауы])(?:$|[^\\p{L}\\p{N}])");
+    private static final Pattern PILLAR_WORD = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}])(?:pillars?|columns?|posts?|logs?|колонн[ауы]|столб[ауы]|бревн[а-яё]*)(?![\\p{L}\\p{N}])");
     private static final Pattern TRANSPARENT_WORD = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}])(?:glass|transparent|see through|стекл[оа]|прозрачн[а-яё]*)(?![\\p{L}\\p{N}])");
 
@@ -87,6 +90,7 @@ public final class BlockOutputIntent {
         if (STAIR_WORD.matcher(value).find()) return AIBlockShape.STAIRS;
         if (FENCE_WORD.matcher(value).find()) return AIBlockShape.FENCE;
         if (WALL_WORD.matcher(value).find()) return AIBlockShape.WALL;
+        if (PILLAR_WORD.matcher(value).find()) return AIBlockShape.PILLAR;
         return null;
     }
 
@@ -218,11 +222,13 @@ public final class BlockOutputIntent {
             case STAIRS -> "stairs";
             case FENCE -> "fence";
             case WALL -> "wall";
+            case PILLAR -> "pillar";
             case CROSS -> "cross";
         };
         if (model.equals(plan.model())) return plan;
         String kind = switch (selectedShape) {
             case CUBE, SLAB, STAIRS, FENCE, WALL -> "material";
+            case PILLAR -> "natural";
             case CROSS -> "plant";
         };
         return new com.watermelon0117.aicraft.gpt.opanai.BlockJudge.Plan(
@@ -260,6 +266,9 @@ public final class BlockOutputIntent {
         if (block instanceof WallBlock && outputShape != AIBlockShape.WALL) {
             return "MISSING — the selected template is a wall, but the generated AICraft output is not a wall.";
         }
+        if (block instanceof RotatedPillarBlock && outputShape != AIBlockShape.PILLAR) {
+            return "MISSING — the selected template is an axis-aware pillar/log, but the generated AICraft output is not axis-aware.";
+        }
         if (block instanceof BushBlock && outputShape != AIBlockShape.CROSS) {
             return "MISSING — the selected template is a plant/cross block, but the generated AICraft output is not a plant.";
         }
@@ -269,6 +278,7 @@ public final class BlockOutputIntent {
                 || block instanceof StairBlock && outputShape == AIBlockShape.STAIRS
                 || block instanceof FenceBlock && outputShape == AIBlockShape.FENCE
                 || block instanceof WallBlock && outputShape == AIBlockShape.WALL
+                || block instanceof RotatedPillarBlock && outputShape == AIBlockShape.PILLAR
                 || block instanceof BushBlock && outputShape == AIBlockShape.CROSS;
         return supportedBase ? "" : "UNKNOWN — the selected BLOCK uses specialized class behavior ("
                 + block.getClass().getName() + ") for which no trusted AICraft block adapter is registered.";
@@ -284,6 +294,7 @@ public final class BlockOutputIntent {
         if (block instanceof StairBlock) return AIBlockShape.STAIRS;
         if (block instanceof FenceBlock) return AIBlockShape.FENCE;
         if (block instanceof WallBlock) return AIBlockShape.WALL;
+        if (block instanceof RotatedPillarBlock) return AIBlockShape.PILLAR;
         if (block instanceof BushBlock) return AIBlockShape.CROSS;
         return AIBlockShape.CUBE;
     }
@@ -312,6 +323,9 @@ public final class BlockOutputIntent {
             if (normalized.contains("ступен") || normalized.contains("лестниц")) queries.add("stairs");
             if (normalized.contains("забор")) queries.add("fence");
             if (normalized.contains("стен")) queries.add("wall");
+            if (normalized.contains("колон") || normalized.contains("столб")) queries.add("pillar");
+            if (normalized.contains("бревн") || normalized.contains("сруб")) queries.add("log");
+            if (normalized.contains("pillar") || normalized.contains("column")) queries.add("pillar");
         }
         String cleaned = normalized.replaceAll(
                 "(?iu)\\b(?:blocks?|блок(?:а|у|и|ов|ом|е|ам|ами|ах)?)\\b", " ")
