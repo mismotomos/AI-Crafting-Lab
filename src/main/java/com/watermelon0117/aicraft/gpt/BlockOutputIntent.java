@@ -373,7 +373,8 @@ public final class BlockOutputIntent {
                 throw new IOException("Could not encode the legacy provider's block texture.");
             }
             byte[] face = png.toByteArray();
-            faces = BlockFaces.of("material", face, face, face).validated();
+            String textureKind = shape == AIBlockShape.PILLAR ? "natural" : "material";
+            faces = BlockFaces.of(textureKind, face, face, face).validated();
         }
 
         AIBlockTool tool = shape == AIBlockShape.CROSS ? AIBlockTool.NONE : AIBlockTool.PICKAXE;
