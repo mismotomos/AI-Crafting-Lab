@@ -13,6 +13,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BrushItem;
+import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -53,6 +54,10 @@ public final class ItemMechanicValidator {
 
         if (item instanceof BrushItem) {
             features.add("Can perform archaeology brushing");
+        }
+        if (item instanceof FishingRodItem
+                && stack.canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
+            features.add("Can cast and retrieve a native fishing hook");
         }
         if (item instanceof BlockItem) {
             features.add("Can be placed as a block");
@@ -678,6 +683,9 @@ public final class ItemMechanicValidator {
         if (containsAny(concept, "brush", "archaeology", "кист", "щетк")) {
             requirements.add(Mechanic.BRUSHING);
         }
+        if (containsAny(concept, "fishingrod", "fishing", "удоч")) {
+            requirements.add(Mechanic.FISHING);
+        }
         if (containsAny(concept,
                 "food", "edible", "consumable", "eat", "drink",
                 "еда", "пищ", "съедоб", "есть", "куш", "пить")) {
@@ -800,6 +808,7 @@ public final class ItemMechanicValidator {
                     .anyMatch(feature -> feature.startsWith("Has active gameplay attribute modifiers ("));
             case PLACEABLE -> features.contains("Can be placed as a block");
             case BRUSHING -> features.contains("Can perform archaeology brushing");
+            case FISHING -> features.contains("Can cast and retrieve a native fishing hook");
         };
     }
 
@@ -830,6 +839,7 @@ public final class ItemMechanicValidator {
                     case ATTRIBUTE_MODIFIERS -> feature.startsWith("Has active gameplay attribute modifiers (");
                     case PLACEABLE -> feature.equals("Can be placed as a block");
                     case BRUSHING -> feature.equals("Can perform archaeology brushing");
+                    case FISHING -> feature.equals("Can cast and retrieve a native fishing hook");
                 })
                 .findFirst()
                 .orElse("runtime behavior");
@@ -914,7 +924,8 @@ public final class ItemMechanicValidator {
         EQUIPMENT("Equipment"),
         ATTRIBUTE_MODIFIERS("Active attribute modifiers"),
         PLACEABLE("Block placement"),
-        BRUSHING("Archaeology brushing");
+        BRUSHING("Archaeology brushing"),
+        FISHING("Native fishing hook cast/retrieve");
 
         private final String label;
 
