@@ -9,6 +9,7 @@ from launch_minecraft_client import (
     ClientLaunchError,
     configure_quick_play_options,
     find_neoforge_profile,
+    is_minecraft_window_title,
     server_has_chat_probe,
     server_has_player_joined,
 )
@@ -82,6 +83,11 @@ class NeoForgeClientLaunchTests(unittest.TestCase):
         with server_log.open("a", encoding="utf-8") as output:
             output.write("[Server thread/INFO]: <AICraftTest> " + marker + "\n")
         self.assertTrue(server_has_chat_probe(server_log, "AICraftTest", marker))
+
+    def test_matches_minecraft_window_by_title_without_active_window(self) -> None:
+        self.assertTrue(is_minecraft_window_title("Minecraft 1.21.1"))
+        self.assertTrue(is_minecraft_window_title("Minecraft - NeoForge"))
+        self.assertFalse(is_minecraft_window_title("Xvfb virtual screen"))
 
 
 if __name__ == "__main__":

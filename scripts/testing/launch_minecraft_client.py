@@ -75,6 +75,46 @@ def server_has_player_joined(server_log: Path, username: str) -> bool:
         return False
     return username.casefold() in log_text and "joined the game" in log_text
 
+def is_minecraft_window_title(title: str) -> bool:
+    return "minecraft" in title.casefold()
+
+
+def find_visible_minecraft_window() -> tuple[str, str] | None:
+    """Find Minecraft by its visible X11 window title without requiring a window manager focus."""
+    if shutil.which("xdotool") is None:
+        return None
+
+    searches = (
+        ["xdotool", "search", "--onlyvisible", "--name", "Minecraft"],
+        ["xdotool", "search", "--onlyvisible", "--name", "."],
+    )
+    seen: set[str] = set()
+    for command in searches:
+        try:
+            result = subprocess.run(
+                command, capture_output=True, text=True, timeout=5, check=False
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if result.returncode != 0:
+            continue
+        for window_id in reversed(result.stdout.split()):
+            if not window_id.isdigit() or window_id in seen:
+                continue
+            seen.add(window_id)
+            try:
+                title = subprocess.run(
+                    ["xdotool", "getwindowname", window_id],
+                    capture_output=True, text=True, timeout=5, check=False
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            window_title = title.stdout.strip()
+            if title.returncode == 0 and is_minecraft_window_title(window_title):
+                return window_id, window_title
+    return None
+
+
 def server_has_chat_probe(server_log: Path, username: str, marker: str) -> bool:
     """Require the exact synthetic player to send a message from the in-world chat UI."""
     if not server_log.is_file():
@@ -83,46 +123,46 @@ def server_has_chat_probe(server_log: Path, username: str, marker: str) -> bool:
         lines = server_log.read_text(encoding="utf-8", errors="replace").casefold().splitlines()
     except OSError:
         return False
-    expected_user = username.casefold()
+    expected_user = f"<{username.casefold()}>"
     expected_marker = marker.casefold()
     return any(expected_user in line and expected_marker in line for line in lines)
 
 
 def send_in_world_chat_probe(marker: str) -> bool:
-    """Type a harmless unique chat message into the focused Minecraft client."""
+    """Send a harmless unique chat message directly to the visible Minecraft X11 window."""
     if shutil.which("xdotool") is None:
         print("[FULL_MINECRAFT_CLIENT] CHAT_PROBE_UNAVAILABLE: xdotool missing", file=sys.stderr)
         return False
     try:
-        active = subprocess.run(
-            ["xdotool", "getactivewindow"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-        window_id = active.stdout.strip()
-        if active.returncode != 0 or not window_id.isdigit():
-            print("[FULL_MINECRAFT_CLIENT] CHAT_PROBE_NO_ACTIVE_WINDOW", file=sys.stderr)
+        window = find_visible_minecraft_window()
+        if window is None:
+            print("[FULL_MINECRAFT_CLIENT] CHAT_PROBE_MINECRAFT_WINDOW_NOT_FOUND", file=sys.stderr)
             return False
-        result = subprocess.run(
-            [
-                "xdotool", "windowactivate", "--sync", window_id,
-                "key", "--clearmodifiers", "t",
-                "type", "--clearmodifiers", "--delay", "35", marker,
-                "key", "--clearmodifiers", "Return",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=12,
-            check=False,
+        window_id, window_title = window
+        focused = subprocess.run(
+            ["xdotool", "windowfocus", "--sync", window_id],
+            capture_output=True, text=True, timeout=5, check=False,
         )
+        if focused.returncode != 0:
+            details = (focused.stderr or focused.stdout).strip()
+            print(f"[FULL_MINECRAFT_CLIENT] CHAT_PROBE_FOCUS_WARNING: {details}", file=sys.stderr)
+
+        commands = (
+            ["xdotool", "key", "--window", window_id, "--clearmodifiers", "t"],
+            ["xdotool", "type", "--window", window_id, "--clearmodifiers", "--delay", "35", marker],
+            ["xdotool", "key", "--window", window_id, "--clearmodifiers", "Return"],
+        )
+        for command in commands:
+            result = subprocess.run(
+                command, capture_output=True, text=True, timeout=8, check=False
+            )
+            if result.returncode != 0:
+                details = (result.stderr or result.stdout).strip()
+                print(f"[FULL_MINECRAFT_CLIENT] CHAT_PROBE_SEND_ERROR: {details}", file=sys.stderr)
+                return False
+        print(f"[FULL_MINECRAFT_CLIENT] CHAT_PROBE_WINDOW={window_id} TITLE={window_title}")
     except (OSError, subprocess.TimeoutExpired) as exc:
         print(f"[FULL_MINECRAFT_CLIENT] CHAT_PROBE_SEND_ERROR: {exc}", file=sys.stderr)
-        return False
-    if result.returncode != 0:
-        details = (result.stderr or result.stdout).strip()
-        print(f"[FULL_MINECRAFT_CLIENT] CHAT_PROBE_SEND_ERROR: {details}", file=sys.stderr)
         return False
     print(f"[FULL_MINECRAFT_CLIENT] CHAT_PROBE_SENT={marker}")
     return True
