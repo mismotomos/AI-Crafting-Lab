@@ -72,14 +72,16 @@ Status labels are intentionally conservative:
 
 ### D. Complete template discovery
 
-- [ ] **FOUNDATION EXISTS / VERIFY** — automatically enumerate every registered vanilla and currently loaded-mod Item and Block; do not maintain a tiny whitelist or manual mod-ID list.
-- [ ] Keep a complete local index with registry ID, mod owner, class and hierarchy, tags, components, attributes, block properties and reachable mechanic evidence.
-- [ ] Add bounded retrieval with search and pagination/cursors so the AI can query the complete index without sending every entry in one prompt.
-- [ ] Keep entries with explicit unsupported/MISSING/UNKNOWN status; do not hide candidates because they are not currently selectable.
-- [ ] Be honest that private/unregistered helper classes hidden inside arbitrary mod JARs cannot be universally introspected without exposed APIs or trusted integrations.
+- [x] **FOUNDATION LIVE-VERIFIED** — source walks every entry in both `BuiltInRegistries.ITEM` and `BuiltInRegistries.BLOCK`; no manual mod-ID list. Exact-head compatibility CREATE and second-process RELOAD found a third-party Waystones item and block by full namespaced ID.
+- [x] Complete descriptor index records full registry ID, mod owner, Java class and hierarchy, tags, components, attributes, block properties and reachable mechanic evidence. Runtime search output showed these fields for actual Waystones registrations.
+- [x] Bounded search and pagination are implemented for the complete loaded, generation-allowed index. Compatibility log showed 408 eligible ITEM entries and 1,109 eligible BLOCK entries, page 1-20 with `hasMore=true`; exact external item/block queries succeeded before and after reload.
+- [x] Mechanic UNKNOWN evidence remains visible for otherwise permitted candidates: Waystones search output retained `unclassified_hook=UNKNOWN`, and the Waystone block retained UNKNOWN facts instead of being marked VERIFIED. The separate generation allow-filter still excludes known disallowed combat/explosive item classes/IDs and AICraft's own generated bases; it does not silently convert unknown mechanic evidence into a pass.
+- [x] Private/unregistered helper classes hidden inside arbitrary mod JARs cannot be universally introspected without exposed APIs or trusted integrations; this boundary is explicit.
+- [~] **SCOPE LIMIT** — live compatibility was verified against a pinned five-mod fixture (JEI, Curios API, Waystones, Balm and mezz_config), not the owner's full 172-mod pack. The full graphical run logged `EXTRA_MOD_JAR_COUNT=0`; it verifies the client/base mod, not every user mod.
 
 ### E. Template → trusted adapter → new AICraft output
 
+- [ ] **FIREWORK ROCKET OPEN** — the current allow filter excludes `minecraft:firework_rocket` through the `rocket` ID fragment and `FireworkRocketItem` class blocklist, and there is no dedicated fresh AICraft-native FireworkRocketItem output adapter. The fireworks use case is not accepted until a trusted output adapter preserves native in-game launch behavior and a runtime test proves it.
 - [~] **PARTIAL** — template descriptors remain references/evidence; further item/block families and original 2.0.0 parity remain open.
 - [x] Supported item/block outputs are created as fresh AICraft stacks with their own stable identity and saved state in the verified feature paths.
 - [x] Real trusted adapters are present for the verified mechanics: block placement families, brush, armor/tool state, utility EnergyStorage, Visual Architect output, and native Elytra gliding.
@@ -792,3 +794,20 @@ Full graphical test confirms client join, unique in-world chat probe observed by
 - Full observable 2.0.0 gameplay parity, reconnect/multiplayer, explicit multi-variation selector, remaining mechanic/state-transfer families and owner retest corpus.
 
 **Whole Stage 1 estimate remains approximately 70%.** Stage 1 INCOMPLETE; Stage 2 not authorized. Removing the quota restriction and fixing CI acceptance do not independently increase the Stage 1 percentage.
+
+
+#### Package D — live registry discovery and cross-mod pagination acceptance (2026-12-31)
+
+Exact test-only branch HEAD: `9d78a2f3378e0c3be80add2fde53d48993a46adf`; runtime source baseline remained `c59aa60b685549bde157251827053c49121488b0`.
+
+- Build [53017558401](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53017558401) PASS.
+- Runtime smoke [53017558407](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53017558407) PASS.
+- Third-party compatibility [53017558426](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53017558426) PASS.
+- Full graphical client/server [53017558404](https://github.com/mismotomos/AI-Crafting-Lab/actions/runs/53017558404) PASS.
+- In both compatibility CREATE and second-process RELOAD: `waystones:return_scroll` was found as ITEM; `waystones:waystone` was found as BLOCK. Both output records include namespace and class hierarchy. UNKNOWN Waystones mechanics remain UNKNOWN.
+- Compatibility's bounded searches reported 408 generation-allowed item entries and 1,109 generation-allowed block entries. These are searchable counts, not raw registry counts.
+- Runtime CREATE/VERIFY also passed energy 785/1200 reload, enchant/damage read-back, six block shapes, food/drink, brush, variation history, accepted item/block examples and gold+gold+rails example. 41/41 general checks and 8/8 block checks passed in both server processes.
+
+Known gaps preserved as OPEN: full 172-mod owner pack; manual three-option GUI/player click + external-provider craft; Microsoft authentication; multiplayer/reconnect; original 2.0.0 behavioral parity; external image quality/owner visual review; unimplemented adapters/state transfer; explicit multi-variation GUI; vanilla firework rocket adapter.
+
+**Whole Stage 1 estimate: approximately 72%.** This records the now-live-verified registry-discovery package, not the percentage of tests passing. Stage 1 remains **INCOMPLETE**; 80% is not accepted until the open Stage 1 gates are closed. Stage 2 is not authorized.
