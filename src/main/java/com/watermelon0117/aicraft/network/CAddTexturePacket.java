@@ -51,7 +51,28 @@ public class CAddTexturePacket implements CustomPacketPayload {
     }
 
     public void handle(IPayloadContext context) {
+        if (MainItem.renderer == null) {
+            throw new DecoderException("AICraft dynamic item renderer is not initialized for texture sync.");
+        }
         MainItem.renderer.addFromPacket(id, text);
+        String fixturePrefix = "stage1_texture_resolution_";
+        if (id.startsWith(fixturePrefix)) {
+            String suffix = id.substring(fixturePrefix.length());
+            final int expectedSize;
+            try {
+                expectedSize = Integer.parseInt(suffix);
+            } catch (NumberFormatException error) {
+                throw new DecoderException("Invalid Stage 1 Visual Architect texture fixture ID: " + id);
+            }
+            int actualSize = MainItem.renderer.getSpriteSize(id);
+            if ((expectedSize != 16 && expectedSize != 24 && expectedSize != 32)
+                    || actualSize != expectedSize) {
+                throw new DecoderException("Stage 1 Visual Architect client texture size mismatch for "
+                        + id + ": expected " + expectedSize + " but loaded " + actualSize);
+            }
+            System.out.println("[AICRAFT_STAGE1_TEXTURE_SYNC] CLIENT_LOAD_PASS id="
+                    + id + " size=" + actualSize);
+        }
     }
 
     @Override

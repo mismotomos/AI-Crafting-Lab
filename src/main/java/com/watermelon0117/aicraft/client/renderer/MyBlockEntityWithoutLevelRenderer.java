@@ -63,6 +63,12 @@ public final class MyBlockEntityWithoutLevelRenderer extends BlockEntityWithoutL
         sprite.draw(poseStack, buffers, light);
     }
 
+    /** Returns the native decoded sprite size, or zero when the login payload is not loaded. */
+    public int getSpriteSize(String id) {
+        DynamicItemInstance sprite = id == null ? null : sprites.get(id);
+        return sprite == null ? 0 : sprite.size;
+    }
+
     public ResourceLocation getTexture(ItemStack stack){
         String textureId = MainItem.getAICraftData(stack).getString("textureId");
         String id = Optional.ofNullable(textureId == null || textureId.isBlank()

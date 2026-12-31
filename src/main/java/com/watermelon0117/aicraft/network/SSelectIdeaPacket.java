@@ -37,8 +37,80 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+
 
 public class SSelectIdeaPacket implements CustomPacketPayload {
+    private static final java.util.regex.Pattern SAFE_TEXTURE_ID =
+            java.util.regex.Pattern.compile("[a-z0-9_]{1,64}");
+
+    /**
+     * Applies the Visual Architect's selected native texture size, persists the
+     * canonical PNG under the current world's texture folder and writes the
+     * exact file identity/hash back to the fresh generated stack.
+     *
+     * This is the same helper used by the normal server-side crafting result path
+     * and by the opt-in CREATE/RELOAD acceptance fixture.
+     */
+    public static byte[] applyGeneratedTexture(ItemStack output, String textureId, byte[] rawPng) {
+        if (output == null || output.isEmpty() || !MainItem.isMainItem(output)) {
+            throw new IllegalArgumentException("Visual Architect texture requires a fresh AICraft output stack.");
+        }
+        if (textureId == null || !SAFE_TEXTURE_ID.matcher(textureId).matches()) {
+            throw new IllegalArgumentException("Visual Architect texture ID is not a safe canonical AICraft ID.");
+        }
+        if (rawPng == null || rawPng.length == 0) {
+            throw new IllegalArgumentException("Visual Architect source PNG is empty.");
+        }
+
+        CompoundTag root = output.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag aicraft = root.getCompound("aicraft").copy();
+        int selectedResolution = aicraft.contains("textureResolution")
+                ? aicraft.getInt("textureResolution") : 16;
+        selectedResolution = com.watermelon0117.aicraft.common.SpritePixelizer
+                .normalizeInventoryResolution(selectedResolution);
+
+        byte[] canonicalPng = TextureManager.applyTexture(rawPng, textureId, selectedResolution);
+        final int width;
+        final int height;
+        try (ByteArrayInputStream input = new ByteArrayInputStream(canonicalPng)) {
+            java.awt.image.BufferedImage image = ImageIO.read(input);
+            if (image == null) {
+                throw new IOException("Canonical Visual Architect PNG could not be decoded.");
+            }
+            width = image.getWidth();
+            height = image.getHeight();
+        } catch (IOException error) {
+            throw new IllegalStateException("Canonical Visual Architect PNG could not be verified.", error);
+        }
+        if (width != selectedResolution || height != selectedResolution) {
+            throw new IllegalStateException("Visual Architect resolution was not preserved: selected "
+                    + selectedResolution + "x" + selectedResolution + " but saved " + width + "x" + height + ".");
+        }
+
+        aicraft.putString("textureId", textureId);
+        aicraft.putInt("textureResolutionApplied", selectedResolution);
+        aicraft.putInt("textureWidth", width);
+        aicraft.putInt("textureHeight", height);
+        aicraft.putString("textureResolutionStatus", "APPLIED");
+        aicraft.putString("textureHash", sha256(canonicalPng));
+        root.put("aicraft", aicraft);
+        output.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        return canonicalPng;
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 is required for Visual Architect texture provenance.", error);
+        }
+    }
     public static final Type<SSelectIdeaPacket> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(AICraftingTable.MODID, "select_idea"));
     public static final StreamCodec<RegistryFriendlyByteBuf, SSelectIdeaPacket> STREAM_CODEC =
@@ -336,21 +408,7 @@ public class SSelectIdeaPacket implements CustomPacketPayload {
         } else {
             itemStack = generatedItem.itemStack().copy();
             if (generatedItem.rawTexture() != null) {
-                CompoundTag sourceData = itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-                CompoundTag sourceAicraft = sourceData.getCompound("aicraft");
-                int selectedResolution = sourceAicraft.contains("textureResolution")
-                        ? sourceAicraft.getInt("textureResolution") : 16;
-                selectedResolution = com.watermelon0117.aicraft.common.SpritePixelizer
-                        .normalizeInventoryResolution(selectedResolution);
-                processedTexture = TextureManager.applyTexture(generatedItem.rawTexture(), id, selectedResolution);
-
-                CompoundTag appliedAicraft = sourceAicraft.copy();
-                appliedAicraft.putInt("textureResolutionApplied", selectedResolution);
-                appliedAicraft.putInt("textureWidth", selectedResolution);
-                appliedAicraft.putInt("textureHeight", selectedResolution);
-                appliedAicraft.putString("textureResolutionStatus", "APPLIED");
-                sourceData.put("aicraft", appliedAicraft);
-                itemStack.set(DataComponents.CUSTOM_DATA, CustomData.of(sourceData));
+                processedTexture = applyGeneratedTexture(itemStack, id, generatedItem.rawTexture());
             } else if (MainItem.isMainItem(itemStack)) {
                 CompoundTag currentData = MainItem.getAICraftData(itemStack);
                 String bookState = currentData.getString("bookState");

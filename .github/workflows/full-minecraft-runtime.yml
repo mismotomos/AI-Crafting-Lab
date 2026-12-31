@@ -240,7 +240,8 @@ jobs:
           for attempt in $(seq 1 60); do
             if grep -Fq '[AICRAFT_STAGE1_ATTRIBUTE] CREATE_PASS' "$server_log" 2>/dev/null \
                 && grep -Fq '[AICRAFT_STAGE1_ATTRIBUTE] NORMAL_FLOW_CREATE_PASS' "$server_log" 2>/dev/null \
-                && grep -Fq '[AICRAFT_STAGE1_ENERGY] CREATE_PASS' "$server_log" 2>/dev/null; then
+                && grep -Fq '[AICRAFT_STAGE1_ENERGY] CREATE_PASS' "$server_log" 2>/dev/null \
+                && grep -Fq '[AICRAFT_STAGE1_TEXTURE] CREATE_PASS' "$server_log" 2>/dev/null; then
               create_pass=1
               break
             fi
@@ -355,7 +356,8 @@ jobs:
           for attempt in $(seq 1 60); do
             if grep -Fq '[AICRAFT_STAGE1_ATTRIBUTE] RELOAD_PASS' "$client_server_log" 2>/dev/null \
                 && grep -Fq '[AICRAFT_STAGE1_ATTRIBUTE] NORMAL_FLOW_RELOAD_PASS' "$client_server_log" 2>/dev/null \
-                && grep -Fq '[AICRAFT_STAGE1_ENERGY] RELOAD_PASS' "$client_server_log" 2>/dev/null; then
+                && grep -Fq '[AICRAFT_STAGE1_ENERGY] RELOAD_PASS' "$client_server_log" 2>/dev/null \
+                && grep -Fq '[AICRAFT_STAGE1_TEXTURE] RELOAD_PASS' "$client_server_log" 2>/dev/null; then
               reload_pass=1
               break
             fi
@@ -455,6 +457,7 @@ jobs:
               "Q-05 ordinary AI Crafting Table item-result adapter CREATE: see NORMAL_FLOW_CREATE_PASS.",
               "Q-05 ordinary AI Crafting Table item-result adapter reload: see NORMAL_FLOW_RELOAD_PASS.",
               "Stage 1 energy transfer: see ENERGY_STATE_CREATE_PASS/ENERGY_STATE_RELOAD_PASS for CHARGED, EMPTY and NO_CAPABILITY; unreadable/invalid capability is policy-tested as UNKNOWN.",
+              "Visual Architect native texture resolution: see AICRAFT_STAGE1_TEXTURE CREATE_PASS/RELOAD_PASS and CLIENT_LOAD_PASS (16x16, 24x24, 32x32).",
           ]
           Path("full-minecraft-runtime-report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
           print("\n".join(report))
@@ -470,6 +473,11 @@ jobs:
               "q05_attribute_reload_pass": server_client_log.is_file() and "[AICRAFT_STAGE1_ATTRIBUTE] RELOAD_PASS" in server_client_log.read_text(encoding="utf-8", errors="replace"),
               "energy_state_create_pass": Path("run/installed-server/aicraft-full-server-boot.log").is_file() and "[AICRAFT_STAGE1_ENERGY] CREATE_PASS" in Path("run/installed-server/aicraft-full-server-boot.log").read_text(encoding="utf-8", errors="replace"),
               "energy_state_reload_pass": server_client_log.is_file() and "[AICRAFT_STAGE1_ENERGY] RELOAD_PASS" in server_client_log.read_text(encoding="utf-8", errors="replace"),
+              "texture_resolution_create_pass": Path("run/installed-server/aicraft-full-server-boot.log").is_file() and "[AICRAFT_STAGE1_TEXTURE] CREATE_PASS" in Path("run/installed-server/aicraft-full-server-boot.log").read_text(encoding="utf-8", errors="replace"),
+              "texture_resolution_reload_pass": server_client_log.is_file() and "[AICRAFT_STAGE1_TEXTURE] RELOAD_PASS" in server_client_log.read_text(encoding="utf-8", errors="replace"),
+              "texture_client_sync_16": client_log.is_file() and "[AICRAFT_STAGE1_TEXTURE_SYNC] CLIENT_LOAD_PASS id=stage1_texture_resolution_16 size=16" in client_log.read_text(encoding="utf-8", errors="replace"),
+              "texture_client_sync_24": client_log.is_file() and "[AICRAFT_STAGE1_TEXTURE_SYNC] CLIENT_LOAD_PASS id=stage1_texture_resolution_24 size=24" in client_log.read_text(encoding="utf-8", errors="replace"),
+              "texture_client_sync_32": client_log.is_file() and "[AICRAFT_STAGE1_TEXTURE_SYNC] CLIENT_LOAD_PASS id=stage1_texture_resolution_32 size=32" in client_log.read_text(encoding="utf-8", errors="replace"),
           }
           for name, passed in client_checks.items():
               print("[FULL_MINECRAFT_CLIENT] " + name + "=" + ("PASS" if passed else "FAIL"))
